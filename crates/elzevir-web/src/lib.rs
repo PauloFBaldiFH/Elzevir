@@ -50,6 +50,7 @@ mod bin_period;
 mod block_deletion;
 mod block_matrix;
 mod board;
+mod bookings;
 mod branch_desks;
 mod branch_groups;
 mod browse_view;
@@ -806,6 +807,8 @@ struct Shared {
     discharge_checks: patron_login::Attempts,
     /// The way out of the mails a visitor asks for.
     mail_lane: mail_lane::MailLane,
+    /// Links for a new password asked for, by the address they were asked from.
+    recoveries_asked: patron_login::Attempts,
     /// Wrong numbers of requests, by the address they came from.
     partner_numbers: patron_login::Attempts,
     /// Whether accounts that chose nothing hear the sounds of the desk.
@@ -889,6 +892,7 @@ impl Shared {
             patron_addresses: patron_login::Addresses::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             mail_lane: mail_lane::MailLane::default(),
+            recoveries_asked: patron_login::Attempts::of(patron_recovery::MOST_ASKED),
             partner_numbers: patron_login::Attempts::of(
                 elzevir_app::interlibrary::partner_answers::MOST_WRONG,
             ),

@@ -122,6 +122,13 @@ pub(crate) async fn upload(
                 "contents-image-too-big",
             );
         }
+        Err(ImageError::TooManyPixels) => {
+            return error(
+                &state,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "contents-image-pixels",
+            );
+        }
         Err(ImageError::NotAnImage) => {
             return error(
                 &state,

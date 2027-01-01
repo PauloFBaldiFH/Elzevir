@@ -16,6 +16,7 @@
 
 use std::sync::Arc;
 
+use elzevir_app::bookings::{BookingCommand, BookingOutput};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
@@ -199,6 +200,26 @@ pub(crate) async fn close_accounts(
         logging::emit(instance, Event::AccountsClosed(closed));
     }
     closed.map_or(TaskEnd::FAILED, TaskEnd::done)
+}
+
+/// Ends the bookings nobody collected and gives another copy to those whose Item cannot be there
+/// (docs/specs/circulation/bookings.md, items 5 and 9).
+pub(crate) async fn close_bookings(
+    store: &Arc<ElzevirStore>,
+    at: &jiff::Zoned,
+    instance: &str,
+) -> TaskEnd {
+    let command = BookingCommand::Close { at: at.clone() };
+    let done = match submit(store, CirculationCommand::Booking(command)).await {
+        Some(CirculationOutput::Booking(BookingOutput::Closed { ended, moved })) => {
+            Some((count(ended.len()), count(moved.len())))
+        }
+        _ => None,
+    };
+    logging::emit(instance, Event::BookingsClosed(done));
+    done.map_or(TaskEnd::FAILED, |(ended, moved)| {
+        TaskEnd::done(ended + moved)
+    })
 }
 
 /// Gives up the Items whose claim reached the library's term, each by its own command so

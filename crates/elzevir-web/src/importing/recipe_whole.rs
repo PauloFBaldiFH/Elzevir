@@ -22,7 +22,7 @@ use elzevir_web_templates::{
 use serde::Deserialize;
 
 use super::recipe_links::link_roles;
-use super::recipes::{matching_name, present_page, write_submission};
+use super::recipes::{matching_name, present_page, untitled_rows, write_submission};
 use super::{AppState, ImportSession, join, tokens_match};
 use crate::patrons::shown;
 use crate::tasks;
@@ -342,7 +342,7 @@ fn present(
 /// How many rows the longest list has, and how many rows are refused.
 fn lengths(whole: &Whole) -> (u64, u64) {
     let titles = &whole.review.counts;
-    let mut longest = titles.differs.max(titles.refused);
+    let mut longest = titles.differs.max(titles.refused).max(titles.untitled);
     let mut refused = titles.refused;
     if let Some(items) = &whole.review.items {
         longest = longest.max(items.counts.differs).max(items.counts.refused);
@@ -406,7 +406,8 @@ fn confirmed(
             stopped.row,
         ),
     };
-    let (shown, previous_url, next_url) = paging(t, batch, page, at.changed);
+    let untitled = review.review.review.counts.untitled;
+    let (shown, previous_url, next_url) = paging(t, batch, page, at.changed.max(untitled));
     Ok(Confirmation::Came(Box::new(WholeConfirmed {
         standing,
         done: at.standing == Standing::Done,
@@ -421,6 +422,9 @@ fn confirmed(
             .iter()
             .map(|one| (one.row, one.item_row, said_key(one.said), said_key(one.was)))
             .collect(),
+        left_out: (untitled > 0)
+            .then(|| t.get_numbers("import-recipe-untitled-done", &[("count", untitled)])),
+        untitled: untitled_rows(&review.review.review.untitled),
         again: RecipeAgain {
             revision: ended.revision,
             canonical: String::from_utf8(canonical).map_err(|_| unreadable())?,

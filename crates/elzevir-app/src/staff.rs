@@ -126,6 +126,11 @@ pub enum Permission {
     ///
     /// Koha: the `recalls.manage_recalls` permission.
     ManageRecalls,
+    /// May keep Items for patrons between two days, change and cancel the bookings
+    /// (docs/specs/circulation/bookings.md, item 21).
+    ///
+    /// Koha: the `circulate.manage_bookings` permission.
+    ManageBookings,
     /// May lend with a due date other than the loan period's
     /// (docs/specs/circulation/checkout.md, item 36); past the loan period it also needs
     /// [`Self::DeskException`].
@@ -434,7 +439,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 87] = [
+    pub const ALL: [Self; 88] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -479,6 +484,7 @@ impl Permission {
         Self::DeskException,
         Self::OfflineOperations,
         Self::ManageRecalls,
+        Self::ManageBookings,
         Self::ChooseDueDate,
         Self::ManageRestrictions,
         Self::CirculationBackOffice,
@@ -558,6 +564,7 @@ impl Permission {
             Self::DeskException => "desk_exception",
             Self::OfflineOperations => "offline_operations",
             Self::ManageRecalls => "manage_recalls",
+            Self::ManageBookings => "manage_bookings",
             Self::ChooseDueDate => "choose_due_date",
             Self::SeePatrons => "see_patrons",
             Self::SeeOtherBranchPatrons => "see_other_branch_patrons",
@@ -652,6 +659,7 @@ impl Permission {
             "desk_exception" => Some(Self::DeskException),
             "offline_operations" => Some(Self::OfflineOperations),
             "manage_recalls" => Some(Self::ManageRecalls),
+            "manage_bookings" => Some(Self::ManageBookings),
             "choose_due_date" => Some(Self::ChooseDueDate),
             "see_patrons" => Some(Self::SeePatrons),
             "see_other_branch_patrons" => Some(Self::SeeOtherBranchPatrons),
@@ -750,6 +758,7 @@ impl Permission {
                 Self::DeskException,
                 Self::OfflineOperations,
                 Self::ManageRecalls,
+                Self::ManageBookings,
                 Self::ChooseDueDate,
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,

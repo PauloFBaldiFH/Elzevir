@@ -31,6 +31,8 @@
     <label>{{ status.name }} <select name="to">
       {% for (number, label) in status.options %}<option value="{{ number }}"{% if *number == status.current %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
+    {% if status.kind == "lost" %}{% if let Some(worth) = item.worth %}<label>{{ t.get("item-status-worth") }} <input type="text" name="price" inputmode="decimal" maxlength="12" size="8" value="{{ worth.suggested }}" aria-describedby="status-worth-hint"></label>
+    <span class="form-hint" id="status-worth-hint">{{ worth.hint }}</span>{% endif %}{% endif %}
     <span class="form-hint">{{ status.shown }}</span>
     <button type="submit">{{ t.get("registries-save") }}</button>
   </form>

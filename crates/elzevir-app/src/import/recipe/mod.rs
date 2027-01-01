@@ -22,6 +22,7 @@ pub use links::{LINK, LinkMapping, LinkProblem, VERSION_LINKS};
 pub use patrons::{
     Choice, Document, PatronMapping, PatronOnly, PatronProblem, PatronRecipe, VERSION_PATRONS,
 };
+pub use untitled::{NoTitle, Untitled, UntitledCount, UntitledRow};
 
 pub mod clean;
 pub mod confirm;
@@ -38,6 +39,7 @@ pub mod propose;
 pub mod propose_patrons;
 pub mod ready;
 pub mod rehearse;
+pub mod untitled;
 pub mod whole;
 pub mod write;
 
@@ -293,6 +295,9 @@ pub enum MappingProblem {
          key, and no item member"
     )]
     LeaveOut,
+    /// `untitled` in a recipe whose copies come from another member.
+    #[error("untitled takes no recipe with an item member")]
+    Untitled,
 }
 
 /// Items mapped in a way version 2 does not allow.
@@ -549,6 +554,10 @@ pub struct Mapping {
     /// such as the date a title was withdrawn.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub leave_out: Vec<usize>,
+    /// What becomes of the rows without a usable title; without a choice
+    /// they are invalid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub untitled: Option<Untitled>,
     /// Version 2: the member whose rows each describe one Item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<ItemMapping>,
@@ -640,6 +649,7 @@ impl Recipe {
         self.validate_items()?;
         self.validate_fixed()?;
         self.validate_leave_out()?;
+        self.validate_untitled()?;
         self.validate_links()?;
         self.validate_patrons()?;
         let written = self.canonical()?;
@@ -791,6 +801,16 @@ impl Recipe {
             Ok(())
         } else {
             Err(RecipeError::Mapping(MappingProblem::LeaveOut))
+        }
+    }
+
+    /// As with `leave_out`, the copies of a title left out would go without
+    /// a word.
+    fn validate_untitled(&self) -> Result<(), RecipeError> {
+        if self.mapping.untitled.is_some() && self.mapping.items.is_some() {
+            Err(RecipeError::Mapping(MappingProblem::Untitled))
+        } else {
+            Ok(())
         }
     }
 

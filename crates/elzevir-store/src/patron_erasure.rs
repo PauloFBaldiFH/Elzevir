@@ -118,7 +118,8 @@ fn waits(connection: &Connection, patron: PatronId) -> Result<bool, StoreError> 
 
 /// The columns [`obstacles_at`] reads, of the patron `p`.
 const OBSTACLES: &str = "(SELECT count(*) FROM loans WHERE patron_id = p.id),
-     (SELECT count(*) FROM holds WHERE patron_id = p.id),
+     (SELECT count(*) FROM holds WHERE patron_id = p.id)
+       + (SELECT count(*) FROM bookings WHERE patron_id = p.id),
      (SELECT coalesce(sum(outstanding), 0) FROM account_lines WHERE patron_id = p.id)";
 
 /// The obstacles in the three columns from `first` on. A credit is not a debt.

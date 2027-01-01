@@ -8,7 +8,8 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_statuses::DeskStatusRule;
 use elzevir_app::item_status::{
     ItemAtTheDesk, ItemStatusChange, ItemStatusChanged, ItemStatusDesk, ItemStatusLine,
-    ItemStatusRefusal, StatusKind, StatusName, StatusNameChange, checked_change, checked_name,
+    ItemStatusRefusal, NotCharged, StatusKind, StatusName, StatusNameChange, checked_change,
+    checked_name,
 };
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
@@ -22,7 +23,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{OverdueLoan, close_overdue};
 use crate::circulation_rules::read_rules;
-use crate::long_overdue::charge_lost;
+use crate::long_overdue::{charge_lost, charged_for_loss};
 use crate::lost_credits::forgive_growing_fine;
 use crate::lost_found::{FoundAt, found_by_rules, lost_on};
 use crate::returns::{LoanEnd, close_loan};
@@ -93,6 +94,29 @@ struct Item {
     holding: BranchId,
     policy: PolicyId,
     replacement_price: Option<Money>,
+    /// What it cost.
+    price: Option<Money>,
+}
+
+/// Why losing the Item on `loan` charges no replacement, `None` when it charges one
+/// (docs/specs/circulation/lost-items.md, item 4b). `typed` is what the desk says it is worth.
+fn not_charged(
+    connection: &Connection,
+    loan: i64,
+    item: &Item,
+    typed: Option<Money>,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<NotCharged>> {
+    if !policy.lost_items().charges {
+        return Ok(Some(NotCharged::ByChoice));
+    }
+    if charged_for_loss(connection, loan)? {
+        return Ok(Some(NotCharged::Already));
+    }
+    let known = crate::loss_charges::price(connection, item.policy, item.replacement_price)?;
+    Ok(known.or(typed).is_none().then_some(NotCharged::NoPrice {
+        bought_for: item.price.filter(|price| price.0 > 0),
+    }))
 }
 
 fn find_item(
@@ -104,7 +128,8 @@ fn find_item(
     connection
         .query_row(
             &format!(
-                "SELECT {column}, holding_branch, policy_id, replacement_price_cents
+                "SELECT {column}, holding_branch, policy_id, replacement_price_cents,
+                        price_cents
                  FROM items WHERE id = ?1"
             ),
             [item.0],
@@ -114,6 +139,7 @@ fn find_item(
                     holding: BranchId(row.get(1)?),
                     policy: PolicyId(row.get(2)?),
                     replacement_price: row.get::<_, Option<i64>>(3)?.map(Money),
+                    price: row.get::<_, Option<i64>>(4)?.map(Money),
                 })
             },
         )
@@ -229,6 +255,7 @@ pub(crate) fn lost_in_batch(
             from,
             to,
             desk,
+            price: None,
             at: at.clone(),
         };
         lose(
@@ -265,6 +292,7 @@ pub(crate) fn declare_lost(
             from: found.current,
             to: found.current,
             desk,
+            price: None,
             at: at.clone(),
         };
         lose(
@@ -308,14 +336,18 @@ fn lose(
             done.forgiven = forgive_growing_fine(connection, &about, change.desk, at)?;
         }
         close_overdue(connection, patron, change.item.0, OverdueStatus::Lost, at)?;
+        done.not_charged = not_charged(connection, loan, item, change.price, policy)?;
         if choices.charges {
             let rules = read_rules(connection)?;
+            // Only when neither the Item nor its policy has a price does the desk's count.
+            let price =
+                crate::loss_charges::price(connection, item.policy, item.replacement_price)?;
             done.charged = charge_lost(
                 connection,
                 &rules,
                 &about,
                 item.policy,
-                item.replacement_price,
+                price.or(change.price),
                 at,
             )?;
         }
@@ -453,7 +485,7 @@ impl ItemStatusDesk for ElzevirStore {
     ) -> Result<Option<ItemAtTheDesk>, CirculationDeskError> {
         self.readers()
             .read(|c| {
-                c.query_row(
+                let found = c.query_row(
                     "SELECT i.id, i.barcode, n.title, i.call_number, i.holding_branch, b.name,
                             (SELECT o.due FROM items_out o WHERE o.item_id = i.id), i.lost, i.lost_on, i.damaged, i.damaged_on, i.withdrawn,
                             i.withdrawn_on, i.home_branch
@@ -484,10 +516,28 @@ impl ItemStatusDesk for ElzevirStore {
                                 line(StatusKind::Damaged, 9)?,
                                 line(StatusKind::Withdrawn, 11)?,
                             ],
+                            not_charged: None,
                         })
                     },
                 )
-                .optional()
+                .optional()?;
+                let Some(mut found) = found else {
+                    return Ok(None);
+                };
+                let loan: Option<i64> = c
+                    .query_row(
+                        "SELECT id FROM loans WHERE item_id = ?1",
+                        [found.item.0],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                if let Some(loan) = loan
+                    && let Some(item) = find_item(c, found.item, StatusKind::Lost)?
+                {
+                    let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                    found.not_charged = not_charged(c, loan, &item, None, &policy)?;
+                }
+                Ok::<_, rusqlite::Error>(Some(found))
             })
             .map_err(|error| unavailable(&error))
     }

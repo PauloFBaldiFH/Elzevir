@@ -22,6 +22,8 @@ pub enum Module {
     ElectronicResources,
     /// `recalls`.
     Recalls,
+    /// `bookings`.
+    Bookings,
 }
 
 impl Module {
@@ -201,6 +203,21 @@ impl Module {
                 choices: &["circulation.recalls."],
                 permissions: &["manage_recalls"],
             },
+            Self::Bookings => &ModuleInfo {
+                module: Self::Bookings,
+                key: "bookings",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/agendamentos",
+                    "/equipe/circulacao/agendamentos/{booking}",
+                    "/equipe/circulacao/agendamentos/titulo/{instance}",
+                    "/equipe/circulacao/agendamentos/materiais",
+                ],
+                commands: &["bookings."],
+                choices: &[],
+                permissions: &["manage_bookings"],
+            },
         }
     }
 }
@@ -214,4 +231,5 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::InterlibraryLoan.info(),
     *Module::ElectronicResources.info(),
     *Module::Recalls.info(),
+    *Module::Bookings.info(),
 ];

@@ -298,6 +298,28 @@ pub fn sketch(bytes: &[u8]) -> Option<CoverSketch> {
     Some(CoverSketch::of(&picture))
 }
 
+const fn format_of(kind: ImageType) -> ImageFormat {
+    match kind {
+        ImageType::Png => ImageFormat::Png,
+        ImageType::Jpeg => ImageFormat::Jpeg,
+        ImageType::Gif => ImageFormat::Gif,
+        ImageType::Webp => ImageFormat::WebP,
+    }
+}
+
+/// Whether a picture of this size is refused: a few bytes can declare one that no browser
+/// can show.
+const fn too_many((width, height): (u32, u32)) -> bool {
+    width > MAX_SIDE || height > MAX_SIDE || width as u64 * height as u64 > MAX_PIXELS
+}
+
+/// Whether the picture in `bytes`, which is only measured, is larger than a cover may be.
+pub(crate) fn declares_too_many(bytes: &[u8], kind: ImageType) -> bool {
+    ImageReader::with_format(Cursor::new(bytes), format_of(kind))
+        .into_dimensions()
+        .is_ok_and(too_many)
+}
+
 /// The picture in `bytes`, upright, checked against item 5 with at most `most_bytes`,
 /// with its kind.
 pub(crate) fn decoded(
@@ -308,17 +330,11 @@ pub(crate) fn decoded(
         return Err(CoverImageError::TooBig);
     }
     let kind = ImageType::sniff(bytes).ok_or(CoverImageError::NotAnImage)?;
-    let format = match kind {
-        ImageType::Png => ImageFormat::Png,
-        ImageType::Jpeg => ImageFormat::Jpeg,
-        ImageType::Gif => ImageFormat::Gif,
-        ImageType::Webp => ImageFormat::WebP,
-    };
-    let mut decoder = ImageReader::with_format(Cursor::new(bytes), format)
+    let mut decoder = ImageReader::with_format(Cursor::new(bytes), format_of(kind))
         .into_decoder()
         .map_err(|_| CoverImageError::Damaged)?;
     let (width, height) = decoder.dimensions();
-    if width > MAX_SIDE || height > MAX_SIDE || u64::from(width) * u64::from(height) > MAX_PIXELS {
+    if too_many((width, height)) {
         return Err(CoverImageError::TooManyPixels { width, height });
     }
     // A camera that cannot say how it was held is taken as upright.

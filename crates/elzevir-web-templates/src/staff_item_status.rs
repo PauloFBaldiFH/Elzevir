@@ -54,8 +54,20 @@ pub struct ItemStatusView {
     pub holding: String,
     /// "On loan until D", or empty.
     pub loan: String,
+    /// What to ask when it is lost, when it is on loan and nothing says what it is worth.
+    pub worth: Option<LossWorth>,
     /// Lost, damaged and withdrawn.
     pub statuses: Vec<StatusForm>,
+}
+
+/// The amount a loss would charge, for a person to confirm
+/// (docs/specs/circulation/lost-items.md, item 4b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LossWorth {
+    /// What the Item cost, or empty.
+    pub suggested: String,
+    /// Why it is asked.
+    pub hint: String,
 }
 
 /// One status and the selection that changes it.

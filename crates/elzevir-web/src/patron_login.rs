@@ -38,8 +38,10 @@ pub(crate) const PATRON_IDLE: Duration = Duration::from_mins(30);
 /// (docs/specs/opac/api.md, item 9).
 pub(crate) const TOKEN_LONGEST: Duration = Duration::from_hours(12);
 
-/// Refusals in a row that lock a card (spec, item 7).
+/// Refusals in a row that lock a card for the place they come from (spec, item 7).
 const MAX_FAILURES: u32 = 5;
+/// How many places' worth of refusals lock a card for everybody (spec, item 7).
+const PLACES: u32 = 4;
 /// How long the refusals count, and how long a card stays locked.
 pub(crate) const WINDOW: Duration = Duration::from_mins(15);
 /// Most cards followed at once, so that random card numbers cannot fill memory.
@@ -107,9 +109,51 @@ fn take_back<K: Eq + Hash>(counts: &mut HashMap<K, Tally>, key: &K) {
     }
 }
 
+/// Where a try of a card comes from. Each place has its own count, so that who mistypes a
+/// card on purpose does not keep its owner out (spec, item 7).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Place {
+    /// The network address of the visitor, or nothing when it is not known.
+    Network(Origin),
+    /// A session of the card's owner, already open.
+    Session,
+    /// The request of a link to choose a new password.
+    Recovery,
+}
+
+impl Place {
+    /// What the tries of `card` from here are counted under, apart from the card's own count;
+    /// `None` when they count for the card alone.
+    fn of(self, card: &str) -> Option<Tried> {
+        let here = match self {
+            Self::Network(from) => Tries::Network(network(from)?),
+            Self::Session => Tries::Session,
+            Self::Recovery => Tries::Recovery,
+        };
+        Some((card.to_owned(), here))
+    }
+}
+
+/// Whose tries of a card a count is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Tries {
+    Everybody,
+    Network(IpAddr),
+    Session,
+    Recovery,
+}
+
+/// What a count of refusals is of.
+type Tried = (String, Tries);
+
+/// The count of `card` that sums every place.
+fn everybody(card: &str) -> Tried {
+    (card.to_owned(), Tries::Everybody)
+}
+
 /// Refused sign-ins by card number, in memory (spec, item 7).
 pub(crate) struct Attempts {
-    failures: Mutex<HashMap<String, Tally>>,
+    failures: Mutex<HashMap<Tried, Tally>>,
     /// Refusals that start the wait.
     most: AtomicU32,
 }
@@ -136,7 +180,7 @@ impl Attempts {
         self.most.store(wrong, Ordering::Relaxed);
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Tally>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Tried, Tally>> {
         // A poisoned lock only means a request panicked mid-update of one count.
         self.failures.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -148,17 +192,18 @@ impl Attempts {
     /// Whether `card` is locked at `now`.
     pub(crate) fn locked(&self, card: &str, now: Instant) -> bool {
         self.lock()
-            .get(card)
+            .get(&everybody(card))
             .is_some_and(|tally| self.locks(tally, now))
     }
 
     /// Counts a try of `card` at `now`, before its password is checked; `false`, and nothing
     /// counted, when the card is locked. A try that was not refused is taken back with
-    /// [`Self::succeeded`] or [`Self::unjudged`].
+    /// [`Self::succeeded_from`] or [`Self::unjudged`].
     pub(crate) fn begin(&self, card: &str, now: Instant) -> bool {
+        let card = everybody(card);
         let mut failures = self.lock();
         if failures
-            .get(card)
+            .get(&card)
             .is_some_and(|tally| self.locks(tally, now))
         {
             return false;
@@ -168,30 +213,75 @@ impl Attempts {
     }
 
     /// The try counted for `card` had no answer about its password.
-    pub(crate) fn unjudged(&self, card: &str) {
-        take_back(&mut self.lock(), &card.to_owned());
+    #[cfg(test)]
+    fn unjudged(&self, card: &str) {
+        take_back(&mut self.lock(), &everybody(card));
+    }
+
+    /// Counts a try of `card` from `place` at `now`, as [`Self::begin`] does: for the place,
+    /// which waits by itself, and for the card, which waits for everybody only after the
+    /// refusals of several places. A place that is not known counts for the card alone.
+    pub(crate) fn begin_from(&self, card: &str, place: Place, now: Instant) -> bool {
+        let Some(here) = place.of(card) else {
+            return self.begin(card, now);
+        };
+        let most = self.most.load(Ordering::Relaxed);
+        let mut failures = self.lock();
+        let card = everybody(card);
+        let waits = |key: &Tried, most: u32| {
+            failures
+                .get(key)
+                .is_some_and(|(count, last)| *count >= most && now.duration_since(*last) < WINDOW)
+        };
+        if waits(&here, most) || waits(&card, most.saturating_mul(PLACES)) {
+            return false;
+        }
+        Self::count(&mut failures, here, now);
+        Self::count(&mut failures, card, now);
+        true
+    }
+
+    /// The try counted for `card` from `place` had no answer about its password.
+    pub(crate) fn unjudged_from(&self, card: &str, place: Place) {
+        let mut failures = self.lock();
+        for key in place.of(card).into_iter().chain([everybody(card)]) {
+            take_back(&mut failures, &key);
+        }
+    }
+
+    /// Clears the refusals of `card`, its own and those from `place`, after a sign-in there.
+    pub(crate) fn succeeded_from(&self, card: &str, place: Place) {
+        let mut failures = self.lock();
+        if let Some(here) = place.of(card) {
+            failures.remove(&here);
+        }
+        failures.remove(&everybody(card));
     }
 
     /// Counts one refusal of `card` at `now`.
     pub(crate) fn failed(&self, card: &str, now: Instant) {
-        Self::count(&mut self.lock(), card, now);
+        Self::count(&mut self.lock(), everybody(card), now);
     }
 
-    fn count(failures: &mut HashMap<String, Tally>, card: &str, now: Instant) {
-        if !failures.contains_key(card) {
+    fn count(failures: &mut HashMap<Tried, Tally>, tried: Tried, now: Instant) {
+        if !failures.contains_key(&tried) {
             make_room(failures, now);
         }
-        let entry = failures.entry(card.to_owned()).or_insert((0, now));
+        let entry = failures.entry(tried).or_insert((0, now));
         if now.duration_since(entry.1) >= WINDOW {
             *entry = (0, now);
         }
         *entry = (entry.0.saturating_add(1), now);
     }
+}
 
-    /// Clears the refusals of `card` after a sign-in.
-    pub(crate) fn succeeded(&self, card: &str) {
-        self.lock().remove(card);
-    }
+/// What `from` is counted under: a home has a whole range of IPv6 addresses, which count as
+/// one.
+pub(crate) fn network(from: Origin) -> Option<IpAddr> {
+    Some(match from? {
+        IpAddr::V6(address) => IpAddr::V6(Ipv6Addr::from(u128::from(address) >> 64 << 64)),
+        address @ IpAddr::V4(_) => address,
+    })
 }
 
 /// Refused sign-ins of patrons by the network address they come from, whatever the card
@@ -200,15 +290,6 @@ impl Attempts {
 pub(crate) struct Addresses(Mutex<HashMap<IpAddr, Tally>>);
 
 impl Addresses {
-    /// What `from` is counted under: a home has a whole range of IPv6 addresses, which count
-    /// as one.
-    fn place(from: Origin) -> Option<IpAddr> {
-        Some(match from? {
-            IpAddr::V6(address) => IpAddr::V6(Ipv6Addr::from(u128::from(address) >> 64 << 64)),
-            address @ IpAddr::V4(_) => address,
-        })
-    }
-
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<IpAddr, Tally>> {
         // A poisoned lock only means a request panicked mid-update of one count.
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
@@ -218,7 +299,7 @@ impl Addresses {
     /// nothing counted, while the address waits. A count is of one window, from its first
     /// refusal on, so the mistakes of a day in a busy place do not add up.
     fn begin(&self, from: Origin, now: Instant) -> bool {
-        let Some(place) = Self::place(from) else {
+        let Some(place) = network(from) else {
             return true;
         };
         let mut counts = self.lock();
@@ -238,7 +319,7 @@ impl Addresses {
 
     /// The try counted for `from` was not refused.
     fn not_refused(&self, from: Origin) {
-        if let Some(place) = Self::place(from) {
+        if let Some(place) = network(from) {
             take_back(&mut self.lock(), &place);
         }
     }
@@ -259,8 +340,8 @@ fn is_local(address: IpAddr) -> bool {
     }
 }
 
-/// Where a visitor is, for the count of [`Addresses`] alone; `None` when it is not known, and
-/// then nothing is counted (spec, item 7a).
+/// Where a visitor is, for counts alone; `None` when it is not known, and then nothing is
+/// counted (spec, item 7a).
 ///
 /// It is the address of the connection. When the connection is of a local network and says
 /// that it passes the visit on, it is a tunnel or a server of the library, shared by everyone,
@@ -472,11 +553,12 @@ pub(crate) async fn checked(
     let with = state.inner.i18n.portal().sign_in_with;
     let (attempts, addresses) = (&state.inner.attempts, &state.inner.patron_addresses);
     let counted = counted_as(typed, with);
+    let place = Place::Network(from);
     // The address first: while it waits, it adds no card to the ones followed.
     if !addresses.begin(from, Instant::now()) {
         return Err(NotSignedIn::Locked);
     }
-    if !attempts.begin(&counted, Instant::now()) {
+    if !attempts.begin_from(&counted, place, Instant::now()) {
         addresses.not_refused(from);
         return Err(NotSignedIn::Locked);
     }
@@ -493,7 +575,7 @@ pub(crate) async fn checked(
         // The password is checked even for a locked card, which would answer sooner.
         let open = behind
             .as_ref()
-            .is_none_or(|card| shared.attempts.begin(card, Instant::now()));
+            .is_none_or(|card| shared.attempts.begin_from(card, place, Instant::now()));
         let found = identities.patron(Proof::Password {
             name: behind.as_deref().unwrap_or(&name),
             password: &password,
@@ -503,18 +585,18 @@ pub(crate) async fn checked(
     .await;
     let unjudged = |card: Option<&String>| {
         addresses.not_refused(from);
-        attempts.unjudged(&counted);
+        attempts.unjudged_from(&counted, place);
         if let Some(card) = card {
-            attempts.unjudged(card);
+            attempts.unjudged_from(card, place);
         }
         Err(NotSignedIn::Unavailable)
     };
     match answer {
         Ok(Ok((card, true, Ok(identity)))) => {
             addresses.not_refused(from);
-            attempts.succeeded(&counted);
+            attempts.succeeded_from(&counted, place);
             if let Some(card) = &card {
-                attempts.succeeded(card);
+                attempts.succeeded_from(card, place);
             }
             Ok(identity)
         }
@@ -626,7 +708,7 @@ mod tests {
         assert!(attempts.locked("0042", start));
         assert!(!attempts.locked("0043", start));
         assert!(!attempts.locked("0042", start + WINDOW));
-        attempts.succeeded("0042");
+        attempts.succeeded_from("0042", Place::Network(None));
         assert!(!attempts.locked("0042", start));
         // Refusals older than the window start the count again.
         for _ in 0..4 {
@@ -641,6 +723,49 @@ mod tests {
         assert!(!attempts.locked("0045", start));
         attempts.failed("0045", start);
         assert!(attempts.locked("0045", start));
+    }
+
+    #[test]
+    fn who_mistypes_a_card_on_purpose_does_not_keep_its_owner_out() {
+        let attempts = Attempts::default();
+        let start = Instant::now();
+        let from = |last: u8| Place::Network(Some(IpAddr::from([192, 0, 2, last])));
+        let tries = |place, times: u32| {
+            (0..times)
+                .filter(|_| attempts.begin_from("0042", place, start))
+                .count()
+        };
+        assert_eq!(tries(from(1), 50), 5);
+        // The owner, at home, in an open session, and asking for a new password.
+        assert_eq!(tries(from(2), 1), 1);
+        assert_eq!(tries(Place::Session, 1), 1);
+        assert_eq!(tries(Place::Recovery, 1), 1);
+        // A guess spread over many places still ends, for everybody.
+        let spread: usize = (3..100).map(|last| tries(from(last), 5)).sum();
+        assert_eq!(spread, 12);
+        assert_eq!(tries(from(200), 1), 0);
+        assert!(attempts.begin_from("0042", from(200), start + WINDOW));
+        // Where the place is not known, the card waits as it always did.
+        assert_eq!(
+            (0..50)
+                .filter(|_| attempts.begin_from("0043", Place::Network(None), start))
+                .count(),
+            5
+        );
+    }
+
+    #[test]
+    fn a_sign_in_clears_the_place_and_a_try_without_an_answer_gives_both_back() {
+        let attempts = Attempts::default();
+        let start = Instant::now();
+        let home = Place::Network(Some(IpAddr::from([192, 0, 2, 1])));
+        for _ in 0..4 {
+            assert!(attempts.begin_from("0042", home, start));
+        }
+        attempts.unjudged_from("0042", home);
+        assert_eq!(attempts.lock()[&everybody("0042")].0, 3);
+        attempts.succeeded_from("0042", home);
+        assert!(attempts.lock().is_empty());
     }
 
     #[test]
@@ -673,7 +798,7 @@ mod tests {
         attempts.unjudged("0042");
         assert!(attempts.begin("0042", start));
         assert!(!attempts.begin("0042", start));
-        attempts.succeeded("0042");
+        attempts.succeeded_from("0042", Place::Network(None));
         attempts.unjudged("0042");
         assert!(attempts.lock().is_empty());
     }

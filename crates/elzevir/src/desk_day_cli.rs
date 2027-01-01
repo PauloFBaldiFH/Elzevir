@@ -411,6 +411,7 @@ fn lose(store: &ElzevirStore, (itemnumber, lost): (u64, i64), at: Zoned) -> Repl
             from: item.lost,
             to: lost,
             at,
+            price: None,
         }),
     )?;
     let answer = match done {

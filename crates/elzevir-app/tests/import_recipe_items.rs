@@ -68,6 +68,7 @@ fn with_item_member() -> Recipe {
         mapping: Mapping {
             fixed: std::collections::BTreeMap::default(),
             leave_out: Vec::new(),
+            untitled: None,
             subject: 1,
             columns: decisions(&["preserve", "Work.title"]),
             items: Some(ItemMapping {
@@ -98,6 +99,7 @@ fn on_subject() -> Recipe {
     recipe.mapping = Mapping {
         fixed: std::collections::BTreeMap::default(),
         leave_out: Vec::new(),
+        untitled: None,
         subject: 1,
         columns: decisions(&["preserve", "Work.title", "Item.catalog.barcode"]),
         items: None,

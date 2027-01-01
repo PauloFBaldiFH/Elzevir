@@ -554,6 +554,7 @@ mod tests {
             mapping: Mapping {
                 fixed: BTreeMap::default(),
                 leave_out: Vec::new(),
+                untitled: None,
                 subject: 1,
                 columns: decisions(&["ignore", "Work.title"]),
                 items: Some(ItemMapping {

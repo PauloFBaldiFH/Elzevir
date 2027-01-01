@@ -10,16 +10,17 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::item_status::{
-    ItemAtTheDesk, ItemStatusChange, ItemStatusChanged, ItemStatusDesk, LastBorrower, StatusKind,
-    StatusName, StatusNameChange,
+    ItemAtTheDesk, ItemStatusChange, ItemStatusChanged, ItemStatusDesk, LastBorrower, NotCharged,
+    StatusKind, StatusName, StatusNameChange,
 };
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patrons::PatronDesk;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    I18n, ItemStatusView, LastBorrowerLine, Notice, StaffItemStatus, StaffStatusNames, StatusForm,
-    StatusKindNames,
+    I18n, ItemStatusView, LastBorrowerLine, LossWorth, Notice, StaffItemStatus, StaffStatusNames,
+    StatusForm, StatusKindNames,
 };
 use serde::Deserialize;
 
@@ -121,10 +122,28 @@ fn view(t: &I18n, item: ItemAtTheDesk, names: &[StatusName]) -> ItemStatusView {
         title: item.title,
         call_number: item.call_number.unwrap_or_default(),
         holding: item.holding_name,
+        worth: match item.not_charged {
+            Some(NotCharged::NoPrice { bought_for }) => Some(worth(t, bought_for)),
+            _ => None,
+        },
         loan: item.due.map_or_else(String::new, |due| {
             t.get_with("item-status-on-loan", "date", &due_text(t, &due))
         }),
         statuses,
+    }
+}
+
+/// What the page asks before an Item without a replacement price is lost (item 4b).
+fn worth(t: &I18n, bought_for: Option<Money>) -> LossWorth {
+    LossWorth {
+        suggested: bought_for
+            .map(|Money(cents)| format!("{},{:02}", cents / 100, cents % 100))
+            .unwrap_or_default(),
+        hint: t.get(if bought_for.is_some() {
+            "item-status-worth-bought"
+        } else {
+            "item-status-worth-unknown"
+        }),
     }
 }
 
@@ -248,6 +267,19 @@ pub(crate) struct StatusChangeForm {
     kind: String,
     from: i64,
     to: i64,
+    /// What a lost Item is worth, as typed (item 4b).
+    #[serde(default)]
+    price: String,
+}
+
+/// The amount typed for a lost Item; `None` when nothing is to be charged.
+fn typed_price(form: &StatusChangeForm, kind: StatusKind) -> Result<Option<Money>, ()> {
+    let typed = form.price.trim();
+    if kind != StatusKind::Lost || form.to <= 0 || typed.is_empty() {
+        return Ok(None);
+    }
+    let price = elzevir_app::items::typed_money(typed).ok_or(())?;
+    Ok((price.0 > 0).then_some(price))
 }
 
 fn changed_notices(t: &I18n, done: &ItemStatusChanged) -> Vec<Notice> {
@@ -266,6 +298,9 @@ pub(crate) fn rule_notices(t: &I18n, done: &ItemStatusChanged) -> Vec<Notice> {
             "amount",
             &money(t, *amount),
         )));
+    }
+    if let Some(why) = done.not_charged {
+        notices.push(ok(not_charged(t, why)));
     }
     if let Some(amount) = done.forgiven {
         notices.push(ok(t.get_with(
@@ -287,6 +322,18 @@ pub(crate) fn rule_notices(t: &I18n, done: &ItemStatusChanged) -> Vec<Notice> {
     notices
 }
 
+/// Why the replacement was not charged, and what to do (item 4b).
+fn not_charged(t: &I18n, why: NotCharged) -> String {
+    match why {
+        NotCharged::NoPrice {
+            bought_for: Some(price),
+        } => t.get_with("item-status-not-charged-bought", "amount", &money(t, price)),
+        NotCharged::NoPrice { bought_for: None } => t.get("item-status-not-charged"),
+        NotCharged::ByChoice => t.get("item-status-not-charged-by-choice"),
+        NotCharged::Already => t.get("item-status-charged-before"),
+    }
+}
+
 /// `POST /equipe/circulacao/exemplar`.
 pub(crate) async fn change_status(
     State(state): State<AppState>,
@@ -304,6 +351,10 @@ pub(crate) async fn change_status(
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     };
     let barcode = form.codigo.trim().to_owned();
+    let Ok(price) = typed_price(&form, kind) else {
+        let wrong = vec![refused(state.inner.i18n.get("item-status-error-price"))];
+        return page(&state, &session, statuses, &barcode, wrong).await;
+    };
     let lookup = Arc::clone(&statuses);
     let wanted = barcode.clone();
     let found = tokio::task::spawn_blocking(move || lookup.item_at_the_desk(&wanted)).await;
@@ -318,6 +369,7 @@ pub(crate) async fn change_status(
         from: form.from,
         to: form.to,
         desk: crate::active_branch::active(&state, &session).await,
+        price,
         at: now(&state),
     });
     let actor = session.identity.id;

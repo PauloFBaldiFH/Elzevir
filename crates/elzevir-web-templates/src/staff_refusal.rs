@@ -53,8 +53,11 @@ pub struct StaffOwnPassword<'a> {
 pub struct StaffBusy<'a> {
     /// Interface texts.
     pub t: &'a I18n,
-    /// What happened: it is busy, or something went wrong inside it.
+    /// What happened: it is busy, the disk is full, or something went wrong inside it.
     pub fact: String,
+    /// Whether nothing can be recorded until someone frees space, so that trying again does
+    /// nothing.
+    pub disk_full: bool,
     /// The code that finds the failure in the log.
     pub code: String,
 }

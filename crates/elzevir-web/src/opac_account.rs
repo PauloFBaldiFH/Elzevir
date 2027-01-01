@@ -608,6 +608,7 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::AutomaticTooLate { .. }) => "too_late",
         RenewRefusal::Refused(RenewalRefusal::Recalled) => "recalled",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_hold",
+        RenewRefusal::Refused(RenewalRefusal::Booked { .. }) => "booked",
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::NoDueDate => "no_due_date",
         RenewRefusal::Expired { .. }
@@ -637,6 +638,7 @@ fn refusal_key(code: &str) -> Option<&'static str> {
         "owing" => "opac-renew-owing",
         "recalled" => "opac-renew-recalled",
         "on_hold" => "opac-renew-on-hold",
+        "booked" => "opac-renew-booked",
         "too_soon" => "opac-renew-too-soon",
         "too_late" => "opac-renew-too-late",
         "no_due_date" => "opac-renew-no-due-date",

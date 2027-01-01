@@ -11,7 +11,7 @@ use std::convert::Infallible;
 
 use elzevir_app::import::recipe::project::{ProjectedRow, Projector, Window};
 use elzevir_app::import::recipe::ready::{self, CopiesAt, Known};
-use elzevir_app::import::recipe::{Engine, Recipe, RecipeError, Status, rehearse};
+use elzevir_app::import::recipe::{Engine, NoTitle, Recipe, RecipeError, Status, rehearse};
 use serde_json::{Value, json};
 
 const HEADER: [&str; 10] = [
@@ -187,6 +187,107 @@ fn a_row_with_a_value_in_a_leave_out_column_is_counted_and_not_written() {
     assert_eq!((report.valid, report.invalid, report.left_out), (2, 0, 1));
     assert_eq!(report.items.as_ref().unwrap().valid, 1);
     assert!(report.offerable());
+}
+
+/// Three rows without a usable title among two good ones, a wholly blank one
+/// and one a `leave_out` column takes out.
+fn with_untitled() -> [[&'static str; 10]; 7] {
+    [
+        ["1", "Iracema", "", "", "", "", "", "", "T-1", ""],
+        ["2", " ", "", "", "", "", "", "", "T-2", ""],
+        ["3", "<br /><b>Warning</b>", "", "", "", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", "", "", ""],
+        ["5", "", "", "", "", "", "", "", "", "2020-05-04"],
+        ["6", "", "", "", "", "", "", "", "", ""],
+        ["7", "Senhora", "", "", "", "", "", "", "", ""],
+    ]
+}
+
+fn leaving_untitled() -> Value {
+    let mut document = document();
+    let mapping = document.pointer_mut("/mapping").unwrap();
+    let mapping = mapping.as_object_mut().unwrap();
+    mapping.insert("untitled".to_owned(), json!("leave_out"));
+    document
+}
+
+#[test]
+fn rows_without_a_usable_title_stop_the_recipe_until_it_leaves_them_out() {
+    let cells = with_untitled();
+    let rehearsed = |document: &Value| {
+        let recipe = parse(document).unwrap();
+        rehearse::rehearse(&recipe, |_| Ok::<_, Infallible>(rows(&cells))).unwrap()
+    };
+    let report = rehearsed(&document());
+    assert_eq!((report.valid, report.invalid, report.left_out), (2, 3, 1));
+    let found = report.untitled.unwrap();
+    assert_eq!((found.blank, found.refused, found.first), (2, 1, 3));
+    assert_eq!(found.rows(), 3);
+    assert!(!report.offerable());
+
+    let report = rehearsed(&leaving_untitled());
+    assert_eq!((report.valid, report.invalid, report.left_out), (2, 0, 4));
+    assert_eq!(report.untitled, Some(found));
+    assert_eq!(report.items.as_ref().unwrap().valid, 1);
+
+    // The wholly blank row has no key either, which is another problem.
+    let mut cells = cells.to_vec();
+    cells.remove(3);
+    let recipe = parse(&leaving_untitled()).unwrap();
+    let report = rehearse::rehearse(&recipe, |_| Ok::<_, Infallible>(rows(&cells))).unwrap();
+    assert!(report.offerable());
+}
+
+#[test]
+fn a_page_lists_each_untitled_row_with_its_reason_and_writes_the_rest() {
+    let recipe = parse(&leaving_untitled()).unwrap();
+    let projector = Projector::new(&recipe).unwrap();
+    let page = projector.window(rows(&with_untitled()), 0).unwrap();
+    let written: Vec<u64> = page.rows.iter().map(|row| row.row).collect();
+    assert_eq!(written, [2, 8]);
+    assert_eq!((page.left_out, page.blank, page.end), (4, 1, 7));
+    let listed: Vec<_> = page
+        .untitled
+        .iter()
+        .map(|one| (one.row, one.reason))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            (3, NoTitle::Blank),
+            (4, NoTitle::Refused),
+            (7, NoTitle::Blank)
+        ]
+    );
+}
+
+#[test]
+fn another_refused_value_still_stops_a_recipe_that_leaves_untitled_rows_out() {
+    let mut document = leaving_untitled();
+    document["mapping"]["columns"][4]["target"] = json!("Instance.catalog.issn");
+    let recipe = parse(&document).unwrap();
+    let mut cells = with_untitled().to_vec();
+    cells.remove(3);
+    cells[0][4] = "not an ISSN";
+    let report = rehearse::rehearse(&recipe, |_| Ok::<_, Infallible>(rows(&cells))).unwrap();
+    assert_eq!((report.invalid, report.first_invalid), (1, Some(2)));
+    assert!(!report.offerable());
+}
+
+#[test]
+fn the_choice_about_untitled_rows_leaves_the_other_recipes_as_they_were() {
+    let without = parse(&document()).unwrap();
+    let text = String::from_utf8(without.canonical().unwrap()).unwrap();
+    assert!(!text.contains("untitled"));
+    let with = parse(&leaving_untitled()).unwrap();
+    assert_ne!(
+        with.recipe_sha256().unwrap(),
+        without.recipe_sha256().unwrap()
+    );
+    assert_eq!(Recipe::parse(&with.canonical().unwrap()).unwrap(), with);
+    let mut wrong = leaving_untitled();
+    wrong["mapping"]["untitled"] = json!("write");
+    assert!(parse(&wrong).is_err());
 }
 
 #[test]

@@ -108,6 +108,7 @@ fn koha_reason(refusal: DeleteRefusal) -> &'static str {
         DeleteRefusal::Linked => "linked_analytics",
         DeleteRefusal::LastItemForHold => "last_item_for_hold",
         DeleteRefusal::InTransit => "in_transit",
+        DeleteRefusal::Booked => "booked",
         DeleteRefusal::OfPartner => "of_partner",
     }
 }

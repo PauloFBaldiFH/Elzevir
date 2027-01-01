@@ -204,3 +204,25 @@ pub enum CommandFailed<E> {
     #[error("the writer stopped before answering")]
     WriterGone,
 }
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+
+    use super::{FailureCause, StoreError};
+
+    #[test]
+    fn a_write_without_room_is_noted_as_a_full_disk() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("CREATE TABLE t (x BLOB); PRAGMA max_page_count = 4;")
+            .unwrap();
+        let error = connection
+            .execute("INSERT INTO t VALUES (zeroblob(100000))", [])
+            .unwrap_err();
+        assert!(matches!(
+            StoreError::from(error),
+            StoreError::Database(FailureCause::DiskFull, _)
+        ));
+    }
+}

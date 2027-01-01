@@ -94,6 +94,9 @@ pub enum ImageError {
     /// It is larger than [`MAX_IMAGE_BYTES`].
     #[error("the image is larger than {MAX_IMAGE_BYTES} bytes")]
     TooBig,
+    /// It declares more pixels than a cover may have.
+    #[error("the image has too many pixels")]
+    TooManyPixels,
     /// It is not a PNG, JPEG, GIF or WebP image.
     #[error("the file is not a PNG, JPEG, GIF or WebP image")]
     NotAnImage,
@@ -117,6 +120,9 @@ impl ImageBytes {
             return Err(ImageError::TooBig);
         }
         let kind = ImageType::sniff(&bytes).ok_or(ImageError::NotAnImage)?;
+        if crate::covers::declares_too_many(&bytes, kind) {
+            return Err(ImageError::TooManyPixels);
+        }
         let sha256 = hex(&Sha256::digest(&bytes));
         Ok(Self {
             kind,
@@ -232,6 +238,19 @@ mod tests {
         assert!(ImageBytes::new(big.clone()).is_ok());
         big.push(0);
         assert_eq!(ImageBytes::new(big), Err(ImageError::TooBig));
+        // A GIF says its size in two pairs of bytes after its name.
+        let gif = |side: u16| {
+            let mut bytes = b"GIF89a".to_vec();
+            bytes.extend(side.to_le_bytes());
+            bytes.extend(side.to_le_bytes());
+            // No colors of its own, and one picture of one pixel.
+            bytes.extend([0, 0, 0, 0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0]);
+            bytes.extend([2, 2, 0x4C, 1, 0, 0x3B]);
+            ImageBytes::new(bytes)
+        };
+        assert!(gif(6_000).is_ok());
+        assert_eq!(gif(30_000), Err(ImageError::TooManyPixels));
+        assert_eq!(gif(7_000), Err(ImageError::TooManyPixels), "49 million");
         assert_eq!(
             ImageBytes::new(b"just text".to_vec()),
             Err(ImageError::NotAnImage)

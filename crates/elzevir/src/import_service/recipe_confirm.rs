@@ -129,7 +129,7 @@ pub(super) fn run(
             (&asked.projector, request),
             (&question, asked.committed, committed),
             |part| {
-                let (end, total) = (part.committed + part.rows.len(), part.total);
+                let (end, total) = (part.end, part.total);
                 let lineage = Lineage {
                     at: jiff::Timestamp::now().to_string(),
                     ..lineage.clone()
@@ -174,7 +174,7 @@ fn page(
             selection: asked.selection.clone(),
             page: Page {
                 committed: part.committed,
-                end: part.committed + part.rows.len(),
+                end: part.end,
                 total: part.total,
                 source_without_barcode: None,
             },

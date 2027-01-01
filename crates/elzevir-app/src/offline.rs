@@ -176,6 +176,8 @@ stored! {
         CameForAnother = "came_for_another",
         /// The library requires the method of a payment, which no file states.
         PaymentMethod = "payment_method",
+        /// Somebody had booked the Item for these days.
+        Booked = "booked",
     }
 }
 

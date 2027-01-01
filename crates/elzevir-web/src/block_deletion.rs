@@ -413,6 +413,10 @@ pub(crate) fn line(t: &I18n, obstacle: &Obstacle, page: Option<&str>) -> Obstacl
                 "/equipe/circulacao/transferencias".to_owned(),
                 "delete-block-open-transfers",
             )),
+            DeleteRefusal::Booked => Some((
+                "/equipe/circulacao/agendamentos".to_owned(),
+                "delete-block-open-bookings",
+            )),
             DeleteRefusal::Linked | DeleteRefusal::OtherBranch | DeleteRefusal::OfPartner => None,
         },
         KeptFor::Subscription(id) => Some((

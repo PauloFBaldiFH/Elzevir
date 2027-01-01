@@ -9,7 +9,6 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::repository::{Download, viewable_inline};
 use elzevir_web_templates::url_encode;
-use tokio::sync::OwnedSemaphorePermit;
 
 /// What part of a file a `Range` header asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,7 +88,7 @@ pub(crate) enum Delivery {
 /// The answer that sends `download`, holding `permit` until the transfer ends.
 pub(crate) fn respond(
     download: Download,
-    permit: OwnedSemaphorePermit,
+    permit: impl Send + 'static,
     method: &Method,
     delivery: Delivery,
     range: Option<&HeaderValue>,

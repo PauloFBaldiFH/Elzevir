@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What an account that works at some branches only may do to the other accounts, through the
+//! real command handler (docs/specs/operations/staff-profiles.md, item 48b).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff_profiles::{
+    ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileOutput, ProfileRefusal, Reach,
+    StaffProfiles,
+};
+use elzevir_domain::catalog::BranchId;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+const MANAGER: &[Permission] = &[
+    Permission::StaffInterface,
+    Permission::StaffAccounts,
+    Permission::OperateDesk,
+];
+const DESK: &[Permission] = &[Permission::StaffInterface, Permission::OperateDesk];
+const CATALOGUER: &[Permission] = &[Permission::StaffInterface, Permission::Cataloguing];
+
+struct Network {
+    store: ElzevirStore,
+    /// Works at every branch.
+    head: StaffId,
+    /// Manages the accounts of the south branch, where alone it works.
+    south_manager: StaffId,
+    south: BranchId,
+    north: BranchId,
+    managers: ProfileId,
+    desks: ProfileId,
+    cataloguers: ProfileId,
+    _dir: tempfile::TempDir,
+}
+
+fn save(profile: Option<ProfileId>, name: &str, permissions: &[Permission]) -> ProfileCommand {
+    ProfileCommand::Save {
+        profile,
+        name: ProfileName::new(name).unwrap(),
+        permissions: permissions.iter().copied().collect(),
+        read: None,
+    }
+}
+
+fn network() -> Network {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("elzevir.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let branch = |name: &str| {
+        let command = CatalogCommand::CreateBranch {
+            name: name.to_owned(),
+        };
+        let created = store.submit(WriteCommand::Catalog(command)).unwrap().wait();
+        let Ok(WriteOutput::Catalog(CatalogOutput::Branch(id))) = created else {
+            panic!("expected a branch, got {created:?}")
+        };
+        id
+    };
+    let (south, north) = (branch("South"), branch("North"));
+    let created = store
+        .submit(WriteCommand::Staff(
+            elzevir_app::commands::StaffCommand::Create {
+                login: "head".to_owned(),
+                password_hash: String::new(),
+                permissions: Permission::ALL.into_iter().collect(),
+            },
+        ))
+        .unwrap()
+        .wait();
+    let Ok(WriteOutput::StaffCreated(head)) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    let profile = |name: &str, permissions: &[Permission]| {
+        let saved = store.change(head, save(None, name, permissions)).unwrap();
+        saved.created.unwrap()
+    };
+    let managers = profile("Managers", MANAGER);
+    let desks = profile("Desk", DESK);
+    let cataloguers = profile("Cataloguers", CATALOGUER);
+    let mut network = Network {
+        store,
+        head,
+        south_manager: head,
+        south,
+        north,
+        managers,
+        desks,
+        cataloguers,
+        _dir: dir,
+    };
+    network.south_manager = network.account(head, "south-manager", managers);
+    network.limit(network.south_manager, &[south]);
+    network
+}
+
+impl Network {
+    fn account(&self, by: StaffId, login: &str, profile: ProfileId) -> StaffId {
+        self.open(by, login, profile).unwrap();
+        let members = self.store.members().unwrap();
+        members.into_iter().find(|m| m.login == login).unwrap().id
+    }
+
+    fn open(
+        &self,
+        by: StaffId,
+        login: &str,
+        profile: ProfileId,
+    ) -> Result<ProfileOutput, ProfileError> {
+        self.store.change(
+            by,
+            ProfileCommand::Open {
+                login: login.to_owned(),
+                password_hash: String::new(),
+                profile,
+            },
+        )
+    }
+
+    fn limit(&self, staff: StaffId, branches: &[BranchId]) {
+        let reach = Reach::Only(branches.iter().copied().collect());
+        let command = ProfileCommand::SetReach { staff, reach };
+        self.store.change(self.head, command).unwrap();
+    }
+
+    /// Why the manager of the south branch is refused; `None` when the change is made.
+    fn refused(&self, command: ProfileCommand) -> Option<ProfileRefusal> {
+        match self.store.change(self.south_manager, command) {
+            Ok(_) => None,
+            Err(ProfileError::Refused(refusal)) => Some(refusal),
+            Err(other) => panic!("{other}"),
+        }
+    }
+}
+
+/// Every change that takes an account over or shuts it out.
+fn takeovers(staff: StaffId, profile: ProfileId, reach: Reach) -> [ProfileCommand; 5] {
+    [
+        ProfileCommand::SetPassword {
+            staff,
+            password_hash: "taken".to_owned(),
+        },
+        ProfileCommand::Give { staff, profile },
+        ProfileCommand::SetReach { staff, reach },
+        ProfileCommand::SetEmergency {
+            staff,
+            emergency: false,
+        },
+        ProfileCommand::SetActive {
+            staff,
+            active: false,
+        },
+    ]
+}
+
+#[test]
+fn the_manager_of_one_branch_does_not_change_the_accounts_of_others() {
+    let network = network();
+    let own = || Reach::Only([network.south].into());
+    let north = network.account(network.head, "north-desk", network.desks);
+    network.limit(north, &[network.north]);
+    let both = network.account(network.head, "both", network.desks);
+    network.limit(both, &[network.south, network.north]);
+    let everywhere = network.account(network.head, "everywhere", network.desks);
+    let beyond = ProfileRefusal::BeyondReach;
+    for (staff, why) in [
+        // Who manages the system is kept from every other manager already.
+        (network.head, ProfileRefusal::SystemProtected),
+        (north, beyond.clone()),
+        (both, beyond.clone()),
+        (everywhere, beyond),
+    ] {
+        for command in takeovers(staff, network.desks, own()) {
+            let asked = format!("{command:?}");
+            assert_eq!(network.refused(command), Some(why.clone()), "{asked}");
+        }
+    }
+    // Those of its own branch it manages, within it.
+    let desk = network.account(network.south_manager, "south-desk", network.desks);
+    assert_eq!(network.store.reach(desk).unwrap(), own());
+    assert_eq!(
+        network.refused(ProfileCommand::SetReach {
+            staff: desk,
+            reach: Reach::Everywhere
+        }),
+        Some(ProfileRefusal::BeyondReach)
+    );
+    for command in takeovers(desk, network.managers, own()) {
+        let asked = format!("{command:?}");
+        assert_eq!(network.refused(command), None, "{asked}");
+    }
+}
+
+#[test]
+fn the_manager_of_one_branch_gives_and_changes_only_the_permissions_it_has() {
+    let network = network();
+    let beyond = Some(ProfileRefusal::BeyondOwn(Permission::Cataloguing));
+    let myself = network.south_manager;
+    let cataloguer = network.account(network.head, "south-cataloguer", network.cataloguers);
+    network.limit(cataloguer, &[network.south]);
+    let own = || Reach::Only([network.south].into());
+    for command in takeovers(cataloguer, network.desks, own()) {
+        let asked = format!("{command:?}");
+        assert_eq!(network.refused(command), beyond, "{asked}");
+    }
+    let (staff, profile) = (myself, network.cataloguers);
+    assert_eq!(
+        network.refused(ProfileCommand::Give { staff, profile }),
+        beyond
+    );
+    assert!(matches!(
+        network.open(myself, "new", network.cataloguers),
+        Err(ProfileError::Refused(ProfileRefusal::BeyondOwn(_)))
+    ));
+    assert_eq!(
+        network.refused(save(None, "Everything", CATALOGUER)),
+        beyond
+    );
+    assert_eq!(
+        network.refused(save(Some(network.cataloguers), "Emptied", DESK)),
+        beyond
+    );
+    assert_eq!(network.refused(ProfileCommand::Remove(profile)), beyond);
+    assert_eq!(network.refused(save(None, "South desk", DESK)), None);
+    // A profile that somebody of another branch follows changes that account too.
+    network.account(network.head, "north-desk", network.desks);
+    assert_eq!(
+        network.refused(save(Some(network.desks), "Desk", &DESK[..1])),
+        Some(ProfileRefusal::BeyondReach)
+    );
+    // Its own password is its own.
+    assert_eq!(
+        network.refused(ProfileCommand::ChangeOwnPassword {
+            staff: myself,
+            password_hash: "new".to_owned()
+        }),
+        None
+    );
+}
+
+#[test]
+fn the_manager_of_one_branch_grants_the_reports_of_that_branch_alone() {
+    let network = network();
+    let desk = network.account(network.south_manager, "south-desk", network.desks);
+    let grant = |by, login: &str, branch| network.store.set_report_branch(by, login, branch, true);
+    let beyond = Err(ProfileError::Refused(ProfileRefusal::BeyondReach));
+    grant(network.south_manager, "south-desk", network.south).unwrap();
+    assert_eq!(
+        grant(network.south_manager, "south-desk", network.north),
+        beyond
+    );
+    assert_eq!(grant(network.south_manager, "head", network.south), beyond);
+    grant(network.head, "south-desk", network.north).unwrap();
+    assert!(network.store.report_branches(desk).unwrap().is_some());
+}

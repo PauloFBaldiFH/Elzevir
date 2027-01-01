@@ -164,6 +164,7 @@ pub(crate) fn applies(
             "SELECT EXISTS (SELECT 1 FROM transfers WHERE item_id = ?1 AND arrived_at IS NULL)",
             item.0,
         ),
+        DeleteRefusal::Booked => crate::bookings::keeps(connection, item, instance),
         DeleteRefusal::OfPartner => Ok(crate::interlibrary::lent(connection, item)?.is_some()),
     }
 }

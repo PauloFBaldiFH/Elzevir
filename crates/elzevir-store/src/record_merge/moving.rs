@@ -215,6 +215,10 @@ pub(super) fn holds_to_kept(
             .collect::<rusqlite::Result<_>>()?;
         in_order(connection, &queue)?;
     }
+    connection.execute_cached(
+        "UPDATE bookings SET instance_id = ?2 WHERE instance_id = ?1",
+        params![absorbed.0, kept.0],
+    )?;
     Ok(moved)
 }
 
@@ -373,6 +377,12 @@ pub(super) fn holds_back(
     connection.execute_cached(
         "UPDATE holds SET instance_id = ?2
          WHERE instance_id = ?1 AND item_id IN (SELECT id FROM items WHERE instance_id = ?2)",
+        params![kept.0, absorbed.0],
+    )?;
+    connection.execute_cached(
+        "UPDATE bookings SET instance_id = ?2
+         WHERE instance_id = ?1 AND coalesce(asked_item_id, item_id)
+               IN (SELECT id FROM items WHERE instance_id = ?2)",
         params![kept.0, absorbed.0],
     )?;
     let was = |hold: i64| {

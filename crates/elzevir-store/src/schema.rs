@@ -1884,6 +1884,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("online_costs.sql"),
     // 506: what was chosen for the form of a record (record-templates.md, item 1c).
     include_str!("form_choices.sql"),
+    // 507: the bookings and what may be booked (bookings.md).
+    include_str!("bookings.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2365,6 +2367,20 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// Where a connection keeps what lasts only for one question.
 pub(crate) const TEMPORARY: &str = "PRAGMA temp_store = MEMORY;";
 
+/// Creates the file of a new database, which only this account of the computer reads. The
+/// files that `SQLite` keeps beside it get the same access.
+#[cfg(unix)]
+fn create_private(path: &Path) {
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let created = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path);
+    // One that exists keeps its access, and `SQLite` says why another cannot be created.
+    drop(created);
+}
+
 /// Opens the writable connection, sets the PRAGMAs and applies pending migrations.
 pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
     #[cfg(any(test, feature = "ready-database"))]
@@ -2374,6 +2390,8 @@ pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
 
 /// [`open_writer`], always from what is at `path`: a new database runs every migration.
 pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
+    #[cfg(unix)]
+    create_private(path);
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;

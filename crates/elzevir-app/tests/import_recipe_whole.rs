@@ -81,6 +81,7 @@ fn review(committed: usize, of: impl Fn(usize) -> Outcome) -> (Whole, String, us
             counts: Counts::default(),
             differs: Vec::new(),
             refused: Vec::new(),
+            untitled: Vec::new(),
             sample: Vec::new(),
             preserved: Vec::new(),
             items: None,

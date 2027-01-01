@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use super::untitled::{TitleCheck, Untitled, UntitledCount, UntitledRow};
 use super::{
     Column, Decision, Member, Orphans, PRESERVE, Recipe, RecipeError, Status, item_field,
     leaves_out,
@@ -187,6 +188,10 @@ pub struct Rehearsal {
     /// are checked.
     #[serde(skip_serializing_if = "is_zero")]
     pub left_out: u64,
+    /// Subject rows without a usable title: part of `left_out` when the
+    /// recipe leaves them out, and of `invalid` otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub untitled: Option<UntitledCount>,
     /// One entry per declared primary key, in member order.
     pub keys: Vec<KeyCount>,
     /// One entry per declared foreign key, in member order.
@@ -219,6 +224,7 @@ impl Rehearsal {
             first_invalid: None,
             blank: 0,
             left_out: 0,
+            untitled: None,
             keys: Vec::new(),
             references: Vec::new(),
             personal: Vec::new(),
@@ -357,6 +363,10 @@ where
         ),
         Status::Draft => None,
     };
+    // A draft's rows are counted but not checked.
+    let title = mapping
+        .as_ref()
+        .and_then(|_| TitleCheck::of(&recipe.mapping.columns));
     let targets: BTreeSet<Target<'_>> = members
         .iter()
         .flat_map(|member| member.foreign_keys.iter().flatten())
@@ -370,13 +380,7 @@ where
         personal_counts(plan.preserved.iter().copied())
     });
     let mut link_plans = links::plans(recipe);
-    let mut patron_side = recipe.mapping.patrons.as_ref().and_then(|mapping| {
-        let member = mapping
-            .member
-            .checked_sub(1)
-            .and_then(|index| members.get(index))?;
-        Some(patrons::PatronSide::new(mapping.member, mapping, member))
-    });
+    let mut patron_side = patron_side(recipe);
     let mut budget = Budget { left: key_entries };
     let mut seen: BTreeMap<Target<'_>, HashSet<Tuple>> = BTreeMap::new();
     let mut waiting: Vec<Waiting<'_>> = Vec::new();
@@ -414,6 +418,8 @@ where
             subject.map(|mapping| Subject {
                 report: &mut report,
                 leave_out: &recipe.mapping.leave_out,
+                title: title.as_ref(),
+                untitled: recipe.mapping.untitled,
                 mapping,
                 preserved: &mut preserved,
             }),
@@ -444,6 +450,14 @@ where
     report.items = item_count.map(|items| with_left_out(recipe, items, &report.references));
     report.patrons = patron_side.map(patrons::PatronSide::finish);
     Ok(report)
+}
+
+/// The patron member's side of a read, when the recipe maps one.
+fn patron_side(recipe: &Recipe) -> Option<patrons::PatronSide<'_>> {
+    let mapping = recipe.mapping.patrons.as_ref()?;
+    let index = mapping.member.checked_sub(1)?;
+    let member = recipe.source.members.get(index)?;
+    Some(patrons::PatronSide::new(mapping.member, mapping, member))
 }
 
 /// Where the recipe's decisions send the columns of member `number`.
@@ -638,8 +652,28 @@ pub(super) fn item_values_fit(field: &str, values: &[String]) -> bool {
 struct Subject<'a> {
     report: &'a mut Rehearsal,
     leave_out: &'a [usize],
+    title: Option<&'a TitleCheck>,
+    untitled: Option<Untitled>,
     mapping: Option<&'a DescriptionMapping>,
     preserved: &'a mut [(usize, PersonalCount)],
+}
+
+impl Subject<'_> {
+    /// Counts a row the recipe leaves out, and one without a usable title
+    /// whether or not it is left out.
+    fn leaves_out(&mut self, row: u64, columns: &[Column], cells: &[String]) -> bool {
+        let mut left_out = leaves_out(columns, self.leave_out, cells);
+        if !left_out
+            && let Some(reason) = self.title.and_then(|title| title.missing(columns, cells))
+        {
+            UntitledCount::add(&mut self.report.untitled, UntitledRow { row, reason });
+            left_out = self.untitled == Some(Untitled::LeaveOut);
+        }
+        if left_out {
+            self.report.left_out += 1;
+        }
+        left_out
+    }
 }
 
 /// The `preserve` columns of `member` whose counts refuse them.
@@ -810,9 +844,8 @@ impl<'r> Scan<'r> {
                 self.count_keys(&cells, budget)?;
             }
             if let Some(subject) = &mut subject
-                && leaves_out(self.columns, subject.leave_out, &cells)
+                && subject.leaves_out(row, self.columns, &cells)
             {
-                subject.report.left_out += 1;
                 continue;
             }
             links::observe(link_plans, self.number, row, self.columns, &cells, budget)?;

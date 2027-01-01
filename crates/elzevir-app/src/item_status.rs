@@ -91,8 +91,27 @@ pub struct ItemStatusChange {
     /// so (docs/specs/circulation/branch-rules.md, item 9). `None` when there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub desk: Option<BranchId>,
+    /// What the desk says that the lost Item is worth, when neither it nor its policy has a
+    /// replacement price (item 4b).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price: Option<Money>,
     /// When, in the library's time zone.
     pub at: Zoned,
+}
+
+/// Why a loss did not charge the replacement of the Item (item 4b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NotCharged {
+    /// Neither the Item nor its policy has a replacement price, and the desk gave none.
+    NoPrice {
+        /// What the Item cost, when that is known.
+        bought_for: Option<Money>,
+    },
+    /// The library chose not to charge a loss (`circulation.debt.charge_lost_items`).
+    ByChoice,
+    /// This loan was already charged for it.
+    Already,
 }
 
 /// What finding a lost Item did to the charges of its loss (items 9 to 15).
@@ -158,6 +177,9 @@ pub enum NoRefund {
 pub struct ItemStatusChanged {
     /// What the patron was charged, when an Item on loan was lost (item 4).
     pub charged: Vec<(DebitType, Money)>,
+    /// Why the replacement was not charged, when an Item on loan was lost (item 4b).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_charged: Option<NotCharged>,
     /// The overdue fine forgiven, when the library forgives it at the loss (item 4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forgiven: Option<Money>,
@@ -185,6 +207,9 @@ pub enum ItemStatusRefusal {
     /// A number below 0 or above [`MAX_STATUS_NUMBER`], or a kind the desk does not change.
     #[error("not a status number")]
     BadNumber,
+    /// What the desk says that the Item is worth is not an amount above zero.
+    #[error("the replacement price is not an amount above zero")]
+    BadPrice,
     /// A name that is empty or too long.
     #[error("a status name has 1 to 80 characters")]
     BadLabel,
@@ -208,6 +233,7 @@ impl ItemStatusRefusal {
             Self::UnknownItem => "item-status-error-unknown",
             Self::Stale => "item-status-error-stale",
             Self::BadNumber => "item-status-error-number",
+            Self::BadPrice => "item-status-error-price",
             Self::OtherBranch => "item-status-error-other-branch",
             Self::BadLabel => "item-status-error-label",
             Self::LabelTaken => "item-status-error-taken",
@@ -260,6 +286,9 @@ pub fn checked_change(change: &ItemStatusChange) -> Result<(), ItemStatusRefusal
     if change.kind == StatusKind::NotForLoan || !(0..=MAX_STATUS_NUMBER).contains(&change.to) {
         return Err(ItemStatusRefusal::BadNumber);
     }
+    if change.price.is_some_and(|price| price.0 <= 0) {
+        return Err(ItemStatusRefusal::BadPrice);
+    }
     Ok(())
 }
 
@@ -295,6 +324,8 @@ pub struct ItemAtTheDesk {
     pub due: Option<Zoned>,
     /// Lost, damaged and withdrawn, in that order.
     pub statuses: Vec<ItemStatusLine>,
+    /// Why losing it now would not charge its replacement, while it is on loan (item 4b).
+    pub not_charged: Option<NotCharged>,
 }
 
 /// Who returned an Item, among the last ones the library keeps
@@ -424,6 +455,7 @@ mod tests {
             kind,
             from: 0,
             to,
+            price: None,
             at: jiff::Timestamp::UNIX_EPOCH.to_zoned(jiff::tz::TimeZone::UTC),
         }
     }

@@ -26,6 +26,8 @@ pub const SECTIONS: &[&str] = &[
     "discharges",
     "holds",
     "ended_holds",
+    "bookings",
+    "ended_bookings",
     "account_lines",
     "account_offsets",
     "restrictions",

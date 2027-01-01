@@ -1958,7 +1958,7 @@ const OPENING_HOURS_COLUMNS: [(&str, &str); 1] = [(
          CHECK (opening_hours IN ('ignore', 'close', 'open', 'next_opening'))",
 )];
 
-/// Migration 500: adds the column of the choice above.
+/// Migration 501: adds the column of the choice above.
 pub(crate) fn add_opening_hours_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &OPENING_HOURS_COLUMNS)
 }

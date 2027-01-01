@@ -101,6 +101,7 @@ fn recipe() -> Recipe {
         mapping: Mapping {
             fixed: std::collections::BTreeMap::default(),
             leave_out: Vec::new(),
+            untitled: None,
             subject: 1,
             columns: ["preserve", "Work.title", "Instance.catalog.isbn"]
                 .iter()
@@ -423,6 +424,46 @@ fn another_origin_matches_by_isbn_and_keeps_the_stored_record() {
     assert_eq!(review.refused[0].row, 2);
 }
 
+/// A recipe leaves rows out, so a page goes past more rows than it writes.
+#[test]
+fn a_page_goes_past_the_rows_that_are_left_out() {
+    let library = library();
+    let plan = recipe();
+    let review = |rows, window| library.review(library.operator, "origin-a", keep(), rows, window);
+    let titles = rows(
+        &plan,
+        &[
+            BOOKS[0],
+            "2,Ubirajara,",
+            "3,Senhora,",
+            BOOKS[1],
+            "5,Lucíola,",
+        ],
+    );
+    let of = |places: &[usize]| places.iter().map(|at| titles[*at].clone()).collect();
+
+    // Rows 1, 2 and 4 write nothing; the second page has only such rows.
+    let (found, page) = review(of(&[0, 3]), checkpoint("gaps", 0, 4, 6)).unwrap();
+    assert_eq!(found.counts.new, 2);
+    library.write(page).unwrap();
+    let (found, page) = review(Vec::new(), checkpoint("gaps", 4, 5, 6)).unwrap();
+    assert_eq!(found.counts.new, 0);
+    library.write(page).unwrap();
+    let cursor: i64 = library
+        .db()
+        .query_row("SELECT committed FROM import_catalog_cursors", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(cursor, 5);
+
+    // A row of another page, one out of order and a page without rows are refused.
+    assert!(review(of(&[0]), checkpoint("gaps", 5, 6, 6)).is_err());
+    assert!(review(of(&[3, 0]), checkpoint("other", 0, 6, 6)).is_err());
+    assert!(review(of(&[4]), checkpoint("other", 0, 4, 6)).is_err());
+    assert!(review(Vec::new(), checkpoint("other", 0, 0, 6)).is_err());
+}
+
 #[test]
 fn a_stale_page_or_a_refused_row_writes_nothing() {
     let library = library();
@@ -502,14 +543,16 @@ fn only_staff_who_may_inventory_sources_review_or_write() {
 #[test]
 fn each_page_keeps_its_source_rows_under_one_activity() {
     let library = library();
+    // Each row keeps the number it has in the source.
     let plan = recipe();
+    let all = rows(&plan, &BOOKS);
     for (committed, end) in [(0, 1), (1, 2)] {
         let (_, page) = library
             .review(
                 library.operator,
                 "origin-a",
                 keep(),
-                rows(&plan, &BOOKS[committed..end]),
+                all[committed..end].to_vec(),
                 checkpoint("first", committed, end, 2),
             )
             .unwrap();

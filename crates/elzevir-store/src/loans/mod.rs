@@ -14,6 +14,7 @@ use elzevir_app::offline::PassedRule;
 use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::BeforeCheckout;
 use elzevir_domain::audience::YoungerThanAudience;
+use elzevir_domain::booking::BookingId;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
@@ -811,6 +812,90 @@ fn debts_asked(
     Ok((owed, FamilyDebt::default()))
 }
 
+/// What the bookings of the Item say of the loan (docs/specs/circulation/bookings.md, items 11 to
+/// 14).
+#[derive(Default)]
+struct Bookings {
+    /// The patron's own booking, which the checkout collects.
+    own: Option<BookingId>,
+    /// The end of the loan the bookings ask for: that of the patron's own, or the day before
+    /// the days somebody else booked.
+    due: Option<Zoned>,
+}
+
+/// The dates that take the place of the one of the rules: the day the partner of the book, or
+/// the desk, chose, and the shorter loan of a title with many holds.
+fn other_dates(
+    connection: &Connection,
+    of: (&[CirculationRule], &RuleScopeKey, &CirculationPolicy),
+    (request, actor, instance): (&CheckoutRequest, Option<i64>, i64),
+    regular: (Option<&Zoned>, DaysMode, &Calendar),
+    of_partner: Option<&Zoned>,
+) -> Result<(Option<Zoned>, Option<HighHolds>), CommandFailed<WriteRefusal>> {
+    let chosen = match of_partner {
+        Some(day) => Some(day.clone()),
+        None => chosen_date(connection, (request, actor))?,
+    };
+    let shortened = shortened_loan(connection, of, (request, instance), regular)?
+        // A date chosen sooner than the shorter loan already frees the Item in time.
+        .filter(|_| of_partner.is_none())
+        .filter(|shortened| chosen.as_ref().is_none_or(|chosen| *chosen > shortened.due));
+    Ok((chosen, shortened))
+}
+
+/// Asks about the bookings the loan would reach, and says when it ends for them. A line of a
+/// desk without a server already happened, so the booking it went over goes to `past`.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`BOOKED_TO_ANOTHER`, `BOOKED_EARLY`, `BOOKED`) and
+/// `circ/circulation.pl`, which gives the loan the end of the booking.
+fn ask_bookings(
+    connection: &Connection,
+    check: &mut CheckoutCheck,
+    (item, request): (ItemId, &CheckoutRequest),
+    until: Option<&Zoned>,
+    past: Option<&mut Vec<PassedRule>>,
+) -> Result<Bookings, CommandFailed<WriteRefusal>> {
+    let Some(until) = until else {
+        return Ok(Bookings::default());
+    };
+    let end_of = |day: Date| chosen_due(day, &request.at).ok();
+    let whose = (item, request.patron);
+    let mut found = Bookings::default();
+    let own = crate::bookings::beside(connection, whose, (&request.at, until))
+        .map_err(storage)?
+        .own;
+    if let Some((booking, period, began)) = own {
+        found.own = Some(booking);
+        if began || past.is_some() {
+            check.alerts.push(Alert::BookingCollected);
+        } else {
+            let from = period.from.date();
+            check.confirm.push(Confirm::OwnBookingLater { from });
+        }
+        if !request.on_site && !request.keep_loan_period && request.chosen_due.is_none() {
+            found.due = end_of(period.to.date());
+        }
+    }
+    let ends = found.due.as_ref().unwrap_or(until);
+    let another = crate::bookings::beside(connection, whose, (&request.at, ends))
+        .map_err(storage)?
+        .another;
+    let Some((from, last_day)) = another else {
+        return Ok(found);
+    };
+    if let Some(past) = past {
+        past.push(PassedRule::Booked);
+        return Ok(found);
+    }
+    let until = last_day.filter(|_| !request.keep_loan_period);
+    check.confirm.push(Confirm::Booked { from, until });
+    if let Some(due) = until.and_then(end_of) {
+        check.alerts.push(Alert::LoanBeforeBooking(from));
+        found.due = Some(due);
+    }
+    Ok(found)
+}
+
 /// When the loan is due once confirmed: the date chosen or the one of the period, or sooner
 /// when the queue shortens it.
 fn agreed_due(
@@ -947,6 +1032,8 @@ struct Checked {
     due: Zoned,
     shortened: Option<HighHolds>,
     rental: RentalFees,
+    /// The patron's own booking, which the checkout collects.
+    booking: Option<BookingId>,
 }
 
 /// Whether `circ.checkout` would lend, writing nothing.
@@ -1048,8 +1135,11 @@ fn past_the_rules(
             Confirm::TooYoung(_) => PassedRule::TooYoung,
             // Who had the Item is told apart before the line is applied, a title had before
             // is no rule and nobody else's to read, the fee of the loan is asked later and
-            // charged, and the rest is about dates that an offline line does not choose.
+            // charged, the bookings are read after this, with the due date, and the rest is
+            // about dates that an offline line does not choose.
             Confirm::Renew
+            | Confirm::Booked { .. }
+            | Confirm::OwnBookingLater { .. }
             | Confirm::WithPartner
             | Confirm::RentalFee { .. }
             | Confirm::IssuedToAnother
@@ -1107,7 +1197,7 @@ fn checked(
     connection: &Connection,
     (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
-    past: Option<&mut Vec<PassedRule>>,
+    mut past: Option<&mut Vec<PassedRule>>,
 ) -> Result<Checked, CommandFailed<WriteRefusal>> {
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
@@ -1157,7 +1247,7 @@ fn checked(
     }
     let (of_partner, another) = of_partner(connection, &item, request).map_err(storage)?;
     check.impossible.extend(another);
-    past_the_rules(&mut check, past)?;
+    past_the_rules(&mut check, past.as_deref_mut())?;
     let scope = item.rules_at(rules_branch, category);
     let calendar = read_calendar(connection, rules_branch.0).map_err(storage)?;
     let hours = read_hours(connection, rules_branch.0).map_err(storage)?;
@@ -1166,19 +1256,13 @@ fn checked(
     // against (Koha: `checkHighHolds` calls `CalcDateDue` without the on-site flag).
     let dates = policy.due_date(&rule, (&calendar, &hours), Some(expires));
     let regular_due = checkout_due(&request.at, &dates);
-    let chosen = match &of_partner {
-        Some(day) => Some(day.clone()),
-        None => chosen_date(connection, (request, actor))?,
-    };
-    let shortened = shortened_loan(
+    let (chosen, shortened) = other_dates(
         connection,
         (&rules, &scope, policy),
-        (request, item.instance),
+        (request, actor, item.instance),
         (regular_due.as_ref().ok(), rule.days_mode, &calendar),
-    )?
-    // A date chosen sooner than the shorter loan already frees the Item in time.
-    .filter(|_| of_partner.is_none())
-    .filter(|shortened| chosen.as_ref().is_none_or(|chosen| *chosen > shortened.due));
+        of_partner.as_ref(),
+    )?;
     ask_for_shorter_loan(&mut check, shortened.as_ref(), request, policy);
     if of_partner.is_none() && (shortened.is_none() || request.keep_loan_period) {
         ask_beyond_the_period(&mut check, chosen.as_ref(), regular_due.as_ref().ok());
@@ -1199,12 +1283,16 @@ fn checked(
     };
     let other = (chosen.as_ref(), shortened.as_ref());
     let until = due.as_ref().ok().map(|due| agreed_due(due, other, request));
+    let whose = (ItemId(item.id), request);
+    let booked = ask_bookings(connection, &mut check, whose, until.as_ref(), past)?;
+    let until = booked.due.clone().or(until);
     let period = until.as_ref().map(|until| (&request.at, until));
     let rental = ask_rental_fee(&mut check, &lent, period, policy);
     let check = confirmed(connection, Confirmation::of(request, actor), check)?;
     let due = due.map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     Ok(Checked {
-        due: chosen.unwrap_or(due),
+        due: booked.due.or(chosen).unwrap_or(due),
+        booking: booked.own,
         rules,
         item,
         scope,
@@ -1269,6 +1357,7 @@ pub(crate) fn lend(
         due,
         shortened,
         rental,
+        booking,
     } = checked(connection, (request, actor), policy, past)?;
     let returned_from = return_first(
         connection,
@@ -1290,6 +1379,9 @@ pub(crate) fn lend(
     };
     let (loan, before, hold_fee) =
         write_loan(connection, (request, actor), &agreed, policy).map_err(storage)?;
+    if let Some(booking) = booking {
+        crate::bookings::collect(connection, booking, loan.0, &request.at).map_err(storage)?;
+    }
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(
         CheckedOut {
             loan,

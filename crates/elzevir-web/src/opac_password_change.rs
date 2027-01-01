@@ -21,7 +21,7 @@ use elzevir_web_templates::{OpacPasswordChange, OwnPasswordStep};
 use serde::Deserialize;
 
 use crate::account_messages::tell;
-use crate::patron_login::{current_patron, no_store, password_replaced, session_id};
+use crate::patron_login::{Place, current_patron, no_store, password_replaced, session_id};
 use crate::patron_password::refusal_key;
 use crate::security::tokens_match;
 use crate::{AppState, render};
@@ -205,7 +205,7 @@ pub(crate) async fn submit(
         page(&state, &session.csrf, step, status)
     };
     let attempts = &state.inner.attempts;
-    if !attempts.begin(&own.cardnumber, Instant::now()) {
+    if !attempts.begin_from(&own.cardnumber, Place::Session, Instant::now()) {
         return refused("opac-login-locked", StatusCode::TOO_MANY_REQUESTS);
     }
     let card = own.cardnumber.clone();
@@ -221,11 +221,11 @@ pub(crate) async fn submit(
     .await;
     if !matches!(done, Ok(Ok(()) | Err(ChangeRefused::WrongCurrent))) {
         // The current password was right, or nobody looked at it.
-        attempts.unjudged(&card);
+        attempts.unjudged_from(&card, Place::Session);
     }
     match done {
         Ok(Ok(())) => {
-            attempts.succeeded(&card);
+            attempts.succeeded_from(&card, Place::Session);
             tell(&state, patron, AccountMessage::PasswordChange).await;
             password_replaced(&state, Some(patron), session_id(&headers).as_deref());
             page(&state, &session.csrf, OwnPasswordStep::Done, StatusCode::OK)

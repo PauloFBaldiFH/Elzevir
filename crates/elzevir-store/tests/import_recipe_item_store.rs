@@ -119,6 +119,7 @@ fn recipe() -> Recipe {
         mapping: Mapping {
             fixed: std::collections::BTreeMap::default(),
             leave_out: Vec::new(),
+            untitled: None,
             subject: 1,
             columns: TARGETS
                 .iter()

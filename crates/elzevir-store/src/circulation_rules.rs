@@ -71,9 +71,18 @@ fn set_rules_by_staff(connection: &Connection, change: &RuleChange) -> Applied {
     )
 }
 
-/// Applies one circulation command inside the writer's transaction.
-#[expect(clippy::too_many_lines, reason = "one arm for each command")]
+/// Applies one circulation command inside the writer's transaction, and sees to the bookings of
+/// the Item it lent, took back or changed (docs/specs/circulation/bookings.md, item 9).
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
+    let done = decide(tx, command)?;
+    crate::bookings::after(tx.connection(), command, &tx.circulation_policy()?)
+        .map_err(StoreError::from)?;
+    Ok(done)
+}
+
+/// Applies the command itself.
+#[expect(clippy::too_many_lines, reason = "one arm for each command")]
+fn decide(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
         CirculationCommand::SetRules(change) => set_rules_by_staff(connection, change),
@@ -169,6 +178,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::MoveHold(change) => crate::hold_queue::move_hold(connection, change),
         CirculationCommand::Recall(command) => crate::recalls::apply(connection, command, &policy),
+        CirculationCommand::Booking(command) => {
+            crate::bookings::apply(connection, command, &policy)
+        }
         CirculationCommand::CollectWaitingHold(read) => {
             waiting_holds::collect(connection, read, &policy)
         }

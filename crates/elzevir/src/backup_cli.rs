@@ -370,6 +370,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
                     "restore requires --confirm-restore and a stopped institution".to_owned(),
                 );
             }
+            has_a_library(&data_dir, config.as_deref())?;
             let kept = restore(
                 &input,
                 &crate::backup_cli::recovery_key(recovery_key.as_deref(), &input, &data_dir),
@@ -572,6 +573,23 @@ pub(crate) fn remove_previous(
         std::slice::from_ref(&copy),
         elzevir_app::previous_copy::RemovalCause::Confirmed,
     )
+}
+
+/// Refuses a restore into a folder that holds nothing of a library, with the way to bring one
+/// to a new computer: the command replaces a library, and has no name or address to give to a
+/// new one.
+fn has_a_library(directory: &Path, config: Option<&Path>) -> Result<(), String> {
+    let found = |path: &Path| std::fs::symlink_metadata(path).is_ok();
+    let settings = directory.join("server.toml");
+    if found(config.unwrap_or(&settings)) || found(&directory.join("elzevir.db")) {
+        return Ok(());
+    }
+    Err(format!(
+        "there is no library in {}. To bring a library to a new computer, open `elzevir panel` \
+         and choose \"I have a backup\". With commands alone, create an empty library there \
+         with `elzevir init` and repeat this command",
+        directory.display()
+    ))
 }
 
 /// Whether the database about to be replaced was written after `manifest`'s backup was
@@ -1181,6 +1199,26 @@ fn rebuild(directory: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_restore_into_a_folder_without_a_library_says_how_to_bring_one() {
+        let root = tempfile::tempdir().unwrap();
+        for folder in [root.path().to_owned(), root.path().join("absent")] {
+            let refused = has_a_library(&folder, None).unwrap_err();
+            assert!(refused.contains("I have a backup"), "{refused}");
+            assert!(refused.contains("elzevir init"), "{refused}");
+        }
+        // A library that lost one of the two still takes its backup.
+        std::fs::write(root.path().join("server.toml"), "").unwrap();
+        has_a_library(root.path(), None).unwrap();
+        std::fs::rename(
+            root.path().join("server.toml"),
+            root.path().join("elzevir.db"),
+        )
+        .unwrap();
+        has_a_library(root.path(), None).unwrap();
+    }
+
     #[test]
     fn full_zst_restores_settings_and_requires_remote_reauthorization() {
         let source = tempfile::tempdir().unwrap();

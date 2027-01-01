@@ -86,14 +86,18 @@ const COLUMNS: &[GridColumn] = &[
     column("policy", "items-column-policy", Some("policies"), true),
     column("copy_number", "items-column-copy", None, false),
     column("price", "items-column-price", None, false),
+    column(
+        "replacement_price",
+        "items-column-replacement-price",
+        None,
+        false,
+    ),
 ];
 
 /// The cells of one Item, in [`COLUMNS`] order: a cell that chooses from a list shows the
 /// name and keeps the key, an id or an item type code (item 29).
-fn cells(fields: ItemFields, codes: &CodeLists) -> Vec<GridCell> {
-    let price = fields
-        .price
-        .map(|Money(cents)| format!("{},{:02}", cents / 100, cents % 100));
+fn cells(fields: ItemFields, replacement_price: Option<Money>, codes: &CodeLists) -> Vec<GridCell> {
+    let typed = |Money(cents)| format!("{},{:02}", cents / 100, cents % 100);
     [
         fields.barcode,
         fields.inventory_number,
@@ -104,7 +108,8 @@ fn cells(fields: ItemFields, codes: &CodeLists) -> Vec<GridCell> {
         fields.collection.map(|id| id.0.to_string()),
         Some(fields.policy.0.to_string()),
         fields.copy_number,
-        price,
+        fields.price.map(typed),
+        replacement_price.map(typed),
     ]
     .into_iter()
     .zip(COLUMNS)
@@ -137,7 +142,7 @@ fn grid_row(item: GridItem, codes: &CodeLists) -> GridRow {
         signal_class,
         signal_key,
         signal_icon: signal_icon(item.status.signal()),
-        cells: cells(item.fields, codes),
+        cells: cells(item.fields, item.replacement_price, codes),
     }
 }
 
@@ -1020,14 +1025,14 @@ mod tests {
     #[test]
     fn the_grid_columns_are_the_batch_names() {
         // The script sends each cell under its column's name; TypedRow must read it.
-        use serde::Deserialize;
-        use serde::de::value::{Error, MapDeserializer};
-        let cells = super::COLUMNS.iter().map(|column| (column.name, "x"));
-        let row =
-            elzevir_app::items::TypedRow::deserialize(MapDeserializer::<_, Error>::new(cells))
-                .unwrap();
+        let cells: serde_json::Map<String, serde_json::Value> = super::COLUMNS
+            .iter()
+            .map(|column| (column.name.to_owned(), "x".into()))
+            .collect();
+        let row: elzevir_app::items::TypedRow = serde_json::from_value(cells.into()).unwrap();
         assert_eq!(row.barcode, "x");
         assert_eq!(row.price, "x");
+        assert_eq!(row.replacement_price.as_deref(), Some("x"));
         assert_eq!(row.holding_branch, "x");
         assert_eq!(row.copy_number, "x");
         let t = I18n::english().unwrap();

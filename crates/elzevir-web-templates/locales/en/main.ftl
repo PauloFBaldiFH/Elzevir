@@ -2248,6 +2248,7 @@ items-column-collection = Collection
 items-column-policy = Circulation policy
 items-column-copy = Copy
 items-column-price = Price
+items-column-replacement-price = Replacement price
 
 ## The Items of a search as a list (docs/specs/catalog/items-as-a-list.md)
 items-found = Items as a list
@@ -6508,6 +6509,7 @@ configuration-unset-elzevir = Elzevir's own template
 configuration-why-disk = Only in the file: it names a file on the server's disk.
 configuration-why-network = Only in the file: it is about what the server offers to other machines.
 configuration-why-service = Only in the file: it connects to a service outside the library.
+configuration-why-viewers = Only in the file: it connects to services outside the library. Covers from Google and Amazon are opened by the browser of whoever views the catalog, so these companies see that person's network address and the cover, never the name or the search. To use only covers that the library's own server delivers, write sources = ["open_library", "internet_archive"] in the section [covers].
 configuration-why-secret = Only on the server, and never shown: it is a password or a key, or leads to one.
 configuration-why-deletes = Only in the file: it decides what is deleted for good.
 configuration-why-task = Only in the file: it guides an automatic task of the server.
@@ -8210,6 +8212,124 @@ module-recalls-open = { $open ->
    *[other] It cannot be switched off yet: { $open } books are asked back. Wait for their return, or withdraw the requests.
 }
 module-recalls-way = See the books asked back
+bookings-title = Bookings
+bookings-hint = Items kept for a patron between two days. A booking is made on the page of the title.
+bookings-begin = Begin
+bookings-begin-today = by today
+bookings-begin-week = in the next 7 days
+bookings-begin-month = in the next 30 days
+bookings-begin-any = on any day
+bookings-only-without-copy = Only those without a copy
+bookings-total = { $count ->
+    [0] No open booking here
+    [one] { $count } open booking
+   *[other] { $count } open bookings
+}
+bookings-order = Those without a copy come first, then the ones that begin first
+bookings-column-patron = Patron
+booking-title = Booking
+booking-of-title = Bookings of the title
+booking-record = Open the record
+booking-new = Book a copy
+booking-first-day = First day
+booking-last-day = Last day
+booking-pickup = Pickup
+booking-copy = Copy
+booking-any-copy = Any copy
+booking-for = Who the booking is for
+booking-make = Book
+booking-nothing-to-book = No copy of this title may be booked now. Who sets the circulation policy chooses what may be booked, in “What may be booked”.
+booking-open-ones = Open bookings
+booking-none = No open booking for this title.
+booking-copies = Copies
+booking-copy-state = May be booked
+booking-copy-yes = Yes
+booking-copy-no = No
+booking-copy-out = on loan until { $date }
+booking-without-copy = without a copy
+booking-without-copy-hint = No copy is free for these days any more. Change the days, or choose another copy.
+booking-has-copy = Copy: { $barcode }
+booking-days = From { $first } to { $last }
+booking-change = Change the booking
+booking-save = Save the change
+booking-cancel = Cancel the booking
+booking-reason = Reason
+booking-no-reason = No reason
+booking-made = The booking was made.
+booking-changed = The booking was changed.
+booking-cancelled = The booking was cancelled.
+booking-of-patron = Bookings
+bookable-title = What may be booked
+bookable-hint = Mark the circulation policies whose items may be booked. An item may say otherwise for itself. An item that is lost, withdrawn, not for loan or damaged cannot be booked while it is so.
+bookable-policies = Circulation policies
+bookable-save = Save the policies
+bookable-item = Items that say otherwise
+bookable-says = May be booked
+bookable-yes = Yes
+bookable-no = No
+bookable-as-policy = As its policy says
+bookable-save-item = Save the item
+bookable-saved = Saved.
+bookable-no-item = No item has this barcode. Check the number and try again.
+bookable-left-without = { $count ->
+    [one] { $count } open booking has no copy left. See it first in the list of bookings.
+   *[other] { $count } open bookings have no copy left. See them first in the list of bookings.
+}
+booking-error-turned-around = The last day comes before the first. Correct the days.
+booking-error-past = The first day is over. Choose today or a later day.
+booking-error-not-for-booking = No copy of this title may be booked, or the copy chosen may not. Choose another copy, or ask who sets the circulation policy.
+booking-error-taken = No copy is free for all these days: they are on loan or booked. Choose fewer days or other ones.
+booking-error-taken-until = No copy is free for all these days: they are on loan or booked. As many days are free from { $date }.
+booking-error-no-patron = This patron is no longer registered.
+booking-error-no-item = This copy is no longer of this title. Open the page again and choose another.
+booking-error-no-pickup = Nothing is picked up at this branch. Choose another.
+booking-error-not-open = This booking is no longer open: it was collected, cancelled, or its last day passed.
+booking-error-changed = Someone changed this booking after you opened it, and nothing was saved. See it as it is now, and change it again.
+booking-error-no-reason = This reason is no longer in the list. Choose another.
+booking-error-days-missing = The first day, the last day and the pickup branch are needed.
+checkout-confirm-booked = Someone booked this item from { $date }.
+checkout-confirm-booked-until = Someone booked this item from { $from }. It can be lent until { $until }.
+checkout-confirm-own-booking = This patron booked the item only from { $date }.
+checkout-alert-before-booking = The loan is shorter because someone booked the item from { $date }.
+checkout-alert-booking-collected = The patron’s booking was collected with this loan.
+checkin-booked = This item is booked from { $date }, for pickup at { $branch }.
+checkin-next-booked = Set it aside for the booking.
+loan-source-booking = Source: the bookings of the title.
+loan-next-confirm-own-booking = Next: confirm to hand it over now, or leave it for the first day of the booking.
+loan-next-open-exception-booked = Next: open a desk exception, with its reason, to lend it anyway, or offer another copy.
+loan-next-ask-exception-booked = Next: offer another copy, or ask someone with the Desk exceptions permission to open an exception.
+renew-error-booked = Someone booked this item for those days; it cannot be renewed.
+renew-why-booked = Someone booked this item from { $date }; it cannot be renewed.
+opac-renew-booked = Someone else booked this item for the next days, so it cannot be renewed.
+notice-renewal-booked = another patron booked it for the next days.
+offline-passed-booked = Someone had booked the item for these days
+task-name-bookings = Bookings
+task-about-bookings = Ends the bookings nobody collected by their last day, and gives another copy to those whose copy was lost, withdrawn or is late.
+past-import-why-item-booked = An item is booked
+item-batches-refusal-booked = Someone booked this Item
+item-batches-refusals-booked = { $count ->
+    [0] 0 booked
+    [one] 1 that someone booked
+   *[other] { $count } that someone booked
+}
+delete-block-open-bookings = See the bookings
+trail-bookings-make = Booked
+trail-bookings-change = Booking changed
+trail-bookings-cancel = Booking cancelled
+trail-bookings-close = Booking ended, or its copy changed, by the daily task
+trail-bookings-set-policies = Which circulation policies may be booked changed
+trail-bookings-set-item = Whether the item may be booked changed
+staff-permission-manage_bookings = Keep items for patrons between two days
+staff-permission-about-manage_bookings = Books, changes and cancels bookings, and sees the list with who booked. Goes with the checkout desk. Risk: a booked item cannot be lent or renewed for others on those days.
+module-bookings = Bookings
+module-bookings-about = Keeps an item for a patron between two days, such as a projector for a class. Others borrow it only until the day before.
+module-bookings-on = Circulation gains the list of bookings, each title gains “Bookings of the title”, and there is a permission and a group of circulation rules. Nothing may be booked until somebody chooses what.
+module-bookings-off = The list, the button on the titles, the permission and the group of circulation rules leave the pages. What may be booked stays stored.
+module-bookings-open = { $open ->
+    [one] It cannot be switched off yet: { $open } booking is open. Wait for it to be collected, or cancel it.
+   *[other] It cannot be switched off yet: { $open } bookings are open. Wait for them to be collected, or cancel them.
+}
+module-bookings-way = See the bookings
 choice-group-recalls = Books asked back
 choice-recall-goes-first = Does a hold that asks for the book back go to the front of the queue?
 choice-recall-goes-first-search = recall, asked back, sooner, hold, queue, first, priority, position
@@ -10232,10 +10352,10 @@ hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
 hold-error-of-partner = This book is of a partner library and came for one request, so it goes back when it is returned. Source: the request between libraries. Next step: ask a partner library for another one for this patron.
 hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next return of the item offers the hold again.
-hold-error-item-for-another = This item was set aside for another hold in the meantime, so this hold was not set aside and keeps its place in the queue. Read the item at Check-in to see who it is for.
-hold-error-item-withdrawn = This item was withdrawn in the meantime, so the hold was not set aside and keeps its place in the queue for the next item. If the withdrawal is a mistake, undo it in Item status and read the item at Check-in again.
-hold-error-item-lost = This item was marked as lost in the meantime, so the hold was not set aside and keeps its place in the queue. If the item is here, read it at Check-in again.
-hold-error-item-out-of-use = This item took a status that fills no hold in the meantime, so the hold was not set aside and keeps its place in the queue for the next item. If the status is a mistake, correct it in the item and read it at Check-in again.
+hold-error-item-for-another = This item was set aside for another hold in the meantime, so this hold was not set aside and keeps its place in the queue. Read the item at Return to see who it is for.
+hold-error-item-withdrawn = This item was withdrawn in the meantime, so the hold was not set aside and keeps its place in the queue for the next item. If the withdrawal is a mistake, undo it in Item status and read the item at Return again.
+hold-error-item-lost = This item was marked as lost in the meantime, so the hold was not set aside and keeps its place in the queue. If the item is here, read it at Return again.
+hold-error-item-out-of-use = This item took a status that fills no hold in the meantime, so the hold was not set aside and keeps its place in the queue for the next item. If the status is a mistake, correct it in the item and read it at Return again.
 hold-error-other-edition = Another edition of the same request was set aside in the meantime, so this item is free. Check it in again to see who is next.
 hold-error-not-in-request = This hold is not part of a request for any edition.
 any-edition-error-off = The library takes no holds for any edition.
@@ -10842,6 +10962,8 @@ opac-privacy-kept-returned-loans = Returned loans linked to you
 opac-privacy-kept-last-borrower-of = Items on which you are noted as one of the last to return them
 opac-privacy-kept-holds = Holds now open
 opac-privacy-kept-ended-holds = Ended holds linked to you
+opac-privacy-kept-bookings = Bookings you made, which still stand
+opac-privacy-kept-ended-bookings = Bookings that ended, linked to you
 opac-privacy-kept-account-lines = Debts and payments
 opac-privacy-kept-account-offsets = Payments applied to debts
 opac-privacy-kept-return-claims = Books you said you had already returned
@@ -11876,6 +11998,13 @@ item-status-since = since { $date }
 item-status-not-found = No item has the barcode { $barcode }.
 item-status-saved = Saved.
 item-status-charged = The patron was charged { $amount }.
+item-status-worth = Charge the patron
+item-status-worth-bought = Used only when you mark it as lost. This item has no replacement price, and its policy has no default one. The amount suggested is what it cost: check it before you save. Empty charges no replacement.
+item-status-worth-unknown = Used only when you mark it as lost. This item has no price, and its policy has no default one. Type what the patron owes for it. Empty charges no replacement.
+item-status-not-charged = The replacement was not charged: this item has no replacement price, and its policy has no default one. To charge it, add a manual charge on the patron's account.
+item-status-not-charged-bought = The replacement was not charged: this item has no replacement price, and its policy has no default one. It cost { $amount }. To charge it, add a manual charge on the patron's account.
+item-status-not-charged-by-choice = Nothing was charged, because the library chose not to charge a lost item (Administration, Policy choices).
+item-status-charged-before = The replacement was not charged again: this loan had already been charged for it.
 item-status-forgiven = The overdue fine still owed was forgiven: { $amount }.
 item-status-loan-ended = The loan ended.
 item-status-transfer-cancelled = Its transfer was cancelled.
@@ -12160,6 +12289,7 @@ return-claim-error-settled = This claim was already settled meanwhile. Open the 
 item-status-error-unknown = No such item.
 item-status-error-stale = Someone changed this status meanwhile; check it and try again.
 item-status-error-number = Choose a status from the list.
+item-status-error-price = Type the amount to charge as in 45.00, or leave it empty to charge no replacement.
 item-status-error-other-branch = This item belongs to a branch where this account does not work, and the library keeps the items of each branch to who works there (Policy choices, Staff and access, or Groups of branches). Next: ask somebody of that branch to change it.
 item-status-error-label = A name has 1 to 80 characters.
 item-status-error-taken = Another number of this status has this name.
@@ -12367,6 +12497,19 @@ import-recipe-invalid = Invalid rows
 import-recipe-blank = Blank rows
 import-recipe-left-out = Rows left out by the recipe
 import-recipe-first-invalid = First invalid row
+import-recipe-untitled = Rows without a usable title
+import-recipe-untitled-help = A record needs a title. While one of these rows is there, nothing is imported. You can correct the file, or leave these rows out: the others go in, and the review lists each one left out, with the reason.
+import-recipe-untitled-choice = What to do with them
+import-recipe-untitled-stop = Stop the import until they have a title
+import-recipe-untitled-leave-out = Leave them out and list them
+import-recipe-untitled-first = First of these rows
+import-recipe-untitled-blank = No title
+import-recipe-untitled-refused = Text that cannot be a title
+import-recipe-untitled-rows = Rows left out because they have no usable title
+import-recipe-untitled-done = { $count ->
+    [one] 1 row was left out of this import because it has no usable title.
+   *[other] { $count } rows were left out of this import because they have no usable title.
+  }
 import-recipe-keys = Primary keys
 import-recipe-blank-keys = Blank keys
 import-recipe-duplicate-keys = Duplicate keys
@@ -14457,6 +14600,7 @@ contents-image-hint = PNG, JPEG, GIF or WebP, up to 5 MB. The image goes where t
 contents-image-description = Image description
 contents-image-sending = Sending the image…
 contents-image-too-big = The image is larger than 5 MB.
+contents-image-pixels = The image has more than 10,000 pixels on a side or 40 million in all. Make it smaller and send it again.
 contents-image-kind = Only PNG, JPEG, GIF and WebP images can be added.
 contents-image-failed = The image could not be sent. Try again.
 contents-error-images-full = The library already keeps 10,000 images.
@@ -15031,6 +15175,8 @@ staff-failed-fact = Something went wrong inside the system, and it did not finis
 staff-failed-code = Say this code, which finds the failure in the server log: { $code }.
 staff-busy-check = Go back, see whether it was recorded, and if it was not, try again. What was already recorded before is safe.
 staff-busy-next = If this repeats, tell whoever looks after the server.
+staff-busy-disk = The disk of the server is full, and the system could not finish what was asked.
+staff-busy-disk-next = Tell whoever looks after the server: nothing can be recorded until they free some space. What was already recorded before is safe.
 opac-busy-next = If this repeats, tell the library.
 staff-page-home = Back to the home
 staff-account-password = Password
@@ -15088,6 +15234,8 @@ staff-reach-now-everywhere = Works at every branch.
 staff-reach-holds-at = Works at: { $branches }.
 staff-reach-nowhere = Works at no branch: the ones it had were deleted.
 staff-system-protected = Nothing was saved: this account or profile has the "System" permission, or would get it, and yours does not have it. The library chose that only who has it makes this change ("Staff and access", under Administration, Policy choices). Ask someone whose account has it.
+staff-beyond-reach = Nothing was saved: your account works at some branches only, and this account or profile reaches others. Ask someone whose account works at every branch.
+staff-beyond-own = Nothing was saved: this account or profile has the permission “{ $permission }”, or would get it, and yours does not have it. An account that works at some branches only gives and changes only what it has too. Ask someone whose account works at every branch.
 staff-reach-own = This is your own account: another account that manages staff accounts changes where it works.
 staff-reach-empty = Tick at least one branch, or choose every branch. To stop an account from working anywhere, disable it.
 staff-reach-branch-gone = A branch on the form no longer exists; nothing was changed. Tick the branches again.
@@ -18892,6 +19040,7 @@ subscription-issues-done-items-deleted = { $count ->
 subscription-issues-done-kept = Item { $barcode } was kept, without its issue: { $reason ->
     [on-loan] it is on loan.
     [fills-hold] it is set aside for a hold.
+    [booked] somebody booked it.
     [has-holds] a hold asks for it.
     [linked] another record links to it.
     [last-item-for-hold] it is the last Item of a record with holds.

@@ -34,6 +34,7 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
 mod any_edition;
+mod bookings;
 mod branch_desks;
 mod cancellation_notice;
 mod cancellation_requests;

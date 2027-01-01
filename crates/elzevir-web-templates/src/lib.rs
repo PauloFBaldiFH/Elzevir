@@ -133,6 +133,7 @@ mod staff_baskets;
 mod staff_bin;
 mod staff_bin_period;
 mod staff_block_deletion;
+mod staff_bookings;
 mod staff_budget_copy;
 mod staff_budget_funds;
 mod staff_budget_move;
@@ -416,6 +417,10 @@ pub use staff_block_deletion::{
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine, RecordDeletionPage,
     RecordsDeletedPage,
 };
+pub use staff_bookings::{
+    BookableItemRow, BookablePolicyRow, BookingCopyRow, BookingForm, BookingRow, BookingView,
+    PatronBookingRow, StaffBookable, StaffBooking, StaffBookingTitle, StaffBookings,
+};
 pub use staff_branch_desks::{BranchDeskForm, StaffBranchDesks};
 pub use staff_branch_shipments::{
     ShipmentItemView, ShipmentLineView, ShipmentView, ShipmentsTo, StaffBranchShipment,
@@ -514,10 +519,10 @@ pub use staff_import::{
     ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
     KnownTablesView, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
     PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeAgain, RecipeColumnView,
-    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded,
-    RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
-    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent, SourceMemberRow,
-    UnfinishedImport, WholeConfirmed, WholeWriting,
+    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeUntitledView, RecipeView,
+    RecipeWholeEnded, RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView,
+    RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent,
+    SourceMemberRow, UnfinishedImport, WholeConfirmed, WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -543,8 +548,8 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    DeskStatusLine, DeskStatusPart, ItemStatusView, LastBorrowerLine, NoRenewalPart, ShelfRuleLine,
-    ShelfRulePart, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, LastBorrowerLine, LossWorth, NoRenewalPart,
+    ShelfRuleLine, ShelfRulePart, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};

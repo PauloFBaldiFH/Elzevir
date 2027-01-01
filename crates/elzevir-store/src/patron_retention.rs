@@ -32,6 +32,7 @@ macro_rules! free {
     () => {
         "NOT EXISTS (SELECT 1 FROM loans WHERE patron_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM holds WHERE patron_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM bookings WHERE patron_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM account_lines
                         WHERE patron_id = p.id AND outstanding <> 0)
         AND NOT EXISTS (SELECT 1 FROM patron_guarantors g JOIN patrons d ON d.id = g.guarantee_id
@@ -113,6 +114,8 @@ pub(crate) fn apply(
             "UPDATE returned_loans SET patron_id = NULL
              WHERE patron_id IS NOT NULL AND substr(returned_at, 1, 10) < ?1",
             "UPDATE ended_holds SET patron_id = NULL
+             WHERE patron_id IS NOT NULL AND substr(ended_at, 1, 10) < ?1",
+            "UPDATE ended_bookings SET patron_id = NULL
              WHERE patron_id IS NOT NULL AND substr(ended_at, 1, 10) < ?1",
         ] {
             applied.history += connection

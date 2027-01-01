@@ -618,6 +618,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
             returned: None,
+            booked: None,
             lost: LostOutcome::NotLost,
             destination: Destination::Sent {
                 to: library.central,
@@ -2500,6 +2501,7 @@ fn set_status(
             from,
             to,
             at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
+            price: None,
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::ItemStatusChanged(done))) => Ok(done),
@@ -2876,6 +2878,7 @@ fn damaged_and_withdrawn_change_what_the_desk_accepts_and_status_names_are_kept(
             from: 0,
             to: 1,
             at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
+            price: None,
         })),
     );
     assert!(matches!(

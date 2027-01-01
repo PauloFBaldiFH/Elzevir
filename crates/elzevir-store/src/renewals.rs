@@ -782,6 +782,11 @@ fn renewed_due(
         return Ok(Err(RenewRefusal::NoDueDate));
     };
     let due = no_later(connection, loan, due, now)?;
+    // Before a day that is no later: a loan due in the booking keeps its reason.
+    let whose = (loan.item, loan.patron);
+    if let Some(from) = crate::bookings::stops_renewal(connection, whose, (now, &due))? {
+        return Ok(Err(RenewRefusal::Refused(RenewalRefusal::Booked { from })));
+    }
     if matches!(until, Until::Period(_)) && (due <= loan.due || due < *now) {
         let due = loan.due.clone();
         return Ok(Err(RenewRefusal::Refused(RenewalRefusal::NoMoreTime {
@@ -1025,6 +1030,9 @@ fn auto_renew_loan(
             }
             Err(RenewRefusal::Refused(RenewalRefusal::NoMoreTime { .. })) => {
                 decided = AutoRenewal::Refused(AutoRenewalRefusal::NoMoreTime);
+            }
+            Err(RenewRefusal::Refused(RenewalRefusal::Booked { .. })) => {
+                decided = AutoRenewal::Refused(AutoRenewalRefusal::Booked);
             }
             // Rules that give no due date leave the loan as it is, as the desk refuses it.
             Err(_) => return Ok(None),

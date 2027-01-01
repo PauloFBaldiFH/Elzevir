@@ -66,25 +66,25 @@ pub(crate) async fn offered(state: &AppState, session: &ActiveSession) -> TitleH
 
 /// What the page asks for, as typed, kept when something was refused.
 #[derive(Default)]
-struct Typed {
+pub(crate) struct Typed {
     /// The card number, the CPF or the name.
-    patron: String,
+    pub(crate) patron: String,
     /// The patron picked among the ones found.
-    picked: Option<PatronId>,
+    pub(crate) picked: Option<PatronId>,
     /// The Items chosen, once each and in order; none for the next one available.
-    items: Vec<ItemId>,
+    pub(crate) items: Vec<ItemId>,
     /// The words the patrons on the page were found by.
-    found_by: String,
-    pickup: String,
-    first: String,
-    last: String,
-    note: String,
+    pub(crate) found_by: String,
+    pub(crate) pickup: String,
+    pub(crate) first: String,
+    pub(crate) last: String,
+    pub(crate) note: String,
     /// The name of this sending of the form.
-    send: String,
+    pub(crate) send: String,
 }
 
 impl Typed {
-    fn read(pairs: &[(String, String)]) -> Self {
+    pub(crate) fn read(pairs: &[(String, String)]) -> Self {
         let field = |wanted: &str| {
             pairs
                 .iter()
@@ -114,7 +114,7 @@ impl Typed {
     }
 
     /// Both days, each empty for none; `None` when one is no date.
-    fn days(&self) -> Option<(Option<Date>, Option<Date>)> {
+    pub(crate) fn days(&self) -> Option<(Option<Date>, Option<Date>)> {
         let day = |typed: &str| match typed {
             "" => Some(None),
             typed => typed.parse::<Date>().ok().map(Some),
@@ -223,7 +223,7 @@ async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<AskedTit
 }
 
 /// Who the holds are for.
-enum For {
+pub(crate) enum For {
     /// This patron.
     One(PatronId),
     /// Nobody yet: the operator picks one of these.
@@ -237,7 +237,7 @@ enum For {
 /// itself, even when it finds one patron only. A patron `actor` does not see is answered as
 /// nobody, also when a page kept from before names them
 /// (docs/specs/operations/staff-profiles.md, item 42b).
-fn patron_of(
+pub(crate) fn patron_of(
     patrons: &dyn PatronDesk,
     actor: StaffId,
     typed: &Typed,
@@ -276,7 +276,10 @@ fn patron_of(
 
 /// The patron being served at this session, to be picked without typing, while the account
 /// sees them.
-async fn served(session: &ActiveSession, patrons: Arc<dyn PatronDesk>) -> Vec<PatronPick> {
+pub(crate) async fn served(
+    session: &ActiveSession,
+    patrons: Arc<dyn PatronDesk>,
+) -> Vec<PatronPick> {
     let Some(serving) = session.serving else {
         return Vec::new();
     };

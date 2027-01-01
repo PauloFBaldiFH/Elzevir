@@ -201,6 +201,7 @@ pub(crate) fn standing(connection: &Connection, actor: i64) -> Result<Standing, 
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteOutput, Failed> {
     let connection = tx.connection();
     guard_system(tx, command)?;
+    crate::staff_delegation::guard(tx, command)?;
     let before = account_permissions(connection, false)?;
     let had_administrator = keeps_an_administrator(account_permissions(connection, true)?.values());
     let had_way_in = crate::staff_accounts::is_way_in(connection, None)?;
@@ -231,7 +232,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
             login,
             password_hash,
             profile,
-        } => crate::staff_accounts::open(connection, login, password_hash, *profile)?,
+        } => {
+            let staff = crate::staff_accounts::open(connection, login, password_hash, *profile)?;
+            let reach = crate::staff_delegation::of_a_new_account(tx)?;
+            if reach != Reach::Everywhere {
+                set_reach(connection, staff, &reach)?;
+            }
+        }
         ProfileCommand::SetPassword {
             staff,
             password_hash,
@@ -507,7 +514,7 @@ pub(crate) fn follow(connection: &Connection, staff: i64, profile: i64) -> Resul
     Ok(())
 }
 
-fn permission(name: &str) -> Result<Permission, rusqlite::Error> {
+pub(crate) fn permission(name: &str) -> Result<Permission, rusqlite::Error> {
     Permission::from_name(name).ok_or_else(|| {
         rusqlite::Error::FromSqlConversionFailure(
             1,

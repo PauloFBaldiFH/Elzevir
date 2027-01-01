@@ -232,6 +232,7 @@ fn save(
             .map(|(_, fields)| ItemRow {
                 id: None,
                 fields: fields.clone(),
+                replacement_price: elzevir_app::items::ReplacementPrice::Kept,
             })
             .collect(),
         automatic: None,

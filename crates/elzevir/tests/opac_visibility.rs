@@ -373,6 +373,7 @@ fn damage(store: &ElzevirStore, instance: InstanceId, count: usize, on: bool) {
                     at: "2026-11-21T10:00:00-03:00[America/Sao_Paulo]"
                         .parse()
                         .unwrap(),
+                    price: None,
                 }),
             ))
             .unwrap()

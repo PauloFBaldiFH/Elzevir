@@ -47,6 +47,9 @@ pub struct StaffCatalog<'a> {
     /// Whether the person places holds from an Instance's card or the selection
     /// (docs/specs/circulation/holds.md, item 62).
     pub title_holding: TitleHolding,
+    /// Whether an Instance's card leads to its bookings, for who manages them
+    /// (docs/specs/circulation/bookings.md, item 19).
+    pub booking: ListAdding,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.

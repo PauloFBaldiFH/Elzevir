@@ -384,7 +384,9 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         K::ExpireReservesCharge | K::LostItemProcessingFee => is_plain_decimal(value)
             .then_some(())
             .ok_or(RuleValueError::NotDecimal),
-        K::Decreaseloanholds
+        K::BookingsLeadPeriod
+        | K::BookingsTrailPeriod
+        | K::Decreaseloanholds
         | K::HoldsPickupPeriod
         | K::Issuelength
         | K::NoAutoRenewalAfter
@@ -428,8 +430,6 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         | K::Note
         | K::ArticleRequestFee
         | K::ArticleRequests
-        | K::BookingsLeadPeriod
-        | K::BookingsTrailPeriod
         | K::OpenArticleRequestsLimit
         | K::RecallOverdueFine
         | K::UnseenRenewalsAllowed => Ok(()),
@@ -464,7 +464,8 @@ pub enum AbsentModule {
     /// Recalls, until evolution card H-01a gave its rules their effect. No kind is hidden for
     /// it any more; switch reports stored before still name it.
     Recalls,
-    /// Item bookings (horizon item H-01).
+    /// Item bookings, until evolution card H-01b gave its rules their effect. No kind is hidden
+    /// for it any more; switch reports stored before still name it.
     Bookings,
     /// Article requests (out of scope, doc 03, Block B).
     ArticleRequests,
@@ -479,6 +480,8 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
     use RuleKind as K;
     match kind {
         K::AutoRenew
+        | K::BookingsLeadPeriod
+        | K::BookingsTrailPeriod
         | K::CapFineToReplacementPrice
         | K::Chargeperiod
         | K::ChargeperiodChargeAt
@@ -538,9 +541,6 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::RecallShelfTime
         | K::WaitingHoldCancellation => RuleEffect::Decides,
         K::Note => RuleEffect::Note,
-        K::BookingsLeadPeriod | K::BookingsTrailPeriod => {
-            RuleEffect::Hidden(AbsentModule::Bookings)
-        }
         K::ArticleRequests | K::ArticleRequestFee | K::OpenArticleRequestsLimit => {
             RuleEffect::Hidden(AbsentModule::ArticleRequests)
         }
@@ -620,6 +620,8 @@ mod tests {
             K::HoldsPickupPeriod,
             K::RecallDueDateInterval,
             K::RecallShelfTime,
+            K::BookingsLeadPeriod,
+            K::BookingsTrailPeriod,
         ] {
             let staff = |value| checked_staff_value(kind, &scope, Some(value));
             for value in ["0", "3650", "003650"] {
@@ -804,19 +806,19 @@ mod tests {
     }
 
     #[test]
-    fn the_declared_effects_count_59_shown_and_6_hidden() {
+    fn the_declared_effects_count_61_shown_and_4_hidden() {
         let effects: Vec<RuleEffect> = RuleKind::ALL
             .iter()
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
         assert_eq!(effects.len(), 66);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 59);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 61);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),
             0
         );
-        assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 6);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 4);
     }
 }
