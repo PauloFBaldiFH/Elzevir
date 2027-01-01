@@ -109,7 +109,7 @@ fn a_new_library_reads_its_health_and_an_index_that_lost_a_record_is_told() {
         HOLDS,
         "Authorities: 0 in the search and 1 in the database.",
     );
-    assert!(row(&differs, HOLDS).contains("makes the search index again"));
+    assert!(row(&differs, HOLDS).contains("delete only the folder “index”"));
 
     let desk = page(address, "balcao");
     assert!(
