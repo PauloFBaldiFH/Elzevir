@@ -2,6 +2,7 @@
 //! The manager's page: what the reports the library follows come to, each opening its report
 //! (docs/specs/operations/reports.md, "Manager's page").
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -16,8 +17,10 @@ use elzevir_app::reports::studio::{LibraryChange, PreviewError};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount, StaffId};
 use elzevir_web_templates::{I18n, PanelCard, ReportPanel};
+use jiff::civil::Time;
 use serde::Deserialize;
 
+use super::kept_numbers::Whose;
 use super::lines::View;
 use super::questions::{LIST, Runs, refusal};
 use super::{access, run_access};
@@ -34,6 +37,9 @@ pub(super) struct Told {
     pinned: Option<i64>,
     #[serde(default)]
     removed: bool,
+    /// Counts every number again, those kept included.
+    #[serde(default)]
+    again: bool,
 }
 
 #[derive(Deserialize)]
@@ -56,7 +62,8 @@ struct Report {
 
 /// What came of a report.
 enum Came {
-    To(Box<ReportPage>),
+    /// With the time it was counted, when that was some minutes ago.
+    To(Box<ReportPage>, Option<Time>),
     /// The time of the page was over before its turn.
     Late,
     Stopped(RunError),
@@ -118,9 +125,20 @@ async fn show(
     let busy = slot.is_err();
     let (words, operator, chooses) = (state.clone(), account.id, chooses(account));
     let writes = writes(account);
+    let permissions = account.permissions.clone();
+    let again = matches!(outcome, Outcome::Told(Told { again: true, .. }));
     let read = tokio::task::spawn_blocking(move || {
-        let may_run = slot.is_ok();
-        read(&words, reader.as_ref(), operator, chooses, may_run)
+        let runs = Turn {
+            may_run: slot.is_ok(),
+            again,
+        };
+        read(
+            &words,
+            reader.as_ref(),
+            (operator, &permissions),
+            chooses,
+            runs,
+        )
     })
     .await;
     let Ok(Ok(Read {
@@ -135,6 +153,7 @@ async fn show(
         cards,
         unseen,
         branches,
+        kept,
     } = shown(t, ran, writes, busy);
     let (status, said, refused) = match outcome {
         Outcome::Refused(status, why) => (*status, None, Some(why.clone())),
@@ -145,6 +164,7 @@ async fn show(
         csrf: &session.csrf,
         opens: LIST,
         address: PANEL,
+        again: kept.then(|| format!("{PANEL}?again=true")),
         cards,
         unseen,
         branches: branches.map(|names| match names.as_slice() {
@@ -188,12 +208,15 @@ struct Shown {
     unseen: Vec<(String, String)>,
     /// Which branches the numbers are of, when some are of branches.
     branches: Option<Vec<String>>,
+    /// Whether a number was counted some minutes ago.
+    kept: bool,
 }
 
 fn shown(t: &I18n, ran: Vec<(Report, Came)>, writes: bool, busy: bool) -> Shown {
     let mut cards = Vec::new();
     let mut unseen = Vec::new();
     let mut branches = None;
+    let mut kept = false;
     for (report, came) in ran {
         let mut card = PanelCard {
             name: report.name,
@@ -201,6 +224,7 @@ fn shown(t: &I18n, ran: Vec<(Report, Came)>, writes: bool, busy: bool) -> Shown 
             runs_at: None,
             figures: Vec::new(),
             note: None,
+            counted: None,
         };
         // The number of a revision of before is not the total of the report as it is now.
         let mut before = None;
@@ -211,10 +235,18 @@ fn shown(t: &I18n, ran: Vec<(Report, Came)>, writes: bool, busy: bool) -> Shown 
             before = (!last).then(|| t.get("report-panel-before"));
         }
         match (came, report.fit) {
-            (Came::To(mut page), Ok(report)) => {
+            (Came::To(mut page, counted), Ok(report)) => {
                 branches = branches.or_else(|| page.branches.take());
                 card.figures = figures(t, report, *page);
                 card.note = before;
+                kept |= counted.is_some();
+                card.counted = counted.map(|at| {
+                    t.get_with(
+                        "report-panel-counted",
+                        "time",
+                        &crate::patrons::clock(t, at),
+                    )
+                });
             }
             (Came::Unfit(unfit), _) | (_, Err(unfit)) => {
                 card.definition = None;
@@ -241,6 +273,7 @@ fn shown(t: &I18n, ran: Vec<(Report, Came)>, writes: bool, busy: bool) -> Shown 
         cards,
         unseen,
         branches,
+        kept,
     }
 }
 
@@ -255,13 +288,23 @@ fn said(t: &I18n, told: &Told, pinned: &[Pinned]) -> Option<String> {
     Some(t.get_with("report-panel-pinned", "name", &pin.name))
 }
 
-/// Runs the reports of the page one after the other, until its time is over.
+/// How the reports of the page run this time.
+#[derive(Clone, Copy)]
+struct Turn {
+    /// Whether one of the places for running reports is free.
+    may_run: bool,
+    /// Whether the numbers kept are counted again too.
+    again: bool,
+}
+
+/// Runs the reports of the page one after the other, until its time is over. Those that took
+/// long some minutes ago are not run again.
 fn read(
     state: &AppState,
     reader: &dyn ReportReader,
-    operator: StaffId,
+    (operator, permissions): (StaffId, &BTreeSet<Permission>),
     chooses: bool,
-    may_run: bool,
+    turn: Turn,
 ) -> Result<Read, ReportError> {
     let t = &state.inner.i18n;
     let pinned = reader.pinned_reports()?;
@@ -279,15 +322,29 @@ fn read(
         let place = Some((pin.report_id, pin.last));
         (pin.name.clone(), pin.definition.clone(), place)
     }));
-    let today = crate::patrons::today(state);
+    let now = crate::patrons::now(state);
+    let today = now.date();
+    let branches = reader.granted_branches(operator)?;
+    let numbers = &state.inner.kept_numbers;
     let started = Instant::now();
     let ran = reports
         .map(|(name, definition, pin)| {
             let fit = fits(&definition);
-            let came = match &fit {
-                Err(unfit) => Came::Unfit(*unfit),
-                Ok(_) if !may_run || started.elapsed() >= DEADLINE => Came::Late,
-                Ok(report) => {
+            let whose = Whose {
+                operator,
+                permissions: permissions.clone(),
+                branches: branches.clone(),
+                day: today,
+                definition: definition.clone(),
+            };
+            let kept = (!turn.again)
+                .then(|| numbers.of(&whose, Instant::now()))
+                .flatten();
+            let came = match (&fit, kept) {
+                (Err(unfit), _) => Came::Unfit(*unfit),
+                (Ok(_), Some((page, at))) => Came::To(Box::new(page), Some(at)),
+                (Ok(_), None) if !turn.may_run || started.elapsed() >= DEADLINE => Came::Late,
+                (Ok(report), None) => {
                     let filled = Filled {
                         report,
                         answers: &[],
@@ -295,8 +352,13 @@ fn read(
                         funds: state.technical().fund_values(),
                     };
                     let (skip, most) = (0, 1);
+                    let from = Instant::now();
                     match reader.run_report(operator, Asked { filled, skip, most }) {
-                        Ok(page) => Came::To(Box::new(page)),
+                        Ok(page) => {
+                            let moment = (Instant::now(), now.time());
+                            numbers.keep(whose, &page, from.elapsed(), moment);
+                            Came::To(Box::new(page), None)
+                        }
                         Err(error) => Came::Stopped(error),
                     }
                 }
@@ -430,4 +492,47 @@ fn refused(
         // The page was open while the report was saved again.
         Ok(_) => "report-panel-changed",
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A number of before says its time, and one just counted says nothing.
+    #[test]
+    fn a_number_counted_minutes_ago_says_when() {
+        let t = I18n::english().unwrap();
+        let ran = |at: Option<Time>| {
+            let definition = Followed::Items.written(|key| t.get(key)).unwrap();
+            let fit = fits(&definition);
+            let report = Report {
+                name: "Items".to_owned(),
+                definition,
+                fit,
+                pin: None,
+            };
+            let page = ReportPage {
+                heads: Vec::new(),
+                lines: Vec::new(),
+                total: 7,
+                totals: None,
+                drawn: Vec::new(),
+                keys: elzevir_app::reports::run::Keys::default(),
+                branches: None,
+                personal: Vec::new(),
+            };
+            vec![(report, Came::To(Box::new(page), at))]
+        };
+        let at = jiff::civil::time(14, 5, 0, 0);
+        let before = shown(&t, ran(Some(at)), true, false);
+        assert!(before.kept);
+        let words = t.get_with(
+            "report-panel-counted",
+            "time",
+            &crate::patrons::clock(&t, at),
+        );
+        assert_eq!(before.cards[0].counted.as_deref(), Some(words.as_str()));
+        let now = shown(&t, ran(None), true, false);
+        assert!(!now.kept && now.cards[0].counted.is_none());
+    }
 }

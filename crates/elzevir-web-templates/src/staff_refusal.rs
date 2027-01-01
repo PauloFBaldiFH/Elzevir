@@ -30,6 +30,22 @@ pub struct StaffNotDone<'a> {
     pub back: &'a str,
 }
 
+/// A staff member's own password (docs/specs/operations/staff-profiles.md, item 15b).
+#[derive(Template)]
+#[template(path = "staff_own_password.html")]
+pub struct StaffOwnPassword<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Session token.
+    pub csrf: &'a str,
+    /// Whose password it is.
+    pub login: &'a str,
+    /// Whether it was just changed.
+    pub changed: bool,
+    /// Why it was not changed.
+    pub refused: Option<String>,
+}
+
 /// The system did not finish what a staff member asked
 /// (docs/specs/operations/system-health.md, item 16).
 #[derive(Template)]

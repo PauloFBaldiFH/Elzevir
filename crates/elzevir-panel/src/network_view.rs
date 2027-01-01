@@ -16,6 +16,7 @@ pub(crate) const REACH: &str = "network-reach";
 pub(crate) const CHOICES: &[(&str, &str)] = &[
     ("here", "network-here"),
     ("catalog", "network-catalog"),
+    ("protected", "network-protected"),
     ("all", "network-all"),
 ];
 
@@ -31,6 +32,9 @@ pub fn reach(listen: SocketAddr, staff: &StaffAccess) -> Option<&'static str> {
             if listen.ip().is_loopback() && allow_ips.is_empty() =>
         {
             Some(if open { "catalog" } else { "here" })
+        }
+        StaffAccess::EncryptedNetwork { listen: protected } => {
+            (open && !protected.ip().is_loopback()).then_some("protected")
         }
         StaffAccess::SeparateListener { .. } | StaffAccess::Hostname { .. } => None,
     }
@@ -48,6 +52,33 @@ pub(crate) fn operation(panel: &Panel) -> Option<Operation> {
     )?;
     panel.inspection.is_none().then(|| Operation::Network {
         reach: reach.to_owned(),
+    })
+}
+
+/// Where to save the certificate for the other computers, once the library chose the
+/// protected connection.
+pub(crate) fn certificate(panel: &Panel) -> Option<Operation> {
+    let Mode::Live(live) = &panel.mode else {
+        return None;
+    };
+    let chosen = matches!(
+        live.institution.configured_access,
+        Some(StaffAccess::EncryptedNetwork { .. })
+    );
+    (chosen && panel.inspection.is_none()).then(|| Operation::NetworkCertificate {
+        output: String::new(),
+    })
+}
+
+/// The button of [`certificate`], for a library that needs it.
+pub(crate) fn certificate_command(panel: &Panel) -> Option<Command> {
+    certificate(panel).map(|_| {
+        Command::new(
+            "network-certificate",
+            'c',
+            Variant::Secondary,
+            ready(true, panel.diagnostics.pending),
+        )
     })
 }
 
@@ -91,10 +122,16 @@ pub(crate) fn waits_for_restart(panel: &Panel) -> bool {
             || staff.is_some_and(|(chosen, used)| reach(configured, chosen) != reach(bound, used)))
 }
 
-/// What opening the staff area costs, said before it is saved.
-pub(crate) fn warning(form: &crate::Form) -> Option<&'static str> {
-    (form.labels.first() == Some(&REACH) && form.values.first().is_some_and(|v| v == "all"))
-        .then_some("network-warning")
+/// What opening the staff area costs, said before it is saved, and whether it is a danger.
+pub(crate) fn warning(form: &crate::Form) -> Option<(&'static str, bool)> {
+    if form.labels.first() != Some(&REACH) {
+        return None;
+    }
+    match form.values.first()?.as_str() {
+        "all" => Some(("network-warning", true)),
+        "protected" => Some(("network-protected-note", false)),
+        _ => None,
+    }
 }
 
 /// What to type on another computer, while the server answers there.
@@ -107,6 +144,12 @@ pub(crate) fn card(panel: &Panel, m: &crate::Messages) -> Option<Card> {
         (None, None) => return None,
     };
     let mut lines = vec![note(m, "network-help")];
+    if matches!(
+        book.observed_mode,
+        Some(StaffAccess::EncryptedNetwork { .. })
+    ) {
+        lines.push(note(m, "network-certificate-help"));
+    }
     let others = book
         .catalog_lan
         .iter()
@@ -207,12 +250,17 @@ mod tests {
         let open: SocketAddr = "0.0.0.0:7390".parse().unwrap();
         let one: SocketAddr = "192.168.0.10:7390".parse().unwrap();
         let apart = separate("127.0.0.1:7391", &[]);
+        let protected = StaffAccess::EncryptedNetwork {
+            listen: "0.0.0.0:7391".parse().unwrap(),
+        };
         for (listen, staff, expected) in [
             (here, StaffAccess::SameAddress, Some("here")),
             (here, apart.clone(), Some("here")),
             (open, StaffAccess::SameAddress, Some("all")),
             (one, StaffAccess::SameAddress, Some("all")),
             (open, apart, Some("catalog")),
+            (open, protected.clone(), Some("protected")),
+            (here, protected, None),
             (open, separate("0.0.0.0:7391", &[]), None),
             (open, separate("127.0.0.1:7391", &["192.0.2.1"]), None),
         ] {
@@ -233,7 +281,12 @@ mod tests {
         let warning = "the password travels without protection";
         let mut panel = panel("127.0.0.1:7390", StaffAccess::SameAddress, &[]);
         press(&mut panel, KeyCode::Char('r'));
-        for (answer, warned) in [("here", false), ("catalog", false), ("all", true)] {
+        for (answer, warned) in [
+            ("here", false),
+            ("catalog", false),
+            ("protected", false),
+            ("all", true),
+        ] {
             assert_eq!(panel.form.as_ref().unwrap().values, [answer]);
             for size in SIZES {
                 let shown = screen(&panel, "en", size);
@@ -243,10 +296,23 @@ mod tests {
                     warned,
                     "{size:?} {shown}"
                 );
-                assert!(shown.contains("Catalog and staff"), "{size:?} {shown}");
+                for (_, words) in CHOICES {
+                    let words = Messages::new("en").unwrap().get(words);
+                    assert!(shown.contains(&words), "{size:?} {words} {shown}");
+                }
+                assert_eq!(
+                    shown.contains("installed there once"),
+                    answer == "protected",
+                    "{size:?} {shown}"
+                );
                 assert!(shown.contains("Save"), "{size:?} {shown}");
+                // The longer language keeps its last answer and the end of its note too.
+                let shown = screen(&panel, "pt-BR", size);
+                assert!(shown.contains("sem proteção"), "{size:?} {shown}");
+                let end = shown.contains("certificado.");
+                assert_eq!(end, answer == "protected", "{size:?} {shown}");
             }
-            press(&mut panel, KeyCode::Right);
+            press(&mut panel, KeyCode::Down);
         }
         assert!(
             Messages::new("en")
@@ -296,5 +362,35 @@ mod tests {
         let all = panel("0.0.0.0:7390", StaffAccess::SameAddress, &["192.168.0.10"]);
         let shown = screen(&all, "pt-BR", (120, 40));
         assert!(shown.contains("http://192.168.0.10:7390/equipe"), "{shown}");
+    }
+
+    #[test]
+    fn a_protected_library_says_how_each_desk_enters_and_saves_the_certificate() {
+        let mut open = panel("0.0.0.0:7390", StaffAccess::SameAddress, &["192.168.0.10"]);
+        press(&mut open, KeyCode::Char('c'));
+        assert!(open.form.is_none(), "there is no certificate to save");
+        let protected = StaffAccess::EncryptedNetwork {
+            listen: "0.0.0.0:7391".parse().unwrap(),
+        };
+        let mut panel = panel("0.0.0.0:7390", protected, &["192.168.0.10"]);
+        if let Mode::Live(live) = &mut panel.mode
+            && let Some(snapshot) = &mut live.snapshot
+        {
+            snapshot.addresses.staff_lan = vec!["https://192.168.0.10:7391/equipe".into()];
+        }
+        let shown = screen(&panel, "pt-BR", (120, 60));
+        for said in [
+            "https://192.168.0.10:7391/equipe",
+            "Instale o certificado uma vez",
+            "Salvar certificado",
+            "Rede local",
+        ] {
+            assert!(shown.contains(said), "{said}: {shown}");
+        }
+        press(&mut panel, KeyCode::Char('c'));
+        assert!(matches!(
+            panel.form.as_ref().map(|form| &form.operation),
+            Some(Operation::NetworkCertificate { .. })
+        ));
     }
 }

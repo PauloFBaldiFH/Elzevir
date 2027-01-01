@@ -343,7 +343,7 @@ impl<'r> State<'r> {
         let form: Option<fn(&str) -> Form> = if dates {
             Some(date_form)
         } else if target.is_some_and(takes_identifier)
-            || column.clean.is_some()
+            || column.clean == Some(Clean::Identifier)
             || (key && target.is_none())
         {
             Some(identifier_form)

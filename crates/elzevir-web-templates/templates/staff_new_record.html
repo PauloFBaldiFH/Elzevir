@@ -101,16 +101,12 @@
   </nav>
   {% endif %}
   <div class="form-parts">
+  {% include "staff_form_lens.html" %}
   {% for part in parts %}
   <section class="form-part" data-part="{{ part.name }}">
     {% if parts.len() > 1 %}<h3 class="form-part-heading">{{ t.get(part.heading_key) }}</h3>{% endif %}
     {% for section in part.sections %}
-    <section class="form-section">
-      {% if let Some(heading_key) = section.heading_key %}<h4 class="form-section-heading">{{ t.get(heading_key) }}</h4>{% endif %}
-      <div class="form-fields">
-        {% for field in section.fields %}{% include "staff_form_field.html" %}{% endfor %}
-      </div>
-    </section>
+    {% let level = "h4" %}{% include "staff_form_section.html" %}
     {% endfor %}
   </section>
   {% endfor %}
@@ -129,6 +125,7 @@
     </ol>
   </section>
   {% endif %}
+  {% include "staff_form_outside.html" %}
   <div class="form-discard" role="alertdialog" hidden>
     <span>{{ t.get("edit-discard-question") }}</span>
     <button type="button" data-action="discard">{{ t.get("edit-discard") }}</button>

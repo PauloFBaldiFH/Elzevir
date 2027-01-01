@@ -337,6 +337,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod protocol_ports;
+mod proxies;
 mod pull_order;
 mod purchase_fields;
 mod purchase_files;
@@ -402,6 +403,7 @@ mod sru;
 mod staff;
 mod staff_account;
 mod staff_bar;
+mod staff_own_password;
 mod staff_preferences;
 mod staff_profiles;
 mod staff_reading_history;
@@ -446,7 +448,8 @@ use elzevir_app::staff::StaffDirectory;
 use elzevir_web_templates::I18n;
 
 pub use access::{
-    AccessError, AccessPolicy, encrypted_access, normalize_hostname, restrict_access,
+    AccessError, AccessPolicy, encrypted_access, encrypted_network, normalize_hostname,
+    restrict_access,
 };
 pub use catalog::StaffPorts;
 pub use importing::harvest_message;
@@ -455,6 +458,7 @@ pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use page_problems::problems_text;
 pub use print_notices::{notice_text, overdue_report_text, passed_on_report_text};
+pub use proxies::{TrustedProxies, behind as behind_proxies};
 pub use release_inventory::release_inventory;
 pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
 pub use self_check_terminals::SelfCheckTerminals;
@@ -789,6 +793,8 @@ struct Shared {
     /// The API's patron tokens, apart from the OPAC's cookie sessions (api.md, item 9).
     api_tokens: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
     report_slots: Arc<tokio::sync::Semaphore>,
+    /// The numbers of the manager's page that took long to count.
+    kept_numbers: Arc<report_studio::kept_numbers::KeptNumbers>,
     /// The one report that runs for the public at a time.
     public_report_slot: Arc<tokio::sync::Semaphore>,
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
@@ -874,6 +880,7 @@ impl Shared {
             api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE)
                 .at_most(patron_login::TOKEN_LONGEST),
             report_slots: Arc::new(tokio::sync::Semaphore::new(REPORT_PLACES)),
+            kept_numbers: Arc::default(),
             public_report_slot: Arc::new(tokio::sync::Semaphore::new(1)),
             search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
@@ -2194,6 +2201,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/unidade", post(active_branch::change))
         .route(branch_desks::CHOICE, post(branch_desks::choose))
         .merge(service::routes())
+        .merge(staff_own_password::routes())
         .merge(staff_preferences::routes())
         .merge(list_views::routes())
         .merge(own_items::routes())

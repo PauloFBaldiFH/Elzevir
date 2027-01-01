@@ -24,6 +24,11 @@ pub enum StaffAccess {
         /// Allowed TCP peer IPs/CIDRs; empty means unrestricted by IP.
         allow_ips: Vec<String>,
     },
+    /// The staff enters from the other computers of the network over HTTPS alone.
+    EncryptedNetwork {
+        /// The HTTPS binding, configured or actually observed.
+        listen: SocketAddr,
+    },
 }
 
 /// Addresses are candidates until an explicit local HTTP test is requested.

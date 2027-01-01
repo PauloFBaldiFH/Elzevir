@@ -9,7 +9,7 @@
 1. **The key skips the initial article.** Every list ordered by title uses one function of the title, the characters to ignore and the languages of the Work. What is shown does not change: only the order.
 2. **Where the number of characters comes from,** in this order:
    1. what a cataloguer said in the form, `0` included ("A to Z" stands under A);
-   2. the count the source record brought, when it is not `0` and ends where a word begins;
+   2. the count the source record brought, when it is not `0` and ends where a word begins. A record without a MARC21 source (a copied form, an RDF document, a table whose titles mark the article) brings its own count, and it is stored with the record;
    3. the initial articles of the first language of the Work that has a list here;
    4. none: the title is ordered from its first letter.
 3. **A `0` from a source is not an answer.** MARC21 gives `0` both to a title without an article and to one nobody counted. In the records of the fixtures, each of the 15 different titles in Portuguese that begin with an article and bring `0` is of the second kind. The list of articles decides for them.

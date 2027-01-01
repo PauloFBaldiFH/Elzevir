@@ -50,6 +50,7 @@ Acquisitions, serials, imports, and the screens of settings are not parity areas
 | The purge of suggestions takes the ones that became an order | Keeps them | [suggestions](specs/acquisitions/suggestions.md), item 28 |
 | The position of an issue is counted from the dates, so a skipped issue can be the one after the one marked | Skips the issue the preview marks | [prediction](specs/serials/prediction.md), item 7.1 |
 | An issue lost after it arrived is still in what the library has, and a corrected number is added beside the old one | Leaves the list, and the new number takes the place of the old | [receiving of serials](specs/serials/receiving.md), items 9.6 and 9.7 |
+| A month of usage that comes again with another number is added beside the first one, and both are summed | The later report takes the place of the earlier one | [electronic resources](specs/acquisitions/electronic-resources.md), items 48 and 68 |
 | The ISBN of a whole set joins the second volume to the record of the first | An ISBN said to be of the set is no key while the volume has its own | [record matching](specs/catalog/record-matching.md), item 3a |
 | Rules saved from an older page are written over | Only what the person changed is saved, and two changes to one rule are told | [rules](specs/circulation/rules.md), item 12a |
 | A choice left as it was installed has no "undo" of the change before it | Undo goes back to what was installed | [policy choices](specs/operations/policy-choices.md), item 20a |
@@ -1386,3 +1387,16 @@ date: 2026-12-31
 ```
 
 Koha's cron jobs and its check-in follow the server's clock, whatever it says: a server in the wrong year charges years of fines, suspends and cancels holds. In Elzevir, when the clock went back more than 24 hours or is more than 90 days ahead of the last moment the server worked, the desk works, and what charges, suspends, tells, ends or deletes by the date waits until somebody confirms it ([the date of the computer](specs/operations/clock.md)). With the date trusted nothing differs from Koha. Setting the clock right does not undo what a wrong date charged and erased. Paulo approved it on 2026-12-31, with the plan of the operation audit.
+
+## DEV-0103: A value that the record template does not show is kept and told
+
+```deviation
+id: DEV-0103
+area: marc
+koha: cataloguing/addbiblio.pl build_tabs, C4::Biblio::TransformHtmlToMarc
+scenarios: crates/elzevir/tests/data/koha-frameworks-oracle.tsv, crates/elzevir/tests/form_templates_page.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+In Koha, a field that the record has and its framework does not is out of the form, and the next save erases it with no warning; changing the framework of a record does the same. Only a field the framework has and hides is shown again when it has a value. In Elzevir, every field out of the template keeps its value through any save and any change of template, and the form names it above its buttons ([record templates](specs/catalog/record-templates.md), items 1e, 6 and 7).

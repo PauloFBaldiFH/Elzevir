@@ -3,7 +3,7 @@
     "externalBin": ["binaries/elzevir"],
     "licenseFile": "binaries/LICENSE",
     "macOS": {
-      "files": { "Resources/LICENSE": "binaries/LICENSE" },
+      "files": { "Resources/LICENSE": "binaries/LICENSE-AND-NOTICES" },
       "signingIdentity": "-"
     }
   }

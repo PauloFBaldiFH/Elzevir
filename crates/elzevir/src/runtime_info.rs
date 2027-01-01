@@ -52,7 +52,11 @@ impl RuntimeInfo {
                 .staff
                 .as_mut()
                 .is_some_and(|mode| mode.validate(self.listen).is_err())
-            || self.staff.as_ref().is_some_and(|mode| matches!(mode, crate::access_config::StaffMode::SeparateListener { listen, .. } if listen.port() == 0))
+            || self
+                .staff
+                .as_ref()
+                .and_then(crate::access_config::StaffMode::second_listener)
+                .is_some_and(|listen| listen.port() == 0)
             || self.schema != 1
             || self.pid == 0
             || !self.address.ip().is_loopback()

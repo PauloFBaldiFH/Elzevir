@@ -1,0 +1,8 @@
+{# The record template of the form (docs/specs/catalog/record-templates.md, items 1b and 4). #}
+{% if let Some(lens) = lens %}
+<div class="form-lens"{% if let Some(remember) = lens.remember %} data-remember="{{ remember }}"{% endif %} data-failed="{{ t.get("form-lens-failed") }}">
+  <label>{{ t.get("form-lens-label") }} <select class="form-lens-choice">{% for choice in lens.choices %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+  {% if let Some(text) = lens.show_all %}<button type="button" class="quiet form-show-all" aria-pressed="false">{{ text }}</button>{% endif %}
+  {% if let Some(text) = lens.tied %}<p class="form-hint">{{ text }}</p>{% endif %}
+</div>
+{% endif %}

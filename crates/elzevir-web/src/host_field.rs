@@ -70,6 +70,7 @@ fn hosts_field(rows: Vec<Vec<FormCell>>) -> FormField {
         term: "",
         inherited: None,
         expected: false,
+        tucked: false,
     }
 }
 

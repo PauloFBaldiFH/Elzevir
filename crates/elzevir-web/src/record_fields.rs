@@ -15,11 +15,13 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{
     AgentKind, IdentifierKind, InstanceId, NoteKind, SubjectKind, WorkId, WorkRelationKind,
 };
+use elzevir_domain::form_template::RecordKinds;
 use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{FieldEntry, FieldGroup, FieldValue, I18n, ItemFields, RecordFields};
 use serde::Deserialize;
 
 use crate::catalog::signal;
+use crate::form_templates::lens::{Lenses, count};
 use crate::icons::{carrier_badge, content_badge, signal_icon};
 use crate::record_form::{instance_form, work_form};
 use crate::staff::current_session;
@@ -29,6 +31,9 @@ use crate::{AppState, render};
 #[derive(Deserialize)]
 pub(crate) struct FieldsParams {
     pub(crate) level: Option<String>,
+    /// The record template to draw the form by, before it is remembered
+    /// (docs/specs/catalog/record-templates.md, item 1b).
+    pub(crate) modelo: Option<String>,
 }
 
 /// Which block the fields are for.
@@ -98,7 +103,7 @@ pub(crate) async fn record_fields(
     };
     let t = &state.inner.i18n;
     if session.identity.can(Permission::Cataloguing) {
-        return form(&state, t, level, InstanceId(id), &record).await;
+        return form(&state, t, level, InstanceId(id), &record, params.modelo).await;
     }
     let page = match level {
         Level::Work => RecordFields {
@@ -513,14 +518,16 @@ async fn form(
     level: Level,
     instance: InstanceId,
     record: &NewRecord,
+    asked: Option<String>,
 ) -> Response {
     let reading = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let view = reading.inner.opac.catalog.instance(instance);
         let missed = crate::incomplete::page_misses(&reading, true, &[instance]);
-        view.map(|view| view.map(|view| (view, missed)))
+        let lenses = Lenses::read(&reading, Some(instance), asked.as_deref());
+        view.map(|view| view.map(|view| (view, missed, lenses)))
     });
-    let Ok(Ok(Some((view, mut missed)))) = read.await else {
+    let Ok(Ok(Some((view, mut missed, lenses)))) = read.await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let missed = missed.remove(&instance).unwrap_or_default();
@@ -538,6 +545,10 @@ async fn form(
     crate::incomplete::mark_fields(&mut form.sections, &own);
     form.missing = crate::incomplete::mark(t, &own, entity);
     form.borrowed = crate::interlibrary::lender(state, instance).await;
+    let kinds = RecordKinds::of(&record.work_description, &record.instance.description);
+    let remember = format!("/equipe/acervo/instancia/{}/modelo", instance.0);
+    form.lens = lenses.bar(t, &kinds, count(&form.sections), Some(remember));
+    form.sections = lenses.arrange(entity, form.sections, &kinds);
     render(&form)
 }
 

@@ -38,8 +38,14 @@ pub enum Operation {
     },
     /// Choose who opens the library on its own network; the server applies it when it restarts.
     Network {
-        /// `here`, `catalog` or `all`: nobody else, the catalog alone, or the staff area too.
+        /// `here`, `catalog`, `protected` or `all`: nobody else, the catalog alone, or the
+        /// staff area too, with or without encryption.
         reach: String,
+    },
+    /// Save the public certificate that the other computers of the network install.
+    NetworkCertificate {
+        /// User-selected destination.
+        output: String,
     },
     /// Choose the library's time zone in its data folder; the server applies it when it restarts.
     TimeZone {
@@ -133,6 +139,7 @@ impl Operation {
             Self::Settings { .. } => "op-settings",
             Self::TimeZone { .. } => "zone-title",
             Self::Network { .. } => "network-title",
+            Self::NetworkCertificate { .. } => "network-certificate-title",
             Self::Restart { .. } => "op-restart",
             Self::Reboot => "op-reboot",
             Self::RemoveExpiredCopies => "op-previous-remove",
@@ -628,7 +635,9 @@ impl Form {
             Operation::ExportLatest { output } => {
                 (vec!["backup-export-target"], vec![output.clone()])
             }
-            Operation::ExportKey { output } => (vec!["op-output"], vec![output.clone()]),
+            Operation::ExportKey { output } | Operation::NetworkCertificate { output } => {
+                (vec!["op-output"], vec![output.clone()])
+            }
             Operation::BackupNow { options, folder } => (
                 vec!["backup-scope", "backup-compression", "backup-folder"],
                 vec![
@@ -852,6 +861,9 @@ impl Form {
                 output: values.next()?,
             },
             Operation::ExportKey { .. } => Operation::ExportKey {
+                output: values.next()?,
+            },
+            Operation::NetworkCertificate { .. } => Operation::NetworkCertificate {
                 output: values.next()?,
             },
             Operation::ApplyRestore(review) => {

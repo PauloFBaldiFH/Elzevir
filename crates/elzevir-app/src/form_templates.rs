@@ -2,10 +2,11 @@
 //! The record templates of the library (docs/specs/catalog/record-templates.md, items 13 to
 //! 15): how they are kept, ordered, turned on and off, and what one would find.
 
-use elzevir_domain::form_template::{FormTemplate, TemplateProblem};
+use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::form_template::{FormTemplate, RecordKinds, TemplateProblem};
 use serde::{Deserialize, Serialize};
 
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// The most templates a library keeps.
 pub const MAX_TEMPLATES: usize = 100;
@@ -25,6 +26,65 @@ pub struct KeptTemplate {
     pub on: bool,
     /// The version, for a change.
     pub row_version: i64,
+}
+
+/// What somebody chose for the form of a record, in place of what its kind says
+/// (item 1c).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FormChoice {
+    /// Every field.
+    Complete,
+    /// This template.
+    Template(FormTemplateId),
+}
+
+/// What the form of a record is drawn by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FormLens<'a> {
+    /// Every field: chosen, or no template is for the record.
+    Complete,
+    /// This template.
+    Template(&'a KeptTemplate),
+    /// Every field, because these are for the record equally.
+    Tied(Vec<&'a KeptTemplate>),
+}
+
+/// The template of `templates` for a record of `kinds`, by its kinds alone (item 1a).
+#[must_use]
+pub fn lens_by_kind<'a>(templates: &'a [KeptTemplate], kinds: &RecordKinds) -> FormLens<'a> {
+    let fits: Vec<_> = templates
+        .iter()
+        .filter(|kept| kept.on)
+        .map(|kept| (kept.template.fits(kinds), kept))
+        .filter(|(fit, _)| *fit > 0)
+        .collect();
+    let most = fits.iter().map(|(fit, _)| *fit).max();
+    let best: Vec<_> = fits
+        .into_iter()
+        .filter(|(fit, _)| Some(*fit) == most)
+        .map(|(_, kept)| kept)
+        .collect();
+    match best[..] {
+        [] => FormLens::Complete,
+        [one] => FormLens::Template(one),
+        _ => FormLens::Tied(best),
+    }
+}
+
+/// What `choice` draws a record of `kinds` by: a template that is off or gone leaves the
+/// record to its kind (item 1c).
+#[must_use]
+pub fn lens<'a>(
+    templates: &'a [KeptTemplate],
+    choice: Option<FormChoice>,
+    kinds: &RecordKinds,
+) -> FormLens<'a> {
+    let chosen = match choice {
+        Some(FormChoice::Complete) => return FormLens::Complete,
+        Some(FormChoice::Template(id)) => templates.iter().find(|kept| kept.on && kept.id == id),
+        None => None,
+    };
+    chosen.map_or_else(|| lens_by_kind(templates, kinds), FormLens::Template)
 }
 
 /// What a template would find in the catalog (item 14).
@@ -81,6 +141,14 @@ pub enum FormTemplateCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Remembers what the form of a record is drawn by, or forgets it. The record does not
+    /// change (item 1c).
+    Choose {
+        /// Of which record.
+        instance: InstanceId,
+        /// What was chosen; none to go by the kind of record.
+        choice: Option<FormChoice>,
+    },
 }
 
 impl FormTemplateCommand {
@@ -95,15 +163,28 @@ impl FormTemplateCommand {
             Self::Switch { on: true, .. } => "form_template.turn_on",
             Self::Switch { on: false, .. } => "form_template.turn_off",
             Self::Delete { .. } => "form_template.delete",
+            Self::Choose { .. } => "form_template.choose",
         }
     }
 
-    /// The name of the template it changes.
+    /// The name of the template it changes; none when it changes no template.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub fn name(&self) -> Option<&str> {
         match self {
-            Self::Add(template) | Self::Save { template, .. } => &template.name,
-            Self::Move { name, .. } | Self::Switch { name, .. } | Self::Delete { name, .. } => name,
+            Self::Add(template) | Self::Save { template, .. } => Some(&template.name),
+            Self::Move { name, .. } | Self::Switch { name, .. } | Self::Delete { name, .. } => {
+                Some(name)
+            }
+            Self::Choose { .. } => None,
+        }
+    }
+
+    /// The permission it needs: whoever catalogs chooses the form of a record.
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::Choose { .. } => Permission::Cataloguing,
+            _ => Permission::CatalogPolicy,
         }
     }
 }
@@ -117,6 +198,9 @@ pub enum FormTemplateRefusal {
     /// Another template has the name.
     #[error("another template is called {0}")]
     NameTaken(String),
+    /// The record is not in the catalog any more.
+    #[error("the record is gone")]
+    NoRecord,
     /// The library has as many templates as it may.
     #[error("a library keeps at most {MAX_TEMPLATES} templates")]
     Full,
@@ -131,8 +215,8 @@ pub enum FormTemplateError {
     /// The change was refused.
     #[error(transparent)]
     Refused(#[from] FormTemplateRefusal),
-    /// The person may not change them.
-    #[error("the catalog policy permission is needed")]
+    /// The person may not do it.
+    #[error("a permission is missing")]
     Denied,
     /// The writer queue is full; try again.
     #[error("the writer is busy")]
@@ -151,6 +235,13 @@ pub trait FormTemplates: Send + Sync {
     /// [`FormTemplateError::Unavailable`] when storage fails.
     fn form_templates(&self) -> Result<Vec<KeptTemplate>, FormTemplateError>;
 
+    /// What was chosen for the form of `instance`; none when it goes by its kind.
+    ///
+    /// # Errors
+    ///
+    /// [`FormTemplateError::Unavailable`] when storage fails.
+    fn form_choice(&self, instance: InstanceId) -> Result<Option<FormChoice>, FormTemplateError>;
+
     /// What `template` would find in the catalog now; nothing is written.
     ///
     /// # Errors
@@ -159,7 +250,8 @@ pub trait FormTemplates: Send + Sync {
     fn template_effect(&self, template: &FormTemplate)
     -> Result<TemplateEffect, FormTemplateError>;
 
-    /// Applies `command` as `actor` and says which template it changed.
+    /// Applies `command` as `actor` and says which template it changed or chose; none for
+    /// the choice of no template.
     ///
     /// # Errors
     ///
@@ -168,5 +260,9 @@ pub trait FormTemplates: Send + Sync {
         &self,
         actor: StaffId,
         command: FormTemplateCommand,
-    ) -> Result<FormTemplateId, FormTemplateError>;
+    ) -> Result<Option<FormTemplateId>, FormTemplateError>;
 }
+
+#[cfg(test)]
+#[path = "form_templates_tests.rs"]
+mod tests;

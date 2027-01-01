@@ -7,9 +7,10 @@ What the library subscribes to and does not keep: databases, packages of journal
 ## 1. Parts
 
 - **Part 1** (`W7-04`): the module, the agreements with what warns of them, the platforms, and the packages (sections 2 to 5).
-- **Part 2** (`W7-04`): the list of titles of a package, the KBART file, next month's file, and the ties to the catalog (section 7); then the documents of item 12 and the switch from Koha.
+- **Part 2** (`W7-04`): the list of titles of a package, the KBART file, next month's file, and the ties to the catalog (section 7); then the documents of item 12.
 - **Part 3** (`W7-05`): the online access of the OPAC: sources, windows, audiences, proxy, and embargo (section 8); then the light results.
-- **Part 4** (`W7-06`): usage and cost per use (COUNTER).
+- **Part 4** (`W7-06`): usage and cost per use (COUNTER), sections 9 and 10.
+- **The switch from Koha** (section 11), after the parts it fills.
 
 Each part writes its own sections here before its code.
 
@@ -127,3 +128,23 @@ Each part writes its own sections here before its code.
 - An invoice that is all credit, or has nothing left, is refused with zero left.
 - Two packages of one platform with a title in common both count its uses: each paid for it.
 - The cost of one title is not shown. The package was bought whole, and such a number would only be the cost per use again.
+
+## 11. The switch from Koha
+
+60. **When.** After the vendors, the staff, and the catalog, which it names (`koha.bring_online`; [cutover](../migration/koha-cutover.md), item 9a3). Everything comes whether the module is on in Koha or not; the module is on here when `ERMModule` is. The rows of the test are those Koha itself wrote, recorded on the oracle (`tools/koha-parity/electronic_resources.pl`). Agreements and packages keep the numbers of Koha.
+61. **An agreement** comes with its vendor, state, reason, will to renew, periods, and note. A state, a will, or a kind that the library added to Koha's lists has no counterpart: the word goes to the note and is counted, and the agreement is active, so that its dates still warn. Periods that share a day come so (item 7), and the report counts the agreements.
+62. **A license** is written as terms in each agreement that is under it (item 9), with its text in the note; when it is not in force, the note says its state. What it allows is "not said", for Koha has it only as text. One of no agreement stays in Koha, and the report says its name.
+63. **People.** Those of the agreement, then those of its licenses. `librarian` answers for it; any other role takes part. Whoever has no account here is counted and left out.
+64. **Relations.** Koha writes each one from both sides; here it is said once (item 11). The note of a relation goes to the note of the agreement it is said of.
+65. **Documents** come to the agreement, those of its licenses too, with where the paper is, the address, and the note in the description. One that has no file is a line of the note of the agreement.
+66. **A package** comes in use and without a platform, which Koha does not have, for everybody. One made by the library (`local`) is chosen title by title. The number it has outside goes to the note.
+67. **Titles.** Each title enters each package it is in, read as the row of the file it came from (item 23), so that next month's file finds it by the same key (item 25). A day that is only a year stays a year: Koha turns it into 1 January. A title that Koha ties to a record is tied as if by hand (item 31); the others are looked for by their number (item 30). Titles in no package are counted and left out.
+68. **Usage** comes from the reports that Koha keeps as they were sent, in the order they were sent, read as in section 9. What Koha made of them is not read. (deviation, on purpose: a month that came again with another number stays in Koha beside the first one, and its reports sum both. Here the later report takes the place of the earlier one, item 48.) A report that section 9 does not read is counted, with why.
+69. **The service that gives the usage** (`erm_usage_data_providers`) becomes a platform out of use, for its address is that of the service and not of where one reads. Its keys and who asks stay in Koha and are said by no report. One without an address on the web is left out with its reports, and the report says its name.
+70. **What stays in Koha**: the saved reports of usage, which the pages of sections 9 and 10 take the place of, and the tables with the sums of each month and year.
+
+### Edge cases
+
+- Two packages or two services with the same name: the second one has its number of Koha beside the name.
+- A document or a report past what the switch reads of one dump is counted, and stays in Koha.
+- A package that Koha only names, with its titles at an outside provider: it comes without titles, and its note says the provider and the number there.
