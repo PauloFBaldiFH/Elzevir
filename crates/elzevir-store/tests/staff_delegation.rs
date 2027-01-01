@@ -44,6 +44,7 @@ fn save(profile: Option<ProfileId>, name: &str, permissions: &[Permission]) -> P
         profile,
         name: ProfileName::new(name).unwrap(),
         permissions: permissions.iter().copied().collect(),
+        read: None,
     }
 }
 
