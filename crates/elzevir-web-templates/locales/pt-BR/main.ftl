@@ -10613,6 +10613,7 @@ import-recipe-step-identifier = Tirar hífens, espaços e pontos de números
 import-recipe-step-date-dmy = Ler datas como dia, mês, ano
 import-recipe-step-date-mdy = Ler datas como mês, dia, ano
 import-recipe-step-date-ymd = Ler datas como ano, mês, dia
+import-recipe-step-brackets = Tirar os sinais < > e manter o que está dentro deles
 import-recipe-step-left = recusados que restariam:
 import-recipe-canonical = Receita na forma canônica
 import-recipe-again = Ensaiar de novo

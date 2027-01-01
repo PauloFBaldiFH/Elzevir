@@ -12405,6 +12405,7 @@ import-recipe-step-identifier = Remove hyphens, spaces and full stops from numbe
 import-recipe-step-date-dmy = Read dates as day, month, year
 import-recipe-step-date-mdy = Read dates as month, day, year
 import-recipe-step-date-ymd = Read dates as year, month, day
+import-recipe-step-brackets = Remove the signs < > and keep what they hold
 import-recipe-step-left = refused values left:
 import-recipe-canonical = Recipe in canonical form
 import-recipe-again = Rehearse again

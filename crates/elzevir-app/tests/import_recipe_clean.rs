@@ -394,3 +394,72 @@ fn a_step_does_not_hide_personal_data_from_the_rule() {
     assert_eq!(report.personal.len(), 1);
     assert!(!report.offerable());
 }
+
+const MARKED: &str = "id,titulo,assunto\n\
+    1,<O> MITO DA CAVERNA,<CENSO><CRIANCAS>\n\
+    2,PARABOLAS,<FILOSOFIA>\n\
+    3,<b>Aviso</b>: erro,HISTORIA";
+
+/// The titles and subjects of a catalog born in CDS/ISIS: the title with the
+/// article in brackets, the subjects in brackets one after the other.
+#[test]
+fn brackets_give_the_title_its_order_and_split_the_subjects() {
+    let mut subjects = member('a', &["id", "titulo", "assunto"]);
+    subjects["columns"][2]["separator"] = json!(">");
+    subjects["columns"][2]["clean"] = json!("brackets");
+    let bytes = document(
+        3,
+        &[subjects],
+        &json!({
+            "subject": 1,
+            "columns": decisions(&["preserve", "Work.title", "link"]),
+            "links": [{"role": "subject", "member": 1, "heading": 3, "kind": "topic",
+                       "uncontrolled": true}]
+        }),
+    );
+    let plain = Recipe::parse(&bytes).unwrap();
+    let report = run(&plain, &[table(MARKED)]);
+    assert_eq!((report.valid, report.invalid), (1, 2));
+    // The diagnosis says what the step would leave: the markup, in row 4.
+    assert_eq!(
+        entry(&report, 1, 2)["steps"],
+        json!([{"step": "brackets", "refused": 1}])
+    );
+
+    let recipe = declare(plain, "1:2=brackets").unwrap();
+    let report = run(&recipe, &[table(MARKED)]);
+    assert_eq!((report.valid, report.first_invalid), (2, Some(4)));
+    let title = entry(&report, 1, 2);
+    assert_eq!(title["cleaned"], json!({"count": 1, "first": 2}));
+    assert!(title.get("forms").is_none());
+
+    let rows = table(MARKED).into_iter().take(3).map(Ok::<_, ()>);
+    let window = Projector::new(&recipe).unwrap().window(rows, 0).unwrap();
+    let read: Vec<_> = window
+        .rows
+        .iter()
+        .map(|row| {
+            let record = &row.record;
+            let counts = record.instance.nonsort;
+            let subjects: Vec<_> = record.subjects.iter().map(|s| s.heading.as_str()).collect();
+            (
+                record.work_title.as_str(),
+                counts.work,
+                counts.instance,
+                subjects,
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (
+                "O MITO DA CAVERNA",
+                Some(2),
+                Some(2),
+                vec!["CENSO", "CRIANCAS"]
+            ),
+            ("PARABOLAS", None, None, vec!["FILOSOFIA"]),
+        ]
+    );
+}
