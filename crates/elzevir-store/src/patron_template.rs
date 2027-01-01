@@ -97,7 +97,6 @@ pub(crate) fn kept(
     connection: &Connection,
     category: Option<PatronCategoryId>,
 ) -> Result<KeptPatronTemplate, StoreError> {
-    let fields = extras(&crate::patron_fields::fields(connection)?, category);
     let now = stored(connection, category)?;
     let row_version = now.map_or(0, |(_, version)| version);
     let mut template = now.map_or(Ok(PatronTemplate::default()), |(id, _)| {
@@ -110,6 +109,10 @@ pub(crate) fn kept(
     {
         template = written(connection, standard)?;
     }
+    // The Standard form has every additional field, also those of other categories: a patron
+    // may hold one (item 29).
+    let registry = crate::patron_fields::fields(connection)?;
+    let fields = extras(&registry, category.filter(|_| own));
     Ok(KeptPatronTemplate {
         template: template.completed(&fields),
         row_version,
