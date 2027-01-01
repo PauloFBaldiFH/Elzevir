@@ -31,7 +31,7 @@ pub(super) mod review;
 pub(super) mod whole;
 
 use super::{author_tables, refusal, shelf_probe, titled_record};
-use crate::inventory::csv_file;
+use crate::csv_file::csv_file;
 use crate::item_batches::{number, refusal_text, session_of};
 use crate::security::tokens_match;
 use crate::{AppState, render};
@@ -534,7 +534,7 @@ fn counts(t: &I18n, lines: &[Line], show: &str) -> Vec<CallAuditCount> {
 /// The Items shown, as a file.
 fn file(t: &I18n, lines: &[Line], show: &str) -> Response {
     let rows: Vec<Vec<String>> = shown(lines, show).map(|line| cells(t, line)).collect();
-    csv_file(&t.get("call-audit-file"), &heading(t), &rows)
+    csv_file(t, &t.get("call-audit-file"), &heading(t), &rows)
 }
 
 /// The first line of the file.

@@ -198,7 +198,7 @@ fn ready(
 /// The result as the CSV file of a message.
 fn file(t: &I18n, content: &Content) -> Result<MailFile, Undelivered> {
     let report = report_of(t, content).ok_or(Undelivered::Gone)?;
-    let options = files::first_csv(t);
+    let options = crate::csv_file::first_csv(t);
     let format = FileFormat::Delimited {
         separator: if options.semicolon { ';' } else { ',' },
         bom: options.bom,

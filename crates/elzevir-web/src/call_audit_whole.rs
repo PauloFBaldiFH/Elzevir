@@ -15,8 +15,9 @@ use elzevir_web_templates::{CallAuditScheme, StaffCallAuditWhole, url_encode};
 
 use super::{Audit, cells, counts, heading, read, rows, shown};
 use crate::catalog::CatalogParams;
+use crate::csv_file::{CsvFile, csv_response};
 use crate::facets::{Asked, STAFF_ITEMS};
-use crate::inventory::{csv_line, csv_response, session_of};
+use crate::inventory::session_of;
 use crate::item_batches::number;
 use crate::items_found::{AUDIT, lists_items};
 use crate::{AppState, render};
@@ -169,10 +170,10 @@ pub(crate) async fn whole(
 /// that is stopped stops the reading.
 fn file(state: AppState, choice: Choice) -> Response {
     let t = &state.inner.i18n;
-    let (name, first) = (t.get("call-audit-file"), csv_line(&heading(t)));
+    let (name, first) = (t.get("call-audit-file"), CsvFile::new(t, &heading(t)));
     let parts = futures_util::stream::try_unfold(
         (Some(ItemId(0)), first),
-        move |(after, mut text): (Option<ItemId>, String)| {
+        move |(after, mut file): (Option<ItemId>, CsvFile)| {
             let (state, choice) = (state.clone(), choice.clone());
             async move {
                 let Some(after) = after else {
@@ -182,9 +183,9 @@ fn file(state: AppState, choice: Choice) -> Response {
                 let part = part(&state, &choice, after).await.ok_or_else(unread)?;
                 let t = &state.inner.i18n;
                 for line in shown(&part.audit.lines, &choice.show) {
-                    text.push_str(&csv_line(&cells(t, line)));
+                    file.line(&cells(t, line));
                 }
-                Ok::<_, io::Error>(Some((text, (part.after, String::new()))))
+                Ok::<_, io::Error>(Some((file.take(), (part.after, file))))
             }
         },
     );
