@@ -44,7 +44,7 @@ pub(super) const MAX_FORM: usize = MAX_FILE_BYTES + 64 * 1024;
 /// Most bytes of another field of that form.
 const MAX_FIELD: usize = 4 * 1024;
 /// How many times a slice waits for the writer, and how long each time.
-const WAITS: (usize, Duration) = (40, Duration::from_millis(50));
+pub(super) const WAITS: (usize, Duration) = (40, Duration::from_millis(50));
 
 /// The page of the list of the package.
 pub(super) fn address(package: PackageId) -> String {
@@ -59,21 +59,21 @@ fn title_address(title: TitleId) -> String {
     format!("/equipe/acervo-online/titulos/{}", title.0)
 }
 
-fn ok(text: String) -> Notice {
+pub(super) fn ok(text: String) -> Notice {
     Notice {
         text,
         refused: false,
     }
 }
 
-fn refused(text: String) -> Notice {
+pub(super) fn refused(text: String) -> Notice {
     Notice {
         text,
         refused: true,
     }
 }
 
-fn changes(session: &ActiveSession) -> bool {
+pub(super) fn changes(session: &ActiveSession) -> bool {
     session.identity.can(Permission::OnlinePackages)
 }
 
@@ -360,14 +360,14 @@ fn load(
 
 /// The form of a file.
 #[derive(Default)]
-struct Sent {
-    csrf: String,
-    name: String,
-    file: Option<Vec<u8>>,
+pub(super) struct Sent {
+    pub(super) csrf: String,
+    pub(super) name: String,
+    pub(super) file: Option<Vec<u8>>,
 }
 
 /// Reads the form. `file` stays `None` when it is over the limit, or was not sent.
-async fn sent(form: &mut Multipart) -> Option<Sent> {
+pub(super) async fn sent(form: &mut Multipart) -> Option<Sent> {
     let mut sent = Sent::default();
     while let Some(field) = form.next_field().await.ok()? {
         match field.name().unwrap_or_default() {
@@ -492,6 +492,9 @@ async fn file_page(
         back: to_list(t, id),
         title: t.get_with("online-file-of", "name", &package.details.name),
         notice,
+        send: t.get("online-file-send"),
+        hint: t.get("online-file-hint"),
+        accepts: ".txt,.tsv,.kbart,text/plain,text/tab-separated-values",
         sends: !last.as_ref().is_some_and(|list| list.state.is_midway()),
         file: last.map(|list| shown(t, &list, &sample, counts)),
     });

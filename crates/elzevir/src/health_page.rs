@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use elzevir_app::system_health::{
     ChannelSetUp, DiskSpace, FiledName, HealthReader, IndexCount, IndexName, IndexedDocuments,
-    NOTICE_DAYS, REFUSAL_DAYS, SearchHealth, ServerHealth, StoredHealth,
+    NOTICE_DAYS, REFUSAL_DAYS, SearchHealth, ServerHealth, ServerZone, StoredHealth,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_store::ElzevirStore;
@@ -27,6 +27,8 @@ pub(crate) struct SetUp {
     pub mobile: ChannelSetUp,
     /// What the senders found of their keys.
     pub keys: Arc<RefusedKeys>,
+    /// Whether the library chose its time zone.
+    pub zone_chosen: bool,
 }
 
 impl SetUp {
@@ -46,6 +48,7 @@ impl SetUp {
             email: state(email, loaded.mail.is_some()),
             mobile: state(mobile, !loaded.phone.is_empty()),
             keys,
+            zone_chosen: loaded.zone_chosen,
         }
     }
 
@@ -160,6 +163,11 @@ impl HealthReader for Reader {
                 .ok(),
             disk: self.disk(),
             last_change: self.store.last_change().ok().flatten(),
+            zone: ServerZone {
+                name: self.time_zone.iana_name().map(str::to_owned),
+                chosen: self.set_up.zone_chosen,
+                no_place: elzevir_domain::clock::follows_no_place(&self.time_zone),
+            },
             version: env!("CARGO_PKG_VERSION").to_owned(),
             up_since: self.server.0,
         }

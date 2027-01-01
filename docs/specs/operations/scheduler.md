@@ -18,9 +18,9 @@ results of the same server.
 
 **A new library.** A library made by `elzevir init`, by the setup screens or
 from a backup of the database alone starts with a daily backup at 20:00, in the
-time zone of the computer, and seven copies. It asks nothing: a small library
-without a technician is the one that most needs it and the one that would not
-look for it (Paulo, 2026-12-31). One made after 20:00 starts on the next day. A
+time zone chosen when it was created or else the computer's, and seven copies.
+It asks nothing: a small library without a technician is the one that most needs
+it and the one that would not look for it (Paulo, 2026-12-31). One made after 20:00 starts on the next day. A
 library that already exists is never changed by an update, and a full backup
 brings its own schedule. `elzevir operations policy --disable-daily` and the panel
 turn it off or change it, as any other schedule.

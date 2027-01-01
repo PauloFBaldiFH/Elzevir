@@ -9,6 +9,7 @@ use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use elzevir_app::online_collection::agreements::AgreementId;
 use elzevir_app::online_collection::{OnlineCollection, OnlineCommand, OnlineError};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{I18n, Notice, OnlineHomePage, OnlineRow, OnlineSaid};
@@ -22,11 +23,14 @@ use crate::{AppState, render};
 
 mod agreements;
 mod audience;
+mod costs;
 mod forms;
 mod packages;
 mod platforms;
 pub(crate) mod title_words;
 mod titles;
+mod usage;
+mod usage_words;
 mod words;
 
 /// The agreements.
@@ -75,6 +79,21 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/acervo-online/plataformas/{platform}/historico",
             get(platforms::history),
         )
+        .route(
+            "/equipe/acervo-online/plataformas/{platform}/uso",
+            get(usage::all),
+        )
+        .route(
+            "/equipe/acervo-online/plataformas/{platform}/uso/arquivo",
+            get(usage::file)
+                .post(usage::upload)
+                .layer(DefaultBodyLimit::max(titles::MAX_FORM)),
+        )
+        .route(
+            "/equipe/acervo-online/plataformas/{platform}/uso/arquivo/{load}",
+            post(usage::use_file),
+        )
+        .route("/equipe/acervo-online/uso/{title}", get(usage::show))
         .route("/equipe/acervo-online/pacotes", get(packages::all))
         .route(
             "/equipe/acervo-online/pacotes/novo",
@@ -87,6 +106,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/acervo-online/pacotes/{package}/historico",
             get(packages::history),
+        )
+        .route(
+            "/equipe/acervo-online/pacotes/{package}/custo",
+            get(costs::show).post(costs::change),
         )
         .route(
             "/equipe/acervo-online/pacotes/{package}/titulos",
@@ -136,6 +159,11 @@ pub(crate) fn sees_packages(state: &AppState, session: &ActiveSession) -> bool {
     opens(state, session, &SEES)
 }
 
+/// Whether the session may see what the packages cost.
+pub(crate) fn sees_costs(state: &AppState, session: &ActiveSession) -> bool {
+    opens(state, session, &SEES) && costs::sees(state, session)
+}
+
 /// The session and the port, for who has one of `needed`; else the answer to who has none.
 fn opened(
     state: &AppState,
@@ -153,6 +181,22 @@ fn opened(
     } else {
         Err(Box::new(crate::refusal::lacks(needed)))
     }
+}
+
+/// The page of an agreement.
+pub(crate) fn agreement_page(id: AgreementId) -> String {
+    agreements::address(id)
+}
+
+/// The session of who may open the agreement `id`, with the agreement's name; else the answer.
+pub(crate) async fn opened_agreement(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: AgreementId,
+) -> Result<(ActiveSession, String), Box<Response>> {
+    let (session, port) = opened(state, headers, &[Permission::OnlineAgreements])?;
+    let kept = found(with(&port, move |port| port.agreement(id)).await)?;
+    Ok((session, kept.details.name))
 }
 
 /// Does `what` with the port away from the async threads.
@@ -235,7 +279,7 @@ fn go(
 }
 
 /// What the address of a list asks for.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 struct Asked {
     q: String,
@@ -243,6 +287,8 @@ struct Asked {
     plataforma: String,
     conteudo: String,
     acordo: String,
+    relatorio: String,
+    uso: String,
     pagina: Option<usize>,
 }
 
@@ -269,6 +315,8 @@ impl Asked {
                 ("plataforma", &self.plataforma),
                 ("conteudo", &self.conteudo),
                 ("acordo", &self.acordo),
+                ("relatorio", &self.relatorio),
+                ("uso", &self.uso),
             ] {
                 if !value.is_empty() {
                     let value = elzevir_web_templates::url_encode(value);

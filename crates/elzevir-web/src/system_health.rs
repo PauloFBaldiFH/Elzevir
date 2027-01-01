@@ -3,20 +3,23 @@
 //! (docs/specs/operations/system-health.md, items 1 to 13).
 
 use axum::Router;
-use axum::extract::State;
+use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
+use elzevir_app::clock_hold::{ClockHold, LoansInDoubt};
 use elzevir_app::staff::Permission;
 use elzevir_app::system_health::{
     ChannelNotices, ChannelSetUp, ChannelTrouble, DiskSpace, FiledNameOf, IndexCount, IndexMatch,
     IndexName, NOTICE_DAYS, REFUSAL_DAYS, Remade, SearchTrouble, ServerHealth, WriteQueue,
 };
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::clock::ClockDoubt;
 use elzevir_domain::notice::Transport;
-use elzevir_web_templates::{HealthPart, I18n, StaffHealth};
+use elzevir_web_templates::{ClockLoan, HealthClock, HealthPart, I18n, StaffHealth, url_encode};
 use jiff::Zoned;
 
+use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::tasks::{self, TasksHealth, moment, now};
@@ -27,7 +30,9 @@ pub(crate) const PATH: &str = "/equipe/admin/saude";
 
 /// The page.
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route(PATH, get(page))
+    Router::new()
+        .route(PATH, get(page))
+        .route("/equipe/admin/saude/data", post(confirm))
 }
 
 /// Whether the operator sees the page.
@@ -39,7 +44,51 @@ pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
 ///
 /// Koha: `about.pl`, which tells versions and settings, not how the system is.
 async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    show(&state, &headers, false).await
+}
+
+/// The date the operator confirms.
+#[derive(serde::Deserialize)]
+struct Confirmed {
+    /// Anti-forgery token.
+    #[serde(default)]
+    csrf: String,
+}
+
+/// `POST /equipe/admin/saude/data`: the date of the computer is right (clock.md, item 7).
+async fn confirm(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<Confirmed>,
+) -> Response {
     let Some(session) = current_session(&state, &headers) else {
+        return Redirect::to("/equipe/login").into_response();
+    };
+    if !session.identity.can(Permission::Tasks) {
+        return crate::refusal::lacks(&[Permission::Tasks]);
+    }
+    if !tokens_match(&session.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(clock) = state.server.clock.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let staff = session.identity.id;
+    let confirmed = tokio::task::spawn_blocking(move || clock.confirm(staff)).await;
+    if confirmed.unwrap_or(false) {
+        Redirect::to(PATH).into_response()
+    } else {
+        let mut response = show(&state, &headers, true).await;
+        if response.status() == StatusCode::OK {
+            *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+        }
+        response
+    }
+}
+
+/// The page; `failed` is whether an answer about the date could not be recorded.
+async fn show(state: &AppState, headers: &HeaderMap, failed: bool) -> Response {
+    let Some(session) = current_session(state, headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
     let Some(reader) = state.server.health.clone() else {
@@ -48,20 +97,85 @@ async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
     if !session.identity.can(Permission::Tasks) {
         return crate::refusal::lacks(&[Permission::Tasks]);
     }
-    let now = now(&state);
-    let tasks = tasks::health(&state, &now).await;
-    let Ok(server) = tokio::task::spawn_blocking(move || reader.read()).await else {
+    let now = now(state);
+    let tasks = tasks::health(state, &now).await;
+    let watch = state.server.clock.clone();
+    let read = move || {
+        let hold = watch.as_ref().and_then(|watch| watch.held());
+        let loans = hold.and_then(|hold| watch?.loans(&hold));
+        (reader.read(), hold, loans)
+    };
+    let Ok((server, hold, loans)) = tokio::task::spawn_blocking(read).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let center = crate::staff_bar::circulates(&state, &session);
-    let parts = parts(t, tasks.as_ref(), &server, center, &now);
+    let center = crate::staff_bar::circulates(state, &session);
+    let opens_item = crate::item_status::marks_items(state, &session);
+    let parts = parts(t, tasks.as_ref(), &server, (center, hold.as_ref()), &now);
     let troubled = parts.iter().filter(|part| !part.troubles.is_empty());
     render(&StaffHealth {
         t,
         troubled: u64::try_from(troubled.count()).unwrap_or(u64::MAX),
         parts,
+        clock: hold.map(|hold| HealthClock {
+            failed,
+            ..in_doubt(t, (&session.csrf, opens_item), (&hold, loans), &now)
+        }),
     })
+}
+
+/// The date in doubt, with the loans it dated.
+fn in_doubt<'a>(
+    t: &I18n,
+    (csrf, opens_item): (&'a str, bool),
+    (hold, loans): (&ClockHold, Option<LoansInDoubt>),
+    now: &Zoned,
+) -> HealthClock<'a> {
+    let loans = loans.unwrap_or_default();
+    HealthClock {
+        csrf,
+        why: doubt_text(t, hold, now),
+        now: moment(t, now.timestamp(), now),
+        failed: false,
+        loans: (loans.total > 0).then(|| t.get_numbers("clock-loans", &[("count", loans.total)])),
+        rows: loans
+            .first
+            .into_iter()
+            .map(|loan| ClockLoan {
+                url: loan
+                    .barcode
+                    .as_deref()
+                    .filter(|_| opens_item)
+                    .map(|code| format!("/equipe/circulacao/exemplar?codigo={}", url_encode(code))),
+                barcode: loan.barcode.unwrap_or_else(|| t.get("loans-no-barcode")),
+                title: loan.title,
+                due: crate::return_when::moment(t, loan.due),
+            })
+            .collect(),
+    }
+}
+
+/// Why the date is in doubt, or that it came right after somebody worked with the wrong one.
+/// The header of every staff page says it too.
+pub(crate) fn doubt_text(t: &I18n, hold: &ClockHold, now: &Zoned) -> String {
+    let name = match hold.doubt(now.timestamp()) {
+        Some(ClockDoubt::Back) => "clock-back",
+        Some(ClockDoubt::Ahead) => "clock-ahead",
+        None => "clock-came-right",
+    };
+    let (last, found) = (moment(t, hold.last, now), moment(t, hold.found, now));
+    let now = moment(t, now.timestamp(), now);
+    t.get_texts(name, &[("now", &now), ("last", &last), ("found", &found)])
+}
+
+/// The date in doubt for the header of the staff pages, with where to confirm it for who may.
+pub(crate) fn warning(
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<(String, Option<&'static str>)> {
+    let hold = state.server.clock.as_ref()?.held()?;
+    let page = offered(state, session).then_some("/equipe/admin/saude#data");
+    Some((doubt_text(&state.inner.i18n, &hold, &now(state)), page))
 }
 
 /// How many parts need attention, for the hub's "Pending" section (item 18), without the
@@ -73,7 +187,14 @@ pub(crate) async fn troubled_count(state: &AppState) -> Option<u64> {
     let server = tokio::task::spawn_blocking(move || reader.read())
         .await
         .ok()?;
-    let parts = parts(&state.inner.i18n, tasks.as_ref(), &server, false, &now);
+    let hold = state.server.clock.as_ref().and_then(|clock| clock.held());
+    let parts = parts(
+        &state.inner.i18n,
+        tasks.as_ref(),
+        &server,
+        (false, hold.as_ref()),
+        &now,
+    );
     // The first part is of the tasks.
     let troubled = parts
         .iter()
@@ -99,12 +220,12 @@ fn unread(t: &I18n, name: &str) -> HealthPart {
 }
 
 /// Every part, in the order of the page; `center` is whether the operator may open the
-/// notice center.
+/// notice center, and `hold` the date in doubt.
 fn parts(
     t: &I18n,
     tasks: Option<&TasksHealth>,
     server: &ServerHealth,
-    center: bool,
+    (center, hold): (bool, Option<&ClockHold>),
     now: &Zoned,
 ) -> Vec<HealthPart> {
     let mut parts = vec![automatic(t, tasks), copies(t, tasks)];
@@ -121,22 +242,7 @@ fn parts(
             .disk
             .map_or_else(|| unread(t, "disk"), |disk| space(t, disk)),
     );
-    if let Some(last) = server
-        .last_change
-        .filter(|_| server.clock_is_behind(now.timestamp()))
-    {
-        let texts = [
-            ("last", moment(t, last, now)),
-            ("now", moment(t, now.timestamp(), now)),
-        ];
-        let texts = texts.each_ref().map(|(name, text)| (*name, text.as_str()));
-        parts.push(part(
-            t,
-            "clock",
-            vec![t.get_texts("health-clock-now", &texts)],
-            vec![t.get("health-clock-behind")],
-        ));
-    }
+    parts.push(clock(t, server, hold, now));
     parts.extend(names(t, server));
     let since = moment(t, server.up_since, now);
     let mut version = vec![
@@ -148,6 +254,33 @@ fn parts(
     }
     parts.push(part(t, "version", version, Vec::new()));
     parts
+}
+
+/// The date, the time and the time zone of the computer (items 12 and 12b).
+fn clock(t: &I18n, server: &ServerHealth, hold: Option<&ClockHold>, now: &Zoned) -> HealthPart {
+    let says = moment(t, now.timestamp(), now);
+    let mut lines = vec![t.get_with("health-clock-says", "now", &says)];
+    lines.push(match (&server.zone.name, server.zone.chosen) {
+        (Some(name), true) => t.get_with("health-clock-zone-chosen", "zone", name),
+        (Some(name), false) => t.get_with("health-clock-zone-computer", "zone", name),
+        (None, _) => t.get("health-clock-zone-unnamed"),
+    });
+    let mut troubles = Vec::new();
+    if let Some(hold) = hold {
+        troubles.push(doubt_text(t, hold, now));
+    } else if let Some(last) = server
+        .last_change
+        .filter(|_| server.clock_is_behind(now.timestamp()))
+    {
+        let last = moment(t, last, now);
+        troubles.push(t.get_with("health-clock-behind", "last", &last));
+    }
+    if server.zone.is_missing() {
+        troubles.push(t.get("health-clock-no-zone"));
+    }
+    let mut row = part(t, "clock", lines, troubles);
+    row.link = hold.map(|_| ("#data".to_owned(), t.get("health-clock-see")));
+    row
 }
 
 /// The names of the server's file that the registers no longer have, only when there is one

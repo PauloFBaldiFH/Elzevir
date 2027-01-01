@@ -34,7 +34,7 @@ Each part writes its own sections here before its code.
 9. **Terms** (Koha: `erm_licenses` and `erm_agreement_licenses`). Up to 20 texts of conditions, each with a name (1 to 255), a kind (local, consortium, national, alliance), a role (controlling, future, past), first and last day or none, the address of the text, where the paper is, and a note. In plain terms, each "yes", "no", or "not said": interlibrary loan, access from outside the library, printing and saving, and use by visitors; and how many people at once. No two are controlling at the same time. In Koha a license is a record of its own that several agreements may share: here it is written in each.
 10. **People** (Koha: `erm_user_roles`). Staff accounts with a role: responsible, or somebody who takes part; up to 20, each once.
 11. **Related agreements** (Koha: `erm_agreement_relationships`). Up to 20: this one replaces, gives access after the cancellation of, follows the purchases on demand of, has the backfiles of, or is related to another. It is said once and shows on both pages, with the opposite words on the other. An agreement is not related to itself.
-12. **Documents** (part 2). As those of a [purchase](purchase-documents.md), with the same types, limits, and storage, under `online_agreements`. An agreement with documents is not deleted.
+12. **Documents.** The licence, the proposal and the letters of an agreement, as those of a [purchase](purchase-documents.md), with the same types, limits, delivery, and storage, under `online_agreements`, linked from the agreement's page with how many there are. An agreement with documents is not deleted, and one that is closed takes them too. Attaching and deleting show in the History of the agreement.
 13. **What warns.** While an agreement is active, and its will to renew is not "cancel":
     - **notice**: from the days before the last day to give notice that the library chose (`technical.online.online_notice_days`, 60 from the factory, 0 to 365) until that day;
     - **ending**: from the same number of days before the last day of its last period until that day, when no period follows;
@@ -91,3 +91,39 @@ Each part writes its own sections here before its code.
 41. **Available now.** A title that somebody can read today counts as available online: "Available now" finds it, and the record without copies says "Available online", in its page and in a list of results, where "Open online" leads to the block of the record and never to the address. The search hears only of the records that turned: right after a change of an agreement, a platform, a package, or a list, and in the hourly task "Access to electronic resources", which also finds the days that began or ended. The task runs while the module is on. Turning the module off or on tells the search of all of them.
 42. **The staff** read on the page of a title tied to a record whether it can be read today, which issues, and for whom; or why it cannot: the package is out of use, the title left, no agreement holds the day, or the moving wall leaves no issue.
 43. **Whom a package is for** is said on its form: for everybody, or only for those ticked. One that is for some and has nobody ticked is refused. When a category or a branch is deleted, it leaves the list, and the package does not open to everybody by itself. A branch the public does not see ([branches](../opac/branches.md), item 11) is not named on the OPAC.
+
+## 9. Usage (part 4, `W7-06`)
+
+44. **What it is.** How much each title of a platform was used, by month, as its vendor counts it (ADR 0044, decision 9; Koha: `erm_usage_*`). The numbers arrive already summed. No click of a patron is counted here, and a report with anything about a person is none of the format.
+45. **The file** (COUNTER, releases 5 and 5.1; Koha: `Koha::ERM::EUsage::CounterFile`). Text with tabs, commas, or semicolons, in the encodings of item 23, up to 32 MB and 500,000 rows. The lines before the heading say the report and its release. Reports by title (`TR` and those that begin with `TR_`) and by database (`DR`, `DR_...`) are read. One by platform or by article is refused with its name, and so are release 4, a file without months, and one that is cut. Columns are found by their names and months in the ways spreadsheets write them. Unlike Koha, which counts lines to find the heading and reads each row by its place, a file with one more line at the top is read as well.
+46. **A row** is of a title and of one kind of use: opened, each once in a session or every time; seen; searched; refused for want of a right or of a place. Rows that part one title further (by year of publication, by open access) are summed. A row without a title, of a kind that the format does not have, or with something under a month that is no number, is told with its line, and the others enter.
+47. **Nothing is replaced before somebody sees it.** The page of the file says the report, the months, how many titles, how many rows were not read, and which of the months were already there. Only its button puts it to use.
+48. **A month loaded again replaces the one that was there**, of the same report and platform, whole and in one transaction. The same file twice gives the same numbers. Two reports are never summed: a journal is in `TR_J1` and in `TR_J3`, which count the same openings.
+49. **In slices**, as in item 28, both to read and to clean what was replaced, so that the desk waits for a slice and not for the file. What is not yet in use is in no page and in no sum. A file that nobody used is forgotten when another of the platform is sent.
+50. **The page** of the usage of a platform: one report, one year, and one kind of use at a time, beginning with the last year there is; search by name, ISSN, or ISBN; the most used first; 50 on a page, with the total of titles and of uses. A year is the sum of its months, and the page says which months it has when they are not twelve. The page of a title has its months and every kind of use, by year.
+51. **Commands and history.** `online.begin_usage`, `online.read_usage`, `online.use_usage`, `online.discard_usage`, `online.clean_usage`. The History of the platform says who loaded which report and which months. Rows stay out of the log, only their number. Permission: `online_packages`; the pages are for who sees the packages.
+52. A platform with usage in use is not deleted: it is put out of use.
+
+### Edge cases
+
+- A file whose months are in part there already: only its own months are replaced.
+- The same title twice in a file, with its name written in two ways: it is one, by the vendor's number, else by the online ISSN, the ISBN, the printed ISSN, and the name.
+- A month with no use at all in the report is still a month of it: it replaces what was there with nothing.
+- Two people send a file to the same platform at once: the later one takes the place of the other, whose sender reads that it was put aside.
+
+## 10. Cost per use (part 4, `W7-06`)
+
+53. **What it is.** What the invoices say was paid for a package, divided by its uses (ADR 0044, decision 8). Koha has nothing like it: its usage module keeps the numbers and not the money.
+54. **An invoice pays for a package**, whole or in part, for some months, from one to another. The person chooses among the invoices of the vendor of the package. An order line is not asked for, because it needs a record of the catalog, and a package is no record. The invoice itself does not change.
+55. **How much.** An amount, or nothing typed for all that no package has of the invoice yet. The total of an invoice is the one on its page: lines with tax, shipping cost, and adjustments. All the packages together never have more than that total when the amount is typed; the refusal says how much is left.
+56. **Every month of a payment is worth the same.** An invoice of 1,200 for a year is worth 600 for the six months that a report has. So a year whose reports are not all here is not made dearer by the months that are missing.
+57. **The page** has a line for each year, report, and kind of use, with how many months the report has of the year, what was paid for those months, the uses, and the cost of each. The uses are those opened once in a session, of texts and of books. Reports are not summed (item 48). The titles counted are those of the platform with an ISSN or ISBN of the list of the package, those that left it too. A package without a list counts the whole platform when it is the only package there, and the page says so; else the page asks for the list. With no use there is no cost of each.
+58. **Commands and history.** `online.add_payment` and `online.remove_payment`, in the History of the package; the first one also in that of the invoice. Permission: `online_packages` and `invoices`, checked again by the writer. The page is for who sees the packages and has `invoices`; others do not see the way to it.
+59. **The invoice** that pays for a package is not deleted. Merged into another, it takes its payments along, each with its own months.
+
+### Edge cases
+
+- A line, an adjustment, or a cost of an invoice that changes later does not change what was already said to be of the package. The page of the invoice has the new total.
+- An invoice that is all credit, or has nothing left, is refused with zero left.
+- Two packages of one platform with a title in common both count its uses: each paid for it.
+- The cost of one title is not shown. The package was bought whole, and such a number would only be the cost per use again.

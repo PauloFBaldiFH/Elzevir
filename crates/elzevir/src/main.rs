@@ -19,6 +19,7 @@ mod backup_retries;
 mod bin_purge_run;
 mod cancellation;
 mod catalog_cli;
+mod clock_watch;
 mod cloud;
 mod cloud_cli;
 mod cloud_plans;
@@ -1312,6 +1313,7 @@ fn web_app(
     let i18n = language_bundle(language)?;
     let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, set_up);
     let health = extras.told_to(health, store)?;
+    let clock = tasks.clock();
     let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let opac = OpacPorts {
         catalog: Arc::clone(store) as _,
@@ -1362,6 +1364,7 @@ fn web_app(
     .with_notices(Arc::clone(store) as _)
     .with_tasks(Arc::new(history), Arc::new(tasks))
     .with_health(Arc::new(health))
+    .with_clock(clock)
     .with_versions(Arc::clone(store) as _)
     .with_failures(store.failures())
     .with_board(Arc::clone(store) as _)
@@ -1575,9 +1578,11 @@ impl Background {
             import_retention: self.import_retention,
             covers: self.covers.clone(),
         };
+        // Before this start leaves anything recorded with a date that may be wrong.
+        let clock = clock_watch::Clock::open(Arc::clone(store), instance.to_owned());
         version_started::record(store, instance);
         Ok(Arc::new(task_works::Works::open(
-            Arc::clone(store),
+            (Arc::clone(store), clock),
             settings,
             instance.to_owned(),
             control.receiver(),
@@ -1626,7 +1631,7 @@ impl Background {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
                 (mail, Arc::clone(&spoken), self.time_zone.clone()),
-                (instance.to_owned(), Arc::clone(&self.keys)),
+                (instance.to_owned(), Arc::clone(&self.keys), works.clock()),
                 control.receiver(),
             )));
         }
@@ -1649,7 +1654,7 @@ impl Background {
         runs.push(runtime.spawn(notice_phone::run(
             Arc::clone(store),
             (self.phone, self.phone_hours, spoken, self.time_zone),
-            (instance.to_owned(), self.keys),
+            (instance.to_owned(), self.keys, works.clock()),
             control.receiver(),
         )));
         Ok(runs)

@@ -2,7 +2,7 @@
 
 A guide for the person who moves a library's catalog and patrons into
 Elzevir from tables: a database dump, the backup of Biblioteca Fácil (a
-`.bkp` file), or spreadsheets exported by the old system. For a file of MARC records, use the ordinary catalog import. For
+`.bkp` file), a base of ISIS (its `.mst` and `.xrf` files), or spreadsheets exported by the old system. For a file of MARC records, use the ordinary catalog import. For
 Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
 
 ## Before you start
@@ -24,10 +24,16 @@ Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
 1. In the staff import area, choose the files, type the origin and press
    **Stage source set**. The origin is part of each title's identity, so
    write it the same way every time.
-2. When the file is a database dump or a Biblioteca Fácil backup, press **See the tables of the dump**,
+2. When the file is a database dump, a Biblioteca Fácil backup or a base of ISIS, press **See the tables of the dump**,
    mark the tables and mark what stays out under **Columns to leave out**,
    such as passwords. Then press **Make a source set with these tables**.
    The new set offers to delete the dump; do it once you have what you need.
+   For ISIS, choose the `.mst` and the `.xrf` together in step 1, and the
+   `.fdt` too, which gives the names of the fields. Check **How the text is
+   written** on the page of the tables: when the accents come out wrong in the
+   rehearsal, make the set again with another choice. The table with the name
+   of the base has the titles. When each copy is a repeated field, mark the
+   table of that field too.
 3. Press **Propose recipe**. Choose what is in doubt. Where the dump declares
    a key, the page says so. For the tables of Biblioteca Fácil the recipe
    comes ready: choose the branch and the circulation policy of the copies,

@@ -7,8 +7,8 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::invoices::InvoiceId;
 use elzevir_app::purchase_files::{
-    MAX_DOCUMENTS, NewPurchaseFile, PurchaseFile, PurchaseFileCommand, PurchaseFileId,
-    PurchaseFileRefusal, PurchaseFileRegister, PurchaseFilesError, PurchaseOwner,
+    FileOwner, MAX_DOCUMENTS, NewPurchaseFile, PurchaseFile, PurchaseFileCommand, PurchaseFileId,
+    PurchaseFileRefusal, PurchaseFileRegister, PurchaseFilesError,
 };
 use elzevir_app::repository::{ObjectHash, ObjectInfo};
 use elzevir_app::staff::StaffId;
@@ -28,17 +28,18 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-/// The basket and the invoice of `owner`, as the table's two columns.
-const fn columns(owner: PurchaseOwner) -> (Option<i64>, Option<i64>) {
+/// The basket, the invoice, and the agreement of `owner`, as the table's three columns.
+const fn columns(owner: FileOwner) -> [Option<i64>; 3] {
     match owner {
-        PurchaseOwner::Basket(id) => (Some(id.0), None),
-        PurchaseOwner::Invoice(id) => (None, Some(id.0)),
+        FileOwner::Basket(id) => [Some(id.0), None, None],
+        FileOwner::Invoice(id) => [None, Some(id.0), None],
+        FileOwner::Agreement(id) => [None, None, Some(id.0)],
     }
 }
 
-/// The rows of one owner; `?1` is a basket and `?2` an invoice, one of them NULL, which
-/// equals nothing.
-const OF_OWNER: &str = "(f.basket_id = ?1 OR f.invoice_id = ?2)";
+/// The rows of one owner: `?1` is a basket, `?2` an invoice, and `?3` an agreement, two of
+/// them NULL, which equals nothing.
+const OF_OWNER: &str = "(f.basket_id = ?1 OR f.invoice_id = ?2 OR f.agreement_id = ?3)";
 
 /// Applies a change to the documents of a purchase.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &PurchaseFileCommand) -> Checked<WriteOutput> {
@@ -48,11 +49,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PurchaseFileCommand) -> Checked<
     match command {
         PurchaseFileCommand::Attach { file, .. } => attach(connection, tx.actor(), owner, file)?,
         PurchaseFileCommand::Detach { id, .. } => {
-            let (basket, invoice) = columns(owner);
+            let [basket, invoice, agreement] = columns(owner);
             let gone = connection
                 .execute(
-                    &format!("DELETE FROM purchase_files AS f WHERE {OF_OWNER} AND f.id = ?3"),
-                    params![basket, invoice, id.0],
+                    &format!("DELETE FROM purchase_files AS f WHERE {OF_OWNER} AND f.id = ?4"),
+                    params![basket, invoice, agreement, id.0],
                 )
                 .map_err(storage)?;
             if gone == 0 {
@@ -63,11 +64,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PurchaseFileCommand) -> Checked<
     Ok(WriteOutput::PurchaseFiles)
 }
 
-/// Refuses an unknown owner, or a basket that `actor` may not manage. An invoice has no
-/// managers of its own: the permission of the command is enough.
-fn may_change(connection: &Connection, actor: Option<i64>, owner: PurchaseOwner) -> Checked<()> {
+/// Refuses an unknown owner, or a basket that `actor` may not manage. An invoice and an
+/// agreement have no managers of their own: the permission of the command is enough.
+fn may_change(connection: &Connection, actor: Option<i64>, owner: FileOwner) -> Checked<()> {
     match owner {
-        PurchaseOwner::Basket(id) => {
+        FileOwner::Basket(id) => {
             let creator: Option<Option<i64>> = connection
                 .query_row(
                     "SELECT creator_id FROM baskets WHERE id = ?1",
@@ -85,36 +86,40 @@ fn may_change(connection: &Connection, actor: Option<i64>, owner: PurchaseOwner)
                 return Err(refused(PurchaseFileRefusal::NotYours));
             }
         }
-        PurchaseOwner::Invoice(id) => {
-            let exists: bool = connection
-                .query_row(
-                    "SELECT EXISTS (SELECT 1 FROM invoices WHERE id = ?1)",
-                    [id.0],
-                    |row| row.get(0),
-                )
-                .map_err(storage)?;
-            if !exists {
-                return Err(refused(PurchaseFileRefusal::UnknownOwner));
-            }
+        FileOwner::Invoice(id) => {
+            let sql = "SELECT EXISTS (SELECT 1 FROM invoices WHERE id = ?1)";
+            must_exist(connection, sql, id.0)?;
+        }
+        FileOwner::Agreement(id) => {
+            let sql = "SELECT EXISTS (SELECT 1 FROM online_agreements WHERE id = ?1)";
+            must_exist(connection, sql, id.0)?;
         }
     }
     Ok(())
 }
 
+fn must_exist(connection: &Connection, sql: &str, id: i64) -> Checked<()> {
+    match connection.query_row(sql, [id], |row| row.get(0)) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(refused(PurchaseFileRefusal::UnknownOwner)),
+        Err(error) => Err(storage(error)),
+    }
+}
+
 fn attach(
     connection: &Connection,
     actor: Option<i64>,
-    owner: PurchaseOwner,
+    owner: FileOwner,
     file: &NewPurchaseFile,
 ) -> Checked<()> {
-    let (basket, invoice) = columns(owner);
+    let [basket, invoice, agreement] = columns(owner);
     let (kept, same): (i64, bool) = connection
         .query_row(
             &format!(
-                "SELECT count(*), coalesce(max(f.object_hash = ?3), 0) FROM purchase_files f
+                "SELECT count(*), coalesce(max(f.object_hash = ?4), 0) FROM purchase_files f
                  WHERE {OF_OWNER}"
             ),
-            params![basket, invoice, file.sha256],
+            params![basket, invoice, agreement, file.sha256],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .map_err(storage)?;
@@ -135,12 +140,13 @@ fn attach(
     connection
         .execute(
             "INSERT INTO purchase_files
-                 (basket_id, invoice_id, name, description, media_type, object_hash,
-                  added_by, added_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                 (basket_id, invoice_id, agreement_id, name, description, media_type,
+                  object_hash, added_by, added_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 basket,
                 invoice,
+                agreement,
                 file.name,
                 file.description,
                 file.media_type,
@@ -154,11 +160,11 @@ fn attach(
 }
 
 /// How many documents `owner` has: one with documents is not deleted (item 7).
-pub(crate) fn count(connection: &Connection, owner: PurchaseOwner) -> rusqlite::Result<u32> {
-    let (basket, invoice) = columns(owner);
+pub(crate) fn count(connection: &Connection, owner: FileOwner) -> rusqlite::Result<u32> {
+    let [basket, invoice, agreement] = columns(owner);
     connection.query_row(
         &format!("SELECT count(*) FROM purchase_files f WHERE {OF_OWNER}"),
-        params![basket, invoice],
+        params![basket, invoice, agreement],
         |row| row.get(0),
     )
 }
@@ -176,8 +182,8 @@ pub(crate) fn move_to_invoice(
     Ok(())
 }
 
-fn read(connection: &Connection, owner: PurchaseOwner) -> rusqlite::Result<Vec<PurchaseFile>> {
-    let (basket, invoice) = columns(owner);
+fn read(connection: &Connection, owner: FileOwner) -> rusqlite::Result<Vec<PurchaseFile>> {
+    let [basket, invoice, agreement] = columns(owner);
     connection
         .prepare_cached(&format!(
             "SELECT f.id, f.name, f.description, f.media_type, f.object_hash, o.bytes,
@@ -187,7 +193,7 @@ fn read(connection: &Connection, owner: PurchaseOwner) -> rusqlite::Result<Vec<P
              LEFT JOIN staff_accounts s ON s.id = f.added_by
              WHERE {OF_OWNER} ORDER BY f.id"
         ))?
-        .query_map(params![basket, invoice], |row| {
+        .query_map(params![basket, invoice, agreement], |row| {
             Ok(PurchaseFile {
                 id: PurchaseFileId(row.get(0)?),
                 name: row.get(1)?,
@@ -211,7 +217,7 @@ fn unavailable(error: &impl std::fmt::Display) -> PurchaseFilesError {
 }
 
 impl PurchaseFileRegister for ElzevirStore {
-    fn files_of(&self, owner: PurchaseOwner) -> Result<Vec<PurchaseFile>, PurchaseFilesError> {
+    fn files_of(&self, owner: FileOwner) -> Result<Vec<PurchaseFile>, PurchaseFilesError> {
         self.readers()
             .read(|connection| read(connection, owner))
             .map_err(|error: rusqlite::Error| unavailable(&error))
@@ -240,5 +246,63 @@ impl PurchaseFileRegister for ElzevirStore {
             }
             Err(failure) => Err(unavailable(&failure)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+
+    #[test]
+    fn the_register_written_again_keeps_its_documents_and_its_numbers() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE baskets (id INTEGER PRIMARY KEY);
+             CREATE TABLE invoices (id INTEGER PRIMARY KEY);
+             CREATE TABLE online_agreements (id INTEGER PRIMARY KEY);
+             CREATE TABLE staff_accounts (id INTEGER PRIMARY KEY);
+             CREATE TABLE repo_objects (sha256 BLOB PRIMARY KEY);
+             INSERT INTO baskets VALUES (7); INSERT INTO invoices VALUES (8);
+             INSERT INTO online_agreements VALUES (9); INSERT INTO repo_objects VALUES (x'01');",
+        )
+        .unwrap();
+        db.execute_batch(include_str!("purchase_files.sql"))
+            .unwrap();
+        let add = |column: &str, owner: i64| {
+            db.execute(
+                &format!(
+                    "INSERT INTO purchase_files ({column}, name, description, media_type,
+                         object_hash, added_at) VALUES (?1, 'a.pdf', '', 'application/pdf', x'01', 5)"
+                ),
+                [owner],
+            )
+        };
+        for (column, owner) in [("basket_id", 7), ("invoice_id", 8), ("basket_id", 7)] {
+            add(column, owner).unwrap();
+        }
+        db.execute("DELETE FROM purchase_files WHERE id = 3", [])
+            .unwrap();
+        db.execute_batch(include_str!("agreement_files.sql"))
+            .unwrap();
+        add("agreement_id", 9).unwrap();
+        let rows: Vec<(i64, [Option<i64>; 3])> = db
+            .prepare(
+                "SELECT id, basket_id, invoice_id, agreement_id FROM purchase_files ORDER BY id",
+            )
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get(0)?, [row.get(1)?, row.get(2)?, row.get(3)?]))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            [
+                (1, [Some(7), None, None]),
+                (2, [None, Some(8), None]),
+                (4, [None, None, Some(9)])
+            ]
+        );
     }
 }

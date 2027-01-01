@@ -39,7 +39,7 @@ use crate::quality_rules::QualityRulesCommand;
 use crate::record_merge::items;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::shelf_inventory::ShelfInventoryOutput;
-use crate::tasks::TaskCommand;
+use crate::tasks::{Task, TaskCommand};
 
 /// A kind of entity whose history the audit log is read for. The number is what
 /// `audit_entities.entity_kind` stores, and never changes once released.
@@ -586,6 +586,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The run is in the history of its task (tasks.md, item 5).
         // What a person asked for, and not what the server does every hour.
         WriteCommand::Tasks(TaskCommand::Ask { task, .. }) => one(E::Task, task.number()),
+        // The fines are what a wrong date does most harm to (clock.md, item 10).
+        WriteCommand::Tasks(TaskCommand::ConfirmClock { .. }) => one(E::Task, Task::Fines.number()),
         WriteCommand::Tasks(_) | WriteCommand::Photograph(_) | WriteCommand::MissedSearches(_) => Touched::Nothing(Untouched::Run),
     }
 }

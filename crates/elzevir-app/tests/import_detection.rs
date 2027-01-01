@@ -19,6 +19,12 @@ fn every_format_has_content_evidence() {
             ImportFormat::Unknown,
             Evidence::BibliotecaFacilBackup,
         ),
+        // A base of ISIS without records: the first one would be at byte 64.
+        (
+            b"\0\0\0\0\x01\0\0\0\x01\0\0\0\x41\0\0\0",
+            ImportFormat::Unknown,
+            Evidence::IsisBase,
+        ),
         (b"unrecognized synthetic content", ImportFormat::Unknown, Evidence::Inconclusive),
     ];
     for &(bytes, format, evidence) in examples {

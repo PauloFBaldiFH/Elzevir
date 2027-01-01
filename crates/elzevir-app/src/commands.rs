@@ -1250,12 +1250,14 @@ impl WriteCommand {
         match self {
             // Logins and password hashes stay out of the audit log (item 20).
             Self::Staff(StaffCommand::MigrateKoha(batch)) => Some(batch.accounts.len()),
-            // The texts and images are the library's own, already in the contents
-            // (news-and-pages.md, item 24).
             // The rows of a file are the vendor's (electronic-resources.md, item 33).
             Self::Online(crate::online_collection::OnlineCommand::Titles(command)) => {
                 command.rows()
             }
+            // The same, of a report of usage (item 51).
+            Self::Online(crate::online_collection::OnlineCommand::Usage(command)) => command.rows(),
+            // The texts and images are the library's own, already in the contents
+            // (news-and-pages.md, item 24).
             Self::Content(ContentCommand::MigrateKoha { batch, .. }) => Some(batch.contents.len()),
             // Koha's numbers stay at the edge (frequencies-and-patterns.md, item 21).
             Self::Serials(SerialCommand::MigrateKoha { batch }) => {
@@ -1799,19 +1801,14 @@ impl WriteCommand {
             | Self::MigrateKohaList(_)
             // Only the server says what is in a set (oai-pmh.md, item 11d).
             | Self::OaiSets(OaiSetCommand::Refresh(_))
-            // Only the server records its own runs (tasks.md, items 7 and 17).
-            // and what each version had (what-changed.md, item 3).
+            // Only the server records what each version had (what-changed.md, item 3).
             | Self::Photograph(_)
-            | Self::Tasks(
-                TaskCommand::Begin { .. }
-                | TaskCommand::Finish { .. }
-                | TaskCommand::Interrupted { .. },
-            )
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
             // Nor does the staff write a note of theirs (loan-notes.md, item 2).
             | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {
                 false
             }
+            Self::Tasks(command) if command.only_the_server_sends() => false,
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(
