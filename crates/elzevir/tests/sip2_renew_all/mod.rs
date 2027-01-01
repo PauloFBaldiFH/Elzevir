@@ -186,6 +186,7 @@ fn lend(setup: &Setup, patron: PatronId, barcode: &str, step: &[&str]) {
                 level: HoldLevel::Item,
                 pickup: setup.unit,
                 at: now,
+                send: None,
                 by_patron: false,
                 from: None,
                 until: None,

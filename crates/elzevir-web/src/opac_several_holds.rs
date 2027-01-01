@@ -11,7 +11,7 @@ use axum::{Form, Router};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationRefusal,
 };
-use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::holds::{HoldLevel, HoldRefused, HoldRequest};
 use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_domain::catalog::{BranchId, InstanceId};
@@ -26,7 +26,7 @@ use crate::opac_holds::{LibraryPickup, Typed, own_branch, read_pickup, refusal_k
 use crate::opac_rules::{Viewer, viewer};
 use crate::own_list_adding::{Records, records};
 use crate::patron_login::{current_patron, no_store, sign_in_then};
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::session::Live;
 use crate::{AppState, render};
 
@@ -152,6 +152,7 @@ fn nothing_selected(state: &AppState) -> Response {
     let mut page = render(&OpacSeveralHolds {
         t,
         csrf: "",
+        send: String::new(),
         titles: Vec::new(),
         placed: None,
         error: Some(t.get("opac-holds-none-picked")),
@@ -184,6 +185,7 @@ fn page(
     no_store(render(&OpacSeveralHolds {
         t: &state.inner.i18n,
         csrf: &session.csrf,
+        send: sending(&typed.send),
         titles,
         placed,
         error: None,
@@ -280,6 +282,7 @@ fn wanted(pairs: &[(String, String)]) -> Option<Wanted> {
             first: field("first_day").trim().to_owned(),
             last: field("last_day").trim().to_owned(),
             note: field("note").to_owned(),
+            send: field("send").to_owned(),
         },
     })
 }
@@ -332,17 +335,21 @@ async fn place(
     let count = titles.len();
     let mut left = Vec::new();
     for title in titles {
-        let request = |barcode: String| HoldRequest {
-            exception: None,
-            patron,
-            barcode,
-            level: HoldLevel::Record,
-            pickup,
-            from,
-            until,
-            note: Some(typed.note.clone()),
-            at: now(&state),
-            by_patron: true,
+        let request = |barcode: String| {
+            HoldRequest {
+                exception: None,
+                patron,
+                barcode,
+                level: HoldLevel::Record,
+                pickup,
+                from,
+                until,
+                note: Some(typed.note.clone()),
+                at: now(&state),
+                by_patron: true,
+                send: None,
+            }
+            .sent_by(typed.sending().as_ref())
         };
         if let Err(why) = placed(&state, title.barcode.clone().map(request)).await {
             left.push(shown(title, Some(state.inner.i18n.get(why))));
@@ -377,7 +384,11 @@ pub(crate) async fn placed(
     };
     let command = CirculationCommand::PlaceHold(request);
     match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
-        Ok(Ok(_)) => Ok(()),
+        // The same form sent twice: the hold is already there.
+        Ok(
+            Ok(_)
+            | Err(CirculationDeskError::Refused(CirculationRefusal::Hold(HoldRefused::AlreadySent))),
+        ) => Ok(()),
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal)))) => {
             Err(refusal_key(&refusal))
         }

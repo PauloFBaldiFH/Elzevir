@@ -269,6 +269,7 @@ impl Library {
                 until: None,
                 note: None,
                 at: day(on),
+                send: None,
                 by_patron: false,
             }))
         else {

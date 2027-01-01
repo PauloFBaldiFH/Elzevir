@@ -3,8 +3,10 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_app::accounts::SendId;
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::branch_desks::BranchDeskId;
-use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::{
@@ -436,6 +438,42 @@ fn check_rules(
     given
         .check(&offered)
         .map_err(|refusal| exception(HoldExceptionRefusal::Reason(refusal)))
+}
+
+/// Refuses a hold that the same sending of a form already placed (holds.md, item 3c). When that
+/// hold is gone since, or its number is of a later one, the form is done again.
+pub(crate) fn sent_before(
+    tx: &crate::WriteTx<'_>,
+    command: &CirculationCommand,
+    (patron, send): (PatronId, Option<&SendId>),
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let path = match command {
+        CirculationCommand::HoldAnyEdition(_) => "$.Circulation.HoldAnyEdition.send",
+        _ => "$.Circulation.PlaceHold.send",
+    };
+    let Some(seq) = crate::sent_once::earlier(tx, (command.kind(), path), send).map_err(storage)?
+    else {
+        return Ok(());
+    };
+    let there: bool = tx
+        .connection()
+        .query_row(
+            "SELECT EXISTS (
+                 SELECT 1 FROM audit_entities e JOIN holds h ON h.id = e.entity_id
+                 WHERE e.audit_seq = ?1 AND e.entity_kind = ?2 AND h.patron_id = ?3
+                   AND NOT EXISTS (
+                       SELECT 1 FROM audit_entities later JOIN audit_log l ON l.seq = later.audit_seq
+                       WHERE later.entity_kind = ?2 AND later.entity_id = h.id AND l.seq > ?1
+                         AND l.kind IN ('circ.place_hold', 'circ.hold_any_edition')))",
+            params![seq, AuditEntity::Hold.number(), patron.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if there {
+        Err(refused(HoldRefused::AlreadySent))
+    } else {
+        Ok(())
+    }
 }
 
 /// Applies `circ.place_hold`: checks the hold as Koha's REST API does and puts it at the end

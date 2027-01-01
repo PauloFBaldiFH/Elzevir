@@ -130,6 +130,7 @@ impl Library {
             until: None,
             note: None,
             at: at(0),
+            send: None,
             by_patron: false,
         });
         let answer = self.store.submit(WriteCommand::Circulation(command));

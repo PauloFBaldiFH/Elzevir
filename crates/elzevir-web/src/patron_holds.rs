@@ -11,6 +11,7 @@ use axum::extract::{Path, RawForm, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::accounts::SendId;
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
@@ -358,6 +359,7 @@ enum Asked {
         days: (Option<Date>, Option<Date>),
         note: String,
         exception: Option<PostedException>,
+        send: Option<SendId>,
     },
     TakeOut(HoldId),
     Cancel(HoldId, Option<CancellationReasonId>),
@@ -384,7 +386,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
     let (mut csrf, mut desk, mut op) = (String::new(), None, None);
     let (mut barcode, mut level, mut pickup) = (String::new(), None, None);
     let (mut first_day, mut last_day) = (None, None);
-    let (mut reason, mut note) = (None, String::new());
+    let (mut reason, mut note, mut send) = (None, String::new(), None);
     let mut why = PostedException::default();
     let mut until: Vec<(i64, String)> = Vec::new();
     for (name, value) in fields {
@@ -394,6 +396,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
         }
         match name.as_str() {
             "csrf" => csrf = value,
+            "send" => send = SendId::parse(&value),
             "desk" => desk = value.parse().ok().map(BranchId),
             "barcode" => barcode = value,
             "level" if value == "item" => level = Some(On::One(HoldLevel::Item)),
@@ -424,6 +427,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             days: (first_day, last_day),
             note,
             exception: (op == "place-except").then_some(why),
+            send,
         },
         other => match other.split_once(':')? {
             ("cancel", hold) => Asked::Cancel(HoldId(hold.parse().ok()?), reason),
@@ -477,34 +481,44 @@ async fn command_of(
             pickup,
             days: (from, until),
             note,
+            send,
             ..
         } => {
+            let send = send.as_ref();
             let pickup = pickup.branch(state, &barcode, desk).await?;
             match on {
-                On::One(level) => CirculationCommand::PlaceHold(HoldRequest {
-                    exception,
-                    patron,
-                    barcode,
-                    level,
-                    pickup,
-                    from,
-                    until,
-                    note: Some(note),
-                    at,
-                    by_patron: false,
-                }),
+                On::One(level) => CirculationCommand::PlaceHold(
+                    HoldRequest {
+                        exception,
+                        patron,
+                        barcode,
+                        level,
+                        pickup,
+                        from,
+                        until,
+                        note: Some(note),
+                        at,
+                        by_patron: false,
+                        send: None,
+                    }
+                    .sent_by(send),
+                ),
                 // No exception opens it: an edition the rules refuse is left out of it.
-                On::AnyEdition => CirculationCommand::HoldAnyEdition(AnyEditionHold {
-                    patron,
-                    work: work_of(loans, &barcode).await?,
-                    pickup,
-                    from,
-                    until,
-                    note: Some(note),
-                    at,
-                    by_patron: false,
-                    without: Vec::new(),
-                }),
+                On::AnyEdition => CirculationCommand::HoldAnyEdition(
+                    AnyEditionHold {
+                        patron,
+                        work: work_of(loans, &barcode).await?,
+                        pickup,
+                        from,
+                        until,
+                        note: Some(note),
+                        at,
+                        by_patron: false,
+                        without: Vec::new(),
+                        send: None,
+                    }
+                    .sent_by(send),
+                ),
             }
         }
         Asked::TakeOut(hold) => CirculationCommand::TakeEditionOut(EditionRemoval { patron, hold }),
@@ -580,6 +594,15 @@ pub(crate) async fn change(
     let writer = Arc::clone(&loans);
     match tokio::task::spawn_blocking(move || writer.circulate(actor, made?)).await {
         Ok(Ok(output)) => told(t, &mut outcome, &output),
+        // The same form sent twice: the hold is already there.
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(
+            HoldRefused::AlreadySent,
+        )))) => {
+            outcome.hold_note.clear();
+            outcome
+                .notices
+                .push(ok(t.get(HoldRefused::AlreadySent.message_key())));
+        }
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             outcome.notices = refusal_notices(t, &refusal);
             if let CirculationRefusal::Hold(HoldRefused::Exception(refusal)) = &refusal {

@@ -177,6 +177,7 @@ fn hold(desk: &Desk, patron: PatronId, time: &str) -> HoldId {
             until: None,
             note: None,
             at: at(time),
+            send: None,
             by_patron: false,
             exception: None,
         })),

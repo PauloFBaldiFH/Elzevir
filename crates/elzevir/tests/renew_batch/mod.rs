@@ -100,6 +100,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
             until: None,
             note: None,
             at,
+            send: None,
             by_patron: false,
         }),
     );

@@ -210,6 +210,7 @@
   {% if let Some(asked) = hold_exception %}<form method="post" action="/equipe/leitores/{{ id }}/reservas"><fieldset class="codes-alert codes-refused pending-code desk-exception">
     <legend>{{ t.get("desk-exception-title") }}</legend>
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="send" value="{{ send }}">
     {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
     {% for (name, value) in &asked.kept %}{% if name == "barcode" %}<span class="pending-barcode">{{ value }}</span>{% endif %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     {% call asking::exception_fields("hold-", asked.fields, true) %}{% endcall %}
@@ -473,6 +474,7 @@
 {% endif %}
 <form id="patron-holds-form" method="post" action="/equipe/leitores/{{ id }}/reservas" hidden>
 <input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="send" value="{{ send }}">
 {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
 </form>
 {% if !account.is_empty() %}<form id="patron-account-form" method="post" action="/equipe/leitores/{{ id }}/conta" hidden>

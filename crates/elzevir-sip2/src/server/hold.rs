@@ -170,6 +170,7 @@ fn place(
         until,
         note: None,
         at: now.clone(),
+        send: None,
         by_patron: false,
         exception: None,
     });

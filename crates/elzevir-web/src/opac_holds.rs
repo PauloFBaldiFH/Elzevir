@@ -6,6 +6,7 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::accounts::SendId;
 use elzevir_app::catalog::{CodeLists, ItemView, Named};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
@@ -37,7 +38,7 @@ use crate::hold_fee_texts::{Reader, of_title, with_fee};
 use crate::opac_rules::{Viewer, viewer};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::shown;
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::session::Live;
 use crate::{AppState, render};
 
@@ -122,6 +123,8 @@ pub(crate) const fn refusal_key(refusal: &HoldRefused) -> &'static str {
     match refusal {
         // Setting aside is the desk's; its refusals never reach a patron.
         HoldRefused::UnknownPatron
+        // The page answers a form sent twice as the first one.
+        | HoldRefused::AlreadySent
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
         | HoldRefused::OfPartner
@@ -412,10 +415,12 @@ fn form_page(
     let (error, typed) = refused.unzip();
     let typed = typed.unwrap_or_default();
     let note = record.notes.then(|| typed.note.clone());
+    let send = sending(&typed.send);
     let (first_day, last_day) = typed.fields(record.days);
     no_store(render(&OpacHoldForm {
         t,
         csrf: &session.csrf,
+        send,
         action: format!("/conta/reservar/{}", id.0),
         record_url: format!("/record/{}", id.0),
         title: record.title,
@@ -539,6 +544,7 @@ impl HoldFields {
                 first: field("first_day").trim().to_owned(),
                 last: field("last_day").trim().to_owned(),
                 note: field("note").to_owned(),
+                send: field("send").to_owned(),
             },
         })
     }
@@ -559,15 +565,23 @@ pub(crate) struct Typed {
     pub(crate) first: String,
     pub(crate) last: String,
     pub(crate) note: String,
+    /// The name of this sending of the form, as posted.
+    pub(crate) send: String,
 }
 
 impl Typed {
-    pub(crate) fn new(first: &str, last: &str, note: String) -> Self {
+    pub(crate) fn new(first: &str, last: &str, (note, send): (String, String)) -> Self {
         Self {
             first: first.trim().to_owned(),
             last: last.trim().to_owned(),
             note,
+            send,
         }
+    }
+
+    /// The name of this sending; none for a form that gives none.
+    pub(crate) fn sending(&self) -> Option<SendId> {
+        SendId::parse(&self.send)
     }
 
     /// The fields of a form for them, the first day only where the library lets the patron
@@ -646,20 +660,28 @@ async fn place_hold(
         let why = t.get("opac-hold-unavailable");
         return refused_form(&state, &session, id, record, (why, typed));
     };
-    let command = CirculationCommand::PlaceHold(HoldRequest {
-        exception: None,
-        patron: session.identity.id,
-        barcode,
-        level,
-        pickup,
-        from,
-        until,
-        note: Some(typed.note.clone()),
-        at: now(&state),
-        by_patron: true,
-    });
+    let command = CirculationCommand::PlaceHold(
+        HoldRequest {
+            exception: None,
+            patron: session.identity.id,
+            barcode,
+            level,
+            pickup,
+            from,
+            until,
+            note: Some(typed.note.clone()),
+            at: now(&state),
+            by_patron: true,
+            send: None,
+        }
+        .sent_by(typed.sending().as_ref()),
+    );
     match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
-        Ok(Ok(_)) => Redirect::to("/conta?aviso=reserva#holds-title").into_response(),
+        // The same form sent twice: the hold is already there.
+        Ok(
+            Ok(_)
+            | Err(CirculationDeskError::Refused(CirculationRefusal::Hold(HoldRefused::AlreadySent))),
+        ) => Redirect::to("/conta?aviso=reserva#holds-title").into_response(),
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal)))) => {
             let why = t.get(refusal_key(&refusal));
             refused_form(&state, &session, id, record, (why, typed))
@@ -686,17 +708,21 @@ async fn place_on_items(
     let t = &state.inner.i18n;
     let mut left = Vec::new();
     for item in &form.items {
-        let request = record.barcode_of(*item).map(|barcode| HoldRequest {
-            exception: None,
-            patron: session.identity.id,
-            barcode,
-            level: HoldLevel::Item,
-            pickup,
-            from,
-            until,
-            note: Some(form.typed.note.clone()),
-            at: now(state),
-            by_patron: true,
+        let request = record.barcode_of(*item).map(|barcode| {
+            HoldRequest {
+                exception: None,
+                patron: session.identity.id,
+                barcode,
+                level: HoldLevel::Item,
+                pickup,
+                from,
+                until,
+                note: Some(form.typed.note.clone()),
+                at: now(state),
+                by_patron: true,
+                send: None,
+            }
+            .sent_by(form.typed.sending().as_ref())
         });
         if let Err(why) = crate::opac_several_holds::placed(state, request).await {
             left.push((*item, t.get(why)));

@@ -149,6 +149,7 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
             level: HoldLevel::Record,
             pickup: desk,
             at,
+            send: None,
             by_patron: false,
             from: None,
             until: None,

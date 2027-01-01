@@ -313,6 +313,7 @@ impl Library {
                 until: None,
                 note: None,
                 at: at("2026-11-22"),
+                send: None,
                 by_patron: false,
             })),
         );
@@ -489,6 +490,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
             until: None,
             note: None,
             at: at("2026-11-22"),
+            send: None,
             by_patron: false,
         })),
     );

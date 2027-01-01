@@ -89,6 +89,7 @@ impl Network {
             until: None,
             note: None,
             at: day(2),
+            send: None,
             by_patron: false,
         }));
         let CirculationOutput::HoldPlaced(placed) = output else {

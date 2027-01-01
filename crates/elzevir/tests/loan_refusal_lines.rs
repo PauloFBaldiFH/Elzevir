@@ -624,6 +624,7 @@ fn three_waiting(data: &Path) {
                     at: "2026-11-20T10:00:00-03:00[America/Sao_Paulo]"
                         .parse()
                         .unwrap(),
+                    send: None,
                     by_patron: false,
                 },
             )),

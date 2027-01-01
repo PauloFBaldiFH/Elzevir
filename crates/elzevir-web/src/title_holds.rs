@@ -9,9 +9,12 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::accounts::SendId;
 use elzevir_app::batch::{instances_of, selection};
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
-use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
+};
+use elzevir_app::holds::{HoldLevel, HoldRefused, HoldRequest};
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::opac_lists::MAX_ADDING;
 use elzevir_app::patrons::{PatronDesk, PatronDeskError, PatronQuery};
@@ -31,7 +34,7 @@ use crate::opac_holds::item_label;
 use crate::own_list_adding::{Records, records};
 use crate::patron_holds::{Pickup, pickup_of_item};
 use crate::patrons::full_name;
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
@@ -76,6 +79,8 @@ struct Typed {
     first: String,
     last: String,
     note: String,
+    /// The name of this sending of the form.
+    send: String,
 }
 
 impl Typed {
@@ -104,6 +109,7 @@ impl Typed {
             first: field("first-day"),
             last: field("last-day"),
             note: field("note"),
+            send: field("send"),
         }
     }
 
@@ -341,6 +347,7 @@ async fn page(
     crate::patron_login::no_store(render(&StaffTitleHolds {
         t,
         csrf: &session.csrf,
+        send: sending(&typed.send),
         titles,
         notices: shown.notices,
         record_url: shown
@@ -586,6 +593,7 @@ async fn place(
         days,
         note: typed.note.clone(),
         desk,
+        send: SendId::parse(&typed.send),
     };
     let by = (&session, &loans);
     let (mut left, mut done) = (Vec::new(), Done::NONE);
@@ -649,6 +657,7 @@ struct Wanted {
     days: (Option<Date>, Option<Date>),
     note: String,
     desk: Option<BranchId>,
+    send: Option<SendId>,
 }
 
 /// One Item-level hold on each Item `chosen` of `title`, in order; what was placed. The
@@ -697,22 +706,30 @@ async fn placed(
         return Err(t.get("circulation-busy"));
     };
     let (from, until) = wanted.days;
-    let command = CirculationCommand::PlaceHold(HoldRequest {
-        exception: None,
-        patron: wanted.patron,
-        barcode,
-        level,
-        pickup,
-        from,
-        until,
-        note: Some(wanted.note.clone()),
-        at: now(state),
-        by_patron: false,
-    });
+    let command = CirculationCommand::PlaceHold(
+        HoldRequest {
+            exception: None,
+            patron: wanted.patron,
+            barcode,
+            level,
+            pickup,
+            from,
+            until,
+            note: Some(wanted.note.clone()),
+            at: now(state),
+            by_patron: false,
+            send: None,
+        }
+        .sent_by(wanted.send.as_ref()),
+    );
     let (actor, loans) = (session.identity.id, Arc::clone(loans));
     match tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await {
         Ok(Ok(CirculationOutput::HoldPlaced(placed))) => Ok(placed.fee),
-        Ok(Ok(_)) => Ok(None),
+        // The same form sent twice: the hold is already there, with its fee.
+        Ok(
+            Ok(_)
+            | Err(CirculationDeskError::Refused(CirculationRefusal::Hold(HoldRefused::AlreadySent))),
+        ) => Ok(None),
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             let said: Vec<String> = refusal_notices(t, &refusal)
                 .into_iter()

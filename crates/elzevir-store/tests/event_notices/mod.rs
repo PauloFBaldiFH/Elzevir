@@ -74,6 +74,7 @@ impl Library {
             level: HoldLevel::Record,
             pickup: self.annex,
             at: at(DAY),
+            send: None,
             by_patron: true,
             from: None,
             until: None,

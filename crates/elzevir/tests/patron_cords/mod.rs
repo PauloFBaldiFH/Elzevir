@@ -30,6 +30,7 @@ fn hold(store: &ElzevirStore, patron: PatronId, barcode: &str, desk: BranchId) {
             level: HoldLevel::Item,
             pickup: desk,
             at: Zoned::now(),
+            send: None,
             by_patron: false,
             until: None,
             note: None,

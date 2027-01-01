@@ -2,9 +2,9 @@
 
 **Goal.** Four fixes of the code quality audit, one commit each: an Item withdrawn or made not for loan gives its hold back (B7); a late confirmation does not set aside an Item that can no longer serve (B13); the same book read twice at the desk's Renewal renews once (B1); the same hold sent twice is one hold (B22). Done when the checks pass and Paulo approved the batch. **No pull request opens before Paulo's approval**, which also covers the two new differences from Koha (B7 and B1).
 
-**Done.** B7, B13 and B1, each in its commit. B1: the command says `at_desk`, the writer looks at the last renewal of the loan (`renewals::not_again`).
+**Done.** B7, B13, B1 and B22, each in its commit, with their specifications and deviations. B1: the command says `at_desk`, the writer looks at the last renewal of the loan (`renewals::not_again`).
 
-**Next.** B22, the specifications and deviations, the whole suite, the explanation for Paulo.
+**Next.** Merge main, the whole suite, the explanation for Paulo.
 
 **Decisions.**
 

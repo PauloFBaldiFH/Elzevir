@@ -1010,6 +1010,7 @@ fn a_checkin_with_a_hold_waiting_sets_it_aside_and_names_who_asked() {
             at: "2026-11-26T14:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
+            send: None,
             by_patron: false,
         })),
     )
@@ -1109,6 +1110,7 @@ fn a_hold_filled_at_a_terminal_waits_for_the_staff_when_the_library_chose_so() {
             until: None,
             note: None,
             at: zoned("2026-11-26T14:00:00"),
+            send: None,
             by_patron: false,
         };
         submit(
@@ -1349,6 +1351,7 @@ fn a_terminal_does_not_know_the_patrons_its_account_does_not_see() {
         until: None,
         note: None,
         at: zoned("2026-11-26T14:00:00"),
+        send: None,
         by_patron: false,
         exception: None,
     }));

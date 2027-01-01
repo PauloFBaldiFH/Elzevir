@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Placing and cancelling holds at the desk (docs/specs/circulation/holds.md).
 
+use crate::accounts::SendId;
 use crate::desk_exceptions::{DeskException, DeskExceptionRefusal};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
@@ -165,6 +166,38 @@ pub struct HoldRequest {
     /// (docs/specs/circulation/desk-exceptions.md, item 37).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exception: Option<DeskException>,
+    /// The form this request came from, so that one sent twice is done once (holds.md, item
+    /// 3c); none when it came from no form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send: Option<SendId>,
+}
+
+impl HoldRequest {
+    /// This hold as asked by the sending `form` of a page, which may ask for several: the name
+    /// kept is of this one, by everything the form says of it.
+    #[must_use]
+    pub fn sent_by(mut self, form: Option<&SendId>) -> Self {
+        self.send = form.map(|form| {
+            form.of_part(&[
+                &self.patron.0.to_string(),
+                &self.barcode,
+                match self.level {
+                    HoldLevel::Item => "item",
+                    HoldLevel::Record => "record",
+                },
+                &self.pickup.0.to_string(),
+                &day(self.from),
+                &day(self.until),
+                self.note.as_deref().unwrap_or_default(),
+            ])
+        });
+        self
+    }
+}
+
+/// A day as the name of a sending reads it; nothing when none was given.
+pub(crate) fn day(day: Option<Date>) -> String {
+    day.map(|day| day.to_string()).unwrap_or_default()
 }
 
 /// Why a hold the rules refuse was not placed through a desk exception
@@ -435,6 +468,9 @@ pub enum PatronTold {
 /// Why a hold was not placed or cancelled.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum HoldRefused {
+    /// The same form was sent before, and the hold it placed is there (holds.md, item 3c).
+    #[error("this form was sent before")]
+    AlreadySent,
     /// No patron has this id.
     #[error("no such patron")]
     UnknownPatron,
@@ -541,6 +577,7 @@ impl HoldRefused {
     #[must_use]
     pub const fn message_key(&self) -> &'static str {
         match self {
+            Self::AlreadySent => "form-already-sent",
             Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::Days(refusal) => match refusal {

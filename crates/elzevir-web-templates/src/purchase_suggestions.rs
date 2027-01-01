@@ -159,6 +159,8 @@ pub enum SuggestionHoldRow {
         pickup: i64,
         /// Its name.
         branch: String,
+        /// Names this sending of the button, so that a second click places no second hold.
+        send: String,
     },
 }
 

@@ -17,6 +17,7 @@
   {% endif %}
   <form method="post" action="{{ action }}" class="patron-login-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="send" value="{{ send }}">
     <fieldset>
       <legend>{{ t.get("opac-any-edition-choose") }}</legend>
       {% for edition in serving %}<input type="hidden" name="offered" value="{{ edition.id }}"><label><input type="checkbox" name="edition" value="{{ edition.id }}"{% if edition.wanted %} checked{% endif %}> {{ edition.label }}{% for badge in edition.material %} · {{ t.get(badge.label_key) }}{% endfor %}</label>
