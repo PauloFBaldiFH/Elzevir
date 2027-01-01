@@ -26,7 +26,7 @@ Additional instances (`--id`/`-Id` other than `library`) use executable in their
 
 1. The publishing job signs `SHA256SUMS` with the updater key of the desktop window and attaches `SHA256SUMS.sig`. The signature names the version. Without the key the release stops before it is published, because no installed program could update to it.
 2. `elzevir update` and the panel's Updates section download the signature before the package. Checksums the project did not sign, a signature of another version, or none, are refused, and nothing is installed. The sums alone only show that a download is whole: they come from the same page as the packages.
-3. The program carries the public key; a test compares it with the one in `desktop/tauri.conf.json`. Losing the private key ends updates for every installed program, so whoever keeps the project keeps a copy of it outside GitHub.
+3. The program carries the public key; a test compares it with the one in `desktop/tauri.conf.json`. Losing the private key ends updates for every installed program, so whoever keeps the project keeps a copy of it outside GitHub. The key was replaced on 2027-01-01, because the first one existed only in GitHub's secrets, which nobody can read back. The desktop window of 0.1.0-alpha.5 carries the first one and refuses what the new one signs, so it is updated once by hand, with the next version's installer; the library's data stays as it is.
 4. A program from before this rule updates as it did. The first installation, by the scripts or by hand, and a package given with `--package` are not checked: they rest on HTTPS and on the page of the project.
 
 ## Test builds
