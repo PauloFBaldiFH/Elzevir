@@ -1380,6 +1380,7 @@ fn health_reader(
         time_zone: config.time_zone.clone(),
         filed: Vec::new(),
         has_file: true,
+        lines_lost: std::sync::Mutex::default(),
     }
 }
 

@@ -6991,6 +6991,12 @@ health-names-opac-address = The address of the OPAC in the file cannot be used i
 health-certificates = Certificates
 health-certificates-about = With them the server checks that a secure site, one with https in its address, is who it says it is.
 health-certificates-none = The computer of the server has no certificates, so nothing that uses a secure site works: the copy in the cloud, covers, sources of records and notices by Telegram or WhatsApp. The desk and the OPAC go on as usual. Ask whoever looks after the server to install the package ca-certificates and start Elzevir again.
+health-trail = History
+health-trail-about = Where each action is recorded, with who did it. Nothing in Elzevir deletes a line of it.
+health-trail-lost = { $lines ->
+    [one] 1 line is missing. Somebody may have changed the database outside Elzevir. Talk to whoever looks after the server, and keep an old backup: it may have the line.
+   *[other] { $lines } lines are missing. Somebody may have changed the database outside Elzevir. Talk to whoever looks after the server, and keep an old backup: it may have the lines.
+}
 health-version = Version
 health-version-about = The Elzevir that runs on this server. The server's panel says whether there is a newer one.
 health-version-now = Elzevir { $version }.
