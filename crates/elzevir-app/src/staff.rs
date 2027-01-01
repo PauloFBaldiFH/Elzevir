@@ -925,12 +925,16 @@ pub struct SignInRefused {
 
 /// A staff sign-in that worked, as the audit log keeps it when the library chose to record
 /// them (docs/specs/operations/staff-profiles.md, item 25a).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SignedIn {
     /// The account.
     pub staff: StaffId,
     /// The address the connection came from, when the listener knows it.
     pub origin: Option<std::net::IpAddr>,
+    /// The name of the institution's sign-in that proved the person; `None` for the password
+    /// kept here (docs/specs/operations/institutional-login.md, item 23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
 }
 
 /// Port: where staff sign-ins are recorded.

@@ -193,6 +193,7 @@ fn drawn<'a>(
         revision,
         notice: None,
         refused: None,
+        own_sign_in: crate::institutional_login::offers_own(state, session),
         kept_first: kept.map(|route| (route.to_owned(), name_of(t, route))),
         first_screen: first.unwrap_or_default().to_owned(),
         groups: screens_by_hub(state, session),

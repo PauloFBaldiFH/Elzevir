@@ -317,6 +317,7 @@ fn staff(
         StaffCommand::SignInRefused(_) | StaffCommand::SignedIn(_) => {
             Ok(WriteOutput::SignInRecorded)
         }
+        StaffCommand::Link(command) => crate::staff_links::apply(tx, command),
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
         StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),

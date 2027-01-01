@@ -1,6 +1,6 @@
 # Institution's login
 
-A university or a city often has a sign-in of its own. This specification says how a library registers it in Elzevir and proves that it works. It carries out [ADR 0049](../../adr/0049-institutional-identity.md) (card `U-01`), second part: **nobody enters Elzevir by it yet**. The first part is the [emergency access](staff-profiles.md) (items 62 to 67); staff and patrons sign in by it in the parts that follow.
+A university or a city often has a sign-in of its own. This specification says how a library registers it in Elzevir and proves that it works. It carries out [ADR 0049](../../adr/0049-institutional-identity.md) (card `U-01`), and how the staff enter by it. The [emergency access](staff-profiles.md) (items 62 to 67) is what lets the library back in when it fails. The choice of accepting nothing else, and the patrons, come in the parts that follow.
 
 The protocol is OpenID Connect, by the authorization code flow. "Provider" here is the institution's sign-in; the screen calls it "institution's login".
 
@@ -43,7 +43,21 @@ The protocol is OpenID Connect, by the authorization code flow. "Provider" here 
 13. **What the test counts for.** A change of the address, the client, the domains, the own network or the secret takes the test away; a change of the name does not. A provider changed while the test went on keeps no result.
 14. **A failure says what to do.** Each kind of failure has its own words: no answer, a certificate that is not trusted, an address inside a private network, an address that is not a provider's, a provider that says it is another, a client that was not accepted, an error the provider named by its code, and each check of item 9. Text that came from outside is shown only when it is a code of the standard, or the address the provider gives itself, cut to a short length.
 
-## 4. Edge cases
+## 4. The staff enter by it
+
+15. **Offering it.** On the page of a provider whose test holds, a button offers it to the staff, and another takes it back. From then on the sign-in page has a link with its name below the password form. A change that takes the test away (item 13) hides the link until the test passes again, and the page of the provider says so. The password kept here goes on working beside it.
+16. **An account is linked by a person, never by a coincidence.** A provider that proves somebody without a link opens nothing: the page says that the institution confirmed who they are, that no account of the library is linked to them, and the two ways to link one. Nobody is found by e-mail, user name or name, and no account is created. A link says that this subject, at this provider, is this account. A person of a provider is of one account, and an account has one person at each provider.
+17. **Linking one's own account.** Signed in, the person opens "My sign-in" from "My preferences" and follows the link of the provider. The provider asks for the password of there. Back here, the page shows who came and asks for the **password of here**, which counts as in any sign-in (staff-profiles.md, items 21 to 26). Only then is the link kept. An open session left alone at a desk therefore links nobody.
+18. **An invitation.** Whoever keeps the staff accounts makes, on the page of an account, an address of one use, valid for 7 days, and gives it to the person. It is shown once; the database keeps only its digest. Making another, or taking it back, ends the one before. Whoever opens it sees the login it is for, goes to the provider, and on the way back confirms that they are who came. It asks for no password of here, because it is made for an account without one that is known. It is refused for a disabled account, and under the protection of the accounts with the system permission (staff-profiles.md, item 48a) as a new password is: whoever holds the address enters by the account.
+19. **Undoing a link.** The person undoes their own under "My sign-in", and whoever keeps the accounts undoes any on the page of the account, which also ends its open sessions, as a new password does.
+20. **What a provider with links accepts.** The address and the client identifier of a provider with linked accounts do not change, because the same number may be of somebody else at another address, and some providers give each client numbers of its own. The refusal says how many are linked and to register the new one beside it. Removing a provider undoes its links and ends the sessions opened by it; the page says how many before.
+21. **The library's own refusals hold.** A disabled account, and one without the staff interface, do not enter, with the same words as by password. So do the branch asked at the sign-in and the network of the branch (staff-profiles.md, items 57 to 60): when the library asks for the branch, it is asked on the way back, once, within 10 minutes.
+22. **The session.** One opened by a provider ends 12 hours after it began, used or not, besides the time without use the library chose: whoever left the institution stops entering here at most 12 hours after. At each sign-in the provider is asked for the password even of whoever is signed in there, because desks share computers and leaving Elzevir does not leave the provider.
+23. **What is kept.** Each sign-in recorded says by which provider it was (staff-profiles.md, item 25a). The History of the account has the invitation, the link and its end, with the provider; the number of the person at the provider is not shown there.
+24. **With the provider down**, the sign-in page says that it did not answer and keeps the password form. Whoever is in goes on working.
+25. **Attempts without end.** Beginning one takes no account, so what the provider says about itself is asked at most once in 10 minutes, and when 500 attempts wait, the oldest of the origin with the most of them gives way.
+
+## 5. Edge cases
 
 1. Two people change the same provider: the second is refused, sees which fields differ, and what was typed stays.
 2. The provider is removed while its page is open: the list says so, and nothing changes.
@@ -54,8 +68,13 @@ The protocol is OpenID Connect, by the authorization code flow. "Provider" here 
 7. The file of the secret disappears between the two halves of the test: the result is not kept.
 8. This server has no system certificates: the page works, and says why nothing can be tested.
 9. The staff open Elzevir at a listener of its own: nothing tells its address, so `server.staff_address` has to be written.
+10. An invitation is opened after its 7 days, twice, or after another took its place: the page says it is no longer valid and whom to ask.
+11. The person of the provider is already linked to another account: refused, without saying to which.
+12. The account is linked by somebody else while its invitation is open: the second is refused.
+13. The session ended while the person linked their own account: they sign in and begin again.
+14. An account is disabled between the provider and the way back: it does not enter.
 
-## 5. Origin in Koha
+## 6. Origin in Koha
 
 `admin/identity_providers.pl` and `Koha::Auth::Identity::Provider` (OAuth and OpenID Connect), with `Koha::Auth::Client`. Differences, each for a reason:
 
@@ -63,9 +82,11 @@ The protocol is OpenID Connect, by the authorization code flow. "Provider" here 
 - Koha keeps the secret in the database, inside that configuration; here it is in a private file and never shown.
 - Koha trusts the connection to the provider for the identity token and also accepts plain OAuth, which is not made to say who somebody is; here only a whole and signed answer counts.
 - Koha has no test.
+- Koha finds the person at each sign-in by e-mail, user name or card number, and may create the account. Here the staff have a stored link that a person made (ADR 0049, items 6 and 8), because each of those may be given to somebody else.
+- Koha's session by a provider lasts as any other. Here it lasts 12 hours at most (ADR 0049, item 14).
 
-## 6. Out of scope
+## 7. Out of scope
 
-- Entering Elzevir by a provider, staff or patron, and the choice of accepting nothing else: the next parts of `U-01`.
+- The choice of accepting nothing else, the authorization of an exception at another person's desk by the provider, and the patrons: the next parts of `U-01`. Until then an exception is authorized by the password kept here.
 - Bringing the providers of a Koha: the last part of `U-01`.
 - SAML, CAS and LDAP (ADR 0049, item 17).

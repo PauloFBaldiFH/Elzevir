@@ -209,8 +209,9 @@ fn a_sign_in_that_works_is_recorded_only_when_the_library_chose_so() {
     let signed_in = SignedIn {
         staff: ger,
         origin: Some("192.0.2.7".parse().unwrap()),
+        provider: None,
     };
-    store.accepted(signed_in).unwrap();
+    store.accepted(signed_in.clone()).unwrap();
     choose(&store, adm, ChoiceKey::RecordSignIns, true).unwrap();
     store.accepted(signed_in).unwrap();
     store.shutdown().unwrap();

@@ -9,6 +9,7 @@ use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::sign_in_providers::LinkRefusal;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileRefusal, Reach, ReportBranch, StaffMember, StaffProfiles,
@@ -38,6 +39,8 @@ struct Shown {
     /// Branch names a change would revoke.
     revoking: Vec<String>,
     notices: Vec<Notice>,
+    /// The address of an invitation just made, told once.
+    invitation: Option<String>,
     status: StatusCode,
 }
 
@@ -60,16 +63,46 @@ pub(crate) async fn page(
         (None, None) if params.feito.as_deref() == Some("emergencia") => {
             vec![ok(t.get("staff-emergency-saved"))]
         }
-        (None, None) => Vec::new(),
+        (None, None) => match params.feito.as_deref() {
+            Some("desligada") => vec![ok(t.get("staff-link-undone"))],
+            Some("convite-cancelado") => vec![ok(t.get("staff-invitation-taken-back"))],
+            _ => Vec::new(),
+        },
         (granted, revoked) => vec![ok(saved(t, granted.unwrap_or(0), revoked.unwrap_or(0)))],
+    };
+    let page = format!("/equipe/admin/perfis/contas/{id}");
+    let invitation = match crate::after_post::take(&state, &headers, &session, &page) {
+        Some(crate::after_post::Kept::Invitation(address)) => Some(address),
+        _ => None,
     };
     let shown = Shown {
         ticked: None,
         revoking: Vec::new(),
         notices,
+        invitation,
         status: StatusCode::OK,
     };
     show(&state, &session, profiles, StaffId(id), shown).await
+}
+
+/// The page of `staff`, saying why nothing changed in its links to the institution's sign-in.
+pub(crate) async fn refused_link(
+    state: &AppState,
+    session: &ActiveSession,
+    staff: StaffId,
+    refusal: LinkRefusal,
+) -> Response {
+    let Some(profiles) = state.staff_profiles.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let shown = Shown {
+        ticked: None,
+        revoking: Vec::new(),
+        notices: vec![refused(state.inner.i18n.get(refusal.message_key()))],
+        invitation: None,
+        status: StatusCode::CONFLICT,
+    };
+    show(state, session, profiles, staff, shown).await
 }
 
 fn saved(t: &I18n, granted: u64, revoked: u64) -> String {
@@ -129,6 +162,7 @@ async fn show(
         }),
         emergency: member.emergency,
         way_in: member.is_way_in(),
+        sign_in: crate::institutional_login::part_of(state, staff, shown.invitation).await,
         reach: reach_view(t, &reach, &branches, session.identity.id == member.id),
         scope: t.get_with("staff-report-branches-scope", "count", &granted.to_string()),
         without_circulation: (!member.permissions.contains(&Permission::OperateDesk))
@@ -251,6 +285,7 @@ pub(crate) async fn change_reach(
                     ProfileRefusal::UnknownBranch => "staff-reach-branch-gone",
                     _ => refusal.message_key(),
                 }))],
+                invitation: None,
                 status: StatusCode::CONFLICT,
             };
             show(&state, &session, profiles, staff, shown).await
@@ -303,6 +338,7 @@ pub(crate) async fn change_emergency(
                 ticked: None,
                 revoking: Vec::new(),
                 notices: vec![refused(state.inner.i18n.get(refusal.message_key()))],
+                invitation: None,
                 status: StatusCode::CONFLICT,
             };
             show(&state, &session, profiles, staff, shown).await
@@ -367,6 +403,7 @@ pub(crate) async fn change(
             revoking: revoked.iter().map(|branch| branch.name.clone()).collect(),
             ticked: Some(ticked),
             notices: Vec::new(),
+            invitation: None,
             status: StatusCode::OK,
         };
         return show(&state, &session, profiles, staff, shown).await;
@@ -420,6 +457,7 @@ pub(crate) async fn change(
         ticked: None,
         revoking: Vec::new(),
         notices,
+        invitation: None,
         status: StatusCode::CONFLICT,
     };
     show(&state, &session, profiles, staff, shown).await

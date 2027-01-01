@@ -44,7 +44,9 @@ use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
 use crate::record_reports::{RecordReportCommand, ReportRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
-use crate::sign_in_providers::{ProviderCommand, ProviderOutput, ProviderRefusal};
+use crate::sign_in_providers::{
+    LinkCommand, LinkRefusal, ProviderCommand, ProviderOutput, ProviderRefusal,
+};
 use crate::sip_terminals::{TerminalCommand, TerminalOutput, TerminalRefusal};
 use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
@@ -372,6 +374,9 @@ pub enum StaffCommand {
     /// Records a sign-in that worked; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 25a).
     SignedIn(crate::staff::SignedIn),
+    /// Links an account to a person of the institution's sign-in, or undoes it
+    /// (docs/specs/operations/institutional-login.md, section 4).
+    Link(LinkCommand),
     /// Records a change of a session's active branch; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 52).
     ActiveBranch(crate::staff::ActiveBranchChanged),
@@ -737,6 +742,8 @@ pub enum WriteOutput {
     SipTerminals(TerminalOutput),
     /// The providers of the institution's sign-in changed.
     SignInProviders(ProviderOutput),
+    /// The links of the staff to them changed.
+    StaffLinks,
     /// A module was switched on or off.
     Modules,
     /// A file or a line of an offline desk was dealt with.
@@ -938,6 +945,9 @@ pub enum WriteRefusal {
     /// A change to the providers of the institution's sign-in was refused.
     #[error("{0}")]
     SignInProviders(#[from] ProviderRefusal),
+    /// A change to the links of the staff to them was refused.
+    #[error("{0}")]
+    StaffLinks(#[from] LinkRefusal),
     /// A module was not switched.
     #[error(transparent)]
     Modules(#[from] ModuleRefusal),
@@ -1224,6 +1234,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::ListView(_) => "staff.list_view",
         StaffCommand::SearchCombination(_) => "staff.search_combination",
         StaffCommand::Profile(command) => command.kind(),
+        StaffCommand::Link(command) => command.kind(),
     }
 }
 
@@ -2143,7 +2154,11 @@ const fn staff_permission(command: &StaffCommand) -> Permission {
         | StaffCommand::Preferences(_)
         | StaffCommand::ChangesSeen(_)
         | StaffCommand::ListView(_)
-        | StaffCommand::SearchCombination(_) => Permission::StaffInterface,
+        | StaffCommand::SearchCombination(_)
+        // Its own links too; the writer checks that it is its own.
+        | StaffCommand::Link(LinkCommand::Link { .. } | LinkCommand::UnlinkOwn { .. }) => {
+            Permission::StaffInterface
+        }
         // Koha: `permissions` and `staffaccess`.
         _ => Permission::StaffAccounts,
     }

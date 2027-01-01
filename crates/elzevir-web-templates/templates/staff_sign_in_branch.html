@@ -1,0 +1,23 @@
+{# The branch, asked of whoever the institution proved (docs/specs/operations/institutional-login.md, item 21). #}
+{% extends "base.html" %}
+{% block accent %}{% endblock %}
+{% block backdrop %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block title %}{{ t.get("staff-login-title") }}{% endblock %}
+{% block header %}{% include "staff_sign_in_bar.html" %}{% endblock %}
+{% block content %}
+<section class="staff-welcome" aria-labelledby="branch-title">
+  <h1 id="branch-title">{{ t.get("staff-by-provider-branch") }}</h1>
+  <p class="welcome-lead">{{ t.get_with("staff-by-provider-proved", "provider", provider) }}</p>
+{% if let Some(key) = error %}<p class="error" role="alert">{{ t.get(key) }}</p>{% endif %}
+<form class="login" action="{{ action }}" method="post" aria-labelledby="branch-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="unidade">{{ t.get("staff-login-branch") }}</label>
+  <select id="unidade" name="unidade" required autofocus>
+    <option value="">{{ t.get("staff-login-branch-choose") }}</option>
+    {% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}
+  </select>
+  <button type="submit">{{ t.get("staff-login-submit") }}</button>
+</form>
+</section>
+{% endblock %}

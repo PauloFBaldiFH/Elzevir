@@ -16294,7 +16294,7 @@ authority-sources-close = Close the authority sources
 # The institution's sign-in (docs/specs/operations/institutional-login.md)
 signin-title = Institution’s login
 signin-hint = The university or the city may already have a login of its own, such as Google Workspace, Microsoft Entra ID or Keycloak. Here the library registers it and tests whether it answers.
-signin-nobody-enters = Nobody enters Elzevir by it yet: this page prepares it, and everyone goes on using the password kept here.
+signin-nobody-enters = Nobody enters Elzevir by a login before its page offers it to the staff, and the password kept here goes on working beside it.
 signin-new = Register a login
 signin-back = Back to the institution’s login
 signin-total = { $count ->
@@ -16382,6 +16382,70 @@ signin-test-unfit-time = The answer was refused: its time is out of date. Check 
 signin-test-unfit-nonce = The answer was refused: it is not the answer to this test. Test again.
 signin-test-unfit-organization = The answer was refused: the account is not of the institution. Use an account of the institution, or check the domains or the number (tenant) in the address.
 signin-test-unfit-unreadable = The answer was refused: Elzevir could not read it. Tell the institution, which has to follow OpenID Connect.
+signin-staff = For the staff
+signin-staff-on = The staff can enter Elzevir by this login.
+signin-staff-off = The staff do not enter by this login.
+signin-staff-waits = It is offered to the staff, but it was changed after the last test. Nobody enters by it until a test works again.
+signin-staff-hint = Each account has to be linked to its person before: on the page of the account, or by each person, in “My sign-in”. The password kept here goes on working.
+signin-staff-needs-test = To offer it to the staff, test it first.
+signin-staff-offer = Offer to the staff
+signin-staff-take-back = Stop offering to the staff
+signin-staff-saved = Saved.
+signin-linked = { $count ->
+    [one] { $count } account is linked to it.
+   *[other] { $count } accounts are linked to it.
+}
+signin-remove-linked = They will no longer enter by it, and whoever is in by it now has to sign in again. The password kept here goes on working.
+signin-refused-not-tested = Nothing was changed: this login was changed after its last test. Test it, then offer it to the staff.
+signin-not-offered = Nothing was changed: someone changed this login after you opened the page, which now shows it as it is. Try again if that still makes sense.
+signin-refused-linked = { $count ->
+    [one] The address and the client identifier do not change while { $count } account is linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the account to it, and then remove this one.
+   *[other] The address and the client identifier do not change while { $count } accounts are linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the accounts to it, and then remove this one.
+}
+staff-by-provider = Enter with { $provider }
+staff-by-provider-branch = Where will you work?
+staff-by-provider-proved = { $provider } confirmed who you are. Choose the branch to go in.
+staff-by-provider-nobody = { $provider } confirmed who you are, but no account of the library is linked to you yet. Sign in with the password of here and link it in “My sign-in”, or ask whoever manages staff accounts for an invitation.
+staff-by-provider-down = { $provider } did not answer as it should, so nobody was signed in. Use the password of here for now, and tell whoever administers the system.
+staff-by-provider-denied = The sign-in at { $provider } was cancelled or refused there. Try again, or use the password of here.
+staff-by-provider-other-institution = The account used at { $provider } is not of the institution. Try again with your account of the institution.
+staff-by-provider-unfit = The answer of { $provider } was not accepted, so nobody was signed in. Try again. If it goes on, tell whoever administers the system.
+staff-by-provider-gone = This way in changed or is no longer offered. Use one of those below.
+staff-by-provider-lost = The sign-in was not completed: it took more than 10 minutes, was already used, or came back in another browser. Try again.
+staff-own-sign-in = My sign-in
+staff-own-sign-in-hint = Besides the password of here, the account { $login } can enter by the institution’s login, once it is linked.
+staff-own-sign-in-none = The library offers no institution’s login to the staff.
+staff-own-sign-in-back = Back to my preferences
+staff-link-since = Linked since { $when }
+staff-link-none = Not linked
+staff-link-begin = Link my account
+staff-link-undo = Undo the link
+staff-link-undo-hint = The person stops entering by this login, and whoever is in with this account has to sign in again.
+staff-link-undo-own-hint = You go on entering with the password of here.
+staff-link-title = Link the account
+staff-link-who = { $provider } says that you are:
+staff-link-to = From now on, this person enters Elzevir as { $login }.
+staff-link-password = Your Elzevir password
+staff-link-do = Link
+staff-link-not-you = Not you? Close this page: nothing was linked.
+staff-link-made = Your account is linked. Next time you can enter by the institution’s login.
+staff-link-undone = The link was undone.
+staff-link-lost = Nothing was linked: it took more than 10 minutes, was already used, or came back in another browser. Try again.
+staff-link-no-account = Nothing was changed: the account is disabled or no longer exists.
+staff-link-provider-changed = Nothing was changed: this login changed or is no longer offered to the staff. Open the page again to see it as it is.
+staff-link-invitation-ended = This invitation is no longer valid: it was already used, took more than 7 days, or was replaced by another. Ask whoever manages staff accounts for a new one.
+staff-link-person-taken = Nothing was linked: this person of the institution is already linked to another account of the library. Ask whoever manages staff accounts.
+staff-link-account-taken = Nothing was linked: this account is already linked to another person at this login. Undo that link first.
+staff-invitation-title = Invitation to link an account
+staff-invitation-for = This invitation is for the account { $login }. Sign in at the institution’s login to link yours to it.
+staff-invitation-no-way = The library offers no institution’s login to the staff now. Ask whoever manages staff accounts.
+staff-invitation-hint = An invitation is an address for the person to open and link their login of the institution to this account. It is valid for 7 days and for one use. Whoever has the address enters as this account, so give it only to the person.
+staff-invitation-make = Make an invitation
+staff-invitation-another = Make another invitation
+staff-invitation-take-back = Cancel the invitation
+staff-invitation-until = There is an invitation waiting, valid until { $when }.
+staff-invitation-made = Invitation made. Copy the address now, because it is not shown again:
+staff-invitation-taken-back = The invitation was cancelled.
 trail-sign-in-about = Institution’s login { $name }
 trail-sign-in-gone = Institution’s login number { $number }, removed
 trail-sign-in-back = Back to the login
@@ -16390,6 +16454,15 @@ trail-sign-in-edit-provider = Login changed:
 trail-sign-in-edit-provider-whole = Login changed (there is no earlier version in the History to compare)
 trail-sign-in-remove-provider = Login removed
 trail-sign-in-provider-tested = Test that worked
+trail-sign-in-offer-to-staff = { $state ->
+    [on] Offered to the staff
+   *[off] No longer offered to the staff
+}
+trail-staff-invite-to-link = Invitation to link the account to the institution’s login
+trail-staff-take-invitation-back = Invitation cancelled
+trail-staff-link-sign-in = Account linked to the login { $name }
+trail-staff-unlink-sign-in = Link to the login { $name } undone
+trail-staff-signed-in-by = Signed in by the login { $name }
 
 # The servers records are copied from (docs/specs/catalog/copy-cataloging.md, items 6b to 6h)
 sources-title = Servers of other catalogs

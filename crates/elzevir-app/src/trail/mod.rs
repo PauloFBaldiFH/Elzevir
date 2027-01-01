@@ -860,6 +860,14 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
             grant: *grant,
         },
         StaffCommand::ActiveBranch(change) => What::ActiveBranch { branch: change.to },
+        StaffCommand::Link(command) => What::Named {
+            kind: kind.to_owned(),
+            name: command.provider()?.name.clone(),
+        },
+        StaffCommand::SignedIn(signed_in) => What::Named {
+            kind: "staff.signed_in_by".to_owned(),
+            name: signed_in.provider.clone()?,
+        },
         _ => return None,
     })
 }

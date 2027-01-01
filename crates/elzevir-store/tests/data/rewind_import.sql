@@ -1,3 +1,7 @@
+-- Undo migration 507 (the staff by the institution's sign-in).
+DROP TABLE staff_link_invitations;
+DROP TABLE staff_sign_in_links;
+DROP TABLE staff_sign_in_providers;
 -- Undo migration 506 (the bookings).
 DROP TABLE ended_bookings;
 DROP TABLE bookings;

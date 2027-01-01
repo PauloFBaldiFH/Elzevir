@@ -197,6 +197,8 @@ INSERT INTO sip_terminals (id, name, staff_id, branch_id, terminator, encoding, 
 INSERT INTO sip_sort_rules (id, position, branch_id, bin) VALUES (1, 1, 1, 'A');
 -- The login of a fictional institution, not tested yet.
 INSERT INTO sign_in_providers (id, name, issuer, client_id, domains, own_network) VALUES (1, 'Fictional university', 'https://login.example.edu', 'library', '', 0);
+UPDATE sign_in_providers SET secret_file = 'fictional', tested_at = '2026-01-02T12:00:00Z' WHERE id = 1;
+INSERT INTO staff_sign_in_providers (provider_id) VALUES (1);
 INSERT INTO source_servers (id, position, name, records, state, timeout_seconds, kind, url, version, record_schema)
   VALUES (1, 1, 'Fictional server', 'bibliographic', 'in_use', 10, 'sru', 'https://example.org/sru', '1.2', 'marcxml');
 INSERT INTO oai_sets (id, spec, name, search) VALUES (1, 'fictional', 'Fictional set', 'fictional');

@@ -182,8 +182,9 @@ pub enum FlowFailure {
 
 /// Port: the conversation with a provider.
 pub trait ProviderFlow: Send + Sync {
-    /// Begins an attempt that comes back to `return_address`. With `password_again`, the
-    /// provider is asked for the password even of whoever is signed in there.
+    /// Begins an attempt that comes back to `return_address`. The provider is asked for the
+    /// password even of whoever is signed in there. With `anew`, what it says about itself is
+    /// read again; without it, what was read a short time before serves.
     ///
     /// # Errors
     ///
@@ -192,7 +193,7 @@ pub trait ProviderFlow: Send + Sync {
         &self,
         provider: &SignInProvider,
         return_address: &str,
-        password_again: bool,
+        anew: bool,
         now: Timestamp,
     ) -> Result<Begun, FlowFailure>;
 

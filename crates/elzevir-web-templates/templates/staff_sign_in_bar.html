@@ -1,0 +1,13 @@
+{# The bar of the pages before the staff sign in (appearance.md, item 14). #}
+<header class="topbar staff-bar sign-in-bar">
+  <div class="top-row">
+    <div class="brand-side">
+      <a class="staff-brand" href="/equipe" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</a>
+      <span class="product-label">{{ t.get("bar-product") }}</span>
+    </div>
+    <nav class="top-tools">
+      <a class="tool-link" href="/">{{ t.get("nav-catalog") }}</a>
+      <button type="button" class="icon-btn" data-theme-toggle hidden aria-label="{{ t.get("bar-theme") }}" title="{{ t.get("bar-theme") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-theme"></use></svg></button>
+    </nav>
+  </div>
+</header>

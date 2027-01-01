@@ -277,13 +277,6 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
 /// change the password of such an account would hold its permissions all the same.
 fn guard_system(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<(), Failed> {
     let connection = tx.connection();
-    let Some(actor) = tx.actor() else {
-        return Ok(());
-    };
-    match standing(connection, actor)? {
-        Standing::Active(granted) if !granted.contains(&Permission::System) => {}
-        Standing::Active(_) | Standing::NoAccount | Standing::Disabled => return Ok(()),
-    }
     let held = |sql: &str, id: i64| {
         connection
             .query_row_cached(sql, params![id, Permission::System.as_str()], |_| Ok(()))
@@ -318,11 +311,37 @@ fn guard_system(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<(), Failed
         | ProfileCommand::SetReach { staff, .. }
         | ProfileCommand::SetEmergency { staff, .. } => by_account(*staff)?,
     };
-    let row = crate::policy::staff_row(connection).map_err(StoreError::from)?;
-    if reached && StaffPolicy::resolve(&row).protect_system_accounts().value {
+    if reached && is_guarded(tx)? {
         return Err(refused(ProfileRefusal::SystemProtected));
     }
     Ok(())
+}
+
+/// Whether what holds the system permission is closed to whoever sends this command: the
+/// library chose to protect it, and the account does not hold it (item 48a).
+fn is_guarded(tx: &WriteTx<'_>) -> Result<bool, Failed> {
+    let Some(actor) = tx.actor() else {
+        return Ok(false);
+    };
+    match standing(tx.connection(), actor)? {
+        Standing::Active(granted) if !granted.contains(&Permission::System) => {}
+        Standing::Active(_) | Standing::NoAccount | Standing::Disabled => return Ok(false),
+    }
+    let row = crate::policy::staff_row(tx.connection()).map_err(StoreError::from)?;
+    Ok(StaffPolicy::resolve(&row).protect_system_accounts().value)
+}
+
+/// Whether `staff` holds the system permission and is closed to whoever sends this command.
+pub(crate) fn guards_account(tx: &WriteTx<'_>, staff: StaffId) -> Result<bool, Failed> {
+    let held: bool = tx
+        .connection()
+        .query_row_cached(
+            "SELECT EXISTS(SELECT 1 FROM staff_permissions WHERE staff_id = ?1 AND permission = ?2)",
+            params![staff.0, Permission::System.as_str()],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    Ok(held && is_guarded(tx)?)
 }
 
 fn save(

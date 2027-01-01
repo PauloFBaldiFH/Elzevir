@@ -528,7 +528,8 @@ pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
 pub use staff_institutional_login::{
-    ProviderForm, ProviderPage, ProviderRow, ProviderTested, ProvidersPage,
+    AccountSignIn, BranchAtSignIn, InvitationPage, LinkConfirmation, LinkedRow, OwnSignIn,
+    ProviderForm, ProviderOffer, ProviderPage, ProviderRow, ProviderTested, ProvidersPage,
 };
 pub use staff_interlibrary::{
     IllArrival, IllAsk, IllAsks, IllBatchPage, IllBatchRow, IllBatchesPage, IllChoice, IllComment,
@@ -2334,11 +2335,12 @@ pub struct StaffLogin<'a> {
     pub login: &'a str,
     /// The branches to choose from, where the library asks for one; the chosen is marked.
     pub branches: &'a [BarBranch],
-    /// Message key of the error to show, if any.
-    pub error: Option<&'static str>,
-    /// How long to wait before the next attempt, already in words, after `error`
+    /// The institution's sign-ins offered, each with its name and where it begins
+    /// (docs/specs/operations/institutional-login.md, item 15).
+    pub providers: &'a [(String, String)],
+    /// Why the last attempt opened nothing, in words, with how long to wait before the next
     /// (docs/specs/operations/staff-profiles.md, item 24).
-    pub wait: Option<&'a str>,
+    pub error: Option<&'a str>,
 }
 
 /// Staff home page: the notice board and the main modules (interface §22 item 11).
@@ -2585,8 +2587,8 @@ mod tests {
             csrf: "token",
             login: "<script>",
             branches: &[],
-            error: Some("staff-login-invalid"),
-            wait: None,
+            providers: &[],
+            error: Some("Invalid username or password."),
         }
         .render()
         .unwrap();

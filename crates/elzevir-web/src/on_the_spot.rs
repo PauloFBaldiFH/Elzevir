@@ -123,7 +123,7 @@ pub(crate) async fn given(
 }
 
 /// The words of a refused password, those of the sign-in page.
-fn refusal(state: &AppState, refused: PasswordRefused) -> String {
+pub(crate) fn refusal(state: &AppState, refused: PasswordRefused) -> String {
     let t = &state.inner.i18n;
     let (key, wait) = match refused {
         PasswordRefused::Waiting(left) => ("staff-login-waiting", Some(left)),

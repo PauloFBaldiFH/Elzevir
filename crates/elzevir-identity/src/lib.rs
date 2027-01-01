@@ -282,12 +282,10 @@ impl ProviderFlow for OpenIdConnect {
         &self,
         provider: &SignInProvider,
         return_address: &str,
-        password_again: bool,
+        anew: bool,
         now: Timestamp,
     ) -> Result<Begun, FlowFailure> {
-        // Whoever asks for the password again is testing, or is about to do something that
-        // matters: what the provider says is read anew.
-        let at_most = if password_again {
+        let at_most = if anew {
             SignedDuration::ZERO
         } else {
             KNOWN_FOR
@@ -304,13 +302,11 @@ impl ProviderFlow for OpenIdConnect {
             .append_pair("state", &state)
             .append_pair("nonce", &nonce)
             .append_pair("code_challenge", &URL_SAFE_NO_PAD.encode(challenge))
-            .append_pair("code_challenge_method", "S256");
-        if password_again {
-            // With `max_age`, the provider has to say when it happened (Core 1.0, 3.1.2.1).
-            asked
-                .append_pair("prompt", "login")
-                .append_pair("max_age", "0");
-        }
+            .append_pair("code_challenge_method", "S256")
+            // Computers are shared, so whoever is signed in there proves it again. With
+            // `max_age`, the provider has to say when it happened (Core 1.0, 3.1.2.1).
+            .append_pair("prompt", "login")
+            .append_pair("max_age", "0");
         // Google shows only the accounts of the institution. The answer is checked anyway.
         if let [domain] = provider.entry.domains.as_slice() {
             asked.append_pair("hd", domain);
