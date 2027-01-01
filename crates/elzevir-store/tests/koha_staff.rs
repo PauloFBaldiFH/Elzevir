@@ -136,6 +136,7 @@ fn koha_staff_become_accounts_that_follow_profiles() {
                 name: ProfileName::new("Gestão").unwrap(),
                 permissions: Permission::ALL.into(),
                 read: None,
+                second_factor: None,
             },
         )))
         .unwrap()

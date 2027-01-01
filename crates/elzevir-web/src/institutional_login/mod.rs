@@ -36,12 +36,13 @@ mod only;
 mod patrons;
 mod testing;
 
-use attempts::{Going, Proved, Waiting};
+use attempts::{Going, Proved};
+pub(crate) use attempts::{Of, Waiting};
 pub(crate) use authorizing::ways_to_authorize;
 pub(crate) use confirming::{Act, NotTheirs, ways_to_confirm};
 pub(crate) use door::ways;
 use form::{Problem, Typed};
-pub(crate) use linking::{change_account, part_of, why};
+pub(crate) use linking::{OWN, change_account, own_page, part_of};
 pub(crate) use only::{refuses_password_of, refuses_patron_password};
 use patrons::{OfferTyped, PatronGoing};
 pub(crate) use patrons::{leaving, offer_said, patron_ways, ways_of};
@@ -92,9 +93,10 @@ impl LoginPorts {
     }
 }
 
-/// Whether the account has its own sign-in to look after: the library offers some provider.
+/// Whether the account has its own sign-in to look after: the library offers some provider,
+/// or uses the second factor.
 pub(crate) fn offers_own(state: &AppState, _: &ActiveSession) -> bool {
-    !state.institution.offered().is_empty()
+    !state.institution.offered().is_empty() || state.second_factor.is_used()
 }
 
 impl AppState {

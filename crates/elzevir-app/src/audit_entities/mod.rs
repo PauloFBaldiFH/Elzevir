@@ -618,6 +618,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
             .or(Untouched::Run),
         StaffCommand::SignedIn(signed_in) => one(E::StaffAccount, signed_in.staff.0),
         StaffCommand::Link(command) => one(E::StaffAccount, command.staff().0),
+        StaffCommand::SecondFactor(command) => one(E::StaffAccount, command.staff().0),
         // The account's own change, kept on the account and on the branch it went to.
         StaffCommand::ActiveBranch(change) => Touches::default()
             .id(E::StaffAccount, change.staff.0)

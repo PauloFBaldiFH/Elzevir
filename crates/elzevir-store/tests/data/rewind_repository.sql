@@ -1,3 +1,10 @@
+-- Undo migration 520 (the second factor of the staff).
+DROP TABLE staff_recovery_codes;
+DROP TABLE staff_second_factors;
+DROP TABLE profiles_with_second_factor;
+ALTER TABLE staff_settings DROP COLUMN second_factor;
+ALTER TABLE staff_settings DROP COLUMN second_factor_after_institution;
+-- Undo migration 518 (the Items kept in a kit).
 -- Undo migration 519 (the Items kept in a kit).
 DROP TRIGGER kit_item_added;
 DROP TRIGGER kit_item_removed;

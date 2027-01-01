@@ -38,6 +38,9 @@ pub struct ProfileView {
     pub accounts: String,
     /// The mark of the profile as read, which the form sends back.
     pub read: String,
+    /// Whether it requires the second factor; `None` when the library uses none, or asks
+    /// everybody (docs/specs/operations/second-factor.md, item 2).
+    pub second_factor: Option<bool>,
 }
 
 /// A profile that got a permission without anyone's choice (item 44).

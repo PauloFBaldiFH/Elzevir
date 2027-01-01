@@ -2689,6 +2689,12 @@ pub(crate) static SCREENS: &[Screen] = &[
         kind: "operation",
         from: None,
         words: &[
+            "factor",
+            "phone",
+            "code",
+            "fator",
+            "celular",
+            "código",
             "login",
             "google",
             "microsoft",

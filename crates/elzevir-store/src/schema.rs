@@ -1917,6 +1917,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("value_lists.sql"),
     // 519: the Items kept in a kit (kits.md, items 14 to 22).
     include_str!("kit_items.sql"),
+    // 520: the second factor of the staff (second-factor.md), and two columns added by
+    // `circulation_columns::add_second_factor_columns`.
+    include_str!("second_factor.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2300,6 +2303,8 @@ const OVERLAY_VERSION: i64 = 483;
 const INSTITUTION_ONLY_VERSION: i64 = 515;
 /// The migration of who has no record at the library.
 const NEWCOMERS_VERSION: i64 = 517;
+/// The migration of the second factor of the staff.
+const SECOND_FACTOR_VERSION: i64 = 520;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;

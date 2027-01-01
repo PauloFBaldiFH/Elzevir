@@ -9,6 +9,9 @@
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::second_factor::{
+    SecondFactorCommand, SecondFactorError, SecondFactorRefusal, SecondFactors as _,
+};
 use elzevir_app::sign_in_providers::{
     InvitationDigest, LinkCommand, LinkError, LinkRefusal, StaffLinks as _,
 };
@@ -48,6 +51,7 @@ fn save(profile: Option<ProfileId>, name: &str, permissions: &[Permission]) -> P
         name: ProfileName::new(name).unwrap(),
         permissions: permissions.iter().copied().collect(),
         read: None,
+        second_factor: None,
     }
 }
 
@@ -270,6 +274,27 @@ fn the_manager_of_one_branch_opens_no_other_account_by_the_institution_s_login()
     assert_eq!(links(cataloguer), refused(beyond));
     let desk = network.account(network.south_manager, "south-desk", network.desks);
     assert_eq!(links(desk), [Ok(()); 2]);
+}
+
+#[test]
+fn the_manager_of_one_branch_takes_no_second_factor_from_another() {
+    let network = network();
+    let remove = |staff| {
+        let command = SecondFactorCommand::Remove(staff);
+        let by = Some(network.south_manager);
+        network.store.change_second_factor(by, command)
+    };
+    let refused = |why| Err(SecondFactorError::Refused(why));
+    let north = network.account(network.head, "north-desk", network.desks);
+    network.limit(north, &[network.north]);
+    assert_eq!(remove(north), refused(SecondFactorRefusal::BeyondReach));
+    let cataloguer = network.account(network.head, "south-cataloguer", network.cataloguers);
+    network.limit(cataloguer, &[network.south]);
+    let beyond = SecondFactorRefusal::BeyondOwn(Permission::Cataloguing);
+    assert_eq!(remove(cataloguer), refused(beyond));
+    // One of its own branch it may, and is only told that there is nothing to take away.
+    let desk = network.account(network.south_manager, "south-desk", network.desks);
+    assert_eq!(remove(desk), refused(SecondFactorRefusal::NotOn));
 }
 
 #[test]
