@@ -57,6 +57,7 @@ fn save(
                 profile,
                 name: ProfileName::new(name).unwrap(),
                 permissions: permissions.iter().copied().collect(),
+                read: None,
             },
         )
         .map(|output| output.changed)

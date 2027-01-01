@@ -103,7 +103,8 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
             &[("count", u64::try_from(*invoices).unwrap_or(u64::MAX))],
         ),
         // This page sends no budget change.
-        BudgetChangeRefusal::UnknownFund(_)
+        BudgetChangeRefusal::AlreadySent(_)
+        | BudgetChangeRefusal::UnknownFund(_)
         | BudgetChangeRefusal::Copy(_)
         | BudgetChangeRefusal::SameBudget
         | BudgetChangeRefusal::Inactive

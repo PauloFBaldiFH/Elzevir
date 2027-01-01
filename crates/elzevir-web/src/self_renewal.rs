@@ -12,6 +12,7 @@ use axum::{Form, Router};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronRefusal,
 };
+use elzevir_app::read_mark::ReadMark;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_domain::self_renewal::{BadSelfRenewal, MAX_DAYS, SelfRenewal};
@@ -56,6 +57,9 @@ pub(crate) struct RuleFields {
     perguntas: String,
     #[serde(default)]
     recusa: String,
+    /// The mark of what the form showed.
+    #[serde(default)]
+    read: String,
 }
 
 impl RuleFields {
@@ -127,7 +131,7 @@ async fn page(
     session: &ActiveSession,
     desk: Arc<dyn PatronDesk>,
     category: PatronCategoryId,
-    (typed, said): (Option<SelfRenewalForm>, Said),
+    (typed, said): (Option<&RuleFields>, Said),
 ) -> Response {
     let categories = match tokio::task::spawn_blocking(move || desk.categories()).await {
         Ok(Ok(categories)) => categories,
@@ -151,12 +155,20 @@ async fn page(
         Said::Refused(refusal) => Some(refusal.message_key()),
         Said::Nothing | Said::Saved => None,
     };
+    let (form, read) = match typed {
+        Some(fields) => (fields.typed(), fields.read.clone()),
+        None => (
+            stored(&found.self_renewal),
+            ReadMark::of(&found.self_renewal).as_str().to_owned(),
+        ),
+    };
     let mut response = render(&StaffSelfRenewal {
         t,
         csrf: &session.csrf,
         id: category.0,
         name: found.name,
-        form: typed.unwrap_or_else(|| stored(&found.self_renewal)),
+        read,
+        form,
         max_days: MAX_DAYS,
         before_hint: warned
             .map(|days| t.get_numbers("self-renewal-before-hint", &[("count", u64::from(days))])),
@@ -203,14 +215,18 @@ async fn save(
         return StatusCode::FORBIDDEN.into_response();
     }
     let category = PatronCategoryId(id);
-    let refused = |refusal| (Some(fields.typed()), Said::Refused(refusal));
+    let refused = |refusal| (Some(&fields), Said::Refused(refusal));
     let rule = match fields.rule() {
         Ok(rule) => rule,
         Err(refusal) => return page(&state, &session, desk, category, refused(refusal)).await,
     };
     let actor = session.identity.id;
     let writer = Arc::clone(&desk);
-    let command = PatronCommand::ChangeCategory(CategoryChange::SetSelfRenewal { category, rule });
+    let command = PatronCommand::ChangeCategory(CategoryChange::SetSelfRenewal {
+        category,
+        rule,
+        read: ReadMark::sent(&fields.read),
+    });
     match tokio::task::spawn_blocking(move || writer.apply(actor, command)).await {
         Ok(Ok(_)) => Redirect::to(&format!(
             "/equipe/leitores/categorias/{id}/renovacao?saved=1"

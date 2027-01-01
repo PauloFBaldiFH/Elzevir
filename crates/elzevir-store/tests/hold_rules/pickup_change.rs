@@ -114,6 +114,7 @@ impl Branches {
                         .iter()
                         .map(|(from, to)| (BranchId(*from), BranchId(*to)))
                         .collect(),
+                    read: None,
                 },
             )),
         )

@@ -108,6 +108,22 @@ pub(crate) fn set_text(
     Ok(WriteOutput::Circulation(CirculationOutput::NoticeTextSet))
 }
 
+/// The language patron `patron` reads the library's messages in; `None` is the library's.
+pub(crate) fn of_patron(
+    connection: &Connection,
+    patron: PatronId,
+) -> rusqlite::Result<Option<Language>> {
+    let tag: Option<String> = connection
+        .query_row(
+            "SELECT notice_language FROM patrons WHERE id = ?1",
+            [patron.0],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    Ok(tag.and_then(|tag| Language::from_tag(&tag)))
+}
+
 /// Applies `circ.set_short_notice_text` with a language, for the phone (item 5).
 pub(crate) fn set_short_text(
     connection: &Connection,

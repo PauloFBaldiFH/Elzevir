@@ -89,6 +89,7 @@ fn the_runs_of_the_night_go_on_when_the_law_of_the_zone_changes() {
                 },
                 restrict: false,
             }],
+            read: None,
         },
     ));
     let at = now("2026-12-04T10:00:00-03:00");

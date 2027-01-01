@@ -10,6 +10,7 @@ use axum::extract::{DefaultBodyLimit, Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::reports::ReportError;
 use elzevir_app::reports::definition::Question;
 use elzevir_app::reports::delivery::{
@@ -184,6 +185,7 @@ impl Sent {
         let mut fields = vec![
             ("nome".to_owned(), name.clone()),
             ("hora".to_owned(), when.at.strftime("%H:%M").to_string()),
+            ("read".to_owned(), schedule.plan.mark().as_str().to_owned()),
         ];
         match when.days {
             Days::OfWeek(days) => {
@@ -470,6 +472,7 @@ impl Page {
             questions: self.questions(t, sent),
             sends: self.sends(state, changed, sent),
             unsaved,
+            read: sent.field("read").to_owned(),
         });
         let html = ReportSchedules {
             t,
@@ -520,7 +523,7 @@ impl Page {
     ) -> Response {
         let t = &state.inner.i18n;
         let changed = match &change {
-            ScheduleChange::Set(id, _) => Some(*id),
+            ScheduleChange::Set(id, ..) => Some(*id),
             _ => None,
         };
         let reader = Arc::clone(&self.opened.running.reader);
@@ -659,7 +662,10 @@ async fn write(
         return page.shown(state, status, schedule, (&sent, None));
     };
     let (change, done) = match schedule {
-        Some(id) => (ScheduleChange::Set(id, plan), Done::Alterada),
+        Some(id) => {
+            let read = ReadMark::sent(sent.field("read"));
+            (ScheduleChange::Set(id, plan, read), Done::Alterada)
+        }
         None => (ScheduleChange::Make(plan), Done::Criada),
     };
     page.change(state, change, done, sent).await

@@ -224,6 +224,7 @@ fn set_overdue_rule(
         branch,
         category: PatronCategoryId(category),
         levels: rule.levels.clone(),
+        read: None,
     };
     match crate::notices::set_rule(connection, &rule) {
         Ok(_) => Ok(Ok(())),

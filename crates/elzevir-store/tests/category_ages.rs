@@ -96,7 +96,11 @@ fn run(store: &ElzevirStore, command: PatronCommand) -> Result<PatronOutput, Pat
 
 impl Library {
     fn set(&self, category: PatronCategoryId, ages: CategoryAges) -> Result<(), PatronRefusal> {
-        let change = CategoryChange::SetAges { category, ages };
+        let change = CategoryChange::SetAges {
+            category,
+            ages,
+            read: None,
+        };
         run(&self.store, PatronCommand::ChangeCategory(change)).map(|_| ())
     }
 

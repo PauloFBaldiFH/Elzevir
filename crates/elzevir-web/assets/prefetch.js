@@ -169,6 +169,59 @@
   document.addEventListener("elzevir:navigate", () => setTimeout(start));
 })();
 
+// A form of the staff interface already on its way is not sent again (interaction patterns, 1.10, item 6):
+// a second click, or a second Enter, would write the same thing twice. Only the same content is
+// refused: a form that says something else by then is another operation. It may be sent again when
+// the page comes back, when Esc stops the browser, when what came was a file, and, were nothing to
+// tell so, after half a minute. A desk that reads codes keeps each reading itself.
+(() => {
+  "use strict";
+  const LONGEST_MS = 30000;
+  const FILE_CAME = "elzevir_file_came=";
+  let going = new WeakMap();
+  const busy = new Set();
+  const free = () => {
+    going = new WeakMap();
+    for (const button of busy) button.removeAttribute("aria-busy");
+    busy.clear();
+  };
+  const fileCame = () => document.cookie.split("; ").some(cookie => cookie.startsWith(FILE_CAME));
+  const forgetFile = () => { document.cookie = `${FILE_CAME}; Path=/equipe; Max-Age=0; SameSite=Strict`; };
+  const said = (form, button, name) => button?.getAttribute(`form${name}`) ?? form.getAttribute(name);
+  // Read from the fields: building a FormData would tell the page's scripts that the form leaves.
+  const content = (form, button) => JSON.stringify([
+    said(form, button, "action"), button?.name, button?.value,
+    ...[...form.elements].filter(field => field.name && !field.disabled && !field.matches("button, fieldset, output")).map(field => [
+      field.name,
+      field.matches("select") ? [...field.selectedOptions].map(option => option.value)
+        : field.type === "file" ? [...field.files].map(file => [file.name, file.size, file.lastModified])
+          : field.matches("[type=checkbox], [type=radio]") ? field.checked && field.value : field.value,
+    ]),
+  ]);
+  // On the window, after the page had its chance to keep the form from being sent.
+  window.addEventListener("submit", event => {
+    const form = event.target, button = event.submitter;
+    if (event.defaultPrevented || !document.querySelector("body > header.staff-bar") ||
+        said(form, button, "method")?.toLowerCase() !== "post" ||
+        !["", "_self", undefined].includes(said(form, button, "target") ?? undefined) ||
+        form.querySelector("input[data-scan]")) return;
+    const what = content(form, button), before = going.get(form);
+    if (before?.what === what && Date.now() - before.at < LONGEST_MS && !fileCame()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    forgetFile();
+    going.set(form, {what, at: Date.now()});
+    if (!button) return;
+    button.setAttribute("aria-busy", "true");
+    busy.add(button);
+    setTimeout(() => { button.removeAttribute("aria-busy"); }, LONGEST_MS);
+  });
+  window.addEventListener("pageshow", free);
+  window.addEventListener("keydown", event => { if (event.key === "Escape") free(); });
+})();
+
 // A form asks before the page is left with what was typed in it (interaction patterns, "form
 // with unsaved changes"). Every form of the staff interface that writes and has more than one
 // field does, from the first thing typed. A form marked data-warn-unsaved does so whatever its

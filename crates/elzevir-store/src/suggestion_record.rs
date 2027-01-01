@@ -57,6 +57,11 @@ pub(crate) fn update(
     actor: Option<i64>,
     update: &SuggestionUpdate,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
+    crate::read_marks::unchanged(
+        update.read.as_ref(),
+        || record(connection, update.id).map(|stored| stored.as_ref().map(SuggestionRecord::mark)),
+        SuggestionRefusal::Stale,
+    )?;
     let fields = &update.fields;
     if let Some(branch) = fields.branch
         && connection

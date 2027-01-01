@@ -78,6 +78,7 @@ fn library(data: &Path) {
                 days_before: Some(30),
                 ..SelfRenewal::default()
             },
+            read: None,
         },
     ));
     run(PatronCommand::Add(Box::new(PatronFields {

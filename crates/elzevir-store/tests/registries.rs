@@ -164,6 +164,7 @@ fn a_branch_keeps_its_contact_data() {
                 address: Some("Rua A, 1".to_owned()),
                 ..BranchContact::default()
             },
+            read: None,
         },
     )
     .unwrap();

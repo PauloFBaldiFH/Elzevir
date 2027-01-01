@@ -10,7 +10,8 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::patrons::{Patron, PatronCommand, PatronRefusal};
+use elzevir_app::patrons::{Patron, PatronCommand, PatronDeskError, PatronRefusal, notices_mark};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_domain::due_notice::{
     AdvanceNotice, DueNotice, DueNotices, MAX_DAYS_BEFORE, Transports,
 };
@@ -25,6 +26,7 @@ use crate::patron_form::{FormPage, form_page, manages, stored_values};
 use crate::patron_login::current_patron;
 use crate::patrons::{failed, open};
 use crate::security::tokens_match;
+use crate::session::ActiveSession;
 
 /// The days shown for a notice before the due date that is not chosen yet.
 const DEFAULT_DAYS: u8 = 3;
@@ -294,6 +296,9 @@ pub(crate) fn section(
             languages: languages(state, patron.notice_language),
             ..form_of(patron.due_notices, String::new(), Boxes::default())
         },
+        read: notices_mark(&patron.due_notices, patron.notice_language)
+            .as_str()
+            .to_owned(),
         auto_renew: (
             format!("/equipe/leitores/{}/renovacao", patron.id.0),
             patron.auto_renew,
@@ -333,24 +338,8 @@ pub(crate) async fn set_due_notices(
     };
     let Some(notices) = read_fields(&fields, "", stored.due_notices, Boxes::of(&state).await)
     else {
-        let refusal = PatronRefusal::DueNoticeDays;
-        let page = FormPage {
-            action: format!("/equipe/leitores/{id}/editar"),
-            title: "patron-edit",
-            row_version: stored.row_version,
-            values: stored_values(&stored),
-            saved: false,
-            refused: None,
-            status: StatusCode::UNPROCESSABLE_ENTITY,
-            password: Some(crate::patron_password::section(
-                id,
-                stored.has_password,
-                None,
-                None,
-            )),
-            anonymize: Some(crate::patron_privacy::section(&session, id, None)),
-            due_notices: Some(section(&state, &stored, None, Some(refusal.message_key()))),
-        };
+        let error = Some(PatronRefusal::DueNoticeDays.message_key());
+        let page = refused_form(&session, &stored, section(&state, &stored, None, error));
         return form_page(&state, &session, desk, page).await;
     };
     let language = match language_asked(&state, &fields, stored.notice_language) {
@@ -359,11 +348,24 @@ pub(crate) async fn set_due_notices(
     };
     let actor = session.identity.id;
     let patron = PatronId(id);
+    let sent = (fields.iter().find(|(name, _)| name == "read"))
+        .map_or_else(String::new, |(_, mark)| mark.clone());
+    let read = ReadMark::sent(&sent);
+    let writer = Arc::clone(&desk);
+    let translated = language != stored.notice_language;
+    // The notices go first: their mark covers the language as well, so nothing is stored when
+    // someone else changed either.
     let outcome = tokio::task::spawn_blocking(move || {
-        if language != stored.notice_language {
-            desk.apply(actor, PatronCommand::SetNoticeLanguage { patron, language })?;
+        let change = PatronCommand::SetDueNotices {
+            patron,
+            notices,
+            read,
+        };
+        let done = writer.apply(actor, change)?;
+        if translated {
+            writer.apply(actor, PatronCommand::SetNoticeLanguage { patron, language })?;
         }
-        desk.apply(actor, PatronCommand::SetDueNotices { patron, notices })
+        Ok::<_, PatronDeskError>(done)
     })
     .await;
     match outcome {
@@ -371,8 +373,47 @@ pub(crate) async fn set_due_notices(
             "/equipe/leitores/{id}/editar?avisos=1#due-notices-title"
         ))
         .into_response(),
+        Ok(Err(PatronDeskError::Refused(refusal @ PatronRefusal::FormStale))) => {
+            let asked = Patron {
+                due_notices: notices,
+                notice_language: language,
+                ..stored.clone()
+            };
+            let typed = DueNoticesSection {
+                read: sent,
+                ..section(&state, &asked, None, Some(refusal.message_key()))
+            };
+            let page = refused_form(&session, &stored, typed);
+            form_page(&state, &session, desk, page).await
+        }
         Ok(Err(error)) => failed(&error),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// The edit page of `stored`, with the notices refused in `due_notices`.
+fn refused_form(
+    session: &ActiveSession,
+    stored: &Patron,
+    due_notices: DueNoticesSection,
+) -> FormPage {
+    let id = stored.id.0;
+    FormPage {
+        action: format!("/equipe/leitores/{id}/editar"),
+        title: "patron-edit",
+        row_version: stored.row_version,
+        values: stored_values(stored),
+        saved: false,
+        refused: None,
+        status: StatusCode::UNPROCESSABLE_ENTITY,
+        password: Some(crate::patron_password::section(
+            id,
+            stored.has_password,
+            None,
+            None,
+        )),
+        anonymize: Some(crate::patron_privacy::section(session, id, None)),
+        due_notices: Some(due_notices),
     }
 }
 

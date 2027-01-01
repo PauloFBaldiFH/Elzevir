@@ -14,6 +14,7 @@ use super::kept::ResultId;
 use super::model::Exposure;
 use super::studio::PreviewError;
 use super::{ReportError, compiler::CompileError, kept::KeepError, run::RunError};
+use crate::read_mark::ReadMark;
 use crate::staff::StaffId;
 
 /// The most schedules of one report.
@@ -344,6 +345,22 @@ impl Plan {
             && !name.chars().any(char::is_control);
         fits.then(|| name.to_owned())
     }
+
+    /// The mark of what its form shows.
+    #[must_use]
+    pub fn mark(&self) -> ReadMark {
+        let (week, month) = match self.when.days {
+            Days::OfWeek(days) => (Some(days.bits()), None),
+            Days::OfMonth(day) => (None, Some(day.number())),
+        };
+        let mut accounts: Vec<_> = self.to.accounts.iter().map(|it| it.0).collect();
+        let mut destinations: Vec<_> = self.to.destinations.iter().map(|it| it.0).collect();
+        accounts.sort_unstable();
+        destinations.sort_unstable();
+        let at = self.when.at.to_string();
+        let to = (accounts, destinations, self.to.empty);
+        ReadMark::of(&(&self.name, week, month, at, &self.typed, to))
+    }
 }
 
 /// How the last run of a schedule ended.
@@ -419,8 +436,8 @@ impl Schedule {
 pub enum ScheduleChange {
     /// Makes one.
     Make(Plan),
-    /// Sets one anew.
-    Set(ScheduleId, Plan),
+    /// Sets one anew, unless it was changed since the form read it.
+    Set(ScheduleId, Plan, Option<ReadMark>),
     /// Stops it for now.
     Pause(ScheduleId),
     /// Runs it again from now on.
@@ -446,7 +463,7 @@ impl ScheduleChange {
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         match self {
-            Self::Make(plan) | Self::Set(_, plan) => Some(&plan.name),
+            Self::Make(plan) | Self::Set(_, plan, _) => Some(&plan.name),
             Self::Pause(_) | Self::Resume(_) | Self::Delete(_) => None,
         }
     }

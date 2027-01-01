@@ -3,9 +3,10 @@
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{
-    CategoryChange, NewDependent, PatronCommand, PatronField, PatronFields, PatronOutput,
-    PatronRefusal, PatronUpdate, ReadingHistory, checked_category, checked_patron,
+    CategoryChange, NewDependent, PatronCategory, PatronCommand, PatronField, PatronFields,
+    PatronOutput, PatronRefusal, PatronUpdate, ReadingHistory, checked_category, checked_patron,
 };
+use elzevir_app::read_mark::ReadMark;
 use elzevir_domain::enrolment_fee::EnrolmentCharge;
 use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -124,11 +125,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::ForgetOwnHistory { patron, part } => {
             crate::patron_reading_history::forget(connection, *patron, *part)?
         }
-        PatronCommand::SetDueNotices { patron, notices } => {
-            crate::due_notices::set_patron(connection, *patron, *notices)?
-        }
-        PatronCommand::SetGuarantorView { patron, view } => {
-            crate::guarantors::set_view(connection, *patron, *view)?
+        PatronCommand::SetDueNotices {
+            patron,
+            notices,
+            read,
+        } => crate::due_notices::set_patron(connection, *patron, *notices, read.as_ref())?,
+        PatronCommand::SetGuarantorView { patron, view, read } => {
+            crate::guarantors::set_view(connection, *patron, *view, read.as_ref())?
         }
         PatronCommand::SetAutoRenew { patron, on } => {
             crate::renewals::set_auto_renew(connection, *patron, *on)?
@@ -424,7 +427,9 @@ fn change_category(
             category,
             name,
             enrolment,
+            read,
         } => {
+            category_unchanged(connection, category, read.as_ref(), PatronCategory::mark)?;
             if taken(&name, category.0)? {
                 return Err(refused(PatronRefusal::CategoryNameTaken));
             }
@@ -452,7 +457,13 @@ fn change_category(
         CategoryChange::SetExpiryNotice { category, always } => {
             crate::expiry_notices::set_category(connection, category, always)
         }
-        CategoryChange::SetAges { category, ages } => {
+        CategoryChange::SetAges {
+            category,
+            ages,
+            read,
+        } => {
+            let mark = |stored: &PatronCategory| ReadMark::of(&stored.ages);
+            category_unchanged(connection, category, read.as_ref(), mark)?;
             crate::category_ages::set_category(connection, category, ages)
         }
         CategoryChange::SetLongOverdue { category, spared } => spare(connection, category, spared),
@@ -465,11 +476,36 @@ fn change_category(
         CategoryChange::SetSuggests { category, allowed } => {
             crate::purchase_suggestions::mark_category(connection, category, allowed)
         }
-        CategoryChange::SetSelfRenewal { category, rule } => {
+        CategoryChange::SetSelfRenewal {
+            category,
+            rule,
+            read,
+        } => {
+            let mark = |stored: &PatronCategory| ReadMark::of(&stored.self_renewal);
+            category_unchanged(connection, category, read.as_ref(), mark)?;
             crate::self_renewal::set_category(connection, category, &rule)
         }
         CategoryChange::Delete(category) => delete_category(connection, category),
     }
+}
+
+/// Refuses a change of `category` when what its form had `read`, by its `mark`, is another
+/// now.
+fn category_unchanged(
+    connection: &Connection,
+    category: PatronCategoryId,
+    read: Option<&ReadMark>,
+    mark: impl Fn(&PatronCategory) -> ReadMark,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    crate::read_marks::unchanged(
+        read,
+        || {
+            let stored = crate::patron_desk::categories(connection)?;
+            let found = stored.iter().find(|stored| stored.id == category);
+            Ok::<_, StoreError>(found.map(mark))
+        },
+        PatronRefusal::FormStale,
+    )
 }
 
 /// Deletes a category nothing uses.

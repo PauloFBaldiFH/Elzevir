@@ -709,6 +709,8 @@ pub struct RestrictionTyped {
     pub until: String,
     /// The text for the patron.
     pub patron_text: String,
+    /// The form's sending, so that the same one sent twice restricts once.
+    pub send: String,
 }
 
 /// The request to another library a charge is about
@@ -1055,6 +1057,8 @@ pub struct CategoryLine {
     pub fee: Option<String>,
     /// The address of its circulation rules, for who may change them.
     pub rules: Option<String>,
+    /// The mark of the category as read, which the form sends back.
+    pub read: String,
 }
 
 /// The additional patron fields (docs/specs/circulation/patron-attributes.md, item 3).
@@ -1660,6 +1664,10 @@ pub struct StaffPatronGuarantors<'a> {
     pub refused: Option<&'static str>,
     /// What the patron lets their guarantors see on the OPAC (item 13).
     pub view: crate::OpacGuarantorView,
+    /// The mark of the guarantors as read, which their form sends back.
+    pub read: String,
+    /// The mark of `view` as read, which its form sends back.
+    pub view_read: String,
 }
 
 /// The import of patrons from a Koha spreadsheet

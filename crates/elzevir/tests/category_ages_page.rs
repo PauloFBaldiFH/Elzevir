@@ -359,6 +359,7 @@ fn the_library_may_let_elzevir_change_them() {
                 },
                 next: Some(PatronCategoryId(2)),
             },
+            read: None,
         })),
     );
     before.shutdown().unwrap();

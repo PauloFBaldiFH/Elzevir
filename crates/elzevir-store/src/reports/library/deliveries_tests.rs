@@ -3,6 +3,7 @@
 //! use it (docs/specs/operations/reports.md, "Delivery of a report").
 
 use elzevir_app::patrons::PatronCommand;
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::reports::delivery::{
     Destination, DestinationChange, DestinationFields, DestinationId, NoteDelivery, Outcome,
     Pending, Recipient, Recipients, ReportDeliveries, Undelivered,
@@ -107,7 +108,7 @@ fn only_an_administrator_keeps_the_destinations() {
 
     // Who marks it answers for the mark, and so does whoever gives it another address.
     let set = |who: i64, fields: DestinationFields| {
-        let change = DestinationChange::Set(school, fields);
+        let change = DestinationChange::Set(school, fields, None);
         library
             .store
             .change_destination(StaffId(who), change)
@@ -126,6 +127,21 @@ fn only_an_administrator_keeps_the_destinations() {
         ..elsewhere
     };
     assert_eq!(set(EAST, unmarked), None);
+
+    // Two people had the form open: the second does not undo what the first saved.
+    let opened = library.destinations()[0].fields.mark();
+    let rename = |name: &str, read: ReadMark| {
+        let fields = fields(name, false);
+        library.destination(DestinationChange::Set(school, fields, Some(read)))
+    };
+    rename("The school", opened.clone()).unwrap();
+    assert!(matches!(
+        rename("Another school", opened),
+        Err(PreviewError::Told(ReportRefusal::Stale))
+    ));
+    let seen = library.destinations()[0].fields.clone();
+    assert_eq!(seen, fields("The school", false));
+    rename("The school", seen.mark()).unwrap();
 
     // One that has another name by now is not the one the person saw.
     let old = DestinationChange::Delete(school, "School".to_owned());
@@ -271,7 +287,7 @@ fn a_result_without_lines_goes_only_when_it_is_asked() {
         },
         ..plan("Every week")
     };
-    (library.change(EAST, report, ScheduleChange::Set(schedule, also))).unwrap();
+    (library.change(EAST, report, ScheduleChange::Set(schedule, also, None))).unwrap();
     let kept = keep(schedule);
     assert_eq!(library.pending()[0].result, kept);
 }

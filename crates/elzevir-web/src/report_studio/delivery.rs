@@ -9,6 +9,7 @@ use axum::extract::{Form, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::reports::delivery::{
     DESTINATION_NAME, DestinationChange, DestinationFields, DestinationId, mail_address,
 };
@@ -175,6 +176,7 @@ async fn show(
     };
     let rows = (listed.into_iter())
         .map(|listed| {
+            let read = listed.fields.mark();
             let DestinationFields {
                 name,
                 email,
@@ -192,6 +194,7 @@ async fn show(
                     email: email.clone(),
                     personal,
                     unsaved: false,
+                    read: read.as_str().to_owned(),
                 }),
                 name,
                 email,
@@ -220,6 +223,9 @@ struct ChangeForm {
     #[serde(default)]
     email: String,
     pessoal: Option<String>,
+    /// The mark of the destination as the form showed it.
+    #[serde(default)]
+    read: String,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -251,7 +257,7 @@ async fn change(
             "report-destination-made",
         ),
         Action::Alterar => (
-            fields.map(|fields| DestinationChange::Set(id, fields)),
+            fields.map(|fields| DestinationChange::Set(id, fields, ReadMark::sent(&form.read))),
             "report-destination-changed",
         ),
         Action::Apagar => (
@@ -264,6 +270,7 @@ async fn change(
         email: form.email,
         personal,
         unsaved: true,
+        read: form.read,
     };
     let typed = match form.acao {
         Action::Criar => Some((None, typed)),

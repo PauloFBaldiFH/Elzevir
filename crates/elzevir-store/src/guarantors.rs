@@ -5,6 +5,7 @@
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::guarantors::{GuarantorLine, Guarantors, SharedGuarantee};
 use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::checkout::{FamilyDebt, LimitedDebt};
 use elzevir_domain::guarantor::{
@@ -29,7 +30,18 @@ const fn refusal(refusal: GuarantorRefusal) -> CommandFailed<WriteRefusal> {
 /// changes nothing.
 pub(crate) fn apply(connection: &Connection, command: &PatronCommand) -> Applied {
     match command {
-        PatronCommand::SetGuarantors { patron, guarantors } => set(connection, *patron, guarantors),
+        PatronCommand::SetGuarantors {
+            patron,
+            guarantors,
+            read: as_read,
+        } => {
+            crate::read_marks::unchanged(
+                as_read.as_ref(),
+                || read(connection, *patron).map(|stored| Some(stored.mark())),
+                PatronRefusal::FormStale,
+            )?;
+            set(connection, *patron, guarantors)
+        }
         PatronCommand::SetRelationships(names) => set_relationships(connection, names),
         _ => Err(refused(PatronRefusal::UnknownPatron)),
     }
@@ -328,7 +340,17 @@ pub(crate) fn shared(
 }
 
 /// Records what the patron lets their guarantors see (item 13).
-pub(crate) fn set_view(connection: &Connection, patron: PatronId, view: GuarantorView) -> Applied {
+pub(crate) fn set_view(
+    connection: &Connection,
+    patron: PatronId,
+    view: GuarantorView,
+    as_read: Option<&ReadMark>,
+) -> Applied {
+    crate::read_marks::unchanged(
+        as_read,
+        || read(connection, patron).map(|stored| Some(ReadMark::of(&stored.view))),
+        PatronRefusal::FormStale,
+    )?;
     let changed = connection
         .execute(
             "UPDATE patrons SET guarantor_sees_checkouts = ?2, guarantor_sees_fines = ?3

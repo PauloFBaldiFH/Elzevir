@@ -228,6 +228,7 @@ fn the_notice_says_the_desk_the_hold_is_at_when_it_goes_out() {
         WriteCommand::Patrons(PatronCommand::SetDueNotices {
             patron: network.bia,
             notices,
+            read: None,
         }),
     )
     .unwrap();

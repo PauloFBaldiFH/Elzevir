@@ -78,6 +78,7 @@ impl Library {
                 profile,
                 name,
                 permissions,
+                read: None,
             },
         )
     }

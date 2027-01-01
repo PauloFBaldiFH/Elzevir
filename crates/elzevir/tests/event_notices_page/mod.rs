@@ -103,7 +103,11 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
     };
     submit(
         &store,
-        WriteCommand::Patrons(PatronCommand::SetDueNotices { patron, notices }),
+        WriteCommand::Patrons(PatronCommand::SetDueNotices {
+            patron,
+            notices,
+            read: None,
+        }),
     );
     let desk = BranchId(1);
     for command in [

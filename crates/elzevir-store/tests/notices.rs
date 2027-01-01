@@ -288,6 +288,7 @@ impl Library {
                     branch,
                     category,
                     levels,
+                    read: None,
                 },
             )),
         )

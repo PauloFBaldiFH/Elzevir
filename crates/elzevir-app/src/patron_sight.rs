@@ -104,7 +104,7 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
             placed_at: Some(update.fields.branch),
             ..Named::patron(update.patron)
         },
-        PatronCommand::SetGuarantors { patron, guarantors } => Named {
+        PatronCommand::SetGuarantors { patron, guarantors, .. } => Named {
             linked: guarantors
                 .iter()
                 .filter_map(|guarantor| match guarantor {

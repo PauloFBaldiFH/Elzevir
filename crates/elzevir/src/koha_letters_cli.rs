@@ -104,6 +104,7 @@ fn translations(
                     branch: None,
                     language: Some(language),
                     text: Some(text),
+                    read: None,
                 },
             ))
             .map_err(|e| e.to_string())?
@@ -159,6 +160,7 @@ fn of_branches(
                     branch: Some(branch),
                     language: letter.language,
                     text: Some(letter.text),
+                    read: None,
                 },
             ))
             .map_err(|e| e.to_string())?

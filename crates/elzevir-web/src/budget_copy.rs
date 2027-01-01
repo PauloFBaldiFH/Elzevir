@@ -8,6 +8,7 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::accounts::SendId;
 use elzevir_app::budgets::{
     BudgetChangeRefusal, BudgetCommand, BudgetCopy, BudgetLine, BudgetOutput, Budgets, BudgetsError,
 };
@@ -21,7 +22,7 @@ use serde::Deserialize;
 
 use crate::budgets::{amount_field, decimal_mark, open};
 use crate::circulation::refused;
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
@@ -49,6 +50,8 @@ pub(crate) struct CopyFields {
     zero_funds: Option<String>,
     #[serde(default)]
     retire_original: Option<String>,
+    #[serde(default)]
+    send: String,
 }
 
 /// Why the form could not become a copy, before the writer saw it.
@@ -85,6 +88,7 @@ impl CopyFields {
                 zero_funds: self.zero_funds.is_some(),
                 retire_original: self.retire_original.is_some(),
             },
+            send: SendId::parse(&self.send),
         })
     }
 
@@ -97,6 +101,7 @@ impl CopyFields {
             step: self.step.clone(),
             zero_funds: self.zero_funds.is_some(),
             retire_original: self.retire_original.is_some(),
+            send: sending(&self.send),
         }
     }
 }
@@ -224,9 +229,11 @@ pub(crate) async fn save(
     let command = BudgetCommand::CopyBudget(copy);
     let done = tokio::task::spawn_blocking(move || writer.change_budgets(actor, command)).await;
     match done {
-        Ok(Ok(BudgetOutput::Copied { id, .. })) => {
-            Redirect::to(&format!("/equipe/aquisicao/orcamentos/{}", id.0)).into_response()
-        }
+        // The same form sent twice opens the copy the first one made.
+        Ok(
+            Ok(BudgetOutput::Copied { id, .. })
+            | Err(BudgetsError::Refused(BudgetChangeRefusal::AlreadySent(id))),
+        ) => Redirect::to(&format!("/equipe/aquisicao/orcamentos/{}", id.0)).into_response(),
         Ok(Err(BudgetsError::Refused(refusal))) => {
             let text = match refusal {
                 BudgetChangeRefusal::Copy(refusal) => t.get(copy_key(&refusal)),

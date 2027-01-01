@@ -452,6 +452,7 @@ fn family(data: &Path) -> i64 {
                 patron: PatronId(adult),
                 relationship: String::new(),
             }],
+            read: None,
         }),
     );
     for patron in [adult, minor] {
@@ -598,6 +599,7 @@ fn anonymizing_a_guarantor_says_who_is_left_without_one() {
                 patron: mother,
                 relationship: "mother".to_owned(),
             }],
+            read: None,
         },
         PatronCommand::Erasure(ErasureCommand::Ask {
             patron: mother,

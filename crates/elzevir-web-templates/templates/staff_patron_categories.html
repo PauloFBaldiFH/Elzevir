@@ -19,6 +19,7 @@
     <form method="post" action="/equipe/leitores/categorias" class="registry-row">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="id" value="{{ category.id }}">
+      <input type="hidden" name="read" value="{{ category.read }}">
       <input type="text" name="name" value="{{ category.name }}" maxlength="256" required aria-label="{{ t.get("registries-name") }}">
       {% call period(category.months, category.until) %}{% endcall %}
       <label>{{ t.get("guarantee-rule") }} <select name="guarantee"><option value="never"{% if category.guarantee == "never" %} selected{% endif %}>{{ t.get("guarantee-rule-never") }}</option><option value="allowed"{% if category.guarantee == "allowed" %} selected{% endif %}>{{ t.get("guarantee-rule-allowed") }}</option><option value="required"{% if category.guarantee == "required" %} selected{% endif %}>{{ t.get("guarantee-rule-required") }}</option></select></label>

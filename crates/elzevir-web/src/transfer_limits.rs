@@ -11,8 +11,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::Permission;
-use elzevir_app::transfers::{MAX_LIMIT_PAIRS, TransferLimitsChange};
+use elzevir_app::transfers::{MAX_LIMIT_PAIRS, TransferLimitsChange, limits_mark};
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_web_templates::{DeskOption, LimitCell, LimitRow, Notice, StaffTransferLimits};
 use serde::Deserialize;
@@ -74,11 +75,18 @@ fn rows(codes: &CodeLists, blocked: &BTreeSet<(BranchId, BranchId)>) -> Vec<Limi
         .collect()
 }
 
+/// The pairs left unticked in a form that was refused, and the mark it was read with.
+struct Typed {
+    blocked: Vec<(BranchId, BranchId)>,
+    read: String,
+}
+
 async fn page(
     state: &AppState,
     (session, _, loans): Opened,
     policy: Option<PolicyId>,
     notices: Vec<Notice>,
+    typed: Option<Typed>,
 ) -> Response {
     let codes = match codes(state).await {
         Ok(codes) => codes,
@@ -94,6 +102,7 @@ async fn page(
             policy: 0,
             destinations: Vec::new(),
             rows: Vec::new(),
+            read: String::new(),
             notices: vec![ok(state.inner.i18n.get("transfer-limits-no-policy"))],
         });
     }
@@ -106,6 +115,12 @@ async fn page(
     let Ok(Ok(blocked)) = tokio::task::spawn_blocking(move || loans.transfer_limits(policy)).await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let (blocked, read) = if let Some(typed) = typed {
+        (typed.blocked, typed.read)
+    } else {
+        let read = limits_mark(&blocked).as_str().to_owned();
+        (blocked, read)
     };
     let blocked: BTreeSet<_> = blocked.into_iter().collect();
     let refusal = notices.iter().any(|notice| notice.refused);
@@ -124,6 +139,7 @@ async fn page(
         policy: policy.0,
         destinations: codes.branches.iter().map(|b| b.name.clone()).collect(),
         rows: rows(&codes, &blocked),
+        read,
         notices,
     });
     if refusal && response.status() == StatusCode::OK {
@@ -141,7 +157,7 @@ pub(crate) async fn limits(
     match open_policy(&state, &headers) {
         Ok(opened) => {
             let policy = params.politica.map(PolicyId);
-            page(&state, opened, policy, Vec::new()).await
+            page(&state, opened, policy, Vec::new(), None).await
         }
         Err(response) => *response,
     }
@@ -152,6 +168,8 @@ struct LimitsForm {
     csrf: String,
     policy: Option<PolicyId>,
     allowed: BTreeSet<(BranchId, BranchId)>,
+    /// The mark of the limits as the form showed them; empty when it sent none.
+    read: String,
 }
 
 fn pair(value: &str) -> Option<(BranchId, BranchId)> {
@@ -165,10 +183,12 @@ fn read_form(fields: &[(String, String)]) -> Option<LimitsForm> {
         csrf: String::new(),
         policy: None,
         allowed: BTreeSet::new(),
+        read: String::new(),
     };
     for (name, value) in fields {
         match name.as_str() {
             "csrf" => form.csrf.clone_from(value),
+            "read" => form.read.clone_from(value),
             "policy" => form.policy = Some(PolicyId(value.parse().ok()?)),
             "allowed" if form.allowed.len() < MAX_LIMIT_PAIRS => {
                 form.allowed.insert(pair(value)?);
@@ -203,25 +223,36 @@ pub(crate) async fn change(
         Ok(codes) => codes,
         Err(response) => return response,
     };
-    let blocked = codes
+    let blocked: Vec<_> = codes
         .branches
         .iter()
         .flat_map(|from| codes.branches.iter().map(move |to| (from.id, to.id)))
         .filter(|(from, to)| from != to && !form.allowed.contains(&(*from, *to)))
         .collect();
-    let command = CirculationCommand::SetTransferLimits(TransferLimitsChange { policy, blocked });
+    let command = CirculationCommand::SetTransferLimits(TransferLimitsChange {
+        policy,
+        blocked: blocked.clone(),
+        read: ReadMark::sent(&form.read),
+    });
     let (actor, loans) = (opened.0.identity.id, Arc::clone(&opened.2));
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let t = &state.inner.i18n;
+    let mut typed = None;
     let notices = match done {
         Ok(Ok(_)) => vec![ok(t.get("transfer-limits-saved"))],
-        Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            typed = Some(Typed {
+                blocked,
+                read: form.read,
+            });
+            refusal_notices(t, &refusal)
+        }
         Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     };
-    page(&state, opened, Some(policy), notices).await
+    page(&state, opened, Some(policy), notices, typed).await
 }
 
 #[cfg(test)]
@@ -242,9 +273,11 @@ mod tests {
             ("policy", "3"),
             ("allowed", "1-2"),
             ("allowed", "2-1"),
+            ("read", "seen"),
         ]))
         .unwrap();
         assert_eq!(form.policy, Some(PolicyId(3)));
+        assert_eq!(form.read, "seen");
         assert_eq!(
             form.allowed,
             [(BranchId(1), BranchId(2)), (BranchId(2), BranchId(1))].into()

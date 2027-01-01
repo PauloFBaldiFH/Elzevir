@@ -3,6 +3,7 @@
 //! to 21; evolution roadmap item W2-11): what they stop, how they are lifted, and what
 //! stays of them after a merge and an anonymization.
 
+use elzevir_app::accounts::SendId;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::restrictions::{
@@ -31,6 +32,7 @@ fn asked(patron: PatronId, until: Option<jiff::civil::Date>) -> RestrictPatron {
         patron_text: None,
         until,
         at: at(PLACED),
+        send: None,
     }
 }
 
@@ -335,6 +337,40 @@ fn a_type_taken_out_of_the_register_keeps_its_name_on_what_was_placed() {
         library.read::<String>("SELECT type_name FROM patron_restrictions"),
         "Dano ao acervo"
     );
+}
+
+/// A double click on "Restrict" (item 15a; audit of the code, B4).
+#[test]
+fn a_restriction_sent_twice_is_placed_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lending(&dir);
+    let day = date(2026, 11, 13);
+    let send = |word: &str, moment: &str| {
+        run(
+            &library,
+            restricting(RestrictPatron {
+                at: at(moment),
+                send: Some(SendId::of_terminal(&[word])),
+                ..asked(library.patron, None)
+            }),
+        )
+    };
+    let placed = send("first", PLACED);
+    let Ok(CirculationOutput::Restricted(id)) = placed else {
+        panic!("{placed:?}")
+    };
+    assert_eq!(
+        send("first", "2026-11-12T10:00:01-03:00"),
+        Err(RestrictionRefusal::AlreadySent)
+    );
+    assert_eq!(held(&library, day).len(), 1);
+    // Another form with the same text is another decision.
+    send("second", "2026-11-12T10:05:00-03:00").unwrap();
+    assert_eq!(held(&library, day).len(), 2);
+    // Lifted since, it is placed again when it is sent again.
+    lift(&library, id, "Conversa com a pessoa").unwrap();
+    send("first", "2026-11-12T10:10:00-03:00").unwrap();
+    assert_eq!(held(&library, day).len(), 2);
 }
 
 #[test]

@@ -36,6 +36,8 @@ pub struct ProfileView {
     pub boxes: Vec<PermissionBox>,
     /// How many accounts follow it, as shown.
     pub accounts: String,
+    /// The mark of the profile as read, which the form sends back.
+    pub read: String,
 }
 
 /// A profile that got a permission without anyone's choice (item 44).

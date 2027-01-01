@@ -31,6 +31,7 @@ fn profiles(data: &Path) {
                 profile: None,
                 name: ProfileName::new(name).unwrap(),
                 permissions: [Permission::StaffInterface, permission].into(),
+                read: None,
             })),
         );
     }

@@ -200,7 +200,11 @@ impl Library {
         };
         submit(
             &self.store,
-            WriteCommand::Patrons(PatronCommand::SetDueNotices { patron, notices }),
+            WriteCommand::Patrons(PatronCommand::SetDueNotices {
+                patron,
+                notices,
+                read: None,
+            }),
         )
         .unwrap();
         patron
@@ -584,6 +588,7 @@ fn each_transport_has_its_own_notice_and_the_number_gets_the_mobile_one() {
             branch: None,
             language: None,
             text: Some(" {library}: {items} ".to_owned()),
+            read: None,
         }),
     )
     .unwrap();

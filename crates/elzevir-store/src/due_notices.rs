@@ -8,7 +8,8 @@ use std::collections::hash_map::Entry;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, DueNoticeOwner};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::koha_due_notices::{KohaDueNotice, letter_code};
-use elzevir_app::patrons::{PatronOutput, PatronRefusal};
+use elzevir_app::patrons::{PatronOutput, PatronRefusal, notices_mark};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::tasks::Task;
 use elzevir_domain::auto_renewal::{RunResult, renewal_notices};
 use elzevir_domain::catalog::{BranchId, ItemId};
@@ -153,7 +154,14 @@ pub(crate) fn set_category(
     connection: &Connection,
     category: PatronCategoryId,
     notices: DueNotices,
+    as_read: Option<&ReadMark>,
 ) -> Applied {
+    let owner = DueNoticeOwner::Category(category);
+    crate::read_marks::unchanged(
+        as_read,
+        || read(connection, owner).map(|stored| Some(ReadMark::of(&stored))),
+        CirculationRefusal::Stale,
+    )?;
     let notices = checked(notices).map_err(|error| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::from(error)))
     })?;
@@ -165,7 +173,7 @@ pub(crate) fn set_category(
             policy: None,
         },
     )?;
-    write(connection, DueNoticeOwner::Category(category), notices).map_err(storage)?;
+    write(connection, owner, notices).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::DueNoticesSet))
 }
 
@@ -176,6 +184,7 @@ pub(crate) fn set_patron(
     connection: &Connection,
     patron: PatronId,
     notices: DueNotices,
+    as_read: Option<&ReadMark>,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     let refused = |refusal| CommandFailed::Rejected(WriteRefusal::Patrons(refusal));
     let notices = checked(notices).map_err(|error| {
@@ -191,7 +200,16 @@ pub(crate) fn set_patron(
     )? {
         return Err(refused(PatronRefusal::UnknownPatron));
     }
-    write(connection, DueNoticeOwner::Patron(patron), notices).map_err(storage)?;
+    let owner = DueNoticeOwner::Patron(patron);
+    crate::read_marks::unchanged(
+        as_read,
+        || {
+            let language = crate::notice_languages::of_patron(connection, patron)?;
+            read(connection, owner).map(|stored| Some(notices_mark(&stored, language)))
+        },
+        PatronRefusal::FormStale,
+    )?;
+    write(connection, owner, notices).map_err(storage)?;
     Ok(PatronOutput::DueNoticesSet(patron))
 }
 

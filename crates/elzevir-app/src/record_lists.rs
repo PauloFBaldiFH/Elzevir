@@ -10,6 +10,7 @@ use elzevir_domain::record_list::{ListName, ListRefusal, ListSort};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::read_mark::ReadMark;
 use crate::staff::StaffId;
 
 /// Internal identifier of a list, the library's or a patron's.
@@ -43,6 +44,9 @@ pub enum LibraryListChange {
         list: ListId,
         /// The new name.
         name: ListName,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// The list gets another sort.
     SetSort {
@@ -50,6 +54,9 @@ pub enum LibraryListChange {
         list: ListId,
         /// The new sort.
         sort: ListSort,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// The list is published in the OPAC, or withdrawn from it (item 11).
     Publish {
@@ -108,6 +115,9 @@ pub enum LibraryListRefusal {
     /// No Instance has this number.
     #[error("there is no Instance {}", .0.0)]
     UnknownInstance(InstanceId),
+    /// Someone else changed it since the form was opened.
+    #[error("someone else changed it since it was read")]
+    Stale,
 }
 
 impl LibraryListRefusal {
@@ -118,6 +128,7 @@ impl LibraryListRefusal {
             Self::Invalid(refusal) => refusal.message_key(),
             Self::Unknown(_) => "list-error-unknown",
             Self::UnknownInstance(_) => "list-error-unknown-instance",
+            Self::Stale => "form-stale",
         }
     }
 }
@@ -177,6 +188,13 @@ pub struct LibraryList {
     pub changed_at: Timestamp,
     /// Its entries, the one added last first, as stored; the pages sort them.
     pub entries: Vec<ListEntry>,
+}
+
+/// The mark of what the form of a library list shows: its name and its sort. What the list
+/// holds has forms of its own, which add and take away.
+#[must_use]
+pub fn list_mark(name: &str, sort: ListSort) -> ReadMark {
+    ReadMark::of(&(name, sort))
 }
 
 /// The library's lists, read and changed.

@@ -9,6 +9,7 @@ use crate::purchase_suggestions::{
     MAX_NOTE_CHARS, Suggestion, SuggestionField, SuggestionFields, SuggestionId, SuggestionRefusal,
     checked_fields,
 };
+use crate::read_mark::ReadMark;
 use crate::staff::StaffId;
 use crate::suggestion_cost::{CostRead, SuggestionCost};
 use crate::suggestion_worklist::WorklistPatron;
@@ -29,6 +30,9 @@ pub struct SuggestionUpdate {
     pub cost: Option<SuggestionCost>,
     /// Today in the library time zone, the day of the last change.
     pub today: Date,
+    /// What the form had read, so that someone else's change is not undone.
+    #[serde(default)]
+    pub read: Option<ReadMark>,
 }
 
 impl SuggestionUpdate {
@@ -62,7 +66,14 @@ impl SuggestionUpdate {
             manager,
             cost,
             today,
+            read: None,
         })
+    }
+
+    /// The same update, refused when the suggestion is not as `read` any more.
+    #[must_use]
+    pub fn reading(self, read: Option<ReadMark>) -> Self {
+        Self { read, ..self }
     }
 }
 
@@ -98,6 +109,19 @@ pub struct SuggestionRecord {
     pub staff_note: Option<String>,
     /// The fund, price and total (budgets item 21).
     pub cost: CostRead,
+}
+
+impl SuggestionRecord {
+    /// The mark of what its form shows. The status has a form of its own.
+    #[must_use]
+    pub fn mark(&self) -> ReadMark {
+        ReadMark::of(&(
+            &self.suggestion.fields,
+            &self.staff_note,
+            self.manager,
+            self.cost.cost,
+        ))
+    }
 }
 
 /// A staff account that may manage suggestions (item 19).

@@ -12,6 +12,7 @@ use axum::{Form, Router};
 use elzevir_app::patrons::{
     CategoryChange, Patron, PatronCommand, PatronDesk, PatronDeskError, PatronRefusal,
 };
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::Permission;
 use elzevir_domain::category_ages::{AgeRange, BadCategoryAges, CategoryAges, MAX_AGE};
 use elzevir_domain::patron::PatronCategoryId;
@@ -108,6 +109,9 @@ pub(crate) struct AgesFields {
     ate: String,
     #[serde(default)]
     depois: String,
+    /// The mark of what the form showed.
+    #[serde(default)]
+    read: String,
 }
 
 impl AgesFields {
@@ -181,15 +185,24 @@ async fn page(
     };
     // Registrations wait there, so it never comes next (item 2).
     let waits = crate::patron_registration::waiting_category(state).await;
-    let (form, next) = match typed {
-        Some(fields) => (fields.typed(), fields.depois.trim().parse().ok()),
-        None => (stored(found.ages), found.ages.next.map(|next| next.0)),
+    let (form, next, read) = match typed {
+        Some(fields) => (
+            fields.typed(),
+            fields.depois.trim().parse().ok(),
+            fields.read.clone(),
+        ),
+        None => (
+            stored(found.ages),
+            found.ages.next.map(|next| next.0),
+            ReadMark::of(&found.ages).as_str().to_owned(),
+        ),
     };
     let mut response = render(&StaffCategoryAges {
         t,
         csrf: &session.csrf,
         id: category.0,
         name: found.name.clone(),
+        read,
         form,
         max_age: MAX_AGE,
         others: categories
@@ -258,7 +271,11 @@ async fn save(
     };
     let actor = session.identity.id;
     let writer = Arc::clone(&desk);
-    let command = PatronCommand::ChangeCategory(CategoryChange::SetAges { category, ages });
+    let command = PatronCommand::ChangeCategory(CategoryChange::SetAges {
+        category,
+        ages,
+        read: ReadMark::sent(&fields.read),
+    });
     match tokio::task::spawn_blocking(move || writer.apply(actor, command)).await {
         Ok(Ok(_)) => Redirect::to(&format!("/equipe/leitores/categorias/{id}/idades?saved=1"))
             .into_response(),

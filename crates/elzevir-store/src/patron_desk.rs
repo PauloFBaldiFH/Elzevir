@@ -26,7 +26,7 @@ use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::patron_activity::Activity;
 use jiff::Zoned;
 use jiff::civil::Date;
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError};
 
@@ -61,10 +61,7 @@ pub(crate) const PATRON: &str =
 
 /// The address the notices of `patron` go to: their own, or a guarantor's while the library
 /// sends them there (docs/specs/circulation/guarantors.md, item 22).
-fn notice_address(
-    connection: &rusqlite::Connection,
-    patron: &Patron,
-) -> rusqlite::Result<Option<String>> {
+fn notice_address(connection: &Connection, patron: &Patron) -> rusqlite::Result<Option<String>> {
     crate::notice_destinations::notice_email(connection)?.of(
         connection,
         patron.id,
@@ -296,7 +293,7 @@ fn quoted(word: &str) -> String {
 
 /// One page of a step of the search by name, with the total it finds.
 fn named_page(
-    c: &rusqlite::Connection,
+    c: &Connection,
     (page, count): (&str, &str),
     text: &str,
     sight: Option<&str>,
@@ -350,7 +347,7 @@ fn contains(text: &str) -> String {
 
 /// The rows of one search statement, with its parameters bound by position.
 fn search_rows(
-    c: &rusqlite::Connection,
+    c: &Connection,
     step: &str,
     bound: impl rusqlite::Params,
 ) -> rusqlite::Result<Vec<PatronRow>> {
@@ -378,6 +375,57 @@ fn search_rows(
         })
     })?;
     rows.collect()
+}
+
+/// Every patron category, by name.
+pub(crate) fn categories(c: &Connection) -> Result<Vec<PatronCategory>, StoreError> {
+    let fees = crate::enrolment_fees::rules(c)?;
+    let mut statement = c.prepare_cached(
+        "SELECT c.id, c.name, c.enrolment_months, c.enrolment_until,
+                (SELECT count(*) FROM patrons p WHERE p.category_id = c.id),
+                c.guarantee, c.may_guarantee, c.guarantees_limit, c.family_limit,
+                c.tell_enrolment_end, c.self_renewal, c.self_renewal_before,
+                c.self_renewal_after, c.self_renewal_debt,
+                c.self_renewal_questions, c.self_renewal_refusal,
+                c.age_from, c.age_to, c.next_category_id,
+                c.long_overdue_spared,
+                c.shelf_pickup_allowed, c.registration_waits,
+                c.may_suggest
+         FROM patron_categories c ORDER BY c.name, c.id",
+    )?;
+    let rows = statement.query_map([], |row| {
+        let months: Option<u16> = row.get(2)?;
+        let until: Option<String> = row.get(3)?;
+        let enrolment = match (months, until) {
+            (Some(months), _) => Enrolment::Months(months),
+            (None, Some(until)) => Enrolment::Until(day(&until)?),
+            // The table's CHECK keeps one of the two; read a broken row as
+            // a failure rather than inventing a period.
+            (None, None) => return Err(rusqlite::Error::InvalidQuery),
+        };
+        let id = PatronCategoryId(row.get(0)?);
+        Ok(PatronCategory {
+            id,
+            name: row.get(1)?,
+            enrolment,
+            patrons: u64::try_from(row.get::<_, i64>(4)?).unwrap_or(0),
+            guarantee: elzevir_domain::guarantor::GuaranteeRule::from_number(row.get(5)?),
+            may_guarantee: row.get::<_, i64>(6)? != 0,
+            limits: elzevir_domain::guarantor::GuaranteeLimits {
+                guarantees: row.get::<_, Option<i64>>(7)?.map(Money),
+                family: row.get::<_, Option<i64>>(8)?.map(Money),
+            },
+            expiry_notice: row.get(9)?,
+            self_renewal: crate::self_renewal::rule(row, 10)?,
+            ages: crate::category_ages::ages(row, 16)?,
+            fee: enrolment_fee(&fees, id),
+            long_overdue_spared: row.get(19)?,
+            shelf_pickup_allowed: row.get("shelf_pickup_allowed")?,
+            registration_waits: row.get("registration_waits")?,
+            may_suggest: row.get("may_suggest")?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 impl PatronDesk for ElzevirStore {
@@ -560,59 +608,7 @@ impl PatronDesk for ElzevirStore {
     }
 
     fn categories(&self) -> Result<Vec<PatronCategory>, PatronDeskError> {
-        self.readers()
-            .read(|c| {
-                let fees = crate::enrolment_fees::rules(c)?;
-                let mut statement = c.prepare_cached(
-                    "SELECT c.id, c.name, c.enrolment_months, c.enrolment_until,
-                            (SELECT count(*) FROM patrons p WHERE p.category_id = c.id),
-                            c.guarantee, c.may_guarantee, c.guarantees_limit, c.family_limit,
-                            c.tell_enrolment_end, c.self_renewal, c.self_renewal_before,
-                            c.self_renewal_after, c.self_renewal_debt,
-                            c.self_renewal_questions, c.self_renewal_refusal,
-                            c.age_from, c.age_to, c.next_category_id,
-                            c.long_overdue_spared,
-                            c.shelf_pickup_allowed, c.registration_waits,
-                            c.may_suggest
-                     FROM patron_categories c ORDER BY c.name, c.id",
-                )?;
-                let rows = statement.query_map([], |row| {
-                    let months: Option<u16> = row.get(2)?;
-                    let until: Option<String> = row.get(3)?;
-                    let enrolment = match (months, until) {
-                        (Some(months), _) => Enrolment::Months(months),
-                        (None, Some(until)) => Enrolment::Until(day(&until)?),
-                        // The table's CHECK keeps one of the two; read a broken row as
-                        // a failure rather than inventing a period.
-                        (None, None) => return Err(rusqlite::Error::InvalidQuery),
-                    };
-                    let id = PatronCategoryId(row.get(0)?);
-                    Ok(PatronCategory {
-                        id,
-                        name: row.get(1)?,
-                        enrolment,
-                        patrons: u64::try_from(row.get::<_, i64>(4)?).unwrap_or(0),
-                        guarantee: elzevir_domain::guarantor::GuaranteeRule::from_number(
-                            row.get(5)?,
-                        ),
-                        may_guarantee: row.get::<_, i64>(6)? != 0,
-                        limits: elzevir_domain::guarantor::GuaranteeLimits {
-                            guarantees: row.get::<_, Option<i64>>(7)?.map(Money),
-                            family: row.get::<_, Option<i64>>(8)?.map(Money),
-                        },
-                        expiry_notice: row.get(9)?,
-                        self_renewal: crate::self_renewal::rule(row, 10)?,
-                        ages: crate::category_ages::ages(row, 16)?,
-                        fee: enrolment_fee(&fees, id),
-                        long_overdue_spared: row.get(19)?,
-                        shelf_pickup_allowed: row.get("shelf_pickup_allowed")?,
-                        registration_waits: row.get("registration_waits")?,
-                        may_suggest: row.get("may_suggest")?,
-                    })
-                })?;
-                rows.collect::<rusqlite::Result<Vec<_>>>()
-            })
-            .map_err(unavailable)
+        self.readers().read(categories).map_err(unavailable)
     }
 
     fn guarantors(
@@ -828,6 +824,7 @@ impl PatronAccounts for ElzevirStore {
         let command = WriteCommand::Patrons(PatronCommand::SetDueNotices {
             patron: id,
             notices,
+            read: None,
         });
         // No staff member acts: the audit log keeps the patron inside the command.
         let pending = self
@@ -875,7 +872,11 @@ impl PatronAccounts for ElzevirStore {
         id: PatronId,
         view: elzevir_domain::guarantor::GuarantorView,
     ) -> Result<(), PatronAccountError> {
-        let command = WriteCommand::Patrons(PatronCommand::SetGuarantorView { patron: id, view });
+        let command = WriteCommand::Patrons(PatronCommand::SetGuarantorView {
+            patron: id,
+            view,
+            read: None,
+        });
         // No staff member acts: the audit log keeps the patron inside the command.
         let pending = self
             .submit(command)

@@ -40,6 +40,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="list" value="branches">
       <input type="hidden" name="id" value="{{ branch.row.id }}">
+      <input type="hidden" name="read" value="{{ branch.contact_read }}">
       <label>{{ t.get("registries-address") }} <input type="text" name="address" value="{{ branch.address }}" maxlength="512"></label>
       <label>{{ t.get("registries-phone") }} <input type="tel" name="phone" value="{{ branch.phone }}" maxlength="512"></label>
       <label>{{ t.get("registries-email") }} <input type="email" name="email" value="{{ branch.email }}" maxlength="512"></label>

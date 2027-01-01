@@ -12,6 +12,7 @@ use elzevir_app::patrons::{
     CategoryChange, MAX_SEARCH_ROWS, PatronCommand, PatronDesk, PatronDeskError, PatronPage,
     PatronQuery, PatronRefusal,
 };
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule};
@@ -353,6 +354,46 @@ pub(crate) struct CategoryForm {
     /// What the family may owe, empty for no limit (item 10).
     #[serde(default)]
     family_limit: String,
+    /// The mark of the category as the form showed it.
+    #[serde(default)]
+    read: String,
+}
+
+impl CategoryForm {
+    /// What was typed for a stored category, over what the page shows of it. The mark stays
+    /// the one the form was opened with, so that a second "Save" is refused as well.
+    fn over(&self, line: &mut CategoryLine) {
+        line.name.clone_from(&self.name);
+        line.months.clone_from(&self.months);
+        line.until.clone_from(&self.until);
+        line.guarantee = guarantee_word(self.guarantee());
+        line.may_guarantee = self.may_guarantee.is_some();
+        line.guarantees_limit.clone_from(&self.guarantees_limit);
+        line.family_limit.clone_from(&self.family_limit);
+        line.expiry_notice = self.expiry_notice.is_some();
+        line.long_overdue_spared = self.long_overdue_spared.is_some();
+        line.shelf_pickup_allowed = self.shelf_pickup_allowed.is_some();
+        line.registration_waits = self.registration_waits.is_some();
+        line.may_suggest = self.may_suggest.is_some();
+        line.read.clone_from(&self.read);
+    }
+
+    fn guarantee(&self) -> GuaranteeRule {
+        match self.guarantee.as_str() {
+            "allowed" => GuaranteeRule::Allowed,
+            "required" => GuaranteeRule::Required,
+            _ => GuaranteeRule::Never,
+        }
+    }
+}
+
+/// A guarantee rule as its `<select>` names it.
+fn guarantee_word(rule: GuaranteeRule) -> &'static str {
+    match rule {
+        GuaranteeRule::Never => "never",
+        GuaranteeRule::Allowed => "allowed",
+        GuaranteeRule::Required => "required",
+    }
 }
 
 /// A limit typed on the categories screen; `Ok(None)` when empty.
@@ -390,15 +431,10 @@ fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRe
         .map(PatronCommand::ChangeCategory)
         .collect();
     if let ("update", Some(id)) = (form.action.as_str(), form.id) {
-        let rule = match form.guarantee.as_str() {
-            "allowed" => GuaranteeRule::Allowed,
-            "required" => GuaranteeRule::Required,
-            _ => GuaranteeRule::Never,
-        };
         commands.push(PatronCommand::ChangeCategory(
             CategoryChange::SetGuarantee {
                 category: PatronCategoryId(id),
-                rule,
+                rule: form.guarantee(),
                 may_guarantee: form.may_guarantee.is_some(),
                 limits: GuaranteeLimits {
                     guarantees: typed_limit(&form.guarantees_limit)?,
@@ -459,6 +495,7 @@ fn category_change(form: &CategoryForm) -> Result<Option<CategoryChange>, Patron
             category: PatronCategoryId(id),
             name: form.name.clone(),
             enrolment: enrolment()?,
+            read: ReadMark::sent(&form.read),
         }),
         ("delete", Some(id)) => Some(CategoryChange::Delete(PatronCategoryId(id))),
         _ => None,
@@ -486,7 +523,7 @@ pub(crate) async fn change_category(
         }
         Ok(commands) => commands,
         Err(refusal) => {
-            return refused_page(&state, &session, desk, refusal).await;
+            return refused_page(&state, &session, desk, refusal, &form).await;
         }
     };
     let actor = session.identity.id;
@@ -501,7 +538,7 @@ pub(crate) async fn change_category(
     match outcome {
         Ok(Ok(_)) => Redirect::to(&format!("{CATEGORIES}?saved=1")).into_response(),
         Ok(Err(PatronDeskError::Refused(refusal))) => {
-            refused_page(&state, &session, desk, refusal).await
+            refused_page(&state, &session, desk, refusal, &form).await
         }
         Ok(Err(error)) => failed(&error),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -513,12 +550,15 @@ async fn refused_page(
     session: &ActiveSession,
     desk: Arc<dyn PatronDesk>,
     refusal: PatronRefusal,
+    form: &CategoryForm,
 ) -> Response {
-    let mut response =
-        categories_page(state, session, desk, false, Some(refusal.message_key())).await;
+    let refused = Some((refusal.message_key(), form));
+    let mut response = categories_page(state, session, desk, false, refused).await;
     if response.status() == StatusCode::OK {
         *response.status_mut() = match refusal {
-            PatronRefusal::CategoryNameTaken | PatronRefusal::CategoryInUse => StatusCode::CONFLICT,
+            PatronRefusal::CategoryNameTaken
+            | PatronRefusal::CategoryInUse
+            | PatronRefusal::FormStale => StatusCode::CONFLICT,
             PatronRefusal::UnknownCategory => StatusCode::NOT_FOUND,
             _ => StatusCode::UNPROCESSABLE_ENTITY,
         };
@@ -531,7 +571,7 @@ async fn categories_page(
     session: &ActiveSession,
     desk: Arc<dyn PatronDesk>,
     saved: bool,
-    refused: Option<&'static str>,
+    refused: Option<(&'static str, &CategoryForm)>,
 ) -> Response {
     let read = tokio::task::spawn_blocking(move || {
         Ok::<_, PatronDeskError>((desk.categories()?, desk.relationships()?))
@@ -556,7 +596,8 @@ async fn categories_page(
                     Enrolment::Months(months) => (months.to_string(), String::new()),
                     Enrolment::Until(day) => (String::new(), day.to_string()),
                 };
-                CategoryLine {
+                let read = category.mark().as_str().to_owned();
+                let mut line = CategoryLine {
                     id: category.id.0,
                     in_the_file: state.in_the_file(&category.name, false),
                     name: category.name,
@@ -564,11 +605,7 @@ async fn categories_page(
                     until,
                     patrons: t
                         .get_numbers("patron-category-patrons", &[("count", category.patrons)]),
-                    guarantee: match category.guarantee {
-                        GuaranteeRule::Never => "never",
-                        GuaranteeRule::Allowed => "allowed",
-                        GuaranteeRule::Required => "required",
-                    },
+                    guarantee: guarantee_word(category.guarantee),
                     may_guarantee: category.may_guarantee,
                     expiry_notice: category.expiry_notice,
                     long_overdue_spared: category.long_overdue_spared,
@@ -588,11 +625,19 @@ async fn categories_page(
                     }),
                     rules: changes_rules
                         .then(|| crate::circulation_rules::address_of_category(category.id)),
+                    read,
+                };
+                let typed = refused
+                    .map(|(_, form)| form)
+                    .filter(|form| form.action == "update" && form.id == Some(line.id));
+                if let Some(form) = typed {
+                    form.over(&mut line);
                 }
+                line
             })
             .collect(),
         relationships: relationships.join("\n"),
         saved,
-        refused,
+        refused: refused.map(|(key, _)| key),
     })
 }

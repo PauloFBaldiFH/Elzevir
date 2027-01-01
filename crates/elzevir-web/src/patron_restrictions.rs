@@ -9,12 +9,15 @@ use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError};
+use elzevir_app::accounts::SendId;
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationDeskError, CirculationRefusal,
+};
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::restrictions::{
-    LiftManualRestriction, RestrictPatron, RestrictionId, RestrictionTypeChange, RestrictionTypeId,
-    StaffRestrictionCommand,
+    LiftManualRestriction, RestrictPatron, RestrictionId, RestrictionRefusal,
+    RestrictionTypeChange, RestrictionTypeId, StaffRestrictionCommand,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::patron::PatronId;
@@ -29,7 +32,7 @@ use crate::circulation::{
 };
 use crate::patron_situation::restriction_rows;
 use crate::patrons::{failed, full_name};
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
@@ -131,7 +134,10 @@ async fn page(
             .map(|kind| (kind.id.0, kind.name))
             .collect(),
         keeps_types: session.identity.can(Permission::CirculationBackOffice),
-        typed: said.typed,
+        typed: RestrictionTyped {
+            send: sending(&said.typed.send),
+            ..said.typed
+        },
         first_end: today
             .tomorrow()
             .map(|day| day.to_string())
@@ -156,7 +162,13 @@ async fn send(
     })
     .await;
     match done {
-        Ok(Ok(_)) => Ok(Ok(())),
+        // The same form sent twice: the restriction is already there.
+        Ok(
+            Ok(_)
+            | Err(CirculationDeskError::Refused(CirculationRefusal::Restriction(
+                RestrictionRefusal::AlreadySent,
+            ))),
+        ) => Ok(Ok(())),
         Ok(Err(CirculationDeskError::Refused(refusal))) => Ok(Err(refusal_notices(t, &refusal))),
         Ok(Err(CirculationDeskError::Busy)) => Ok(Err(vec![refused(t.get("circulation-busy"))])),
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
@@ -177,6 +189,8 @@ pub(crate) struct PlaceForm {
     until: String,
     #[serde(default)]
     patron_text: String,
+    #[serde(default)]
+    send: String,
 }
 
 impl PlaceForm {
@@ -222,6 +236,7 @@ pub(crate) async fn place(
         patron_text: (!form.patron_text.trim().is_empty()).then(|| form.patron_text.clone()),
         until,
         at: now(&state),
+        send: SendId::parse(&form.send),
     });
     match send(&loans, session.identity.id, command, &state.inner.i18n).await {
         Ok(Ok(())) => Redirect::to(&format!("/equipe/leitores/{id}/restricoes?feito=restrita"))
@@ -234,6 +249,7 @@ pub(crate) async fn place(
                     reason: form.reason,
                     until: form.until,
                     patron_text: form.patron_text,
+                    send: form.send,
                 },
                 ..Said::default()
             };

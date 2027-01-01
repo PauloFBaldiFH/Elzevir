@@ -46,6 +46,7 @@
 </form>
 <form method="post" action="/equipe/admin/avisos">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="read" value="{{ levels_read }}">
   {% for choice in branches %}{% if choice.chosen %}<input type="hidden" name="branch" value="{{ choice.id }}">{% endif %}{% endfor %}
   {% for choice in categories %}{% if choice.chosen %}<input type="hidden" name="category" value="{{ choice.id }}">{% endif %}{% endfor %}
   <p class="form-hint">{{ t.get("notices-days-hint") }}</p>
@@ -75,8 +76,9 @@
 <p class="form-hint">{{ t.get("notices-due-hint") }}</p>
 <form method="post" action="/equipe/admin/avisos/vencimento" class="due-notice-categories">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% for (name, due) in due %}
+  {% for (name, due, read) in due %}
   <fieldset class="due-notice-category">
+    <input type="hidden" name="lido{{ due.suffix }}" value="{{ read }}">
     <legend>{{ name }}</legend>
     {% include "due_notices_fields.html" %}
   </fieldset>
@@ -94,6 +96,7 @@
 {% for text in texts %}
 <form method="post" action="/equipe/admin/avisos/textos" class="notice-text" data-unsaved="{{ text.state.unsaved }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="read" value="{{ text.read }}">
   <input type="hidden" name="kind" value="{{ text.kind }}">
   {% if let Some(language) = self.other_language() %}<input type="hidden" name="idioma" value="{{ language.tag }}">{% endif %}
   {% if let Some((branch, _)) = self.text_branch() %}<input type="hidden" name="unidade" value="{{ branch }}">{% endif %}
@@ -108,6 +111,7 @@
 {% if phone %}{% if let Some(short) = text.short %}
 <form method="post" action="/equipe/admin/avisos/textos-curtos" class="notice-text" data-unsaved="{{ text.short_state.unsaved }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="read" value="{{ text.short_read }}">
   <input type="hidden" name="kind" value="{{ text.kind }}">
   {% if let Some(language) = self.other_language() %}<input type="hidden" name="idioma" value="{{ language.tag }}">{% endif %}
   {% if let Some((branch, _)) = self.text_branch() %}<input type="hidden" name="unidade" value="{{ branch }}">{% endif %}

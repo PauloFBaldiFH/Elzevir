@@ -82,6 +82,10 @@ pub enum GiftCommand {
         entry: GiftEntry,
         /// The library's day.
         today: Date,
+        /// The sending of the form, so that the same one sent twice opens one entry
+        /// (docs/specs/acquisitions/orders.md, item 29).
+        #[serde(default)]
+        send: Option<SendId>,
     },
     /// Changes what an entry holds.
     Edit {
@@ -243,6 +247,9 @@ pub enum GiftChangeRefusal {
     /// The form was already sent, and the title is in the entry (orders.md, item 29).
     #[error("the form was already sent")]
     AlreadySent,
+    /// The form was already sent, and this is the entry it opened (orders.md, item 29).
+    #[error("the form was already sent")]
+    AlreadyOpened(GiftEntryId),
     /// There is no such entry.
     #[error("there is no entry {}", .0.0)]
     UnknownEntry(GiftEntryId),
@@ -307,7 +314,7 @@ impl GiftChangeRefusal {
             Self::Invalid(GiftRefusal::ExchangeWithoutDonor) => "gift-error-exchange",
             Self::Invalid(GiftRefusal::TitleMissing) => "gift-error-title",
             Self::Invalid(GiftRefusal::Copies) => "gift-error-copies",
-            Self::AlreadySent => "form-already-sent",
+            Self::AlreadySent | Self::AlreadyOpened(_) => "form-already-sent",
             Self::UnknownEntry(_) => "gift-error-entry-gone",
             Self::UnknownTitle => "gift-error-title-gone",
             Self::Stale => "gift-error-stale",
@@ -542,6 +549,7 @@ mod tests {
                 note: "Da família de Ana Fictícia".to_owned(),
             },
             today: date(2027, 3, 10),
+            send: None,
         };
         let logged = serde_json::to_string(&command).unwrap();
         assert!(logged.contains("\"donor\":7"), "{logged}");

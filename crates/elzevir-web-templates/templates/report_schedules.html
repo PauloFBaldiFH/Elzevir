@@ -31,7 +31,7 @@
 {% if let Some(form) = form %}{% let questions = &form.questions %}
 <form method="post" action="{{ form.action }}" class="report-questions" data-unsaved="{{ form.unsaved }}" aria-labelledby="schedule-form-title">
 <h2 id="schedule-form-title">{% if form.changes %}{{ t.get("report-schedule-change") }}{% else %}{{ t.get("report-schedule-new") }}{% endif %}</h2>
-<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">{% if form.changes %}<input type="hidden" name="read" value="{{ form.read }}">{% endif %}
 <div><label for="nome">{{ t.get("report-schedule-name") }}</label>
 <input id="nome" name="nome" required maxlength="80" value="{{ form.name }}" autocomplete="off"{% if form.changes && !form.unsaved %} autofocus{% endif %}></div>
 <fieldset><legend>{{ t.get("report-schedule-days") }}</legend>

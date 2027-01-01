@@ -47,6 +47,7 @@ fn renamed_with_a_rule(data: &std::path::Path) -> i64 {
             category: PatronCategoryId(category),
             name: "Estudante de graduação".to_owned(),
             enrolment: Enrolment::Months(12),
+            read: None,
         })),
     );
     submit(

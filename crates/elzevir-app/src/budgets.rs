@@ -17,6 +17,7 @@ use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::SendId;
 use crate::read_mark::ReadMark;
 use crate::staff::StaffId;
 
@@ -45,6 +46,9 @@ pub struct BudgetCopy {
     pub last_day: Date,
     /// The amounts' change, zeroed funds, and the original made inactive.
     pub options: CopyOptions,
+    /// The sending of the form, so that the same one sent twice makes one copy (item 29).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send: Option<SendId>,
 }
 
 /// The order lines of a budget that are still awaited, moved at the year close to the funds
@@ -231,6 +235,9 @@ pub enum BudgetChangeRefusal {
     /// The copy's percentage, step, description, days or amounts are refused (item 24).
     #[error(transparent)]
     Copy(#[from] CopyRefusal),
+    /// The form was already sent, and this is the copy it made (item 29).
+    #[error("the form was already sent")]
+    AlreadySent(BudgetId),
     /// No budget has this id.
     #[error("there is no such budget")]
     UnknownBudget(BudgetId),

@@ -3,6 +3,7 @@
 //! (docs/specs/operations/reports.md, "Reports on a schedule").
 
 use elzevir_app::patrons::PatronCommand;
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::delivery::Recipients;
 use elzevir_app::reports::institution::ReportRefusal;
@@ -119,9 +120,24 @@ fn a_schedule_is_read_as_it_was_set() {
         typed: Vec::new(),
         to: Recipients::default(),
     };
-    let set = ScheduleChange::Set(id, monthly.clone());
+    let set = ScheduleChange::Set(id, monthly.clone(), None);
     library.change(EAST, report, set).unwrap();
     assert_eq!(library.schedules(EAST, report)[0].plan, monthly);
+
+    // Open in two windows: the second does not undo what the first saved.
+    let rename = |name: &str, read: ReadMark| {
+        let mut plan = monthly.clone();
+        name.clone_into(&mut plan.name);
+        library.change(EAST, report, ScheduleChange::Set(id, plan, Some(read)))
+    };
+    rename("Monthly", monthly.mark()).unwrap();
+    assert!(matches!(
+        rename("Another", monthly.mark()),
+        Err(PreviewError::Told(ReportRefusal::Stale))
+    ));
+    let seen = library.schedules(EAST, report)[0].plan.clone();
+    assert_eq!(seen.name, "Monthly");
+    rename("Every month", seen.mark()).unwrap();
 
     (library.change(EAST, report, ScheduleChange::Pause(id))).unwrap();
     assert!(library.schedules(EAST, report)[0].paused);
@@ -159,7 +175,7 @@ fn a_schedule_is_of_the_account_that_made_it() {
     assert_eq!(library.schedules(DESK, report), []);
     for change in [
         ScheduleChange::Make(plan("Theirs")),
-        ScheduleChange::Set(id, plan("Theirs")),
+        ScheduleChange::Set(id, plan("Theirs"), None),
         ScheduleChange::Pause(id),
         ScheduleChange::Delete(id),
     ] {
@@ -292,7 +308,7 @@ fn whoever_changes_the_reports_of_the_institution_pauses_and_deletes_any_of_thei
     // The desk sees its own; who changes the report sees both.
     assert_eq!(library.schedules(DESK, report).len(), 1);
     assert_eq!(library.schedules(EAST, report).len(), 2);
-    let set = library.change(EAST, report, ScheduleChange::Set(id, plan("Taken")));
+    let set = library.change(EAST, report, ScheduleChange::Set(id, plan("Taken"), None));
     assert!(matches!(set, Err(PreviewError::Refused)));
     (library.change(EAST, report, ScheduleChange::Pause(id))).unwrap();
     let resumed = library.change(EAST, report, ScheduleChange::Resume(id));

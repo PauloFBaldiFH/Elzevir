@@ -41,6 +41,7 @@ impl Library {
             WriteCommand::Patrons(PatronCommand::SetDueNotices {
                 patron,
                 notices: WITH_MESSAGES,
+                read: None,
             }),
         );
     }
