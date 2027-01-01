@@ -6685,6 +6685,7 @@ health-disk = Disk
 health-disk-about = The space where the data is.
 health-disk-free = Free: { $size }.
 health-disk-database = Size of the database: { $size }.
+health-disk-uncleaned = What was deleted before this version is still inside the database file. The server cleans it by itself, once, when nothing has been recorded for 15 minutes and { $least } is free.
 health-disk-low = Little space left: a backup may need { $least }. With no space nothing can be recorded. Ask whoever looks after the server to free some.
 health-clock = The computer's clock
 health-clock-about = Due dates, fines and notices follow it.

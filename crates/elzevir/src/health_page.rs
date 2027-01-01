@@ -121,6 +121,7 @@ impl Reader {
         Some(DiskSpace {
             free: fs4::available_space(&self.directory).ok()?,
             database: self.store.database_size().ok()?,
+            uncleaned: self.store.deleted_data_due().ok()?.is_some(),
         })
     }
 }

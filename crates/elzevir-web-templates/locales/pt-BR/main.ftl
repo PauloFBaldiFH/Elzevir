@@ -4743,6 +4743,7 @@ health-disk = Disco
 health-disk-about = O espaço onde ficam os dados.
 health-disk-free = Livre: { $size }.
 health-disk-database = Tamanho do banco de dados: { $size }.
+health-disk-uncleaned = O que foi apagado antes desta versão ainda está dentro do arquivo do banco de dados. O servidor limpa sozinho, uma vez, quando nada é gravado por 15 minutos e há { $least } livres.
 health-disk-low = Resta pouco espaço: uma cópia de segurança pode precisar de { $least }. Sem espaço, nada pode ser gravado. Peça a quem cuida do servidor para liberar espaço.
 health-clock = O relógio do computador
 health-clock-about = Prazos, multas e avisos seguem este relógio.
