@@ -18,7 +18,7 @@ fn dump(preferences: &[(&str, &str)]) -> PrefsDump {
 }
 
 /// Fictional preferences, one for each reason of the three lists, and one at default.
-const PREFERENCES: [(&str, &str); 14] = [
+const PREFERENCES: [(&str, &str); 15] = [
     ("ExpireReservesMaxPickUpDelay", "1"),
     ("PatronAnonymizeDelay", "three years"),
     ("LocalPreference", "x"),
@@ -33,6 +33,7 @@ const PREFERENCES: [(&str, &str); 14] = [
     ("dateformat", "iso"),
     ("MARCOrgCode", "XX-Fic"),
     ("maxoutstanding", "5"),
+    ("WebBasedSelfCheck", "1"),
 ];
 
 fn fate(lines: &[PreferenceLine], name: &str) -> PreferenceFate {
@@ -76,6 +77,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         PreferenceFate::Choice(_)
     ));
     assert_eq!(fate(lines, "dateformat"), PreferenceFate::Interface);
+    assert_eq!(fate(lines, "WebBasedSelfCheck"), PreferenceFate::AddStation);
     // A policy choice since W4-18, which the authorities also read.
     assert!(matches!(
         fate(lines, "MARCOrgCode"),
@@ -107,7 +109,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         fate(&switch.preferences, "dateformat"),
         PreferenceFate::Step(SwitchStep::Languages)
     );
-    assert_eq!(switch.counts(), [5, 2, 6]);
+    assert_eq!(switch.counts(), [5, 2, 7]);
 }
 
 #[test]

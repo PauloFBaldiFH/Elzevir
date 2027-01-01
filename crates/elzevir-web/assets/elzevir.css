@@ -4437,3 +4437,34 @@ html[data-sheet] body::after, .backdrop-sample::after { filter: hue-rotate(var(-
 .style-sample { width: 100%; height: 34rem; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-page); }
 .style-parts pre { overflow-x: auto; padding: 10px 12px; border-radius: 6px; background: var(--elzevir-color-soft); }
 .footer-style { margin: 8px 0 0; font-size: 0.82rem; }
+/* The self-service stations (docs/specs/circulation/self-service.md, item 6): large, one column, for a screen on a stand. */
+.station-head { padding: 14px 20px; border-bottom: 1px solid var(--elzevir-color-border); color: var(--elzevir-color-muted); }
+.station-head p { margin: 0; font-weight: 600; }
+.station { max-width: 52rem; margin: 28px auto; padding: 0 20px; font-size: 1.25rem; }
+.station h1 { margin: 0 0 20px; font-size: 2rem; }
+.station h2 { margin: 0 0 12px; font-size: 1.35rem; }
+.station-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 24px; }
+.station-form { display: grid; gap: 10px; align-content: start; margin: 0 0 24px; padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.station-form input { min-height: 56px; padding: 8px 14px; font-size: 1.4rem; }
+.station button, .station-next, .station-no { min-height: 56px; padding: 10px 22px; font-size: 1.2rem; }
+.station-next, .station-no { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--elzevir-color-primary); border-radius: 8px; }
+.station-top { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
+.station-buttons, .station-ask { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
+.station-form .station-buttons { margin: 0; }
+.station .station-second { border: 1px solid var(--elzevir-color-primary); background: transparent; color: var(--elzevir-color-primary); }
+.station-said { margin: 0 0 20px; padding: 16px 20px; border: 1px solid var(--elzevir-color-border); border-left: 8px solid var(--elzevir-tone-catalog); border-radius: 8px; }
+.station-said p { margin: 0; }
+.station-said-text { font-size: 1.4rem; font-weight: 650; }
+.station-refused { border-left-color: var(--elzevir-color-error); }
+.station-books { display: grid; gap: 10px; margin: 0 0 20px; padding: 0; list-style: none; }
+.station-books li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 12px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
+.station-books li.station-late { border-left: 6px solid var(--elzevir-color-error); }
+.station-books li.station-ready { border-left: 6px solid var(--elzevir-tone-catalog); }
+.station-several { margin: 0 0 20px; }
+.station-several summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+.station-form textarea { padding: 8px 14px; font-size: 1.2rem; }
+.station-book-title { flex: 1 1 14rem; font-weight: 650; overflow-wrap: anywhere; }
+.station-books form { margin: 0; }
+.station-warning:not(:empty) { position: sticky; bottom: 0; margin: 0; padding: 16px 20px; border: 2px solid var(--elzevir-color-error); border-radius: 8px; background: var(--elzevir-color-surface); font-weight: 650; }
+.station-given strong { font-size: 2rem; letter-spacing: .1em; }
+@media print { .station-buttons { display: none; } .station { max-width: none; margin: 0; } .station-books li { border: 0; padding: 4px 0; } }

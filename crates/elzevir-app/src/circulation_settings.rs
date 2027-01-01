@@ -58,6 +58,7 @@ use elzevir_domain::rule_branch::{
     HoldRules, ItemBranch, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
 };
 use elzevir_domain::search_order::Sort;
+use elzevir_domain::self_service::OwnDeviceLoans;
 use elzevir_domain::serial::history::IssueCount;
 use elzevir_domain::staff_policy::{FirstWeekday, SecondFactorUse, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
@@ -1559,6 +1560,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::TerminalLendsHeldItems => {
             named_by(policy.terminal_lends_held_items(), TerminalHeldItems::name)
         }
+        ChoiceKey::OwnDeviceWithDebt => boolean(policy.own_device_with_debt()),
+        ChoiceKey::OwnDeviceLoans => named_by(policy.own_device_loans(), OwnDeviceLoans::name),
         ChoiceKey::TerminalLendsLentItems => boolean(policy.terminal_lends_lent_items()),
         ChoiceKey::TerminalAsksToCancel => {
             named_by(policy.terminal_asks_to_cancel(), TerminalCancellation::name)

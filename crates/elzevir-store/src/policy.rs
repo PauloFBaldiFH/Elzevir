@@ -61,6 +61,7 @@ use elzevir_domain::rule_branch::{
     HoldRules, ItemBranch, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
 };
 use elzevir_domain::search_order::Sort;
+use elzevir_domain::self_service::OwnDeviceLoans;
 use elzevir_domain::serial::history::IssueCount;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, SecondFactorUse, StaffPolicy, StaffRow};
@@ -524,7 +525,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
                     copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin, confirm_parts,
                     debts_not_counted, recall_goes_first, opening_hours, hold_by_volume,
-                    hold_item_in_kit
+                    hold_item_in_kit, own_device_loans, own_device_with_debt
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -736,6 +737,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     opening_hours: named(row, 184, ConsiderLibraryHours::from_koha)?,
                     hold_by_volume: flag(row, 185)?,
                     hold_item_in_kit: flag(row, 186)?,
+                    own_device_loans: named(row, 187, OwnDeviceLoans::from_name)?,
+                    own_device_with_debt: flag(row, 188)?,
                 })
             },
         )

@@ -7,6 +7,7 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loan_simulator::{NothingToSimulate, Simulated, SimulatedLoan};
+use elzevir_app::loans::{CheckoutRequest, RenewRequest};
 use elzevir_app::loss_charges::{LossCharge, LossChargeChange};
 use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
@@ -80,6 +81,30 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     Ok(done)
 }
 
+/// Lends as [`apply`] does, on the patron's own device
+/// (docs/specs/circulation/self-service.md, items 18 to 20).
+pub(crate) fn lend_on_own_device(
+    tx: &WriteTx<'_>,
+    command: &CirculationCommand,
+    request: &CheckoutRequest,
+) -> Applied {
+    let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
+    let done = loans::checkout_on_own_device(connection, (request, tx.actor()), &policy)?;
+    crate::bookings::after(connection, command, &policy).map_err(StoreError::from)?;
+    Ok(done)
+}
+
+/// Renews as [`apply`] does, without looking at what the patron owes: at a self-service station
+/// that renews for who owes (docs/specs/circulation/self-service.md, item 11).
+///
+/// Koha: `opac/sco/sco-main.pl` with `FineNoRenewalsBlockSelfCheckRenew` off.
+pub(crate) fn renew_whatever_is_owed(tx: &WriteTx<'_>, request: &RenewRequest) -> Applied {
+    let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
+    let mut settings = policy.renewal();
+    settings.fine_limit.value = None;
+    renewals::renew(connection, (request, tx.actor()), (&policy, &settings))
+}
+
 /// Applies the command itself.
 #[expect(clippy::too_many_lines, reason = "one arm for each command")]
 fn decide(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
@@ -99,9 +124,11 @@ fn decide(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::UndoCheckout(request) => undo(connection, (request, tx.actor())),
         CirculationCommand::Checkin(request) => returns::checkin(connection, request, &policy),
-        CirculationCommand::Renew(request) => {
-            renewals::renew(connection, (request, tx.actor()), &policy)
-        }
+        CirculationCommand::Renew(request) => renewals::renew(
+            connection,
+            (request, tx.actor()),
+            (&policy, &policy.renewal()),
+        ),
         CirculationCommand::RehearseRenewals(asked) => rehearse(connection, asked, &policy),
         CirculationCommand::Pay(request) => {
             accounts::pay(connection, request, &policy, demand(tx.modules(), &policy))

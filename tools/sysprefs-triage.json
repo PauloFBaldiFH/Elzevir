@@ -167,9 +167,8 @@
       "nota": "`circulation.holds.holds_on_own_loans` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration."
     },
     "AllowItemsOnHoldCheckoutSCO": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "fixo",
+      "nota": "A station follows the choice of the self-check terminals, `circulation.terminals.terminal_lends_held_items` (docs/specs/circulation/self-service.md, item 8)."
     },
     "AllowItemsOnHoldCheckoutSIP": {
       "destino": "escolha",
@@ -478,19 +477,16 @@
       "nota": "`circulation.desk_blocks.auto_return_checked_out` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 31), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoSelfCheckAllowed": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "The station will be authorized as a device that only lends and returns, with no staff name or password in it."
+      "destino": "fixo",
+      "nota": "A browser is authorized as the station with a code that works once, and no staff account or password stays in it (docs/specs/circulation/self-service.md, item 3)."
     },
     "AutoSelfCheckID": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "The station will be authorized as a device that only lends and returns, with no staff name or password in it."
+      "destino": "fixo",
+      "nota": "A browser is authorized as the station with a code that works once, and no staff account or password stays in it (docs/specs/circulation/self-service.md, item 3)."
     },
     "AutoSelfCheckPass": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "The station will be authorized as a device that only lends and returns, with no staff name or password in it."
+      "destino": "fixo",
+      "nota": "A browser is authorized as the station with a code that works once, and no staff account or password stays in it (docs/specs/circulation/self-service.md, item 3)."
     },
     "AutoShareWithMana": {
       "destino": "plataforma",
@@ -1263,9 +1259,8 @@
       "nota": "`circulation.debt.debt_blocks_automatic_renewal` of data/elzevir/policy-choices.json (docs/specs/circulation/automatic-renewal.md, item 5a), set under Administration."
     },
     "FineNoRenewalsBlockSelfCheckRenew": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "Whether a station renews for who owes more than the limit is a choice of each one (docs/specs/circulation/self-service.md, item 4)."
     },
     "FineNoRenewalsIncludeCredits": {
       "destino": "escolha",
@@ -2505,9 +2500,8 @@
       "nota": "`catalog.portal.popular_titles` of data/elzevir/policy-choices.json (docs/specs/opac/showcases-of-use.md, item 5), set under Administration > What the public does not see. The page counts the loans of the period, with a minimum of three people."
     },
     "OpacTrustedCheckout": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "escolha",
+      "nota": "`circulation.self_service.own_device_loans` of data/elzevir/policy-choices.json, in the group \"Self-service terminals\" (docs/specs/circulation/self-service.md, item 19), set under Administration."
     },
     "OPACURLOpenInNewWindow": {
       "destino": "fixo",
@@ -3062,24 +3056,20 @@
       "nota": "Always available: staff save a search with its filters by name, and the switch brings Koha's (advanced-search.md, items 54 and 57)."
     },
     "SCOAllowCheckin": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "Whether a station takes books back is a choice of each one (docs/specs/circulation/self-service.md, item 4)."
     },
     "SCOBatchCheckoutsValidCategories": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "Each station says the categories whose patrons read several books in one go (docs/specs/circulation/self-service.md, item 4)."
     },
     "SCOLoadCheckoutsByDefault": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "Whether the loans show without being asked for is a choice of each station (docs/specs/circulation/self-service.md, item 4)."
     },
     "SCOLoadHoldsByDefault": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "Whether the holds show without being asked for is a choice of each station (docs/specs/circulation/self-service.md, item 4)."
     },
     "SCOUserCSS": {
       "destino": "plataforma",
@@ -3115,19 +3105,16 @@
       "nota": "Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5)."
     },
     "SelfCheckAllowByIPRanges": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "fixo",
+      "nota": "The browser is authorized, not its network address, which changes and may be shared (docs/specs/circulation/self-service.md, item 3)."
     },
     "SelfCheckInModule": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "Whether a station takes books back is a choice of each one (docs/specs/circulation/self-service.md, item 4)."
     },
     "SelfCheckInTimeout": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "The seconds without use until the screen clears, from 15 to 600, are a choice of each station (docs/specs/circulation/self-service.md, item 4)."
     },
     "SelfCheckInUserCSS": {
       "destino": "plataforma",
@@ -3138,19 +3125,16 @@
       "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SelfCheckoutByLogin": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "Each station asks for the card and the password, or for the card alone (docs/specs/circulation/self-service.md, item 4)."
     },
     "SelfCheckReceiptPrompt": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "fixo",
+      "nota": "The screen after \"Finish\" always offers to print what was lent, and prints nothing by itself (docs/specs/circulation/self-service.md, item 14)."
     },
     "SelfCheckTimeout": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "The seconds without use until the screen clears, from 15 to 600, are a choice of each station (docs/specs/circulation/self-service.md, item 4)."
     },
     "SendAllEmailsTo": {
       "destino": "plataforma",
@@ -3789,9 +3773,8 @@
       "nota": "The record always opens with how many holds wait on the shelf, at which branch and until which day, one line for each branch, before anything is lent (docs/specs/circulation/patrons.md, item 47, \"A hold ready for pickup\"). Koha names only those of the desk's own branch."
     },
     "WebBasedSelfCheck": {
-      "destino": "planejada",
-      "item": "H-02",
-      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
+      "destino": "interface",
+      "nota": "Whether a station lends and renews is a choice of each one, under Administration, with the module `self_service` on (docs/specs/circulation/self-service.md, item 4)."
     },
     "WhenLostChargeReplacementFee": {
       "destino": "escolha",

@@ -393,6 +393,7 @@ mod security;
 mod see_references;
 mod self_check_terminals;
 mod self_renewal;
+mod self_service;
 mod serials;
 mod server_ports;
 mod service;
@@ -470,6 +471,7 @@ pub use release_inventory::release_inventory;
 pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
 pub use second_factor::SecondFactorLogin;
 pub use self_check_terminals::SelfCheckTerminals;
+pub use self_service::SelfServiceDesk;
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -2839,6 +2841,7 @@ fn block_routes() -> Router<AppState> {
         .merge(patron_template::routes())
         .merge(harvest_sets::routes())
         .merge(self_check_terminals::routes())
+        .merge(self_service::routes())
         .merge(module_pages::routes())
         .merge(library_people::routes())
         .merge(library_profile::routes())

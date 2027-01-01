@@ -1,0 +1,30 @@
+{# A patron borrowing on a phone or computer of their own (docs/specs/circulation/self-service.md, items 18 to 20). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-own-device-title") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel patron-login" aria-labelledby="own-device-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-my-account") }}</a></p>
+  <h2 id="own-device-title">{{ t.get("opac-own-device-title") }}</h2>
+  {% if let Some(said) = said %}<div class="codes-alert {% if said.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if said.refused %}alert{% else %}status{% endif %}"><p>{{ said.text }}</p>{% if let Some(detail) = said.detail %}<p>{{ detail }}</p>{% endif %}</div>
+  {% if let Some(ask) = &said.ask %}{% match ask %}
+  {% when StationAsk::Yours { .. } %}<p><a href="/conta">{{ t.get("opac-own-device-loans") }}</a></p>
+  {% when StationAsk::Costs { barcode, cents } %}<form class="patron-login-form" method="post" action="/conta/emprestar">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="exemplar" value="{{ barcode }}"><input type="hidden" name="aceito" value="{{ cents }}">
+    <button type="submit">{{ t.get("station-costs-yes") }}</button> <a href="/conta/emprestar">{{ t.get("station-costs-no") }}</a>
+  </form>
+  {% when StationAsk::WithDebt { barcode, cents } %}<form class="patron-login-form" method="post" action="/conta/emprestar">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="exemplar" value="{{ barcode }}"><input type="hidden" name="divida" value="1">{% if let Some(cents) = cents %}<input type="hidden" name="aceito" value="{{ cents }}">{% endif %}
+    <button type="submit">{{ t.get("station-costs-yes") }}</button> <a href="/conta/emprestar">{{ t.get("station-costs-no") }}</a>
+  </form>
+  {% endmatch %}{% endif %}{% endif %}
+  <p>{{ t.get("opac-own-device-hint") }}</p>
+  <form class="patron-login-form" method="post" action="/conta/emprestar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="own-device-book">{{ t.get("station-book-lend") }}</label>
+    <input id="own-device-book" type="text" name="exemplar" maxlength="100" required autofocus autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button type="submit">{{ t.get("station-lend") }}</button>
+  </form>
+</section>
+</div>
+{% endblock %}

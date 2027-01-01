@@ -14,8 +14,9 @@ use super::{
     ON_SITE_LOANS_VERSION, ON_SITE_USE_VERSION, OPENING_HOURS_VERSION, OVERLAY_VERSION,
     PATRON_TEMPLATE_VERSION, PREVIOUS_LOAN_VERSION, READING_LISTS_VERSION, RECALLS_VERSION,
     RECEIPT_NUMBERS_VERSION, REGISTRATION_MAILS_VERSION, RENEWAL_EXCEPTIONS_VERSION,
-    RENTAL_FEES_VERSION, SECOND_FACTOR_VERSION, SUBSCRIPTION_COPY_VERSION, SYSTEM_ACCOUNTS_VERSION,
-    TERMINAL_CHOICES_VERSION, VOLUME_HOLDS_VERSION, YOUNGER_THAN_AUDIENCE_VERSION,
+    RENTAL_FEES_VERSION, SECOND_FACTOR_VERSION, SELF_SERVICE_VERSION, SUBSCRIPTION_COPY_VERSION,
+    SYSTEM_ACCOUNTS_VERSION, TERMINAL_CHOICES_VERSION, VOLUME_HOLDS_VERSION,
+    YOUNGER_THAN_AUDIENCE_VERSION,
 };
 use crate::StoreError;
 
@@ -85,6 +86,7 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
             crate::circulation_columns::add_hold_by_volume_column(connection)?;
         }
         KIT_ITEMS_VERSION => crate::circulation_columns::add_hold_item_in_kit_column(connection)?,
+        SELF_SERVICE_VERSION => crate::circulation_columns::add_own_device_columns(connection)?,
         RECALLS_VERSION => {
             crate::recalls::add_columns(connection)?;
             crate::circulation_columns::add_recall_column(connection)?;

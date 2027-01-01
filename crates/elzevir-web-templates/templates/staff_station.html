@@ -1,0 +1,69 @@
+{# One self-service station (docs/specs/circulation/self-service.md, items 2 to 4). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p class="vendors-back"><a class="currency-link" href="/equipe/admin/estacoes">{{ t.get("stations-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert" role="status">{{ notice }}</p>{% endif %}
+{% if let Some((text, _)) = refused %}<p class="codes-alert codes-refused" role="alert" id="station-refused" tabindex="-1"{% if self.refusal_focused() %} autofocus{% endif %}>{{ text }}{% if conflict %} <a href="{{ action }}">{{ t.get("sources-conflict-theirs") }}</a>{% endif %}</p>{% endif %}
+{% if let Some(browser) = browser %}<section class="currency-form" aria-labelledby="station-browser">
+  <h2 id="station-browser">{{ t.get("stations-browser") }}</h2>
+  {% if let Some(code) = browser.code %}<p class="station-given" role="status" tabindex="-1" autofocus>{{ t.get("stations-code-is") }} <strong>{{ code }}</strong></p>
+  <p>{{ browser.minutes }} <code>/autoatendimento</code></p>{% else %}<p>{{ browser.now }}</p>{% endif %}
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="currency-buttons"><button type="submit" name="acao" value="codigo">{{ t.get("stations-give-code") }}</button>
+    {% if browser.authorized %}<button type="submit" name="acao" value="desautorizar">{{ t.get("stations-revoke") }}</button>{% endif %}</div>
+    {% if browser.authorized %}<p class="form-hint">{{ t.get("stations-give-code-hint") }}</p>{% endif %}
+  </form>
+</section>{% endif %}
+<form class="vendor-form" method="post" action="{{ action }}" data-unsaved="{{ unsaved }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <section class="currency-form">
+    <div class="currency-fields">
+      <label class="currency-field vendor-name-field"><span>{{ t.get("stations-name") }}</span><input type="text" name="nome" value="{{ name }}" maxlength="80" required autocomplete="off"{% if self.wrong_name() %} aria-invalid="true" aria-describedby="station-refused"{% endif %}{% if self.starts_at_name() %} autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("stations-branch") }}</span><select name="filial" required{% if self.wrong_branch() %} aria-invalid="true" aria-describedby="station-refused" autofocus{% endif %}>
+        <option value="">{{ t.get("terminals-choose") }}</option>
+        {% for one in branches %}<option value="{{ one.value }}"{% if one.chosen %} selected{% endif %}>{{ one.label }}</option>{% endfor %}
+      </select></label>
+    </div>
+    <fieldset{% if self.wrong_does() %} aria-describedby="station-refused"{% endif %}><legend>{{ t.get("stations-does") }}</legend>
+      <p><label><input type="checkbox" name="empresta" value="sim"{% if lends %} checked{% endif %}{% if self.wrong_does() %} aria-invalid="true" autofocus{% endif %}> {{ t.get("stations-lends") }}</label></p>
+      <p><label><input type="checkbox" name="recebe" value="sim"{% if takes_back %} checked{% endif %}> {{ t.get("stations-takes-back") }}</label></p>
+    </fieldset>
+    <fieldset aria-describedby="station-card-hint"><legend>{{ t.get("stations-identifies") }}</legend>
+      <p><label><input type="radio" name="identifica" value="senha"{% if !card_alone %} checked{% endif %}> {{ t.get("stations-card-password") }}</label></p>
+      <p><label><input type="radio" name="identifica" value="cartao"{% if card_alone %} checked{% endif %}> {{ t.get("stations-card-alone") }}</label></p>
+      <p class="form-hint" id="station-card-hint">{{ t.get("stations-card-hint") }}</p>
+    </fieldset>
+    <p><label><input type="checkbox" name="mostra" value="sim"{% if shows_loans %} checked{% endif %}> {{ t.get("stations-shows-loans") }}</label></p>
+    <p><label><input type="checkbox" name="reservas" value="sim"{% if shows_holds %} checked{% endif %}> {{ t.get("stations-shows-holds") }}</label></p>
+    <p><label><input type="checkbox" name="devendo" value="sim"{% if renews_owing %} checked{% endif %}> {{ t.get("stations-renews-owing") }}</label></p>
+    {% if !several.is_empty() %}<fieldset aria-describedby="station-several-hint"><legend>{{ t.get("stations-several") }}</legend>
+      <p class="form-hint" id="station-several-hint">{{ t.get("stations-several-hint") }}</p>
+      {% for one in several %}<p><label><input type="checkbox" name="varios" value="{{ one.value }}"{% if one.chosen %} checked{% endif %}> {{ one.label }}</label></p>{% endfor %}
+    </fieldset>{% endif %}
+    <div class="currency-fields"><label class="currency-field"><span>{{ t.get("stations-idle") }}</span><input type="number" name="segundos" value="{{ idle_seconds }}" min="{{ shortest }}" max="{{ longest }}" required{% if self.wrong_idle() %} aria-invalid="true" aria-describedby="station-refused" autofocus{% endif %}></label></div>
+    <p><label><input type="checkbox" name="ligada" value="sim"{% if active %} checked{% endif %}> {{ t.get("stations-active") }}</label></p>
+  </section>
+  <div class="currency-buttons">
+    <button type="submit" name="acao" value="salvar">{{ t.get("registries-save") }}</button>
+    <a class="currency-link" href="/equipe/admin/estacoes">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+{% if let Some(row_version) = row_version %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("stations-remove") }}</summary>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("stations-remove-warning") }}</p>
+    <button type="submit" class="danger" name="acao" value="retirar">{{ t.get("stations-remove-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

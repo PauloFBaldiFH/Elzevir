@@ -53,6 +53,9 @@ pub struct TrailEntry {
     /// The login of the staff account; `None` without an account (the OPAC, the API, a
     /// periodic run or the command line) or when the account is gone.
     pub actor: Option<String>,
+    /// Whether a patron did it on a device of their own
+    /// (docs/specs/circulation/self-service.md, item 21).
+    pub own_device: bool,
     /// The command, as the log keeps it.
     pub command: String,
 }
@@ -659,6 +662,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
         WriteCommand::SourceServers(command) => servers::line(entry, command, earlier),
+        WriteCommand::SelfService(command) => named_line(entry, command.station_name()),
         WriteCommand::SignInProviders(command) => sign_in::line(entry, command, earlier),
         WriteCommand::SipTerminals(command) => {
             terminal_line(&entry.kind, command).unwrap_or_else(|| done(None))
@@ -697,6 +701,23 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
     }
+}
+
+/// The line of what was done to something that has a name, when the command says it.
+fn named_line(entry: &TrailEntry, name: Option<&str>) -> What {
+    name.map_or_else(
+        || What::Done {
+            kind: entry.kind.clone(),
+            barcode: None,
+            patron: None,
+            exception: None,
+            chosen_due: None,
+        },
+        |name| What::Named {
+            kind: entry.kind.clone(),
+            name: name.to_owned(),
+        },
+    )
 }
 
 /// The line of what a batch wrote or, when undone, gave back; `None` for its opening.
