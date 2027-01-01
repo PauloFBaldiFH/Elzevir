@@ -10,12 +10,13 @@ use elzevir_app::form_templates::{
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::form_template::{
-    Demand, FieldName, FormTemplate, TemplateField, TemplateSection, TemplateUse, offered,
+    Demand, FieldName, FormTemplate, StartingValue, TemplateField, TemplateSection, TemplateUse,
+    offered,
 };
 use elzevir_domain::statement::EntityKind;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::quality_rules::{counted, own_place};
+use crate::quality_rules::{counted, demands_changed, own_place, reread};
 use crate::statements::{kind_number, kind_of};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
@@ -26,6 +27,15 @@ type Outcome<T> = Result<T, CommandFailed<WriteRefusal>>;
 
 fn refused(refusal: FormTemplateRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::FormTemplates(refusal))
+}
+
+/// Whether the template `id` is on, and its demands count.
+fn is_on(connection: &Connection, id: FormTemplateId) -> Result<bool, StoreError> {
+    Ok(connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM form_templates WHERE id = ?1 AND is_on)",
+        [id.0],
+        |row| row.get(0),
+    )?)
 }
 
 /// Applies a change to the templates.
@@ -47,6 +57,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &FormTemplateCommand) -> Outcome<
             );
             one(changed)?;
             write(connection, *id, &template)?;
+            if is_on(connection, *id)? {
+                demands_changed(connection)?;
+            }
             *id
         }
         FormTemplateCommand::Move { id, up, .. } => {
@@ -64,19 +77,25 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &FormTemplateCommand) -> Outcome<
                  WHERE id = ?1 AND row_version = ?2",
                 params![id.0, row_version, on],
             ))?;
+            demands_changed(connection)?;
             *id
         }
         FormTemplateCommand::Delete {
             id, row_version, ..
         } => {
+            let counted = is_on(connection, *id)?;
             one(connection.execute(
                 "DELETE FROM form_templates WHERE id = ?1 AND row_version = ?2",
                 params![id.0, row_version],
             ))?;
+            if counted {
+                demands_changed(connection)?;
+            }
             *id
         }
         FormTemplateCommand::Choose { instance, choice } => {
             let chosen = choose(connection, *instance, *choice)?;
+            reread(connection, instance.0)?;
             return Ok(WriteOutput::FormTemplates(chosen));
         }
     };
@@ -231,8 +250,8 @@ fn write(
         for (field, position) in section.fields.iter().zip(1_i64..) {
             connection.execute(
                 "INSERT INTO form_template_fields (template_id, section, position, entity,
-                     property, demand, is_single, label, help)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                     property, demand, is_single, label, help, starting)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 params![
                     id.0,
                     place,
@@ -242,12 +261,52 @@ fn write(
                     field.demand.code(),
                     field.single,
                     field.label,
-                    field.help
+                    field.help,
+                    starting_code(field.starting.as_ref()),
                 ],
             )?;
         }
     }
     Ok(())
+}
+
+/// The columns of migration 510: the starting value of a field, and whether a rule is for
+/// every record, as those before the templates were.
+pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
+    crate::circulation_columns::add_missing_to(
+        connection,
+        "form_template_fields",
+        &[(
+            "starting",
+            "ALTER TABLE form_template_fields ADD COLUMN starting TEXT CHECK (starting <> '')",
+        )],
+    )?;
+    crate::circulation_columns::add_missing_to(
+        connection,
+        "quality_rules",
+        &[(
+            "for_all",
+            "ALTER TABLE quality_rules ADD COLUMN for_all INTEGER NOT NULL DEFAULT 1
+                 CHECK (for_all IN (0, 1))",
+        )],
+    )
+}
+
+/// How a starting value is kept: a text after `=`, which no code begins with.
+fn starting_code(starting: Option<&StartingValue>) -> Option<String> {
+    starting.map(|starting| match starting {
+        StartingValue::Text(text) => format!("={text}"),
+        StartingValue::Year => "year".to_owned(),
+        StartingValue::Today => "today".to_owned(),
+    })
+}
+
+fn starting_of(code: String) -> StartingValue {
+    match code.as_str() {
+        "year" => StartingValue::Year,
+        "today" => StartingValue::Today,
+        _ => StartingValue::Text(code.strip_prefix('=').map(str::to_owned).unwrap_or(code)),
+    }
 }
 
 /// Trades the places of `id` and the one above or below it. The first stays the first, and
@@ -352,7 +411,7 @@ fn sections(
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut fields = connection.prepare_cached(
-        "SELECT entity, property, demand, is_single, label, help FROM form_template_fields
+        "SELECT entity, property, demand, is_single, label, help, starting FROM form_template_fields
          WHERE template_id = ?1 AND section = ?2 ORDER BY position",
     )?;
     for (place, section) in &mut sections {
@@ -367,6 +426,7 @@ fn sections(
                 single: row.get(3)?,
                 label: row.get(4)?,
                 help: row.get(5)?,
+                starting: row.get::<_, Option<String>>(6)?.map(starting_of),
             });
         }
     }

@@ -6,17 +6,22 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::catalog::{CatalogCommand, NewInstance, NewRecord, RecordItems};
+use elzevir_app::catalog::{CatalogCommand, CatalogReader, NewInstance, NewRecord, RecordItems};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::export::stored_record;
+use elzevir_app::form_demands::{Left, in_force, missing_in_new};
 use elzevir_app::form_templates::{
     FormChoice, FormTemplateCommand, FormTemplateError, FormTemplateId, FormTemplateRefusal,
     FormTemplates, KeptTemplate, MAX_TEMPLATES, TemplateEffect,
 };
+use elzevir_app::quality_rules::QualityRulesStore;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::form_template::{
-    Demand, FieldName, FormTemplate, TemplateField, TemplateProblem, TemplateSection, TemplateUse,
+    Demand, FieldName, FormTemplate, RecordKinds, StartingValue, TemplateField, TemplateProblem,
+    TemplateSection, TemplateUse,
 };
+use elzevir_domain::quality::QualityRule;
 use elzevir_domain::statement::{Description, EntityKind, Statement, Value};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -177,6 +182,9 @@ fn a_template_is_read_back_as_it_was_written() {
     author.single = true;
     author.label = Some("Autoria".to_owned());
     author.help = Some("Quem defendeu.".to_owned());
+    author.starting = Some(StartingValue::Text("year".to_owned()));
+    let date = thesis.sections.last_mut().unwrap().fields.last_mut();
+    date.unwrap().starting = Some(StartingValue::Year);
     let id = library.add(&thesis);
     let kept = library.kept().pop().unwrap();
     assert_eq!(
@@ -398,4 +406,168 @@ fn the_choice_of_a_record_is_remembered_until_it_or_the_template_goes() {
     library.change(delete).unwrap();
     assert_eq!(chosen(first), None);
     assert_eq!(chosen(second), Some(FormChoice::Complete));
+}
+
+/// What the marks say of each record, by its title.
+fn missed(library: &Library) -> Vec<(String, Vec<String>)> {
+    let found = library.store.incomplete(None).unwrap();
+    let ids = found.map_or_else(Vec::new, |found| found.instances);
+    let missing = library.store.missing_of(&ids).unwrap();
+    missing
+        .into_iter()
+        .map(|(id, rules)| {
+            let view = library.store.instance(id).unwrap().unwrap();
+            let rules = rules.iter().map(|rule| rule.property().to_owned());
+            (view.title, rules.collect())
+        })
+        .collect()
+}
+
+fn marks(pairs: &[(&str, &[&str])]) -> Vec<(String, Vec<String>)> {
+    let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+    let all = pairs.iter();
+    all.map(|(title, names)| ((*title).to_owned(), owned(names)))
+        .collect()
+}
+
+/// Item 9a: each record is marked by its own template, and only while it is on.
+#[test]
+fn a_record_is_marked_by_the_template_that_is_for_it() {
+    let library = Library::new();
+    let dated = NewInstance {
+        date: Some("1998".to_owned()),
+        ..NewInstance::default()
+    };
+    library.record("O farol de vidro", "txt", NewInstance::default());
+    library.record("Cartas do cais", "txt", dated);
+    library.record("Canções do porto", "prm", NewInstance::default());
+    let required = |demand| asked(EntityKind::Instance, "provisionActivity.date", demand);
+    let thesis = library.add(&template(
+        "Tese",
+        &[text()],
+        vec![
+            required(Demand::Required),
+            asked(EntityKind::Work, "summary", Demand::Recommended),
+            asked(EntityKind::Work, "language", Demand::Optional),
+            asked(EntityKind::Item, "note", Demand::Required),
+        ],
+    ));
+    let disc = library.add(&template("Disco", &[], vec![required(Demand::Required)]));
+    let switch = |id, on, row_version| FormTemplateCommand::Switch {
+        id,
+        name: String::new(),
+        on,
+        row_version,
+    };
+    assert_eq!(missed(&library), []);
+    library.change(switch(thesis, true, 1)).unwrap();
+    let both: &[&str] = &["summary", "provisionActivity.date"];
+    let texts = [("O farol de vidro", both), ("Cartas do cais", &["summary"])];
+    assert_eq!(missed(&library), marks(&texts));
+
+    // The rules of the library are apart, and stay when the template goes.
+    let rules = library.store.quality_rules().unwrap();
+    assert!(
+        rules
+            .rules
+            .iter()
+            .all(|rule| !rule.for_all && rule.measured)
+    );
+    let summary = QualityRule::new(EntityKind::Work, "summary").unwrap();
+    let save = |rules: Vec<QualityRule>| {
+        let version = library.store.quality_rules().unwrap().row_version;
+        let saved = library.store.save_quality_rules(StaffId(1), rules, version);
+        saved.unwrap();
+    };
+    save(vec![summary.clone()]);
+    let song: (&str, &[&str]) = ("Canções do porto", &["summary"]);
+    assert_eq!(missed(&library), marks(&[texts[0], texts[1], song]));
+    save(Vec::new());
+    assert_eq!(missed(&library), marks(&texts));
+
+    // By hand, the song goes by the template of the discs.
+    library.change(switch(disc, true, 1)).unwrap();
+    let choose = |choice| FormTemplateCommand::Choose {
+        instance: InstanceId(3),
+        choice,
+    };
+    library
+        .change(choose(Some(FormChoice::Template(disc))))
+        .unwrap();
+    let dated: (&str, &[&str]) = ("Canções do porto", &["provisionActivity.date"]);
+    assert_eq!(missed(&library), marks(&[texts[0], texts[1], dated]));
+    library.change(choose(Some(FormChoice::Complete))).unwrap();
+    assert_eq!(missed(&library), marks(&texts));
+
+    // A record written now is marked by the same transaction.
+    library.record("Atas da barra", "txt", NewInstance::default());
+    let more = [texts[0], texts[1], ("Atas da barra", both)];
+    assert_eq!(missed(&library), marks(&more));
+
+    library.change(switch(thesis, false, 2)).unwrap();
+    assert_eq!(missed(&library), []);
+    // The other one still asks for the date, and goes too.
+    assert_eq!(library.store.quality_rules().unwrap().rules.len(), 1);
+    library.change(switch(disc, false, 2)).unwrap();
+    assert_eq!(library.store.quality_rules().unwrap().rules, []);
+}
+
+/// The server and the marks choose the same template for a record (items 1 and 8a).
+#[test]
+fn the_marks_and_the_form_agree_on_the_template() {
+    let library = Library::new();
+    let single = TemplateUse::Issuance("mono".to_owned());
+    let class = TemplateUse::Class("Text".to_owned());
+    for content in ["txt", "prm"] {
+        for statements in [Vec::new(), vec![coded("issuance", "issuance", "mono")]] {
+            let description = Description {
+                classes: Vec::new(),
+                statements,
+            };
+            let instance = NewInstance {
+                description,
+                ..NewInstance::default()
+            };
+            library.record(&format!("{content} {instance:?}"), content, instance);
+        }
+    }
+    let uses = [
+        vec![text()],
+        vec![single, text()],
+        vec![class.clone()],
+        vec![class],
+    ];
+    let properties = ["summary", "language", "subject", "contribution"];
+    for (number, (uses, property)) in uses.iter().zip(properties).enumerate() {
+        let asks = asked(EntityKind::Work, property, Demand::Required);
+        let id = library.add(&template(&number.to_string(), uses, vec![asks]));
+        library
+            .change(FormTemplateCommand::Switch {
+                id,
+                name: String::new(),
+                on: true,
+                row_version: 1,
+            })
+            .unwrap();
+        let kept = library.kept();
+        for id in 1..=4 {
+            let record = stored_record(&library.store, InstanceId(id))
+                .unwrap()
+                .unwrap();
+            let record = record.record;
+            let kinds = RecordKinds::of(&record.work_description, &record.instance.description);
+            let by_form: Vec<_> = in_force(&kept, None, &kinds)
+                .map(|kept| {
+                    let left = Left::stored(&record);
+                    let missing = missing_in_new(&kept.template, EntityKind::Work, left);
+                    missing.iter().map(|one| one.field.property()).collect()
+                })
+                .unwrap_or_default();
+            let ids = [InstanceId(id)];
+            let mut marked = library.store.missing_of(&ids).unwrap();
+            let marked = marked.remove(&InstanceId(id)).unwrap_or_default();
+            let marked: Vec<_> = marked.iter().map(QualityRule::property).collect();
+            assert_eq!(marked, by_form, "{number} {id}");
+        }
+    }
 }

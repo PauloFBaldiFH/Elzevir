@@ -19,11 +19,16 @@ use rusqlite::{Connection, params};
 use crate::cached::CachedStatements;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
-/// The condition that the title `q` still waits (item 26): the library expects nothing, so
+/// The condition that the title `q` still waits (item 26): nothing is expected of it, so
 /// only a person says when it is done, or the record misses something expected.
-const WAITS: &str = "q.origin = 'order' AND (
-    NOT EXISTS (SELECT 1 FROM quality_rules)
-    OR EXISTS (SELECT 1 FROM quality_misses m WHERE m.instance_id = q.instance_id))";
+fn waits() -> String {
+    format!(
+        "q.origin = 'order' AND (
+             EXISTS (SELECT 1 FROM quality_misses m WHERE m.instance_id = q.instance_id)
+             OR ({}))",
+        crate::quality_rules::expects_nothing()
+    )
+}
 
 /// What brought copies of a record into the library.
 #[derive(Debug, Clone, Copy)]
@@ -158,7 +163,10 @@ pub(crate) fn finish(
     let left = tx
         .connection()
         .execute_cached(
-            &format!("DELETE FROM instances_to_catalog AS q WHERE q.instance_id = ?1 AND {WAITS}"),
+            &format!(
+                "DELETE FROM instances_to_catalog AS q WHERE q.instance_id = ?1 AND {}",
+                waits()
+            ),
             [instance.0],
         )
         .map_err(StoreError::from)?;
@@ -173,7 +181,8 @@ pub(crate) fn finish(
 fn page(connection: &Connection, asked: usize) -> Result<TitlesToCatalog, StoreError> {
     let total: i64 = connection
         .prepare_cached(&format!(
-            "SELECT count(*) FROM instances_to_catalog q WHERE {WAITS}"
+            "SELECT count(*) FROM instances_to_catalog q WHERE {}",
+            waits()
         ))?
         .query_row([], |row| row.get(0))?;
     let total = u64::try_from(total).unwrap_or(0);
@@ -186,7 +195,8 @@ fn page(connection: &Connection, asked: usize) -> Result<TitlesToCatalog, StoreE
         .prepare_cached(&format!(
             "SELECT q.instance_id, i.work_id, i.title, q.since
              FROM instances_to_catalog q JOIN instances i ON i.id = q.instance_id
-             WHERE {WAITS} ORDER BY q.since, q.instance_id LIMIT ?1 OFFSET ?2"
+             WHERE {} ORDER BY q.since, q.instance_id LIMIT ?1 OFFSET ?2",
+            waits()
         ))?
         .query_map(
             params![

@@ -183,11 +183,87 @@ async function drawn(page, name, base) {
   await edit.locator(".form-outside button", { hasText: await field(edit, "Summary").getAttribute("data-name") }).press("Enter");
   await page.waitForFunction(() => document.activeElement.closest(".form-field")?.dataset.change === "Summary");
 
+  await asks(page, name, base);
+
   // Off, so that the next browser starts with no template on.
   await page.goto(`${base}/equipe/admin/modelos-de-cadastro`);
   const row = page.locator(".form-template-list > li", { hasText: `Tese ${name}` });
   await row.locator('button[value="desliga"]').press("Enter");
   await page.waitForFunction(() => document.activeElement?.textContent.includes("desligado"));
+}
+
+/** What the template requires, names, helps with and starts, in the form of a new record. */
+async function asks(page, name, base) {
+  await page.goto(`${base}/equipe/admin/modelos-de-cadastro`);
+  await page.locator(".form-template-list > li", { hasText: `Tese ${name}` }).locator("a").first().press("Enter");
+  for (const value of ["obra:summary", "instancia:extent"]) {
+    const mark = page.locator(`input[name="inclui"][value="${value}"]`);
+    await page.locator("details.rule-group", { has: mark }).locator("summary").press("Enter");
+    await mark.press("Space");
+  }
+  await page.locator('button[value="incluir"]').press("Enter");
+  await page.waitForFunction(() => document.activeElement?.textContent.includes("Campos postos"));
+  const line = (value) => page.locator(".form-template-fields > li", { has: page.locator(`input[name="campo"][value="${value}"]`) });
+  const open = async (value) => {
+    await line(value).locator("details > summary").press("Enter");
+    return line(value);
+  };
+  const thesis = await open("obra:summary");
+  await thesis.locator('[name="exigencia"]').selectOption("required");
+  await thesis.locator('[name="rotulo"]').fill("Resumo da tese");
+  await thesis.locator('[name="ajuda"]').fill("Até 300 palavras.");
+  await (await open("instancia:extent")).locator('[name="inicio_valor"]').fill("1 v.");
+  await page.locator('.form-actions button[value="salvar"]').press("Enter");
+  await page.waitForFunction(() => document.activeElement?.textContent.includes("Modelo salvo."));
+
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator('[data-action="new-family"]').press("Enter");
+  const form = page.locator("form.new-record");
+  await form.waitFor();
+  const field = (change) => form.locator(`.form-field[data-change="${change}"]`).first();
+  const summary = field("Summary");
+  const text = summary.locator("textarea");
+  const extent = field("Extent").locator("input");
+  const label = () => summary.locator(".form-label > span").textContent();
+  const describedBy = () => text.evaluate((one) => document.getElementById(one.getAttribute("aria-describedby"))?.textContent ?? null);
+  assert.match(await label(), /^Resumo da tese .*obrigatório$/s);
+  assert.equal(await describedBy(), "Até 300 palavras.");
+  assert.equal(await extent.inputValue(), "1 v.");
+
+  // Another choice takes the starting value nobody confirmed, and the library's words.
+  const choice = form.locator(".form-lens-choice");
+  const choose = async (label) => {
+    await choice.selectOption({ label });
+    await page.waitForFunction(() => {
+      const select = document.querySelector("form.new-record .form-lens-choice");
+      return select.value === select.dataset.drawn;
+    });
+  };
+  await choose("Completo");
+  assert.equal(await extent.inputValue(), "");
+  assert.match(await label(), /^Resumo .*obrigatório$/s);
+  assert.doesNotMatch(await label(), /tese/);
+  assert.equal(await describedBy(), null);
+  await choose(`Tese ${name}`);
+  assert.equal(await extent.inputValue(), "1 v.");
+  assert.equal(await describedBy(), "Até 300 palavras.");
+  // Written over, it is the person's.
+  await extent.fill("2 v.");
+  await choose("Completo");
+  assert.equal(await extent.inputValue(), "2 v.");
+  await choose(`Tese ${name}`);
+
+  // Without the summary nothing is created: the field is named and has the focus.
+  const title = form.locator('[data-part="work"] .form-field[data-change="Title"] input').first();
+  await title.fill(`O farol de areia ${name}`);
+  await title.press("Control+Enter");
+  await page.waitForFunction(() => document.activeElement.closest(".form-field")?.dataset.change === "Summary");
+  assert.match(await summary.locator(".field-error").textContent(), /exige “Resumo da tese”/);
+  await page.keyboard.type("Areia e luz.");
+  const created = page.waitForResponse((answer) => answer.request().method() === "POST" && /acervo\/nova$/.test(answer.url()));
+  await page.keyboard.press("Control+Enter");
+  assert.equal((await created).status(), 201);
+  await form.waitFor({ state: "detached" });
 }
 
 async function templates(page, name, base) {

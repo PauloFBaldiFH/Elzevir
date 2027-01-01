@@ -31,7 +31,7 @@ pub fn new_record(
             other => record_parts.apply(other),
         }
     }
-    let (instance_title, new_instance) = fold_instance(instance);
+    let (instance_title, new_instance) = fold_instance(NewInstance::default(), instance);
 
     let work_title = work_title.filter(|title| !title.is_empty());
     if work_title.is_none() && !errors.iter().any(|error| error.field == "title") {
@@ -126,7 +126,7 @@ pub fn new_part(
 pub fn new_instance(mut changes: Vec<InstanceChange>) -> Result<NewInstance, Vec<FieldError>> {
     let mut errors = Vec::new();
     collect(&mut errors, validate_instance_changes(&mut changes));
-    let (title, instance) = fold_instance(changes);
+    let (title, instance) = fold_instance(NewInstance::default(), changes);
     match title {
         Some(title) if errors.is_empty() => Ok(NewInstance { title, ..instance }),
         Some(_) => Err(errors),
@@ -137,6 +137,57 @@ pub fn new_instance(mut changes: Vec<InstanceChange>) -> Result<NewInstance, Vec
             Err(errors)
         }
     }
+}
+
+/// `record` after `changes` of its Work, as a save would leave it: what a check of the
+/// whole record reads before anything is written.
+#[must_use]
+pub fn with_work_changes(mut record: NewRecord, changes: Vec<WorkChange>) -> NewRecord {
+    let mut parts = RecordParts {
+        title_start: record.instance.nonsort.work,
+        classes: std::mem::take(&mut record.work_description.classes),
+        classification: record.classification.take(),
+        classification_scheme: record.classification_scheme.take(),
+        summary: record.summary.take(),
+        audience: record.audience.take(),
+        languages: std::mem::take(&mut record.languages),
+        contributions: std::mem::take(&mut record.contributions),
+        subjects: std::mem::take(&mut record.subjects),
+        relations: std::mem::take(&mut record.relations),
+        statements: Vec::new(),
+    };
+    for change in changes {
+        match change {
+            WorkChange::Title(title) => record.work_title = title,
+            other => parts.apply(other),
+        }
+    }
+    for (property, statements) in parts.statements {
+        replace(&mut record.work_description, &property, statements);
+    }
+    record.instance.nonsort.work = parts.title_start;
+    record.work_description.classes = parts.classes;
+    record.classification = parts.classification;
+    record.classification_scheme = parts.classification_scheme;
+    record.summary = parts.summary;
+    record.audience = parts.audience;
+    record.languages = parts.languages;
+    record.contributions = parts.contributions;
+    record.subjects = parts.subjects;
+    record.relations = parts.relations;
+    record
+}
+
+/// `record` after `changes` of its Instance, as [`with_work_changes`]. The hosts of its
+/// "Contained in" field are no part of a [`NewRecord`].
+#[must_use]
+pub fn with_instance_changes(mut record: NewRecord, changes: Vec<InstanceChange>) -> NewRecord {
+    let (title, instance) = fold_instance(record.instance, changes);
+    record.instance = instance;
+    if let Some(title) = title {
+        record.instance.title = title;
+    }
+    record
 }
 
 /// The Work's parts other than its title, as a new record holds them.
@@ -185,10 +236,13 @@ impl RecordParts {
 }
 
 /// The Instance the changes describe, and its title if one was given and is not empty.
-/// A later change of the same part wins, as in an edit.
-fn fold_instance(changes: Vec<InstanceChange>) -> (Option<String>, NewInstance) {
+/// A later change of the same part wins, as in an edit, and what no change names stays as
+/// it is in `instance`.
+fn fold_instance(
+    mut instance: NewInstance,
+    changes: Vec<InstanceChange>,
+) -> (Option<String>, NewInstance) {
     let mut title = None;
-    let mut instance = NewInstance::default();
     for change in changes {
         match change {
             InstanceChange::Title(text) => title = Some(text),

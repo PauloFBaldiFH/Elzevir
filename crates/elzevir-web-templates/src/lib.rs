@@ -495,7 +495,7 @@ pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_form_templates::{
     FormTemplatePage, FormTemplateRow, FormTemplatesPage, TemplateChoice, TemplateChoices,
-    TemplateFieldRow, TemplateSectionRow,
+    TemplateFieldRow, TemplateSectionRow, TemplateStart,
 };
 pub use staff_gifts::{
     GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftPapers,
@@ -679,9 +679,9 @@ pub use staff_record_duplicates::{
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, BesideRow, ColumnKind, ComparedBlock,
-    DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FormCell,
-    FormColumn, FormField, FormInput, FormLensBar, FormOption, FormPart, FormSection, History,
-    HistoryLine, IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine,
+    DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FieldAsked,
+    FormCell, FormColumn, FormField, FormInput, FormLensBar, FormOption, FormPart, FormSection,
+    History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine,
     JoinedLines, JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm,
     RelationChoice, RelationOption, RelativesLine, RelatorList, StartOption,
 };

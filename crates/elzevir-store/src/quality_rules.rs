@@ -74,6 +74,15 @@ pub(crate) fn own_place(entity: EntityKind, property: &str) -> Option<&'static s
         (EntityKind::Instance, "note") => {
             "EXISTS (SELECT 1 FROM instance_notes x WHERE x.instance_id = i.id AND x.kind <> 2)"
         }
+        // The "Contained in" field: a relation of its own, described in the part.
+        (EntityKind::Instance, "partOf") => {
+            "EXISTS (SELECT 1 FROM statements e
+                     JOIN statements k ON k.parent = e.id
+                     JOIN lc_concepts c ON c.id = k.concept
+                         AND c.scheme = 'relationship' AND c.code = 'partof'
+                     WHERE e.subject_kind = 3 AND e.subject_id = i.id AND e.parent IS NULL
+                         AND e.property = (SELECT id FROM ontology_names WHERE name = 'relation'))"
+        }
         (EntityKind::Instance, "tableOfContents") => {
             "EXISTS (SELECT 1 FROM instance_notes x WHERE x.instance_id = i.id AND x.kind = 2)"
         }
@@ -125,32 +134,94 @@ fn missed(rule: &QualityRule, name: usize) -> String {
     )
 }
 
+/// The template whose demands hold for the Instance `i` of the Work `w`, as a query of one
+/// row (record-templates.md, item 8a): the one chosen for it while it is on, or the one
+/// that is for its kinds by more of them than any other. It says the same as
+/// `elzevir_app::form_demands::in_force`.
+const TEMPLATE_IN_FORCE: &str = "coalesce(
+    (SELECT c.template_id FROM instance_form_templates c
+     JOIN form_templates f ON f.id = c.template_id AND f.is_on
+     WHERE c.instance_id = i.id),
+    (SELECT CASE WHEN count(*) = 1 THEN min(fitting.id) END FROM (
+         SELECT fits.id, fits.kinds, max(fits.kinds) OVER () AS most FROM (
+             SELECT f.id, count(DISTINCT u.kind) AS kinds
+             FROM form_templates f JOIN form_template_uses u ON u.template_id = f.id
+             WHERE f.is_on AND CASE u.kind
+                 WHEN 1 THEN EXISTS (
+                     SELECT 1 FROM entity_classes c JOIN ontology_names n ON n.id = c.class
+                     WHERE c.subject_kind = 2 AND c.subject_id = w.id AND n.name = u.code)
+                 ELSE EXISTS (
+                     SELECT 1 FROM statements s JOIN lc_concepts k ON k.id = s.concept
+                     WHERE s.subject_kind = u.kind AND s.parent IS NULL AND k.code = u.code
+                         AND s.subject_id = CASE u.kind WHEN 2 THEN w.id ELSE i.id END
+                         AND k.scheme = CASE u.kind WHEN 2 THEN 'contentTypes' ELSE 'issuance' END
+                         AND s.property = (SELECT id FROM ontology_names WHERE name =
+                             CASE u.kind WHEN 2 THEN 'content' ELSE 'issuance' END))
+             END
+             GROUP BY f.id) fits) fitting
+     WHERE fitting.kinds = fitting.most))";
+
+/// The condition that nobody asks for anything of the Instance `q.instance_id`: the library
+/// has no rule for every record, and the template in force demands nothing.
+pub(crate) fn expects_nothing() -> String {
+    format!(
+        "NOT EXISTS (SELECT 1 FROM quality_rules WHERE for_all)
+         AND NOT EXISTS (
+             SELECT 1 FROM instances i JOIN works w ON w.id = i.work_id
+             JOIN form_template_fields d ON d.template_id = {TEMPLATE_IN_FORCE}
+                 AND d.demand IN ('required', 'recommended')
+             JOIN quality_rules r ON r.entity = d.entity AND r.property = d.property
+             WHERE i.id = q.instance_id)"
+    )
+}
+
+/// The condition that the rule `kept` asks for something of the Instance `i`: always for one
+/// the library wrote, and for one of the templates when the template in force demands it.
+fn asked_of(kept: &Stored) -> String {
+    if kept.for_all {
+        return "1".to_owned();
+    }
+    format!(
+        "EXISTS (SELECT 1 FROM quality_rules r
+                 JOIN form_template_fields d ON d.entity = r.entity AND d.property = r.property
+                 WHERE r.id = {} AND d.demand IN ('required', 'recommended')
+                     AND d.template_id = {TEMPLATE_IN_FORCE})",
+        kept.id
+    )
+}
+
 /// A rule as stored.
 struct Stored {
     id: i64,
     rule: QualityRule,
+    /// Whether the library expects it of every record, or only templates ask for it.
+    for_all: bool,
     measured_through: Option<i64>,
 }
 
 fn stored(connection: &Connection) -> Result<Vec<Stored>, StoreError> {
     let rows = connection
-        .prepare_cached("SELECT id, entity, property, measured_through FROM quality_rules")?
+        .prepare_cached(
+            "SELECT id, entity, property, measured_through, for_all FROM quality_rules",
+        )?
         .query_map([], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, i64>(1)?,
                 row.get::<_, String>(2)?,
                 row.get(3)?,
+                row.get(4)?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     rows.into_iter()
-        .map(|(id, entity, property, measured_through)| {
+        .map(|(id, entity, property, measured_through, for_all)| {
             let rule = QualityRule::new(kind_of(entity)?, &property)
                 .map_err(|unknown| StoreError::Sqlite(unknown.to_string()))?;
             Ok(Stored {
                 id,
                 rule,
+                for_all,
                 measured_through,
             })
         })
@@ -186,11 +257,18 @@ pub(crate) fn apply(
 /// theirs, and the new ones have the whole catalog to read.
 fn replace(connection: &Connection, rules: &[QualityRule]) -> Result<(), StoreError> {
     let wanted: BTreeSet<&QualityRule> = rules.iter().collect();
-    for gone in stored(connection)?
-        .iter()
-        .filter(|kept| !wanted.contains(&kept.rule))
-    {
-        connection.execute("DELETE FROM quality_rules WHERE id = ?1", [gone.id])?;
+    for kept in stored(connection)? {
+        let wanted = wanted.contains(&kept.rule);
+        if kept.for_all && !wanted {
+            connection.execute("DELETE FROM quality_rules WHERE id = ?1", [kept.id])?;
+        } else if !kept.for_all && wanted {
+            // From the records of some templates to every record.
+            from_the_start(connection, kept.id)?;
+            connection.execute(
+                "UPDATE quality_rules SET for_all = 1 WHERE id = ?1",
+                [kept.id],
+            )?;
+        }
     }
     for rule in wanted {
         connection.execute(
@@ -199,18 +277,56 @@ fn replace(connection: &Connection, rules: &[QualityRule]) -> Result<(), StoreEr
             params![kind_number(rule.entity()), rule.property()],
         )?;
     }
+    // A template may still ask for what the library expects no more of every record.
+    add_demands(connection)
+}
+
+/// Drops the marks of a rule, which reads the whole catalog again.
+fn from_the_start(connection: &Connection, rule: i64) -> Result<(), StoreError> {
+    connection.execute("DELETE FROM quality_misses WHERE rule_id = ?1", [rule])?;
+    connection.execute(
+        "UPDATE quality_rules SET measured_through = 0 WHERE id = ?1",
+        [rule],
+    )?;
     Ok(())
+}
+
+/// Adds the rules that the templates that are on ask for and no rule has (item 9a of
+/// record-templates.md). What takes no rule is left out, and so are the Items.
+fn add_demands(connection: &Connection) -> Result<(), StoreError> {
+    let demands = connection
+        .prepare_cached(
+            "SELECT DISTINCT d.entity, d.property FROM form_template_fields d
+             JOIN form_templates f ON f.id = d.template_id AND f.is_on
+             WHERE d.demand IN ('required', 'recommended') AND d.entity <> 4",
+        )?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<(i64, String)>, _>>()?;
+    for (entity, property) in demands {
+        if let Ok(rule) = QualityRule::new(kind_of(entity)?, &property) {
+            connection.execute(
+                "INSERT OR IGNORE INTO quality_rules (entity, property, measured_through, for_all)
+                 VALUES (?1, ?2, 0, 0)",
+                params![entity, rule.property()],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Reads again what the templates ask for, after one changed: which records a template is
+/// for may have changed for all of them.
+pub(crate) fn demands_changed(connection: &Connection) -> Result<(), StoreError> {
+    // The marks go with the rule.
+    connection.execute("DELETE FROM quality_rules WHERE NOT for_all", [])?;
+    add_demands(connection)?;
+    measure(connection)
 }
 
 /// Reads the next slice for each rule that did not read the whole catalog.
 fn measure(connection: &Connection) -> Result<(), StoreError> {
-    for Stored {
-        id,
-        rule,
-        measured_through,
-    } in stored(connection)?
-    {
-        let Some(from) = measured_through else {
+    for kept in stored(connection)? {
+        let Some(from) = kept.measured_through else {
             continue;
         };
         // The last Instance of a full slice; none when this slice ends the catalog.
@@ -223,14 +339,20 @@ fn measure(connection: &Connection) -> Result<(), StoreError> {
             &format!(
                 "INSERT OR IGNORE INTO quality_misses (instance_id, rule_id)
                  SELECT i.id, ?1 FROM instances i JOIN works w ON w.id = i.work_id
-                 WHERE i.id > ?2 AND i.id <= ?3 AND {}",
-                missed(&rule, 4)
+                 WHERE i.id > ?2 AND i.id <= ?3 AND {} AND {}",
+                missed(&kept.rule, 4),
+                asked_of(&kept)
             ),
-            params![id, from, through.unwrap_or(i64::MAX), rule.property()],
+            params![
+                kept.id,
+                from,
+                through.unwrap_or(i64::MAX),
+                kept.rule.property()
+            ],
         )?;
         connection.execute(
             "UPDATE quality_rules SET measured_through = ?2 WHERE id = ?1",
-            params![id, through],
+            params![kept.id, through],
         )?;
     }
     Ok(())
@@ -248,21 +370,32 @@ pub(crate) fn refresh(tx: &WriteTx<'_>) -> Result<(), StoreError> {
         return Ok(());
     }
     for instance in announced(tx)? {
+        read_one(connection, &rules, instance)?;
+    }
+    Ok(())
+}
+
+/// Reads the rules again for the record `instance`, which another template is for now.
+pub(crate) fn reread(connection: &Connection, instance: i64) -> Result<(), StoreError> {
+    read_one(connection, &stored(connection)?, instance)
+}
+
+fn read_one(connection: &Connection, rules: &[Stored], instance: i64) -> Result<(), StoreError> {
+    connection.execute_cached(
+        "DELETE FROM quality_misses WHERE instance_id = ?1",
+        [instance],
+    )?;
+    for kept in rules {
         connection.execute_cached(
-            "DELETE FROM quality_misses WHERE instance_id = ?1",
-            [instance],
+            &format!(
+                "INSERT INTO quality_misses (instance_id, rule_id)
+                 SELECT i.id, ?1 FROM instances i JOIN works w ON w.id = i.work_id
+                 WHERE i.id = ?2 AND {} AND {}",
+                missed(&kept.rule, 3),
+                asked_of(kept)
+            ),
+            params![kept.id, instance, kept.rule.property()],
         )?;
-        for Stored { id, rule, .. } in &rules {
-            connection.execute_cached(
-                &format!(
-                    "INSERT INTO quality_misses (instance_id, rule_id)
-                     SELECT i.id, ?1 FROM instances i JOIN works w ON w.id = i.work_id
-                     WHERE i.id = ?2 AND {}",
-                    missed(rule, 3)
-                ),
-                params![id, instance, rule.property()],
-            )?;
-        }
     }
     Ok(())
 }
@@ -301,6 +434,7 @@ fn read(connection: &Connection) -> Result<QualityRules, StoreError> {
             )?;
             Ok(RuleInForce {
                 rule: kept.rule,
+                for_all: kept.for_all,
                 missing: counted(missing),
                 measured: kept.measured_through.is_none(),
             })
