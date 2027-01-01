@@ -516,6 +516,16 @@ fn the_renewal_desk_refuses_with_the_records_lines() {
         ),
         "{renewed}"
     );
+    // Read again at once, it repeats the reading and is no refusal (barcode-scan.md, item 30).
+    let again = renew("0001");
+    assert!(
+        again.contains("0001 had already been renewed at "),
+        "{again}"
+    );
+    drop(server);
+    ten_minutes_later(data.path());
+    let (server, address) = start(data.path());
+    let renew = renewal_desk(address, "cir");
     assert!(
         compare(address, "cir").starts_with("This loan was renewed 1 times; the rule allows 1.")
     );
@@ -560,6 +570,19 @@ fn the_renewal_desk_refuses_with_the_records_lines() {
         .unwrap();
     store.shutdown().unwrap();
     assert_eq!(desks, [Some(central)]);
+}
+
+/// The renewals happened ten minutes ago, past the time in which a reading repeats them.
+fn ten_minutes_later(data: &Path) {
+    let then = jiff::Zoned::now()
+        .checked_sub(jiff::SignedDuration::from_mins(10))
+        .unwrap()
+        .to_string();
+    let database = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    for renewed in ["loans", "loan_renewals"] {
+        let sql = format!("UPDATE {renewed} SET renewed_at = ?1 WHERE renewed_at IS NOT NULL");
+        database.execute(&sql, [&then]).unwrap();
+    }
 }
 
 /// Three other patrons hold "Dom Casmurro", and the library shortens the loan to 3 days
