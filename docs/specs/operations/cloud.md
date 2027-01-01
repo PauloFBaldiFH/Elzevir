@@ -243,6 +243,22 @@ parts and sends only missing ones. A partial transfer can leave parts on the
 server. Recovery checks the count and the complete digest before publishing
 the local file. Existing daily authorizations keep their 8 MiB limit until the
 operator pauses and enables WebDAV again. Remote cleanup remains manual.
+
+**Time.** Each request has one minute, and one more second for each 16 KiB that
+it sends: an 8 MiB part has almost ten minutes, enough for a line of 0.15
+megabit a second. A download ends after one minute without a byte. What takes
+longer is "the connection is too slow or stopped": nothing is sent a second time
+then, and the next send goes on from the parts that are there.
+
+**What a failure says.** An account or a server without space (WebDAV 507, S3
+`QuotaExceeded`, Google Drive) says that it is full. A part that is not there
+right after it was sent says that the copy could not be confirmed, never that
+the folder is missing. An object that is there with other contents, such as a
+part that a fallen line left cut, stops the send and names the object: the
+person deletes it in the remote folder and sends again. The panel has the name
+until the server restarts; a new send finds it again. Nothing deletes or
+writes over it by itself.
+
 When the recovered path does not fit on one line, the panel prioritizes the
 result and the archive filename, including its extension.
 The recovery form stays on the selected receipt across refreshes. A change

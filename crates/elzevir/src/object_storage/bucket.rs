@@ -150,6 +150,7 @@ pub(super) async fn write_new(op: &Operator, key: &str, data: Vec<u8>) -> Result
     };
     match error.kind() {
         ErrorKind::ConditionNotMatch => return Ok(()),
+        ErrorKind::Unexpected if error.message() == super::SLOW => return Err(failure(&error)),
         ErrorKind::Unexpected | ErrorKind::Conflict => {}
         _ => return Err(failure(&error)),
     }
@@ -160,7 +161,7 @@ pub(super) async fn write_new(op: &Operator, key: &str, data: Vec<u8>) -> Result
         Ok(_) => Ok(()),
         Err(error) if error.kind() == ErrorKind::NotFound => match op.write(key, data).await {
             Ok(_) => Ok(()),
-            Err(error) if error.kind() == ErrorKind::Unexpected => Ok(()),
+            Err(error) if super::may_be_there(&error) => Ok(()),
             Err(error) => Err(failure(&error)),
         },
         Err(error) => Err(failure(&error)),

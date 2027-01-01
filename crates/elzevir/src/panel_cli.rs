@@ -1338,12 +1338,14 @@ fn webdav_attempts(
                 (State::Failed, Some(StorageFailure::RemoteDenied)) => "dav-denied-upload",
                 (State::Failed, Some(StorageFailure::UploadLimit)) => "dav-limit",
                 (State::Failed, Some(StorageFailure::RemoteFull)) => "dav-full",
+                (State::Failed, Some(StorageFailure::ReadInterrupted)) => "dav-slow",
                 _ => "dav-unconfirmed",
             };
             Some(elzevir_panel::WebdavAttempt {
                 job: job.id.clone(),
                 archive: archive.clone(),
                 state,
+                damaged: job.damaged_object.clone(),
             })
         })
         .collect()
@@ -1368,6 +1370,7 @@ fn observe_recovery(
                 job: job.id.clone(),
                 archive: archive.clone(),
                 state: recovery_state(job, None),
+                damaged: None,
             })
         })
         .collect();
@@ -1483,6 +1486,7 @@ mod tests {
             state: State::Completed,
             phase: None,
             storage_failure: None,
+            damaged_object: None,
         }];
         let mut ops = elzevir_panel::Operations {
             object_destination: Some(("WebDAV".into(), "one".into())),
@@ -1554,6 +1558,7 @@ mod tests {
             state: State::Completed,
             phase: None,
             storage_failure: None,
+            damaged_object: None,
             task: Task::RecoverWebdav {
                 archive: "copy".into(),
                 binding: "current".into(),
@@ -1616,6 +1621,7 @@ mod tests {
             state: State::Completed,
             phase: None,
             storage_failure: None,
+            damaged_object: None,
             task: Task::ScheduledWebdav {
                 archive: "backup".into(),
                 binding: "current".into(),
@@ -1666,6 +1672,7 @@ mod tests {
             at: at.into(),
             phase: None,
             storage_failure: None,
+            damaged_object: None,
         };
         let local = || Task::Backup {
             options: elzevir_panel::BackupOptions::default(),
@@ -1736,6 +1743,7 @@ mod tests {
             at: at.into(),
             phase: None,
             storage_failure: Some(StorageFailure::DestinationFull),
+            damaged_object: None,
         };
         let mut view = View {
             policy: Policy {
@@ -1775,6 +1783,7 @@ mod tests {
             at: "2026-01-01T12:02:00Z".into(),
             phase: None,
             storage_failure: None,
+            damaged_object: None,
             state: State::Completed,
             task: Task::CloudBackup {
                 plan: "p".into(),
