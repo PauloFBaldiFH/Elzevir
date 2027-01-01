@@ -6396,6 +6396,7 @@ task-goes-on = { $task }: it started and is still running. Open this page again 
 task-ran-and-failed = { $task }: it started and failed. The reason is in the server log. Next step: wait a few minutes and try again; if it fails again, show this to whoever looks after the server.
 task-refused-today = { $task }: already done today, so it did not run again. This task runs once a day, and that keeps anybody from getting the same notice twice. Next time: { $next }.
 task-refused-off = { $task }: nothing ran. { $why }
+task-refused-clock = { $task }: nothing ran, because the date of this computer is in doubt. Next step: confirm the date in System health.
 task-refused-running = { $task }: it is running at this moment, so it did not start again. Next step: open this page again in a few minutes.
 task-refused-busy = { $task }: nothing ran, because the server could not record the start. Next step: wait a minute and try again.
 task-runs-back = Back to the automatic tasks
@@ -6414,6 +6415,7 @@ task-runs-history = History: who asked for this task to run
 trail-task-about = { $name }: who asked for it to run
 trail-task-back = Back to the task
 trail-tasks-run-now = Asked for the task to run
+trail-tasks-clock-confirmed = Confirmed the date of the computer
 hub-pending-late-tasks = { $count ->
     [one] 1 automatic task needs attention
    *[other] { $count } automatic tasks need attention
@@ -6694,8 +6696,30 @@ health-disk-uncleaned = What was deleted before this version is still inside the
 health-disk-low = Little space left: a backup may need { $least }. With no space nothing can be recorded. Ask whoever looks after the server to free some.
 health-clock = The computer's clock
 health-clock-about = Due dates, fines and notices follow it.
-health-clock-now = It says { $now }, and the last change was recorded on { $last }.
-health-clock-behind = The clock went back, or was ahead before. Ask whoever looks after the server to set the date and the time.
+health-clock-says = It says { $now }.
+health-clock-zone-chosen = The library's days follow the time zone { $zone }, which it chose.
+health-clock-zone-computer = The library's days follow this computer's time zone, { $zone }. Nobody chose one.
+health-clock-zone-unnamed = The library's days follow this computer's time zone, which has no name. Nobody chose one.
+health-clock-no-zone = Nobody chose the time zone, and this computer uses the one of Greenwich, as rented servers do. The library's day may end in the middle of the evening, and who returns on time pays a fine. Choose it in the server's panel, in Settings, Time zone, and start the server again.
+health-clock-behind = The clock went back, or was ahead before: the last change was recorded on { $last }. Ask whoever looks after the server to set the date and the time.
+health-clock-see = See what waits and confirm the date
+clock-title = Is the date of this computer right?
+clock-back = This computer says it is { $now }, but the library was already working on { $last }.
+clock-ahead = This computer says it is { $now }, and the last time the library worked was { $last }.
+clock-came-right = This computer said it was { $found } and somebody worked with that date. It was set right since, and now says { $now }.
+clock-waits = Fines, suspensions, notices, automatic renewals and the tasks that delete data wait until somebody confirms the date.
+clock-look = See and confirm
+clock-tell = Tell whoever looks after the system.
+clock-loans = { $count ->
+    [one] 1 open loan was made or renewed with this date. Look at when it is due. If it is wrong, check the item in and lend it again, with the clock right and before you confirm: no fine is charged meanwhile.
+   *[other] { $count } open loans were made or renewed with this date. Look at when they are due. If one is wrong, check the item in and lend it again, with the clock right and before you confirm: no fine is charged meanwhile.
+    }
+clock-loan-item = Item
+clock-loan-title = Title
+clock-loan-due = Due
+clock-ask = If the date is wrong, set the clock of the computer first. If { $now } is right, confirm it.
+clock-confirm = The date is right
+clock-not-recorded = The answer could not be recorded, so everything still waits. Wait a minute and try again.
 health-names = Names in the server's file
 health-names-about = The file elzevir.toml names some patron categories and branches, and does not follow when a screen renames them.
 health-names-registration-category = The file says that who enrols on the OPAC waits in the category “{ $name }”, and no category has this name. Once the server starts again, nobody can enrol there. Mark a category for it in Patron categories, or ask whoever looks after the server to correct the file.

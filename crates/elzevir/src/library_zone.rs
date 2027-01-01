@@ -16,6 +16,14 @@ struct Library {
     time_zone: Option<Spanned<String>>,
 }
 
+/// The zone `name` names, spelled as the time zone database does.
+pub(crate) fn named(name: &str) -> Result<String, String> {
+    jiff::tz::TimeZone::get(name)
+        .ok()
+        .and_then(|zone| zone.iana_name().map(str::to_owned))
+        .ok_or_else(|| "unknown time zone; write it as in America/Sao_Paulo".to_owned())
+}
+
 /// Saves `name` as the library's time zone. The running server applies it when it restarts.
 pub(crate) fn save(directory: &Path, name: &str) -> Result<(), String> {
     let path = directory.join("elzevir.toml");
@@ -45,10 +53,9 @@ pub(crate) fn save(directory: &Path, name: &str) -> Result<(), String> {
 
 /// `source` with `[library] time_zone` equal to `name` and nothing else changed.
 fn with_zone(source: &str, name: &str) -> Result<String, String> {
-    let zone = jiff::tz::TimeZone::get(name).map_err(|_| "unknown time zone")?;
-    let name = zone.iana_name().ok_or("unknown time zone")?;
+    let name = named(name)?;
     let place: Place = toml::from_str(source).map_err(|_| "invalid library configuration")?;
-    let value = toml::Value::from(name).to_string();
+    let value = toml::Value::from(name.as_str()).to_string();
     let line = format!("time_zone = {value}\n");
     let mut text = source.to_owned();
     if let Some(old) = place.library.as_ref().and_then(|l| l.time_zone.as_ref()) {

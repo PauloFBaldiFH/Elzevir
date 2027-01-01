@@ -497,7 +497,7 @@ pub use staff_gifts::{
     GiftRecord, GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
     StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
 };
-pub use staff_health::{HealthPart, StaffHealth};
+pub use staff_health::{ClockLoan, HealthClock, HealthPart, StaffHealth};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, QueuesShown,
     StaffHoldQueue, StaffHoldQueues,

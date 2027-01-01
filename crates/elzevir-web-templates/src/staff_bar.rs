@@ -81,6 +81,9 @@ pub struct StaffBar<'a> {
     /// The most codes a list pasted into the field may have
     /// (docs/specs/catalog/barcode-scan.md, items 22 and 27).
     pub code_limit: usize,
+    /// The date of the computer, while it is in doubt: what is wrong, and where to confirm
+    /// it, for who may (docs/specs/operations/clock.md, item 6).
+    pub clock: Option<(String, Option<&'static str>)>,
 }
 
 /// How a check-in desk dates its readings (docs/specs/circulation/check-in.md, item 22).

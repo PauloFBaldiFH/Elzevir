@@ -17,5 +17,23 @@
   {% endfor %}
   </tbody>
 </table>
+{% if let Some(clock) = clock %}<section id="data" aria-labelledby="clock-title">
+<h2 id="clock-title">{{ t.get("clock-title") }}</h2>
+{% if clock.failed %}<p role="alert"><strong class="notice-run-late">{{ t.get("clock-not-recorded") }}</strong></p>{% endif %}
+<p>{{ clock.why }}</p>
+<p>{{ t.get("clock-waits") }}</p>
+{% if let Some(loans) = clock.loans %}<p>{{ loans }}</p>
+<table class="notice-table">
+  <thead><tr><th scope="col">{{ t.get("clock-loan-item") }}</th><th scope="col">{{ t.get("clock-loan-title") }}</th><th scope="col">{{ t.get("clock-loan-due") }}</th></tr></thead>
+  <tbody>{% for loan in clock.rows %}
+    <tr><td>{% if let Some(url) = loan.url %}<a href="{{ url }}">{{ loan.barcode }}</a>{% else %}{{ loan.barcode }}{% endif %}</td><td>{{ loan.title }}</td><td>{{ loan.due }}</td></tr>{% endfor %}
+  </tbody>
+</table>{% endif %}
+<form method="post" action="/equipe/admin/saude/data">
+  <input type="hidden" name="csrf" value="{{ clock.csrf }}">
+  <p>{{ t.get_with("clock-ask", "now", clock.now) }}</p>
+  <button type="submit">{{ t.get("clock-confirm") }}</button>
+</form>
+</section>{% endif %}
 </div>
 {% endblock %}

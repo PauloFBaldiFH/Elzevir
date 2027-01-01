@@ -1374,6 +1374,19 @@ date: 2026-12-31
 
 In Koha, while a recall of a title is late, every late copy of the title pays the fine of the recalls (`recall_overdue_fine`), also the copies nobody asked for, whose borrowers were told nothing. In Elzevir the loan that was asked back alone pays it, as it alone stops being renewed (DEV-0099), and the others pay the usual fine ([recall](specs/circulation/recall.md), item 17c).
 
+## DEV-0102: A date in doubt charges, suspends and tells nobody
+
+```deviation
+id: DEV-0102
+area: multas
+koha: C4::Overdues::CalcFine
+scenarios: crates/elzevir-store/tests/backdated_returns.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+Koha's cron jobs and its check-in follow the server's clock, whatever it says: a server in the wrong year charges years of fines, suspends and cancels holds. In Elzevir, when the clock went back more than 24 hours or is more than 90 days ahead of the last moment the server worked, the desk works, and what charges, suspends, tells, ends or deletes by the date waits until somebody confirms it ([the date of the computer](specs/operations/clock.md)). With the date trusted nothing differs from Koha. Setting the clock right does not undo what a wrong date charged and erased. Paulo approved it on 2026-12-31, with the plan of the operation audit.
+
 ## DEV-0103: A value that the record template does not show is kept and told
 
 ```deviation

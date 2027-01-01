@@ -23,6 +23,9 @@ pub(crate) enum Tried {
     DoneToday,
     /// The library turned it off, or never chose it; its work did not run.
     Off,
+    /// The date of the computer is in doubt, so its work did not run
+    /// (docs/specs/operations/clock.md, item 4).
+    Held,
     /// The history could not be written, so its work did not run; the next try is in an hour.
     NotBegun,
 }

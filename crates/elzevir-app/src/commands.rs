@@ -1801,19 +1801,14 @@ impl WriteCommand {
             | Self::MigrateKohaList(_)
             // Only the server says what is in a set (oai-pmh.md, item 11d).
             | Self::OaiSets(OaiSetCommand::Refresh(_))
-            // Only the server records its own runs (tasks.md, items 7 and 17).
-            // and what each version had (what-changed.md, item 3).
+            // Only the server records what each version had (what-changed.md, item 3).
             | Self::Photograph(_)
-            | Self::Tasks(
-                TaskCommand::Begin { .. }
-                | TaskCommand::Finish { .. }
-                | TaskCommand::Interrupted { .. },
-            )
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
             // Nor does the staff write a note of theirs (loan-notes.md, item 2).
             | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {
                 false
             }
+            Self::Tasks(command) if command.only_the_server_sends() => false,
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(

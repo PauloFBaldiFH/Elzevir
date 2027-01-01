@@ -58,6 +58,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &TaskCommand) -> Result<WriteOutp
                 closed => TaskOutput::Interrupted(closed),
             }
         }
+        // The line of the audit log is the hold, and what lets it go (clock.md, item 9).
+        TaskCommand::HoldForClock(_) => TaskOutput::Clock,
+        TaskCommand::ClockCameRight | TaskCommand::ConfirmClock { .. } => {
+            if !crate::clock_hold::was_held(tx).map_err(StoreError::from)? {
+                return Err(refused(TaskRefusal::ClockNotHeld));
+            }
+            TaskOutput::Clock
+        }
     };
     Ok(WriteOutput::Tasks(output))
 }

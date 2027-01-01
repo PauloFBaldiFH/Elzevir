@@ -509,6 +509,7 @@ fn header_of<'a>(
     let (new_here, new_entries) = new_entries(hub, state, session);
     StaffBar {
         code_limit: elzevir_app::code_list::LIMIT,
+        clock: crate::system_health::warning(state, session),
         t: &state.inner.i18n,
         login: &session.identity.login,
         csrf: &session.csrf,
