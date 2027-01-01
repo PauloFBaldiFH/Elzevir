@@ -65,9 +65,9 @@ fn the_terms_hold_each_word_folded_and_written_under_its_field_and_any() {
     let terms = terms(&book(1, "Ação!", "Sá, Íris"));
     for expected in [
         "title\u{1f}acao",
-        "title\u{1f}acao\u{1f}ação",
-        "any\u{1f}acao\u{1f}ação",
-        "author\u{1f}iris\u{1f}íris",
+        "title\u{1f}acao\u{1f}\u{1f}\u{1f}ação",
+        "any\u{1f}acao\u{1f}\u{1f}\u{1f}ação",
+        "author\u{1f}iris\u{1f}\u{1f}\u{1f}íris",
         "any\u{1f}sa",
     ] {
         assert!(

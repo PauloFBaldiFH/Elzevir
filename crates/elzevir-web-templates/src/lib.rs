@@ -8,7 +8,7 @@ mod advanced_panel;
 mod bar_suggestions;
 pub use bar_suggestions::{BarSuggestion, BarSuggestions, LastPatrons};
 mod browse_headings;
-pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+pub use browse_headings::{FewerWordsLine, HeadingLine, HeadingsView, Suggestion};
 mod report_delivery;
 mod report_editor;
 mod report_institution;
@@ -274,7 +274,7 @@ mod subscription_batches;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, LastFields, PanelChoice, PanelGroup, PanelOption, PanelPlaces,
-    PanelRow, PanelSaving, PlaceOption,
+    PanelRow, PanelSaving, PlaceOption, families_key, show_key,
 };
 pub use ai_settings::{
     AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiTokens, AiUsageLine,
@@ -1922,6 +1922,9 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// That the words typed found nothing, when these are the results without some of them
+    /// (docs/specs/catalog/search.md, item 5d).
+    pub fewer: Option<FewerWordsLine>,
     /// What the library says to who found nothing
     /// (docs/specs/opac/searches-without-result.md, item 23), as safe HTML.
     pub no_results: Vec<String>,

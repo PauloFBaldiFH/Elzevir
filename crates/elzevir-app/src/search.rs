@@ -612,6 +612,33 @@ pub fn normalized_identifier(kind: IdentifierKind, value: &str) -> String {
     }
 }
 
+/// The number in `typed` after the word "ISBN" or "ISSN", written as on a back cover (`ISBN
+/// 978-85-...`, `ISBN-13: 978...`); `None` when there is no such word or what follows is no
+/// number (docs/specs/catalog/search.md, item 5b).
+#[must_use]
+pub fn number_without_label(typed: &str) -> Option<&str> {
+    let typed = typed.trim();
+    let (label, rest) = typed.split_at_checked(4)?;
+    if !label.eq_ignore_ascii_case("isbn") && !label.eq_ignore_ascii_case("issn") {
+        return None;
+    }
+    let signs = [' ', ':', '.', '-', '\u{2013}', '\u{a0}'];
+    // "-13" and "-10" say which form of the ISBN follows.
+    let rest = ["-13", "-10", "13", "10"]
+        .iter()
+        .find_map(|form| {
+            rest.strip_prefix(form)
+                .filter(|rest| rest.starts_with([' ', ':']))
+        })
+        .unwrap_or(rest)
+        .trim_start_matches(signs);
+    let digits = rest.bytes().filter(u8::is_ascii_digit).count();
+    let number = rest
+        .chars()
+        .all(|c| c.is_ascii_digit() || matches!(c, '-' | ' ' | 'x' | 'X'));
+    (number && digits >= 7).then_some(rest)
+}
+
 /// The other form of the ISBN that `typed` is, ten digits for thirteen and thirteen for ten;
 /// `None` when it is no valid ISBN or has no other form.
 #[must_use]

@@ -4,7 +4,8 @@
 
 use elzevir_app::advanced_search::{Mode, Row, Rows};
 use elzevir_app::browse::{BROWSE_BEFORE_PARAM, BROWSE_FROM_PARAM, BrowseField, BrowsePage};
-use elzevir_web_templates::{HeadingLine, HeadingsView, Suggestion, url_encode};
+use elzevir_app::fewer_words::FewerWords;
+use elzevir_web_templates::{FewerWordsLine, HeadingLine, HeadingsView, Suggestion, url_encode};
 
 use crate::facets::{self, Asked};
 
@@ -46,6 +47,15 @@ pub(crate) fn view(page: &BrowsePage, field: BrowseField, asked: Asked<'_>) -> H
             .as_ref()
             .map(|key| paged(BROWSE_BEFORE_PARAM, key)),
         next_url: page.next.as_ref().map(|key| paged(BROWSE_FROM_PARAM, key)),
+    }
+}
+
+/// The line that says what was left out of a search that found nothing whole
+/// (docs/specs/catalog/search.md, item 5d).
+pub(crate) fn fewer_line(fewer: FewerWords) -> FewerWordsLine {
+    FewerWordsLine {
+        typed: fewer.typed,
+        left_out: fewer.left_out,
     }
 }
 

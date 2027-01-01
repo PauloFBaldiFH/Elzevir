@@ -5,8 +5,8 @@ use askama::Template;
 
 use crate::advanced_panel::AdvancedPanel;
 use crate::{
-    Badge, GridOption, HeadingsView, I18n, IncompleteMenu, MissingMark, SourceSlot, Suggestion,
-    TitleHolding,
+    Badge, FewerWordsLine, GridOption, HeadingsView, I18n, IncompleteMenu, MissingMark, SourceSlot,
+    Suggestion, TitleHolding,
 };
 
 /// The listing page, or only its rows for the next page.
@@ -82,6 +82,9 @@ pub struct StaffCatalog<'a> {
     /// A corrected search, when this one found nothing
     /// (docs/specs/catalog/advanced-search.md, item 60).
     pub suggestion: Option<Suggestion>,
+    /// That the words typed found nothing, when these are the results without some of them
+    /// (docs/specs/catalog/search.md, item 5d).
+    pub fewer: Option<FewerWordsLine>,
     /// The Works with no Instance that the words found, over the results
     /// (docs/specs/catalog/moving.md, item 29).
     pub lone: Option<LoneWorksLine>,

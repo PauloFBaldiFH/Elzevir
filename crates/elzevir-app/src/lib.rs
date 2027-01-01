@@ -103,6 +103,7 @@ pub mod entity_image;
 pub mod export;
 pub mod expression;
 pub mod failures;
+pub mod fewer_words;
 pub mod field_search;
 pub mod file_keys;
 pub mod file_ordering;

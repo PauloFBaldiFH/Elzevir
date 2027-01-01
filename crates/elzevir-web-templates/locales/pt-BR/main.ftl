@@ -13171,6 +13171,13 @@ facet-families = { $count ->
     [one] Uma família
    *[other] { $count } famílias
 }
+# O que o público lê: uma família é uma obra, com todas as suas edições.
+facet-works = { $count ->
+    [0] Nenhuma obra
+    [one] Uma obra
+   *[other] { $count } obras
+}
+facet-works-hint = Os números contam obras; a lista mostra cada edição.
 facet-remove = Retirar este filtro
 facet-clear = Limpar filtros
 list-label = Listas de obras
@@ -13837,6 +13844,11 @@ browse-none = Nenhum cabeçalho daqui em diante.
 browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
+search-fewer-words = Nenhum registro tem todas as palavras de “{ $query }”. Estes são os resultados sem: { $words }.
+advanced-show-works = { $count ->
+    [one] Mostrar uma obra
+   *[other] Mostrar { $count } obras
+}
 did-you-mean = Você quis dizer:
 lone-works-found = { $count ->
     [one] Uma Obra ainda sem Instância

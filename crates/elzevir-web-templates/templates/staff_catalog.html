@@ -149,6 +149,7 @@
   {% endif %}
   {% if let Some(browse) = headings %}{% include "browse_headings.html" %}{% endif %}
   {% if list_empty() %}<p class="muted count">{{ t.get("list-empty") }}</p>{% endif %}
+  {% if let Some(fewer) = fewer %}{% include "fewer_words.html" %}{% endif %}
   {% if let Some(text) = count_text() %}<p class="muted count">{{ text }}</p>{% endif %}
   {% if let Some(suggestion) = suggestion %}{% include "did_you_mean.html" %}{% endif %}
   {% if let Some(lone) = lone %}{% include "lone_works.html" %}{% endif %}

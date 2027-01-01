@@ -1,0 +1,92 @@
+# A search, and the records it brings first (docs/specs/catalog/search.md)
+dom casmurro	dc1 dc2 dc3 estudo2
+Dom Casmurro machado de assis	dc1 dc2 dc3 estudo2
+machado de assis dom casmurro	dc1 dc2 dc3 estudo2
+"dom casmurro"	dc1 dc2 dc3 estudo2
+machado de assis	mabio mabio2 Memorial_de_Aires Memórias_póstumas_de_Brás_Cubas
+são paulo	sp3 hsp spapost spcid
+sao paulo	sp3 hsp spapost spcid
+história do brasil	hb hgb
+historia do brasil	hb hgb
+história geral do brasil	hgb
+paulo freire	freire3 freire1 freire2
+pedagogia do oprimido	freire1 freire3
+contos	contos Contos_fluminenses
+poesias	poesias
+poemas	poemas
+cartas	cartas
+obras completas	obra
+helena	Helena
+os sertões	sertoes
+sertoes	sertoes gsv
+o cortiço	cortico
+cortiço	cortico
+a hora da estrela	A_hora_da_estrela
+hora da estrela	A_hora_da_estrela
+senhora	Senhora
+til	Til
+capitu	estudo3 estudo1
+vidas secas	Vidas_secas
+vidas secas graciliano ramos	Vidas_secas
+iracema	Iracema
+memórias póstumas	Memórias_póstumas_de_Brás_Cubas
+brás cubas	Memórias_póstumas_de_Brás_Cubas
+quincas borba	Quincas_Borba
+triste fim	policarpo
+grande sertão	gsv
+grande sertao veredas	gsv
+guimaraes rosa	gsv
+clarice lispector	A_hora_da_estrela Perto_do_coração_selvagem Laços_de_família Água_viva
+jorge amado	Capitães_da_areia Gabriela,_cravo_e_canela Mar_morto Tenda_dos_milagres
+capitães da areia	Capitães_da_areia
+ação	acao1 acao3 acao2
+ações	acao2 acao3 acao1
+animal	animal2 animal1
+animais	animal2 animal1
+papel	Papéis_avulsos papel1 papel2
+papéis	Papéis_avulsos papel2 papel1
+pão	paes1 pao1
+pães	paes1 pao1
+jovem	jovem2 jovem1
+jovens	jovem2 jovem1
+homem	homem2 homem1
+homens	homem2 homem1
+fácil	facil1 facil2
+fáceis	facil1 facil2
+hotel	hotel2 hotel1
+hotéis	hotel2 hotel1
+sol	sol2 micro2 pais1 sol1
+sóis	sol2 micro2 pais1 sol1
+coração	coracao2 Perto_do_coração_selvagem coracao1
+corações	coracao2 Perto_do_coração_selvagem coracao1
+nação	nacao2 nacao1
+nações	nacao2 nacao1
+lençol	lencol2 lencol1
+lençóis	lencol2 lencol1
+leão	leoes1 leao1
+leões	leoes1 leao1
+canção	cancao1 cancao2
+canções	cancao2 cancao1
+imóvel	imovel2 imovel1
+imóveis	imovel2 imovel1
+difícil	dificil2 dificil1
+difíceis	dificil2 dificil1
+guarda-chuva	gc
+pós-modernismo	pm
+1984	1984
+fahrenheit 451	f451
+c++	cpp csharp
+dom pedro ii	dp2
+dom pedro i	dp1 dp2
+século xx	sxx
+educação ambiental	nfd1 nfc1
+memória e sociedade	nfd2
+the old man and the sea	oldman
+cem anos de solidão	cem
+garcía márquez	cien cem
+português	port1 port2 port3
+português volume 2	port2
+caderno de exercícios	equal1 equal2 equal3 equal4
+histor	hb hgb hsp sxx
+machado helena	Helena
+ática	dc1 Memórias_póstumas_de_Brás_Cubas Quincas_Borba O_alienista

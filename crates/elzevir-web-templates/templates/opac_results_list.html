@@ -33,6 +33,7 @@
   <p class="muted">{{ t.get_with("opac-results-none", "query", query) }}</p>
   {% if let Some(url) = elsewhere_url() %}<p><a class="tool-btn tool-elsewhere" href="{{ url }}" rel="nofollow">{{ t.get("opac-ill-new") }}</a></p>{% endif %}
   {% else %}
+  {% if let Some(fewer) = fewer %}{% include "fewer_words.html" %}{% endif %}
   <div class="opac-results-head">
   <p class="muted">{{ count_text() }}</p>
   {% include "opac_picked.html" %}

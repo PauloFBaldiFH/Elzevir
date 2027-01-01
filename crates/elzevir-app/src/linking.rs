@@ -328,15 +328,45 @@ pub fn public(other: ShownHost) -> ShownHost {
     }
 }
 
+/// What a relation says of a resource whose title is looked for when this Work is wanted: the
+/// original of a translation and its translations, another edition, a work it has inside and
+/// one it is related to.
+const LOOKED_FOR: [&str; 5] = [
+    "translationof",
+    "translatedas",
+    "otheredition",
+    "part",
+    RELATED,
+];
+
 /// The titles of the resources that come before and after the Work, in order, for search:
 /// a title it no longer has still finds it.
 #[must_use]
 pub fn chain_titles(work: &Description) -> Vec<String> {
+    related_titles(work, |code| side(code).is_some())
+}
+
+/// The titles of the Work's original, translations, other editions and related works, in
+/// order, for search (docs/specs/catalog/search.md, item 2): who knows a book by its
+/// original title finds the translation.
+#[must_use]
+pub fn original_titles(work: &Description) -> Vec<String> {
+    related_titles(work, |code| LOOKED_FOR.contains(&code))
+}
+
+/// The main titles of the resources whose relationship to the Work is one `wanted`.
+fn related_titles(work: &Description, wanted: impl Fn(&str) -> bool) -> Vec<String> {
+    let says = |relation: &Resource| {
+        relation.statements.iter().any(|s| {
+            s.property == "relationship"
+                && matches!(&s.value, Value::Concept { code, .. } if wanted(code))
+        })
+    };
     work.statements
         .iter()
         .filter(|statement| statement.property == "relation")
         .filter_map(|statement| match &statement.value {
-            Value::Resource(relation) if is_of_chain(relation) => Some(relation),
+            Value::Resource(relation) if says(relation) => Some(relation),
             _ => None,
         })
         .flat_map(|relation| resources(relation, "associatedResource"))
@@ -348,13 +378,6 @@ pub fn chain_titles(work: &Description) -> Vec<String> {
             })
         })
         .collect()
-}
-
-fn is_of_chain(relation: &Resource) -> bool {
-    relation.statements.iter().any(|s| {
-        s.property == "relationship"
-            && matches!(&s.value, Value::Concept { code, .. } if side(code).is_some())
-    })
 }
 
 /// The literal values of `property`, those with some text.

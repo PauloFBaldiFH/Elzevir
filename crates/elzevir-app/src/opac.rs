@@ -16,7 +16,7 @@ use crate::opac_rules::OpacSight;
 use crate::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
 use crate::search::{
     Facet, FacetCounts, Filter, SearchError, SearchHit, SearchIndex, SearchQuery, Sort, YearRange,
-    file_format,
+    file_format, number_without_label,
 };
 
 /// Results per page.
@@ -343,7 +343,7 @@ pub fn record_of_number<C: CatalogReader + ?Sized>(
     let ([row], 1, 1) = (found.rows.as_slice(), found.total, found.page) else {
         return Ok(None);
     };
-    let Some(number) = PublicationNumber::read(typed) else {
+    let Some(number) = PublicationNumber::read(number_without_label(typed).unwrap_or(typed)) else {
         return Ok(None);
     };
     let record = row.hit.instance;
