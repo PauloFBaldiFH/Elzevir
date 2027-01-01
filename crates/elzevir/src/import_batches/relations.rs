@@ -340,7 +340,9 @@ impl Batches {
                 table_rows(directory, sources, table.position, table.delimiter)
             };
             let mut inventories = Vec::with_capacity(tables.len());
-            for child in 1..=tables.len() {
+            // One table has no other to be compared with.
+            let compared = if tables.len() > 1 { tables.len() } else { 0 };
+            for child in 1..=compared {
                 let mut scratch = scratch::KeyScratch::create(directory)?;
                 let inventory = pass::analyze(child, tables.len(), rows, &mut scratch, limit)
                     .map_err(|error| error.to_string())?;

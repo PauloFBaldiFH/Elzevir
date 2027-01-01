@@ -517,12 +517,13 @@ pub use staff_import::{
     ImportChoice, ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportLeft,
     ImportLeftField, ImportLeftGroup, ImportMatch, ImportMatching, ImportPage, ImportPreview,
     ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
-    KnownTablesView, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeAgain, RecipeColumnView,
-    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeUntitledView, RecipeView,
-    RecipeWholeEnded, RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView,
-    RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent,
-    SourceMemberRow, UnfinishedImport, WholeConfirmed, WholeWriting,
+    KnownTablesView, LibraryBatchRow, OwnLinkView, PatronChoiceView, PatronPartView,
+    PatronProposalView, PatronRecipeView, PatronWriteView, PostgresTable, ProposalView,
+    RecipeAgain, RecipeColumnView, RecipeFinding, RecipeItemsView, RecipeKeyOption, RecipeLinkView,
+    RecipeStepView, RecipeSubjectColumn, RecipeUntitledView, RecipeView, RecipeWholeEnded,
+    RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent, SourceMemberRow,
+    UnfinishedImport, WholeConfirmed, WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;

@@ -397,21 +397,7 @@ impl Source {
     /// # Errors
     /// Refuses a column the source does not list.
     pub fn declare(&mut self, edit: Edit) -> Result<(), RecipeError> {
-        let column = edit
-            .member
-            .checked_sub(1)
-            .and_then(|index| self.members.get_mut(index))
-            .and_then(|member| {
-                member
-                    .columns
-                    .iter_mut()
-                    .find(|column| column.position == edit.position)
-            })
-            .ok_or(RecipeError::Column {
-                member: edit.member,
-                position: edit.position,
-                problem: ColumnProblem::Unknown,
-            })?;
+        let column = self.column_mut(edit.member, edit.position)?;
         match edit.step {
             Step::None => {
                 column.trim = false;
@@ -424,6 +410,41 @@ impl Source {
             Step::Clean(clean) => column.clean = Some(clean),
         }
         Ok(())
+    }
+
+    /// Says what separates the values in a cell of one column; `None` for a
+    /// cell with one value. The caller validates the recipe.
+    /// # Errors
+    /// Refuses a column the source does not list.
+    pub fn separate(
+        &mut self,
+        member: usize,
+        position: usize,
+        separator: Option<char>,
+    ) -> Result<(), RecipeError> {
+        self.column_mut(member, position)?.separator = separator;
+        Ok(())
+    }
+
+    fn column_mut(
+        &mut self,
+        member: usize,
+        position: usize,
+    ) -> Result<&mut super::Column, RecipeError> {
+        member
+            .checked_sub(1)
+            .and_then(|index| self.members.get_mut(index))
+            .and_then(|member| {
+                member
+                    .columns
+                    .iter_mut()
+                    .find(|column| column.position == position)
+            })
+            .ok_or(RecipeError::Column {
+                member,
+                position,
+                problem: ColumnProblem::Unknown,
+            })
     }
 }
 

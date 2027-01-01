@@ -230,7 +230,7 @@ pub enum LinkProblem {
 
 impl LinkMapping {
     /// Every column the mapping names, heading first.
-    fn columns(&self) -> Vec<ColumnRef> {
+    pub(super) fn columns(&self) -> Vec<ColumnRef> {
         let mut columns = vec![ColumnRef {
             member: self.member,
             column: self.heading,
