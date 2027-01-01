@@ -19,6 +19,7 @@ elzevir-data = { path = "crates/elzevir-data" }
 elzevir-domain = { path = "crates/elzevir-domain" }
 elzevir-marc = { path = "crates/elzevir-marc" }
 elzevir-panel = { path = "crates/elzevir-panel" }
+elzevir-identity = { path = "crates/elzevir-identity" }
 elzevir-print = { path = "crates/elzevir-print" }
 elzevir-scenarios = { path = "crates/elzevir-scenarios" }
 elzevir-search = { path = "crates/elzevir-search" }

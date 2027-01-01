@@ -104,6 +104,7 @@
 /equipe/admin/coleta/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/visibilidade/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/tarefas/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/admin/login-da-instituicao/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/servidores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/ia/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/escolhas/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -394,6 +395,9 @@
 /equipe/admin/autoatendimento/separacao/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/autoatendimento/separacao/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/autoatendimento/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/login-da-instituicao	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/admin/login-da-instituicao/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/login-da-instituicao/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/servidores	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/admin/servidores/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/servidores/importar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes

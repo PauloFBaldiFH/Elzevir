@@ -492,6 +492,37 @@ fn listed(t: &I18n, texts: &str, shown: usize, total: usize) -> String {
     }
 }
 
+/// The harvests of a repository and what they left.
+struct Reading {
+    runs: Vec<HarvestRun>,
+    /// The first day the next harvest proposes.
+    proposed: Option<Date>,
+    deleted: (Vec<DeletedThere>, usize),
+    authorities: (Vec<AuthorityThere>, usize),
+}
+
+impl Reading {
+    /// The harvests are read first: one can end meanwhile, and a page that says so has to
+    /// show what it left. The other way round would propose to ask for everything again.
+    fn of(
+        port: &dyn HarvestSources,
+        id: HarvestSourceId,
+        origin: &str,
+    ) -> Result<Self, HarvestSourceError> {
+        let runs = port.harvest_runs(id)?;
+        let sources = port.harvest_sources()?;
+        Ok(Self {
+            runs,
+            proposed: sources
+                .iter()
+                .find(|source| source.id == id)
+                .and_then(HarvestSource::proposed_day),
+            deleted: port.deleted_there(id)?,
+            authorities: port.authorities_there(id, origin)?,
+        })
+    }
+}
+
 /// The page of `kept`, or of a new repository.
 async fn page(
     state: &AppState,
@@ -508,9 +539,7 @@ async fn page(
             // One kept from before a rule changed may not be asked; then nothing came of it.
             let origin = kept.fields.request(None).map(|request| request.host());
             let read = tokio::task::spawn_blocking(move || {
-                let authorities = port.authorities_there(id, &origin.unwrap_or_default())?;
-                let deleted = port.deleted_there(id)?;
-                Ok::<_, HarvestSourceError>((port.harvest_runs(id)?, deleted, authorities))
+                Reading::of(port.as_ref(), id, &origin.unwrap_or_default())
             });
             let Ok(Ok(read)) = read.await else {
                 return unavailable();
@@ -518,59 +547,57 @@ async fn page(
             Some(read)
         }
     };
-    let view =
-        kept.as_ref()
-            .zip(read)
-            .map(
-                |(kept, (runs, (deleted, total), (authorities, all)))| RepositoryView {
-                    authorities: kept.fields.holds == Holds::Authorities,
-                    authorities_total: listed(
-                        t,
-                        "repositories-authorities",
-                        authorities.len(),
-                        all,
+    let view = kept.as_ref().zip(read).map(
+        |(
+            kept,
+            Reading {
+                runs,
+                proposed,
+                deleted: (deleted, total),
+                authorities: (authorities, all),
+            },
+        )| RepositoryView {
+            authorities: kept.fields.holds == Holds::Authorities,
+            authorities_total: listed(t, "repositories-authorities", authorities.len(), all),
+            authorities_there: authorities
+                .into_iter()
+                .map(|authority| authority_row(state, authority))
+                .collect(),
+            name: kept.fields.name.clone(),
+            address: kept.fields.address.clone(),
+            format: kept.fields.format.clone(),
+            set: kept.fields.set.clone(),
+            paused: kept.fields.paused,
+            daily: kept.daily_by.as_ref().map(|by| match &by.login {
+                Some(login) => t.get_with("repositories-daily-by", "login", login),
+                None => t.get("repositories-daily-gone"),
+            }),
+            report_to: kept.fields.report_to.clone(),
+            going_on: runs
+                .iter()
+                .find(|run| run.state.is_open())
+                .map(|run| match run.state {
+                    HarvestState::Running if run.counts.pages > 0 => t.get_numbers(
+                        "repositories-going-on",
+                        &[
+                            ("pages", number(run.counts.pages)),
+                            ("records", number(run.counts.brought)),
+                        ],
                     ),
-                    authorities_there: authorities
-                        .into_iter()
-                        .map(|authority| authority_row(state, authority))
-                        .collect(),
-                    name: kept.fields.name.clone(),
-                    address: kept.fields.address.clone(),
-                    format: kept.fields.format.clone(),
-                    set: kept.fields.set.clone(),
-                    paused: kept.fields.paused,
-                    daily: kept.daily_by.as_ref().map(|by| match &by.login {
-                        Some(login) => t.get_with("repositories-daily-by", "login", login),
-                        None => t.get("repositories-daily-gone"),
-                    }),
-                    report_to: kept.fields.report_to.clone(),
-                    going_on: runs.iter().find(|run| run.state.is_open()).map(|run| {
-                        match run.state {
-                            HarvestState::Running if run.counts.pages > 0 => t.get_numbers(
-                                "repositories-going-on",
-                                &[
-                                    ("pages", number(run.counts.pages)),
-                                    ("records", number(run.counts.brought)),
-                                ],
-                            ),
-                            _ => state_text(t, run),
-                        }
-                    }),
-                    proposed: kept
-                        .proposed_day()
-                        .map(|day| day.to_string())
-                        .unwrap_or_default(),
-                    runs: runs
-                        .into_iter()
-                        .map(|run| line(state, session, run))
-                        .collect(),
-                    deleted_total: listed(t, "repositories-deleted", deleted.len(), total),
-                    deleted: deleted
-                        .into_iter()
-                        .map(|record| deleted_row(state, record))
-                        .collect(),
-                },
-            );
+                    _ => state_text(t, run),
+                }),
+            proposed: proposed.map(|day| day.to_string()).unwrap_or_default(),
+            runs: runs
+                .into_iter()
+                .map(|run| line(state, session, run))
+                .collect(),
+            deleted_total: listed(t, "repositories-deleted", deleted.len(), total),
+            deleted: deleted
+                .into_iter()
+                .map(|record| deleted_row(state, record))
+                .collect(),
+        },
+    );
     let status = if said.refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -895,3 +922,7 @@ fn refused_text(t: &I18n, refusal: HarvestSourceRefusal) -> (String, Option<Repo
         HarvestSourceRefusal::GoingOn => (t.get("repositories-error-going"), None),
     }
 }
+
+#[cfg(test)]
+#[path = "repositories_tests.rs"]
+mod tests;

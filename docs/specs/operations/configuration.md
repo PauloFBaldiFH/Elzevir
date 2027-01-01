@@ -11,7 +11,12 @@
    such as `https://biblioteca.example`: `http://` or `https://`, a host,
    an optional path, no query, fragment, user, space or trailing `/`, at
    most 200 characters; the exports write a deposit's `856` with it, see
-   [deposit](../repository/deposit.md), item 26), and `lang` (`en` or
+   [deposit](../repository/deposit.md), item 26), `staff_address` (the
+   address the staff open Elzevir at, by the same rules, which the
+   [institution's login](institutional-login.md) sends the browser back to.
+   Without it, it is `public_address` when the staff use the same address,
+   and `public_address` with the staff's host when they have a host of their
+   own. A separate listener has to have it written), and `lang` (`en` or
    `pt-BR`. `--lang` takes precedence and the system language applies when
    neither is set), and `blocking_threads` (the most threads the server
    keeps for blocking work: store reads, searches and page rendering; a

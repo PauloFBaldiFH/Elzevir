@@ -259,6 +259,7 @@ fn dispatch(
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::HarvestSources(command) => crate::harvest_sources::apply(tx, command),
         WriteCommand::SipTerminals(command) => crate::sip_terminals::apply(tx, command),
+        WriteCommand::SignInProviders(command) => crate::sign_in_providers::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
         WriteCommand::FormTemplates(command) => crate::form_templates::apply(tx, command),
