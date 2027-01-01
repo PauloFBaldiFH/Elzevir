@@ -69,7 +69,7 @@ pub(super) fn registers(
     let read = connection
         .prepare_cached(&format!(
             "{REGISTERS} JOIN branches b ON b.id = r.branch_id
-             WHERE ?1 IS NULL OR r.branch_id = ?1 ORDER BY b.name, b.id, r.name, r.id"
+             WHERE ?1 IS NULL OR r.branch_id = ?1 ORDER BY b.name COLLATE NAMES, b.id, r.name COLLATE NAMES, r.id"
         ))?
         .query_map([branch.map(|branch| branch.0)], register_of)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -138,7 +138,7 @@ fn takings(
                  WHERE c.session_id = ?1)
              SELECT method, in_drawer, -sum(min(amount, 0)), sum(max(amount, 0))
              FROM lines GROUP BY method, in_drawer
-             ORDER BY in_drawer DESC, method IS NULL, method COLLATE NOCASE, method",
+             ORDER BY in_drawer DESC, method IS NULL, method COLLATE NAMES, method",
         )?
         .query_map([session.0], |row| {
             Ok(MethodTakings {
@@ -278,7 +278,7 @@ pub(super) fn ended(connection: &Connection, period: Period) -> rusqlite::Result
              LEFT JOIN cash_session_lines c ON c.session_id = e.id
              LEFT JOIN account_lines l ON l.id = c.line_id
              WHERE substr(e.at, 1, 10) BETWEEN ?1 AND ?2
-             GROUP BY e.id ORDER BY b.name, b.id, r.name, r.id, e.id",
+             GROUP BY e.id ORDER BY b.name COLLATE NAMES, b.id, r.name COLLATE NAMES, r.id, e.id",
         )?
         .query_map([period.from.to_string(), period.to.to_string()], |row| {
             let expected: Option<i64> = row.get(7)?;

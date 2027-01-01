@@ -32,6 +32,8 @@ mod recipe_propose;
 mod recipe_whole;
 #[path = "staff_import/registration.rs"]
 mod registration;
+#[path = "staff_import/same_file.rs"]
+mod same_file;
 #[path = "staff_import/selection.rs"]
 mod selection;
 #[path = "staff_import/set_volumes.rs"]

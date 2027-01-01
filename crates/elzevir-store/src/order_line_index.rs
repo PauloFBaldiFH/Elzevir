@@ -166,7 +166,7 @@ pub(crate) fn record_lines(
          JOIN baskets b ON b.id = l.basket_id
          JOIN vendors v ON v.id = b.vendor_id
          WHERE l.instance_id = ?1
-         ORDER BY lower(v.name), l.id",
+         ORDER BY v.name COLLATE NAMES, l.id",
     )?;
     let ids: Vec<LineId> = statement
         .query_map([record.0], |row| Ok(LineId(row.get(0)?)))?

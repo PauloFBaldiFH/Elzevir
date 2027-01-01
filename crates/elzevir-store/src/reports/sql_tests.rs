@@ -201,6 +201,13 @@ fn entries_of_a_list_have_their_record_and_their_place() {
 #[test]
 fn every_relation_of_the_model_can_be_read_whole() {
     let dir = library();
+    // The list of sensitive data asks for a permission of its own.
+    let db = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO staff_permissions (staff_id, permission) VALUES (?1, 'sensitive_patron_data')",
+        [EAST],
+    )
+    .unwrap();
     for entity in EntityId::ALL {
         let name = entity.entity().name;
         // An answer has fewer columns than some relations.

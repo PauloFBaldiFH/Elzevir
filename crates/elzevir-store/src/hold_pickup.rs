@@ -123,7 +123,8 @@ pub(crate) fn choices(
         return Ok(Some(Err(refusal)));
     }
     let serving = serving(connection, patron, &hold, (today, policy))?;
-    let mut statement = connection.prepare_cached("SELECT id, name FROM branches ORDER BY name")?;
+    let mut statement = connection
+        .prepare_cached("SELECT id, name FROM branches ORDER BY name COLLATE NAMES, id")?;
     let branches = statement
         .query_map([], |row| Ok((BranchId(row.get(0)?), row.get(1)?)))?
         .filter(|row| {

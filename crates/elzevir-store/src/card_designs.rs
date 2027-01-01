@@ -76,25 +76,23 @@ fn current(connection: &Connection, id: CardDesignId, row_version: i64) -> Check
     }
 }
 
-/// Refuses a name another card design has, ignoring case. `SQLite`'s `NOCASE` folds only
-/// ASCII letters, so names are compared here with every letter folded.
+/// Refuses a name another card design has (names.md, item 3).
 fn name_free(
     connection: &Connection,
     name: Option<&str>,
     except: Option<CardDesignId>,
 ) -> Checked<()> {
     let Some(name) = name else { return Ok(()) };
-    let folded = name.to_lowercase();
-    let mut statement = connection
-        .prepare("SELECT name FROM card_designs WHERE name IS NOT NULL AND id IS NOT ?1")
-        .map_err(storage)?;
-    let names = statement
-        .query_map([except.map(|id| id.0)], |row| row.get::<_, String>(0))
-        .map_err(storage)?;
-    for other in names {
-        if other.map_err(storage)?.to_lowercase() == folded {
-            return Err(refused(PrintSettingsRefusal::NameTaken));
-        }
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM card_designs WHERE name IS NOT NULL",
+        [],
+        name,
+        except.map(|id| id.0),
+    )
+    .map_err(storage)?;
+    if taken {
+        return Err(refused(PrintSettingsRefusal::NameTaken));
     }
     Ok(())
 }
@@ -309,7 +307,7 @@ pub(crate) fn placing_image(
 
 const ALL: &str = "SELECT id, row_version, factory, state, name, description, sheet_id, design,
         (SELECT count(*) FROM card_print_defaults WHERE design_id = card_designs.id)
-    FROM card_designs ORDER BY coalesce(name, factory) COLLATE NOCASE, id";
+    FROM card_designs ORDER BY coalesce(name, factory) COLLATE NAMES, id";
 
 const ONE: &str = "SELECT id, row_version, factory, state, name, description, sheet_id, design,
         (SELECT count(*) FROM card_print_defaults WHERE design_id = card_designs.id)

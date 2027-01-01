@@ -137,7 +137,7 @@ fn one_batch(
     let items = connection
         .prepare_cached(&format!(
             "SELECT item, before, after, obstacle, now, barcode, title, fate FROM ({FATES})
-             ORDER BY fate <> 6, title IS NULL, title, item LIMIT ?2 OFFSET ?3"
+             ORDER BY fate <> 6, title IS NULL, title COLLATE NAMES, item LIMIT ?2 OFFSET ?3"
         ))?
         .query_map([id.0, limit, offset], item_row)?
         .collect::<rusqlite::Result<_>>()?;

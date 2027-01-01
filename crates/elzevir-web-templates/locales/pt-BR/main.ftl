@@ -998,6 +998,12 @@ import-uncompared = { $records ->
     [one] 1 registro não foi comparado com o acervo: falta o número de controle (001) ou a sigla da biblioteca que o deu (003). Ele entra como novo, mesmo que já exista.
    *[other] { $records } registros não foram comparados com o acervo: falta o número de controle (001) ou a sigla da biblioteca que o deu (003). Eles entram como novos, mesmo que já existam.
   }
+import-same-file = Este mesmo arquivo já entrou em { $when }, na importação { $number }, { $wrote }. Importar de novo pode repetir os registros no acervo.
+import-same-file-wrote = { $count ->
+    [one] que gravou 1 registro
+   *[other] que gravou { $count } registros
+  }
+import-same-file-open = Ver a importação { $number }
 import-not-compared = Registros não comparados por número de controle
 import-accents = Acentos do arquivo
 import-accents-found = Registros lidos em UTF-8 ou sem acento: { $utf8 } · em MARC-8: { $marc8 } · em Latin-1: { $latin1 }.
@@ -2180,10 +2186,11 @@ koha-notice-loans-left = { $count ->
 koha-notice-holds-left = { $count ->
     [one] 1 reserva fica no Koha.
    *[other] { $count } reservas ficam no Koha.
- } O leitor não vem: { $patron }. A obra ou o exemplar não vem: { $item }. A unidade não existe: { $branch }. Incompleta ou repetida: { $other }.
+ } O leitor não vem: { $patron }. A obra ou o exemplar não vem: { $item }. A unidade não existe: { $branch }. Incompleta, repetida ou em situação que o Elzevir não conhece: { $other }.
 koha-notice-categories-separated = Categorias de leitor mantidas separadas apesar do nome em comum: { $names }.
 koha-notice-hold-groups = Grupos de reservas incompletos: { $partial }. Grupos que ficaram com menos de duas reservas e não formaram um pedido: { $unformed }.
 koha-notice-categories-joined = O Koha tinha mais de uma categoria de leitor com o mesmo nome, e aqui cada nome é uma categoria só: { $names }. Para continuarem separadas, mude o nome no Koha antes da troca.
+koha-notice-account-lines-left = Linhas das contas que ficam no Koha: { $unreadable } sem valor, tipo ou data que dê para ler, e { $nobody } sem leitor (venda avulsa ou leitor apagado no Koha). O relatório que a troca imprime traz o número (accountlines_id) de cada uma.
 koha-notice-charges-as-manual = Os tipos de cobrança e de crédito criados pela biblioteca não vêm: { $kinds }. { $count ->
     [one] 1 linha das contas dos leitores vem como cobrança ou crédito manual, com a descrição do Koha.
    *[other] { $count } linhas das contas dos leitores vêm como cobrança ou crédito manual, com a descrição do Koha.

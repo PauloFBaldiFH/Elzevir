@@ -70,7 +70,8 @@ pub(crate) fn models(connection: &Connection) -> rusqlite::Result<Vec<StoredShee
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    models.sort_by_cached_key(|stored| (stored.model.name.to_lowercase(), stored.id));
+    models
+        .sort_by_cached_key(|stored| (elzevir_domain::names::plain(&stored.model.name), stored.id));
     Ok(models)
 }
 
@@ -98,11 +99,13 @@ fn checked(
     own: Option<SheetModelId>,
 ) -> Checked<SheetModel> {
     let model = model.clone().checked().map_err(refused)?;
-    let wanted = model.name.to_lowercase();
-    let taken = models(connection)
-        .map_err(storage)?
-        .iter()
-        .any(|other| Some(other.id) != own && other.model.name.to_lowercase() == wanted);
+    let stored = models(connection).map_err(storage)?;
+    let (kept, others): (Vec<_>, Vec<_>) = (stored.iter()).partition(|other| Some(other.id) == own);
+    let taken = elzevir_domain::names::taken(
+        &model.name,
+        kept.first().map(|kept| kept.model.name.as_str()),
+        others.iter().map(|other| &other.model.name),
+    );
     if taken {
         return Err(refused(SheetModelRefusal::NameTaken));
     }

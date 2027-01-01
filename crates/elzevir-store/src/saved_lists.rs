@@ -76,17 +76,10 @@ pub(crate) fn change_saved_list(
     Ok(CatalogOutput::SavedListChanged(list))
 }
 
-/// Whether another list has `name`, case aside in any script (lote.md, item 17).
+/// Whether another list has `name` (lote.md, item 17; names.md, item 3).
 fn name_taken(connection: &Connection, name: &str) -> Result<bool, StoreError> {
-    let wanted = name.to_lowercase();
-    let mut statement = connection.prepare_cached("SELECT name FROM saved_lists")?;
-    let names = statement.query_map([], |row| row.get::<_, String>(0))?;
-    for stored in names {
-        if stored?.to_lowercase() == wanted {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    let register = "SELECT id, name FROM saved_lists";
+    Ok(crate::names::taken(connection, register, [], name, None)?)
 }
 
 fn known(connection: &Connection, list: SavedListId) -> Result<(), CommandFailed<WriteRefusal>> {

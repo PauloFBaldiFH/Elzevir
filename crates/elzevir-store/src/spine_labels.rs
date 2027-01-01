@@ -170,7 +170,7 @@ fn read(connection: &Connection, asked: &LabelQuery) -> rusqlite::Result<SpineLa
             "SELECT b.id, b.name FROM branches b
              WHERE b.id IN (SELECT i.home_branch FROM spine_labels l
                             JOIN items i ON i.id = l.item_id)
-             ORDER BY b.name, b.id",
+             ORDER BY b.name COLLATE NAMES, b.id",
         )?
         .query_map([], |row| Ok((BranchId(row.get(0)?), row.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
@@ -184,8 +184,8 @@ fn read(connection: &Connection, asked: &LabelQuery) -> rusqlite::Result<SpineLa
              LEFT JOIN staff_accounts a ON a.id = q.told_by
              WHERE q.standing = ?1 AND (?2 IS NULL OR q.branch = ?2)
                    AND (?3 IS NULL OR q.batch = ?3)
-             ORDER BY CASE WHEN q.standing = 2 THEN -q.told_at END, b.name, q.on_book IS NULL,
-                      q.on_book, n.title, q.item
+             ORDER BY CASE WHEN q.standing = 2 THEN -q.told_at END, b.name COLLATE NAMES, q.on_book IS NULL,
+                      q.on_book, n.title COLLATE NAMES, q.item
              LIMIT ?4 OFFSET ?5"
         ))?
         .query_map(

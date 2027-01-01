@@ -9,21 +9,19 @@ use elzevir_app::desk_exceptions::{
 use elzevir_app::loans::MovementKind;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, params};
 
 use crate::StoreError;
 
-/// Whether a reason the desk offers, other than `id`, has `name`, ignoring case.
+/// Whether a reason the desk offers, other than `id`, has `name` (names.md, item 3).
 fn taken(connection: &Connection, name: &str, id: Option<i64>) -> rusqlite::Result<bool> {
-    connection
-        .query_row(
-            "SELECT 1 FROM desk_exception_reasons
-              WHERE name = ?1 COLLATE NOCASE AND retired = 0 AND id IS NOT ?2",
-            params![name, id],
-            |_| Ok(()),
-        )
-        .optional()
-        .map(|found| found.is_some())
+    crate::names::taken(
+        connection,
+        "SELECT id, name FROM desk_exception_reasons WHERE retired = 0",
+        [],
+        name,
+        id,
+    )
 }
 
 /// Applies a change to the register (items 4 and 5): `Ok(Err(_))` is a refusal.
@@ -180,7 +178,7 @@ fn may_open(connection: &Connection, actor: Option<i64>) -> Result<bool, StoreEr
 pub(crate) fn all(connection: &Connection) -> rusqlite::Result<Vec<ExceptionReason>> {
     let mut statement = connection.prepare_cached(
         "SELECT id, name, retired FROM desk_exception_reasons
-          ORDER BY name COLLATE NOCASE, id",
+          ORDER BY name COLLATE NAMES, id",
     )?;
     statement
         .query_map([], |row| {

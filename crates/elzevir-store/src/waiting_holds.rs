@@ -477,7 +477,7 @@ pub(crate) fn passed_on_to_tell(connection: &Connection) -> rusqlite::Result<Vec
                                 WHERE r.name = ?1 || a.id
                                   AND r.day >= substr(h.passed_on, 1, 10))
              GROUP BY a.id
-             ORDER BY a.name, a.id",
+             ORDER BY a.name COLLATE NAMES, a.id",
         )?
         .query_map([REPORT], |row| {
             Ok(PassedOnReport {

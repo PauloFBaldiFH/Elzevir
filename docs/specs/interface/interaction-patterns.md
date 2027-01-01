@@ -10,7 +10,7 @@ The ten interaction questions of the Definition of Done in `CLAUDE.md` refer to 
 
 ### 1.1 List
 
-1. Every list shows the true count ("50 of 120"), a sort order, and pages or "show more", with the state in the address.
+1. Every list shows the true count ("50 of 120"), a sort order, and pages or "show more", with the state in the address. A list by name follows the order of [names](names.md).
 2. Rows are selected with `↓` and `↑` and opened with `Enter`.
 3. An empty list says the next step.
 4. A row leads to the record, and going back returns the list as it was.

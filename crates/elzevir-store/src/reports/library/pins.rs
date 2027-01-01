@@ -17,7 +17,7 @@ pub(in crate::reports) fn pinned(db: &Connection) -> rusqlite::Result<Vec<Pinned
         "SELECT d.id, d.name, r.body, p.revision = d.revision FROM report_pins p
          JOIN report_definitions d ON d.id = p.report_id
          JOIN report_revisions r ON r.report_id = p.report_id AND r.revision = p.revision
-         ORDER BY d.name, d.id",
+         ORDER BY d.name COLLATE NAMES, d.id",
     )?
     .query_map([], |row| {
         Ok(Pinned {
@@ -38,7 +38,7 @@ pub(in crate::reports) fn offered(db: &Connection) -> rusqlite::Result<Vec<Offer
          WHERE d.owner IS NULL AND r.mode = 'blocks'
            AND NOT EXISTS (SELECT 1 FROM report_pins p
                            WHERE p.report_id = d.id AND p.revision = d.revision)
-         ORDER BY d.name, d.id",
+         ORDER BY d.name COLLATE NAMES, d.id",
     )?;
     let mut rows = found.query([])?;
     let mut offered = Vec::new();

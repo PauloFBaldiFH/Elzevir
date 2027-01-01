@@ -89,14 +89,14 @@ fn free_name(
     name: &str,
     id: Option<PurchaseFieldId>,
 ) -> Checked<()> {
-    let taken: bool = connection
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM purchase_fields
-                            WHERE place = ?1 AND name = ?2 AND id IS NOT ?3)",
-            params![place.as_str(), name, id.map(|id| id.0)],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM purchase_fields WHERE place = ?1",
+        [place.as_str()],
+        name,
+        id.map(|id| id.0),
+    )
+    .map_err(storage)?;
     if taken {
         return Err(refused(PurchaseFieldRefusal::NameTaken));
     }
@@ -489,7 +489,7 @@ fn read_fields(connection: &Connection) -> rusqlite::Result<Vec<StoredPurchaseFi
             "SELECT f.id, f.place, f.name, f.kind, f.repeatable, f.searchable, f.row_version,
                     (SELECT count(DISTINCT coalesce(v.basket_id, v.invoice_id))
                      FROM purchase_field_values v WHERE v.field_id = f.id)
-             FROM purchase_fields f ORDER BY f.place, f.name COLLATE NOCASE, f.id",
+             FROM purchase_fields f ORDER BY f.place, f.name COLLATE NAMES, f.id",
         )?
         .query_map([], field_row)?
         .collect::<rusqlite::Result<Vec<_>>>()?;

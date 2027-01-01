@@ -149,15 +149,11 @@ fn lift(connection: &Connection, asked: &LiftManualRestriction) -> Applied {
 fn change_type(connection: &Connection, change: &RestrictionTypeChange) -> Applied {
     let change = change.clone().checked().map_err(refused)?;
     let taken = |name: &str, but: Option<i64>| -> Result<(), CommandFailed<WriteRefusal>> {
-        connection
-            .query_row(
-                "SELECT 1 FROM restriction_types WHERE name = ?1 AND id IS NOT ?2",
-                params![name, but],
-                |_| Ok(()),
-            )
-            .optional()
-            .map_err(storage)?
-            .map_or(Ok(()), |()| Err(refused(RestrictionRefusal::TypeTaken)))
+        let register = "SELECT id, name FROM restriction_types";
+        if crate::names::taken(connection, register, [], name, but).map_err(storage)? {
+            return Err(refused(RestrictionRefusal::TypeTaken));
+        }
+        Ok(())
     };
     let changed = match &change {
         RestrictionTypeChange::Add { name } => {
@@ -186,9 +182,8 @@ fn change_type(connection: &Connection, change: &RestrictionTypeChange) -> Appli
 
 /// Every type, by name.
 pub(crate) fn types(connection: &Connection) -> rusqlite::Result<Vec<RestrictionType>> {
-    let mut statement = connection.prepare_cached(
-        "SELECT id, name FROM restriction_types ORDER BY name COLLATE NOCASE, id",
-    )?;
+    let mut statement = connection
+        .prepare_cached("SELECT id, name FROM restriction_types ORDER BY name COLLATE NAMES, id")?;
     statement
         .query_map([], |row| {
             Ok(RestrictionType {

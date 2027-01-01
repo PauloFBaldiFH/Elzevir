@@ -400,19 +400,13 @@ fn change_category(
     connection: &Connection,
     change: &CategoryChange,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
-    let taken = |name: &str, id: i64| -> Result<bool, StoreError> {
-        Ok(connection
-            .query_row(
-                "SELECT 1 FROM patron_categories WHERE name = ?1 AND id <> ?2",
-                params![name, id],
-                |_| Ok(()),
-            )
-            .optional()?
-            .is_some())
+    let taken = |name: &str, id: Option<i64>| -> Result<bool, StoreError> {
+        let register = "SELECT id, name FROM patron_categories";
+        Ok(crate::names::taken(connection, register, [], name, id)?)
     };
     match checked_category(change.clone()).map_err(refused)? {
         CategoryChange::Create { name, enrolment } => {
-            if taken(&name, 0)? {
+            if taken(&name, None)? {
                 return Err(refused(PatronRefusal::CategoryNameTaken));
             }
             let (months, until) = enrolment_columns(enrolment);
@@ -441,7 +435,7 @@ fn change_category(
             read,
         } => {
             category_unchanged(connection, category, read.as_ref(), PatronCategory::mark)?;
-            if taken(&name, category.0)? {
+            if taken(&name, Some(category.0))? {
                 return Err(refused(PatronRefusal::CategoryNameTaken));
             }
             let (months, until) = enrolment_columns(enrolment);

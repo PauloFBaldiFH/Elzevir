@@ -865,9 +865,10 @@ fn registers_have_one_name_one_default_and_are_archived_only_when_closed() {
     assert!(!library.found(library.register).is_default);
     assert!(library.found(other).is_default);
     assert_eq!(
-        library.change(other, RegisterChange::Details(details("BALCÃO"))),
-        // SQLite folds only A to Z, as the name of a payment method does.
-        Ok(CashOutput::Register(other))
+        library.change(other, RegisterChange::Details(details("BALCAO"))),
+        // Without the accent and in capitals, it is the name of the other one
+        // (docs/specs/interface/names.md, item 3).
+        Err(CashRefusal::NameTaken)
     );
     library
         .change(other, RegisterChange::Archived(true))

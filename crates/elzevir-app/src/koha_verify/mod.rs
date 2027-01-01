@@ -84,8 +84,9 @@ pub struct Footprint {
     pub bookings: BTreeMap<u64, FoundBooking>,
     /// The Items in a kit, by `itemnumber`: that of the kit.
     pub kits: BTreeMap<u64, u64>,
-    /// Patron accounts, by `borrowernumber`: the balance in cents and the number of lines.
-    pub accounts: BTreeMap<String, (i64, usize)>,
+    /// Patron accounts, by `borrowernumber`: of each line, the amount and what it still owes,
+    /// in cents.
+    pub accounts: BTreeMap<String, Vec<(i64, i64)>>,
     /// Returned loans, by `issue_id`: whether the patron is kept with it.
     pub returned: BTreeMap<String, bool>,
     /// The Koha item type codes of the circulation policies.
@@ -247,6 +248,8 @@ pub enum Table {
     ItemBundles,
     /// The accounts of `accountlines`, by `borrowernumber`.
     Accounts,
+    /// `accountlines`, by `accountlines_id`.
+    AccountLines,
     /// `old_issues`, by `issue_id`.
     Returned,
     /// `circulation_rules`, by `id`.
@@ -483,6 +486,7 @@ pub fn verify(
         circulation::bookings(plan, found),
         circulation::kits(plan, found),
         circulation::accounts(plan, found),
+        circulation::account_lines(plan, found),
         circulation::returned(plan, found),
         rules::rules(plan, found),
         rules::overdue_rules(plan, found),
@@ -1178,11 +1182,12 @@ mod tests {
         }
         for account in &plan.accounts {
             if patron_in(found, account.borrowernumber) && !account.lines.is_empty() {
-                let balance = account.lines.iter().map(|line| line.outstanding.0).sum();
-                found.accounts.insert(
-                    account.borrowernumber.to_string(),
-                    (balance, account.lines.len()),
-                );
+                let lines = (account.lines.iter())
+                    .map(|line| (line.amount.0, line.outstanding.0))
+                    .collect();
+                found
+                    .accounts
+                    .insert(account.borrowernumber.to_string(), lines);
             }
         }
         for loan in &plan.returned {
@@ -1266,6 +1271,59 @@ mod tests {
         assert!(check(&checks, Table::Returned).arrived > 0);
     }
 
+    /// koha-verification.md, item 15a: two lines wrong by the same cent leave the balance right.
+    #[test]
+    fn each_line_of_an_account_is_compared_and_not_only_the_balance() {
+        let plan = plan();
+        let catalog = catalog();
+        let lines_of = |found: &Footprint| {
+            let checks = verify(&plan, &catalog, found);
+            (
+                check(&checks, Table::Accounts).clone(),
+                check(&checks, Table::AccountLines).clone(),
+            )
+        };
+        let faithful = faithful(&plan, &catalog);
+        let (_, lines) = lines_of(&faithful);
+        assert_eq!(lines.unexplained, vec![]);
+        // Line 6 cannot be read, so the report names it instead of leaving it unsaid.
+        assert_eq!(
+            lines
+                .explained
+                .get(&Cause::Circulation(CirculationLeftover::Incomplete)),
+            Some(&vec!["6".to_owned()])
+        );
+        assert_eq!(lines.in_dump, lines.arrived + lines.left_out());
+
+        let mut found = faithful.clone();
+        let stored = found.accounts.get_mut("1").unwrap();
+        // What 1 and 3 owe, in the lines of patron 1, is the same in all.
+        stored[0].1 += 1;
+        stored[2].1 -= 1;
+        let (accounts, lines) = lines_of(&found);
+        assert_eq!(accounts.unexplained, vec![]);
+        assert_eq!(
+            lines.unexplained,
+            vec![
+                ("1".to_owned(), Unexplained::Field("amountoutstanding")),
+                ("3".to_owned(), Unexplained::Field("amountoutstanding")),
+            ]
+        );
+
+        let mut found = faithful;
+        found.accounts.get_mut("1").unwrap().remove(0);
+        let (accounts, lines) = lines_of(&found);
+        assert!(
+            accounts
+                .unexplained
+                .contains(&("1".to_owned(), Unexplained::Field("accountlines")))
+        );
+        assert_eq!(
+            lines.unexplained,
+            vec![("1".to_owned(), Unexplained::Missing)]
+        );
+    }
+
     #[test]
     fn each_circulation_difference_is_named_by_its_koha_number() {
         let plan = plan();
@@ -1284,8 +1342,9 @@ mod tests {
             .loans
             .insert("555".to_owned(), vec![FoundLoan::default()]);
         // A balance off by a cent, a returned loan that kept a patron it should not.
-        let (patron, (balance, lines)) = found.accounts.pop_first().unwrap();
-        found.accounts.insert(patron.clone(), (balance + 1, lines));
+        let (patron, lines) = found.accounts.iter_mut().next().unwrap();
+        let patron = patron.clone();
+        lines[0].1 += 1;
         let (issue, kept) = found.returned.pop_first().unwrap();
         found.returned.insert(issue.clone(), !kept);
         // The queue of record 10 (reserves 1 and 2) in the other order.
@@ -1304,6 +1363,11 @@ mod tests {
         assert_eq!(
             check(&checks, Table::Accounts).unexplained,
             vec![(patron, Unexplained::Field("amountoutstanding"))]
+        );
+        // By the line too: 1 is the first of patron 1.
+        assert_eq!(
+            check(&checks, Table::AccountLines).unexplained,
+            vec![("1".to_owned(), Unexplained::Field("amountoutstanding"))]
         );
         assert_eq!(
             check(&checks, Table::Returned).unexplained,

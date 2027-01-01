@@ -105,12 +105,14 @@ fn name_taken(
     name: &str,
     but: Option<CashRegisterId>,
 ) -> Result<(), Failed> {
-    let taken = connection
-        .prepare_cached(
-            "SELECT 1 FROM cash_registers WHERE branch_id = ?1 AND name = ?2 AND id IS NOT ?3",
-        )
-        .and_then(|mut query| query.exists(params![branch.0, name, but.map(|register| register.0)]))
-        .map_err(storage)?;
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM cash_registers WHERE branch_id = ?1",
+        [branch.0],
+        name,
+        but.map(|register| register.0),
+    )
+    .map_err(storage)?;
     if taken {
         Err(refused(CashRefusal::NameTaken))
     } else {

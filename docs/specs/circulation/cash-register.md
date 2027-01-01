@@ -18,7 +18,7 @@ it, from the money put in at the start to the count at the end.
 ## 1. The register
 
 1. A register belongs to a branch and has a **name** of 1 to 100 characters, unique in
-   its branch whatever the case of the letters A to Z, a **description** of at most 500
+   its branch ([names](../interface/names.md), item 3), a **description** of at most 500
    characters, and the **float**: the change it usually starts with, zero or more.
 2. A branch has at most one **default** register. Making another the default takes the
    mark from the one before.

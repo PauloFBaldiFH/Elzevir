@@ -79,7 +79,7 @@ fn rows(
                     c.name, p.expires
              FROM patrons p JOIN patron_categories c ON c.id = p.category_id
              WHERE {ON_THE_LIST}
-             ORDER BY {sorted}p.surname, coalesce(p.preferred_name, p.first_name), p.id
+             ORDER BY {sorted}p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, p.id
              LIMIT :limit OFFSET :skipped"
         ))?
         .query_map(

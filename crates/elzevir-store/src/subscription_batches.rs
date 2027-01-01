@@ -431,7 +431,7 @@ fn one_batch(
             title: line.title,
         })
         .collect();
-    rows.sort_by_cached_key(|row| (row.title.to_lowercase(), row.id));
+    rows.sort_by_cached_key(|row| (elzevir_domain::names::plain(&row.title), row.id));
     let titles = match &batch.plan {
         Some(plan) => titles(connection, plan)?,
         None => BTreeMap::new(),

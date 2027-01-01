@@ -78,24 +78,15 @@ pub(crate) fn change_saved_search(
     Ok(CatalogOutput::SavedSearchChanged(search))
 }
 
-/// Whether a saved search other than `own` has `name`, case aside in any script.
+/// Whether a saved search other than `own` has `name` (names.md, item 3).
 fn name_taken(
     connection: &Connection,
     name: &str,
     own: Option<SavedSearchId>,
 ) -> Result<bool, StoreError> {
-    let wanted = name.to_lowercase();
-    let mut statement = connection.prepare_cached("SELECT id, name FROM saved_searches")?;
-    let names = statement.query_map([], |row| {
-        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-    })?;
-    for stored in names {
-        let (id, stored) = stored?;
-        if Some(SavedSearchId(id)) != own && stored.to_lowercase() == wanted {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    let register = "SELECT id, name FROM saved_searches";
+    let own = own.map(|own| own.0);
+    Ok(crate::names::taken(connection, register, [], name, own)?)
 }
 
 fn known(
