@@ -18,9 +18,10 @@
 <form method="post" action="{{ action }}" class="registry-contact">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ row_version }}">
-  {% if category_first %}<input type="hidden" name="drawn_for" value="{{ values.category }}">
-  {# Enter in a field presses the first button of the form, which is not the one of the category. #}
-  <button type="submit" class="visually-hidden" name="op" value="save" tabindex="-1" aria-hidden="true">{{ t.get("registries-save") }}</button>{% endif %}
+  {% if category_first %}<input type="hidden" name="drawn_for" value="{{ values.category }}">{% endif %}
+  {# Enter in a field presses the first button of the form, which is not the one of the category,
+     nor one that shows what is covered. #}
+  {% if category_first || self.shows_covered() %}<button type="submit" class="visually-hidden" name="op" value="save" tabindex="-1" aria-hidden="true">{{ t.get("registries-save") }}</button>{% endif %}
   {% for (name, value) in carried %}<input type="hidden" name="carried.{{ name }}" value="{{ value }}">{% endfor %}
   {% if let Some(asked) = category_move %}<fieldset class="codes-alert patron-category-move" role="group" aria-describedby="category-move-hint">
     <legend>{{ t.get("patron-move-title") }} {{ asked.name }}</legend>

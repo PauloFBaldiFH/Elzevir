@@ -7,6 +7,7 @@ use elzevir_app::patron_batches::{
     ChoiceRefusal, Decision, HeldValue, MAX_PATRONS, Obstacle, PatronBatchCommand, PatronBatches,
     PatronChange, PatronFilter, Preview, SAMPLE, SLICE, checked_new_value,
 };
+use elzevir_app::patron_fields::PatronFieldLine;
 use elzevir_app::patrons::{PatronDeskError, PatronOutput, PatronRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
@@ -193,7 +194,10 @@ fn check(connection: &Connection, change: &PatronChange) -> Result<(), Failed> {
         }
         PatronChange::Field(new) => {
             let fields = crate::patron_fields::fields(connection)?;
-            let Some(field) = fields.iter().find(|field| field.id == new.field) else {
+            // A batch shows what it changes, and sensitive data stays covered
+            // (patron-attributes.md, item 30).
+            let open = |field: &&PatronFieldLine| field.id == new.field && !field.spec.sensitive();
+            let Some(field) = fields.iter().find(open) else {
                 return Err(refused(PatronRefusal::UnknownField));
             };
             checked_new_value(field, new.value.clone()).map_err(refused)?;

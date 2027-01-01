@@ -266,6 +266,7 @@ fn grow(data: &Path) {
     );
     let field = |name: &str, kind, unique| {
         PatronCommand::ChangeField(Box::new(FieldChange::Create(PatronFieldSpec {
+            purpose: None,
             name: name.to_owned(),
             kind,
             repeatable: false,

@@ -341,6 +341,7 @@ fn categories_and_anonymizing_take_the_links_away() {
     run(
         &library.store,
         PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
             patron: other,
             row_version: stored.row_version,
             category_notices: false,

@@ -13,6 +13,8 @@ use crate::patrons::{MAX_NAME, PatronRefusal};
 pub const MAX_OPTIONS: usize = 200;
 /// Longest text value (Koha: `borrower_attributes.attribute`, `varchar(255)`).
 pub const MAX_TEXT_VALUE: usize = 255;
+/// Longest answer to what the library needs a sensitive field for (spec, item 27).
+pub const MAX_PURPOSE: usize = 500;
 /// Most values a patron holds for one repeatable field (spec, item 8).
 pub const MAX_VALUES_PER_FIELD: usize = 20;
 
@@ -32,6 +34,12 @@ impl PatronFieldSpec {
     #[must_use]
     pub fn applies_to(&self, category: PatronCategoryId) -> bool {
         self.categories.is_empty() || self.categories.contains(&category)
+    }
+
+    /// Whether its values are sensitive data, which stay covered (spec, item 28).
+    #[must_use]
+    pub const fn sensitive(&self) -> bool {
+        self.purpose.is_some()
     }
 }
 
@@ -116,6 +124,10 @@ pub struct PatronFieldSpec {
     /// has no such setting, so it is off for every field the switch brings.
     #[serde(default)]
     pub printed_on_cards: bool,
+    /// What the library needs the field for, when its values are sensitive data (spec,
+    /// item 27); none for any other field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<String>,
 }
 
 /// One change to the additional fields.
@@ -129,6 +141,10 @@ pub enum FieldChange {
         field: PatronFieldId,
         /// Its settings, as they should be.
         spec: PatronFieldSpec,
+        /// Whether who changes it knows that a field that stops being sensitive shows its
+        /// values to everybody who opens the record (spec, item 32).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        uncover: bool,
     },
     /// Deletes a field no patron holds a value for.
     Delete(PatronFieldId),
@@ -152,6 +168,28 @@ pub struct PatronExtra {
     pub field: PatronFieldId,
     /// The value, of the field's kind.
     pub value: ExtraValue,
+}
+
+/// The sensitive fields in one save of the record (spec, item 29).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SensitiveFields {
+    /// The ones whose values who saves had asked to see: only these are changed or erased.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shown: Vec<PatronFieldId>,
+    /// Of the ones shown, those that this save changes, for the History.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changed: Vec<PatronFieldId>,
+    /// The ones that stayed covered, for the History: their values are not in the command.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covered: Vec<PatronFieldId>,
+}
+
+impl SensitiveFields {
+    /// Whether the save says nothing about sensitive fields.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.shown.is_empty() && self.changed.is_empty() && self.covered.is_empty()
+    }
 }
 
 /// A value of an additional field.
@@ -200,8 +238,11 @@ impl ExtraProblem {
 pub struct ExtraLine {
     /// The field's name.
     pub name: String,
-    /// The value, as shown.
+    /// The value, as shown; empty when it is covered.
     pub value: String,
+    /// Whether the value is sensitive data: the record only says that there is one (spec,
+    /// item 28).
+    pub covered: bool,
     /// The categories the field is only for, when none is the patron's: the value is kept
     /// and does not count for them (docs/specs/circulation/patron-attributes.md, item 11).
     pub other_category: Option<String>,
@@ -229,7 +270,8 @@ pub fn checked_value(value: ExtraValue) -> Result<Option<ExtraValue>, ExtraProbl
 ///
 /// [`PatronRefusal::BadFieldName`] for an empty or long name;
 /// [`PatronRefusal::BadFieldOptions`] for a list with no option, too many, or an empty,
-/// long or repeated label.
+/// long or repeated label; [`PatronRefusal::BadFieldPurpose`] for a sensitive field that says
+/// nothing of why the library needs it, or too much.
 pub fn checked_field(spec: PatronFieldSpec) -> Result<PatronFieldSpec, PatronRefusal> {
     let name = trimmed(&spec.name, MAX_NAME).ok_or(PatronRefusal::BadFieldName)?;
     let kind = match spec.kind {
@@ -258,10 +300,22 @@ pub fn checked_field(spec: PatronFieldSpec) -> Result<PatronFieldSpec, PatronRef
     let mut categories = spec.categories;
     categories.sort_unstable();
     categories.dedup();
+    let purpose = match spec.purpose {
+        Some(purpose) => {
+            Some(trimmed(&purpose, MAX_PURPOSE).ok_or(PatronRefusal::BadFieldPurpose)?)
+        }
+        None => None,
+    };
+    // What is sensitive is not searched, printed or shown on the portal (item 30).
+    let open = purpose.is_none();
     Ok(PatronFieldSpec {
         name,
         kind,
         categories,
+        opac_shown: open && spec.opac_shown,
+        searchable: open && spec.searchable,
+        printed_on_cards: open && spec.printed_on_cards,
+        purpose,
         ..spec
     })
 }
@@ -287,6 +341,7 @@ mod tests {
             opac_shown: false,
             searchable: true,
             printed_on_cards: false,
+            purpose: None,
         }
     }
 
@@ -302,6 +357,23 @@ mod tests {
         let checked = checked_field(spec(FieldKind::List(vec![option(" Morning ")]))).unwrap();
         assert_eq!(checked.name, "School");
         assert_eq!(checked.kind, FieldKind::List(vec![option("Morning")]));
+    }
+
+    #[test]
+    fn a_sensitive_field_says_what_it_is_for_and_goes_out_nowhere() {
+        let sensitive = |purpose: &str| PatronFieldSpec {
+            opac_shown: true,
+            printed_on_cards: true,
+            purpose: Some(purpose.into()),
+            ..spec(FieldKind::TEXT)
+        };
+        let checked = checked_field(sensitive(" To book a ramp ")).unwrap();
+        assert_eq!(checked.purpose.as_deref(), Some("To book a ramp"));
+        assert!(!checked.opac_shown && !checked.searchable && !checked.printed_on_cards);
+        for wrong in ["  ".to_owned(), "x".repeat(MAX_PURPOSE + 1)] {
+            let refused = Err(PatronRefusal::BadFieldPurpose);
+            assert_eq!(checked_field(sensitive(&wrong)), refused);
+        }
     }
 
     #[test]

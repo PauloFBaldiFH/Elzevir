@@ -100,8 +100,12 @@ impl DeskField {
             .format
             .as_ref()
             .map(|_| format!("extra-{}-format", extra.id));
+        let purpose = extra
+            .purpose
+            .as_ref()
+            .map(|_| format!("extra-{}-purpose", extra.id));
         let hint = self.hint().map(|_| self.hint_id());
-        let ids: Vec<_> = format.into_iter().chain(hint).collect();
+        let ids: Vec<_> = format.into_iter().chain(purpose).chain(hint).collect();
         (!ids.is_empty()).then(|| ids.join(" "))
     }
 

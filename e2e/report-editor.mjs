@@ -36,7 +36,7 @@ db.exec("INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Sul')");
 for (const permission of [
   "see_patrons", "operate_desk", "circulation_back_office", "holds", "receive_issues",
   "all_funds", "all_orders", "invoices", "purchase_suggestions", "course_reserves",
-  "interlibrary_view",
+  "interlibrary_view", "sensitive_patron_data",
 ]) {
   db.prepare("INSERT OR IGNORE INTO staff_permissions (staff_id, permission) SELECT id, ? FROM staff_accounts").run(permission);
 }

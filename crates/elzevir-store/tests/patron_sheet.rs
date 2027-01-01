@@ -379,6 +379,7 @@ fn a_value_outside_the_format_refuses_only_its_line() {
         PatronCommand::ChangeField(Box::new(FieldChange::Update {
             field: line.id,
             spec: line.spec,
+            uncover: false,
         })),
     );
     let sheet = "cardnumber,surname,branchcode,categorycode,patron_attributes\n\

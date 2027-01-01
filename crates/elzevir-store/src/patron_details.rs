@@ -112,6 +112,7 @@ fn apply_changes(
     let form = crate::patron_template::form_of(connection, fields.category)?;
     check_required(changes, form).map_err(refused)?;
     let update = PatronUpdate {
+        sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
         patron,
         row_version,
         category_notices: false,

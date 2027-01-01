@@ -1175,6 +1175,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
         PatronCommand::RevealContacts(_) => "patrons.reveal_contacts",
+        PatronCommand::RevealSensitive { .. } => "patrons.reveal_sensitive",
         PatronCommand::ViewReadingHistory(_) => "patrons.view_reading_history",
         PatronCommand::CountSignIn { .. } => "patrons.count_sign_in",
         PatronCommand::NoteActivity { .. } => "patrons.note_activity",
@@ -1933,6 +1934,12 @@ impl WriteCommand {
                 granted.contains(&Permission::OperateDesk)
                     || granted.contains(&Permission::SeePatrons)
             }
+            // What is sensitive is changed by who may see it, and a field stops being
+            // sensitive the same way (patron-attributes.md, items 29 and 32).
+            Self::Patrons(command) if command.touches_sensitive() => {
+                granted.contains(&patron_permission(command))
+                    && granted.contains(&Permission::SensitivePatronData)
+            }
             // A rule that charges or suspends needs the policy of money and patron blocks,
             // and any other the circulation policy (staff-profiles.md, item 43d).
             Self::Circulation(CirculationCommand::SetRules(change)) => {
@@ -2466,6 +2473,7 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         PatronCommand::Export(_) | PatronCommand::ViewReadingHistory(_) => {
             Permission::PatronPrivacy
         }
+        PatronCommand::RevealSensitive { .. } => Permission::SensitivePatronData,
         // Koha: `borrowers.edit_borrowers`.
         _ => Permission::EditPatrons,
     }

@@ -120,6 +120,7 @@ pub(crate) async fn set_password(
             row_version: stored.row_version,
             values: stored_values(&stored),
             typed: Vec::new(),
+            sensitive: stored.covered.clone().into(),
             saved: false,
             refused: None,
             status: StatusCode::UNPROCESSABLE_ENTITY,

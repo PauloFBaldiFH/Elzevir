@@ -38,7 +38,9 @@ struct Contacts {
 #[derive(Serialize)]
 struct FieldJson {
     name: String,
-    value: String,
+    /// `null` when the field is of sensitive data, and `covered` is true (item 20).
+    value: Option<String>,
+    covered: bool,
 }
 
 /// A record (item 19), without what item 20 keeps out: the password, the ID number whole, the
@@ -96,7 +98,8 @@ impl PatronJson {
             fields: (patron.extra_lines.into_iter())
                 .map(|line| FieldJson {
                     name: line.name,
-                    value: line.value,
+                    value: (!line.covered).then_some(line.value),
+                    covered: line.covered,
                 })
                 .collect(),
             restricted,

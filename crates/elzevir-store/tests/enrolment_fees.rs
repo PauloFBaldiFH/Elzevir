@@ -172,6 +172,7 @@ impl Library {
     fn save(&self, patron: PatronId, category: PatronCategoryId) {
         let found = self.store.patron(patron).unwrap().unwrap();
         self.run(PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
             patron,
             row_version: found.row_version,
             category_notices: false,

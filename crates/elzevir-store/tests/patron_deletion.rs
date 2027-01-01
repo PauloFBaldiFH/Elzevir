@@ -281,6 +281,7 @@ fn a_record_without_movement_goes_completely() {
     corrected.surname = "Quintanilho".to_owned();
     library
         .run(PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
             category_notices: false,
             checked_on: None,
             erase: Vec::new(),

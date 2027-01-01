@@ -99,7 +99,7 @@ fn observe(
                 row.number
             )
         };
-        patron_fields::check_required(c, &row.fields).map_err(|_| invalid())?;
+        patron_fields::check_required(c, &row.fields, None).map_err(|_| invalid())?;
         let (_, expiry) =
             patrons::ready(c, &row.fields, link.map_or(0, |(id, _)| id)).map_err(|_| invalid())?;
         let versions: (i64,i64) = c.query_row("SELECT b.row_version,k.row_version FROM branches b,patron_categories k WHERE b.id=?1 AND k.id=?2",

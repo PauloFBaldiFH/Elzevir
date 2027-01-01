@@ -176,6 +176,11 @@ pub enum Permission {
     ///
     /// Koha: the `borrowers.view_checkout_history` and `view_holds_history` permissions.
     PatronPrivacy,
+    /// May see and change what patrons have in the fields the library marked as sensitive
+    /// data, each time on the record of accesses
+    /// (docs/specs/circulation/patron-attributes.md, item 28). No one has it until somebody
+    /// gives it, and Koha has none such.
+    SensitivePatronData,
     /// May run the reports of the institution, without writing any (docs/specs/operations/
     /// reports.md, "Running apart from creating"). The Studio runs them as well.
     ///
@@ -444,7 +449,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 89] = [
+    pub const ALL: [Self; 90] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -521,6 +526,7 @@ impl Permission {
         Self::MergePatrons,
         Self::AnonymizePatrons,
         Self::PatronPrivacy,
+        Self::SensitivePatronData,
         Self::RunReports,
         Self::ReportStudio,
         Self::ReportSql,
@@ -579,6 +585,7 @@ impl Permission {
             Self::MergePatrons => "merge_patrons",
             Self::AnonymizePatrons => "anonymize_patrons",
             Self::PatronPrivacy => "patron_privacy",
+            Self::SensitivePatronData => "sensitive_patron_data",
             Self::RunReports => "run_reports",
             Self::ReportStudio => "report_studio",
             Self::ReportSql => "report_sql",
@@ -675,6 +682,7 @@ impl Permission {
             "merge_patrons" => Some(Self::MergePatrons),
             "anonymize_patrons" => Some(Self::AnonymizePatrons),
             "patron_privacy" => Some(Self::PatronPrivacy),
+            "sensitive_patron_data" => Some(Self::SensitivePatronData),
             "run_reports" => Some(Self::RunReports),
             "report_studio" => Some(Self::ReportStudio),
             "report_sql" => Some(Self::ReportSql),

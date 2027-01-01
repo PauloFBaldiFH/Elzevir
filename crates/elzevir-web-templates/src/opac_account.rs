@@ -120,6 +120,8 @@ pub struct PrivacyMonth {
     pub opened: usize,
     /// Times the full ID number was shown.
     pub id_number_shown: usize,
+    /// Times a field of sensitive data was shown.
+    pub sensitive_shown: usize,
     /// Copies of the data staff took.
     pub copied: usize,
 }
@@ -157,6 +159,9 @@ pub struct OpacPrivacy<'a> {
     pub csrf: &'a str,
     /// What the library keeps: each section's name and its rows (item 65).
     pub kept: Vec<(String, usize)>,
+    /// The fields with sensitive data of the patron, and what the library needs each one for
+    /// (docs/specs/circulation/patron-attributes.md, item 27).
+    pub purposes: Vec<(String, String)>,
     /// For how long, as sentences generated from the retention in force (item 66).
     pub periods: Vec<String>,
     /// Where the library's own policy is answered, while patrons are asked
@@ -858,4 +863,11 @@ pub struct OpacAnyEditionForm<'a> {
     pub last_day: HoldDayField,
     /// The note typed, where the library lets patrons write one.
     pub note: Option<String>,
+}
+
+impl OpacPrivacy<'_> {
+    /// Whether staff saw sensitive data of the patron in any of the months.
+    fn showed_sensitive(&self) -> bool {
+        self.openings.iter().any(|month| month.sensitive_shown > 0)
+    }
 }

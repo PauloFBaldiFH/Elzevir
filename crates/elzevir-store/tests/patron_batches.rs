@@ -703,6 +703,7 @@ fn a_change_of_category_keeps_the_fields_of_the_former_one() {
     fields.phone = Some("4433221100".to_owned());
     fields.extra.retain(|extra| extra.field != PatronFieldId(2));
     let edit = PatronUpdate {
+        sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
         patron: PatronId(1),
         row_version: stored.row_version,
         category_notices: false,

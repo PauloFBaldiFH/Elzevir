@@ -106,6 +106,22 @@ fn recovery(command: &RecoveryCommand) -> Named<'_> {
     }
 }
 
+fn batch(command: &PatronBatchCommand) -> Named<'_> {
+    match command {
+        PatronBatchCommand::Open { change, .. } => match change {
+            PatronChange::Branch(branch) => Named {
+                placed_at: Some(*branch),
+                ..Named::default()
+            },
+            PatronChange::Expires(_) | PatronChange::Category(_) | PatronChange::Field(_) => {
+                Named::default()
+            }
+        },
+        PatronBatchCommand::Change { patrons, .. } => Named::every(patrons),
+        PatronBatchCommand::Undo { batch, .. } => Named::batch(*batch),
+    }
+}
+
 fn patrons(command: &PatronCommand) -> Named<'_> {
     match command {
         PatronCommand::Add(fields) => Named::placed(fields.branch),
@@ -132,6 +148,7 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         | PatronCommand::Consult(patron)
         | PatronCommand::RevealCpf(patron)
         | PatronCommand::RevealContacts(patron)
+        | PatronCommand::RevealSensitive { patron, .. }
         | PatronCommand::ViewReadingHistory(patron)
         | PatronCommand::Anonymize(patron)
         | PatronCommand::Delete(patron)
@@ -171,19 +188,7 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         | PatronCommand::ViewHoldQueue { patrons, .. }
         | PatronCommand::ViewListed { patrons }
         | PatronCommand::ViewNotices { patrons } => Named::every(patrons),
-        PatronCommand::Batch(command) => match command {
-            PatronBatchCommand::Open { change, .. } => match change {
-                PatronChange::Branch(branch) => Named {
-                    placed_at: Some(*branch),
-                    ..Named::default()
-                },
-                PatronChange::Expires(_)
-                | PatronChange::Category(_)
-                | PatronChange::Field(_) => Named::default(),
-            },
-            PatronBatchCommand::Change { patrons, .. } => Named::every(patrons),
-            PatronBatchCommand::Undo { batch, .. } => Named::batch(*batch),
-        },
+        PatronCommand::Batch(command) => batch(command),
         // Whoever is serving a patron who moved to another branch may still end the service.
         PatronCommand::EndService(_)
         // Each line asks on its own, and one refused does not stop the others.

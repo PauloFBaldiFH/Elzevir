@@ -1118,6 +1118,8 @@ pub struct StaffPatronFields<'a> {
     pub fields: Vec<PatronFieldForm>,
     /// Every category, id and name, by name.
     pub categories: Vec<(i64, String)>,
+    /// Whether who is at the page may see sensitive data, and so take the mark away.
+    pub may_uncover: bool,
     /// Whether the last change was stored.
     pub saved: bool,
     /// Why the last change was refused, as shown.
@@ -1139,6 +1141,8 @@ pub struct PatronFieldForm {
     pub kind: &'static str,
     /// What its values have to be.
     pub format: FieldFormatForm,
+    /// What the library needs it for, when it is sensitive data.
+    pub purpose: Option<String>,
     /// How many patrons hold a value outside it, as shown; none when none does.
     pub outside: Option<String>,
     /// Its options, id and label, in order.
@@ -1444,6 +1448,24 @@ pub enum Erasing {
     Marked,
 }
 
+/// Whether the form shows what a patron has in a sensitive field
+/// (docs/specs/circulation/patron-attributes.md, item 28).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cover {
+    /// Nothing to cover.
+    Open,
+    /// There is a value, which the form does not show.
+    Covered {
+        /// Whether who is at the form may ask to see it.
+        may_show: bool,
+    },
+    /// Somebody asked to see the value, which is in the form.
+    Shown {
+        /// Whether it was just now: the page opens in the field.
+        now: bool,
+    },
+}
+
 /// One additional field on the patron form (docs/specs/circulation/patron-attributes.md,
 /// item 8).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1469,11 +1491,24 @@ pub struct ExtraInput {
     pub boxes: Vec<String>,
     /// Whether the form offers to erase it (item 11a).
     pub erasing: Erasing,
+    /// What the library needs it for, when it is sensitive data (item 27).
+    pub purpose: Option<String>,
+    /// Whether what the patron has in it is covered (item 28).
+    pub cover: Cover,
     /// Whether the last refusal names it.
     pub invalid: bool,
 }
 
 impl StaffPatronForm<'_> {
+    /// Whether the form has a button that shows a covered value. Enter in a field presses the
+    /// first button, which then must be the one that saves.
+    fn shows_covered(&self) -> bool {
+        let fields = self.sections.iter().flat_map(|section| &section.fields);
+        fields
+            .filter_map(|field| field.extra.as_ref())
+            .any(|field| field.cover == Cover::Covered { may_show: true })
+    }
+
     /// How many of the fields hold a value though they are for another category.
     fn kept(&self) -> u64 {
         let fields = self.sections.iter().flat_map(|section| &section.fields);

@@ -1,6 +1,6 @@
-# Additional patron fields (v2)
+# Additional patron fields (v3)
 
-> Status: v2 (the format of a value, items 21 to 26, finding LEIT-4 of the cataloging study, approved by Paulo on 2027-01-01). v1 (a field for several categories, finding LEIT-6, 2027-01-01). v0: task 7.1 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [patrons](patrons.md), [LGPD](lgpd.md), [patron migration](../migration/koha-patrons.md), gap G1 of the [switch gaps](../migration/gaps.md). Part a: the fields and their registry. Part b: the values on the patron. Part c: the Koha migration, the check and the SIP2 currency (G9). Criterion: **the fields and the values of the library's Koha arrive in the switch, and the desk uses them as in Koha**.
+> Status: v3 (sensitive data, items 27 to 32, finding LEIT-5 of the cataloging study, approved by Paulo on 2027-01-01). v2 (the format of a value, items 21 to 26, finding LEIT-4 of the cataloging study, approved by Paulo on 2027-01-01). v1 (a field for several categories, finding LEIT-6, 2027-01-01). v0: task 7.1 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [patrons](patrons.md), [LGPD](lgpd.md), [patron migration](../migration/koha-patrons.md), gap G1 of the [switch gaps](../migration/gaps.md). Part a: the fields and their registry. Part b: the values on the patron. Part c: the Koha migration, the check and the SIP2 currency (G9). Criterion: **the fields and the values of the library's Koha arrive in the switch, and the desk uses them as in Koha**.
 
 Koha lets a library define its own patron fields (`borrower_attribute_types`), and each patron holds values for them (`borrower_attributes`). The library's copy has 4 such fields: all choose from a list, 2 are unique, 2 apply to one category only, 3 are shown at checkout and 1 on the OPAC. The Elzevir calls them **additional patron fields**. Like categories, they are a generic registry the library creates; none comes with the Elzevir.
 
@@ -66,6 +66,15 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 25. A CPF in an additional field shows on the record masked, as the patron's own does. The form, which is where it is changed, and the patron's export show it whole.
 26. A starting value of the [form's template](patron-form.md) that no longer fits is not put in the form.
 
+### Sensitive data
+
+27. **A field may be marked sensitive**, and the registry then asks "What does the library need this for?" (1 to 500 characters). Without an answer nothing is saved. The answer is written under the field on the form, and on the portal's privacy page, beside the name of the field, for who has a value in it.
+28. **On the record and on the form the value is covered.** The record says that there is a value. On the form each such field has a button, "Show", which needs a permission of its own, "see sensitive patron data", that nobody has until somebody gives it. The History of the patron says who showed which field and when, without the value, and the patron sees on the portal how many times a month it happened. Without the permission the field says so, and nothing more.
+29. **What is covered is never lost.** A form whose values are covered does not post them, and saving it keeps them. An empty field of a patron who has none may be filled in without the permission, and is covered from then on. A covered value is changed or erased by who shows it first: whatever else saves the record (a spreadsheet, a change of category, the patron's own changes) leaves it as it is, and a change of many patrons does not offer the field. Enter in a box of the form saves, and never shows.
+30. **It does not go out.** A sensitive field is not searched, not printed on cards, and not shown on the portal: the three marks leave with it, and a field that a card design prints is refused until the design changes. A spreadsheet does not find a patron by it. Reports and their files leave it out of the additional fields; who has the permission reads it in a list of its own, "Sensitive data of a patron". The log of errors never has a value of any field. What was typed is in the `audit_log`, as with the rest of the record, which no page shows.
+31. **The patron's own copy always has it** (item 15), and so does the answer of the library to who asks for their data. Anonymizing always erases it.
+32. Marking a field that has values covers them at once. Taking the mark away shows them to everybody who sees the record: it asks for the permission and a confirmation, and the History of the registry has it.
+
 ## 2. Edge cases
 
 1. A list field limited to some categories, with a unique option: two patrons cannot both hold it, a value kept by a patron of another category included; a patron of another category who does not hold it cannot get it.
@@ -91,6 +100,7 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 - Koha lets the kind of a field change while patrons hold values; the Elzevir refuses (item 4).
 - A value of a field of another category goes only with "Erase" (item 11a). In Koha it also goes when an import or a tool saves the patron without it: a spreadsheet that names another field and does not preserve the rest deletes it, as recorded. Koha also takes the field for a patron of another category who never had it, when a tool sends it; its form hides it, and the Elzevir leaves it out (item 11).
 - Koha's branch limits, `class`, OPAC editing and `keep_for_pseudonymization` are not kept. OPAC editing is part of A14 (Phase 8); the others are counted by the migration (item 18).
+- Koha has no mark of sensitive data: every attribute shows to who opens the record. The switch from Koha brings the fields without the mark, for the library to give.
 - Koha has no format for a patron attribute: any text of 255 characters is accepted.
 
 ## 6. Out of this version

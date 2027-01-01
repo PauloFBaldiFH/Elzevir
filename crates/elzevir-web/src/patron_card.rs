@@ -228,7 +228,11 @@ pub(crate) fn header(
             .iter()
             .map(|line| ExtraValueLine {
                 name: line.name.clone(),
-                value: line.value.clone(),
+                value: if line.covered {
+                    t.get("patron-extra-covered")
+                } else {
+                    line.value.clone()
+                },
                 other_category: line.other_category.clone(),
             })
             .collect(),

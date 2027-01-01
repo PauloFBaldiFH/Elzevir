@@ -201,6 +201,13 @@ fn entries_of_a_list_have_their_record_and_their_place() {
 #[test]
 fn every_relation_of_the_model_can_be_read_whole() {
     let dir = library();
+    // The list of sensitive data asks for a permission of its own.
+    let db = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO staff_permissions (staff_id, permission) VALUES (?1, 'sensitive_patron_data')",
+        [EAST],
+    )
+    .unwrap();
     for entity in EntityId::ALL {
         let name = entity.entity().name;
         // An answer has fewer columns than some relations.
@@ -706,8 +713,13 @@ fn a_personal_column_is_not_even_copied_unless_the_statement_reads_it() {
             DEADLINE,
         )
     };
-    // Everything an account that does not see patrons can read.
-    for entity in EntityId::ALL {
+    // What is sensitive is closed to both (patron-attributes.md, item 30).
+    let sensitive = EntityId::PatronSensitiveValue;
+    for operator in [EAST, DESK] {
+        assert!(run(operator, "SELECT id FROM patron_sensitive_value").is_err());
+    }
+    // Everything else an account that does not see patrons can read.
+    for entity in (EntityId::ALL.into_iter()).filter(|entity| *entity != sensitive) {
         let open = |column: &&str| {
             (entity.entity().field(column)).is_none_or(|field| field.exposure == Exposure::Open)
         };

@@ -149,6 +149,7 @@ fn month(t: &I18n, openings: &MonthOpenings) -> PrivacyMonth {
         ),
         opened: openings.opened,
         id_number_shown: openings.id_number_shown,
+        sensitive_shown: openings.sensitive_shown,
         copied: openings.copied,
     }
 }
@@ -284,6 +285,7 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
     let mut response = render(&OpacPrivacy {
         t,
         csrf,
+        purposes: elzevir_app::own_data::purposes(document),
         kept: kept(document)
             .iter()
             .map(|section| (section_name(t, section), section.rows))

@@ -13,7 +13,7 @@ use elzevir_domain::patron::PatronCategoryId;
 use elzevir_domain::patron_form::{FormField, PatronForm};
 use elzevir_domain::patron_template::{PatronTemplate, TemplateEntry, TemplateRow};
 use elzevir_web_templates::{
-    DeskField, DeskHint, DeskSection, ExtraInput, I18n, PatronFieldText, PatronFieldTexts,
+    Cover, DeskField, DeskHint, DeskSection, ExtraInput, I18n, PatronFieldText, PatronFieldTexts,
     PatronFormValues,
 };
 use jiff::civil::Date;
@@ -163,7 +163,9 @@ impl Layout<'_> {
     pub(crate) fn drawn(mut self) -> Drawn {
         let mut drawn = Drawn::default();
         let mut leads_extras = true;
-        let mut focused = self.focus;
+        // What was just shown is where the page opens (patron-attributes.md, item 28).
+        let now = |extra: &ExtraInput| extra.cover == Cover::Shown { now: true };
+        let mut focused = self.focus && !self.extras.iter().any(now);
         let first = self.category != CategoryPlace::InPlace;
         if first && let Some(mut field) = self.field(TemplateEntry::Category) {
             if let Some(row) = self.template.row(TemplateEntry::Category) {
@@ -192,7 +194,12 @@ impl Layout<'_> {
                 let into = if folds {
                     &mut drawn.folded
                 } else {
-                    field.focused = std::mem::take(&mut focused);
+                    let cover = field.extra.as_ref().map(|extra| extra.cover);
+                    field.focused = match cover {
+                        Some(Cover::Shown { now: true }) => true,
+                        Some(Cover::Covered { may_show: false }) => false,
+                        _ => std::mem::take(&mut focused),
+                    };
                     &mut fields
                 };
                 into.push(field);

@@ -661,6 +661,7 @@ mod tests {
             category_name: "Adulto".to_owned(),
             has_password: false,
             extra_lines: Vec::new(),
+            covered: Vec::new(),
             notice_email: None,
             guarantors: crate::guarantors::Guarantors::default(),
             due_notices: elzevir_domain::due_notice::DueNotices::default(),

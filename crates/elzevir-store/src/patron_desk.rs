@@ -113,6 +113,7 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
         category_name: row.get(17)?,
         has_password: row.get(18)?,
         extra_lines: Vec::new(),
+        covered: Vec::new(),
         notice_email,
         guarantors: elzevir_app::guarantors::Guarantors::default(),
         due_notices: DueNotices::default(),
@@ -462,6 +463,7 @@ impl PatronDesk for ElzevirStore {
                 patron.notice_email = notice_address(c, &patron)?;
                 patron.fields.extra = crate::patron_fields::values_of(c, id.0)?;
                 patron.extra_lines = crate::patron_fields::lines_of(c, id.0, false)?;
+                patron.covered = crate::patron_fields::covered_of(c, id.0)?;
                 patron.guarantors = crate::guarantors::read(c, id)?;
                 patron.due_notices = crate::due_notices::read(c, DueNoticeOwner::Patron(id))?;
                 Ok(Some(patron))
@@ -637,6 +639,15 @@ impl PatronDesk for ElzevirStore {
     fn relationships(&self) -> Result<Vec<String>, PatronDeskError> {
         self.readers()
             .read(crate::guarantors::relationships)
+            .map_err(unavailable)
+    }
+
+    fn sensitive_values(
+        &self,
+        patron: PatronId,
+    ) -> Result<Vec<elzevir_app::patron_fields::PatronExtra>, PatronDeskError> {
+        self.readers()
+            .read(|c| crate::patron_fields::sensitive_of(c, patron.0))
             .map_err(unavailable)
     }
 
