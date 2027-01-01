@@ -68,7 +68,7 @@ fn a_whole_collection_is_compared_in_parts_and_as_one_file() {
     assert!(file.contains("filename=\"call-numbers.csv\""), "{file}");
     let (_, rows) = file.split_once("\r\n\r\n").unwrap();
     assert_eq!(rows.lines().count(), 53);
-    assert!(rows.starts_with("Barcode,"), "{rows}");
+    assert!(rows.starts_with("\u{feff}Barcode,"), "{rows}");
     assert!(rows.contains("\r\nB3,") && rows.contains("\r\nC1100,"));
 
     // A search, a scheme and a profile choose what is compared.
