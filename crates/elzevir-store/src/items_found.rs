@@ -147,7 +147,7 @@ fn status(name: &str) -> Option<String> {
         "withdrawn" => "items.withdrawn <> 0".to_owned(),
         "damaged" => "items.damaged <> 0".to_owned(),
         "restricted" => "items.restricted <> 0".to_owned(),
-        "not_for_loan" => "items.not_for_loan <> 0".to_owned(),
+        "not_for_loan" => format!("items.not_for_loan <> 0 OR ({MOVEMENT}) = 3"),
         _ => return None,
     })
 }

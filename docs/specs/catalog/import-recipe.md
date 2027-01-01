@@ -125,7 +125,9 @@ with `"version": 2` and one of:
   sheet form (`barcode`, `inventory_number`, `home_branch`,
   `holding_branch`, `policy`, `call_number`, `location`, `collection`,
   `copy_number`, `price`), each at most once. Each subject row with any
-  nonblank item cell describes one Item of its Instance.
+  nonblank item cell describes one Item of its Instance, or one for each
+  number of a cell when the column has a `separator` ("Values for every copy
+  and rows left out", point 4).
 - `mapping.items`, after `mapping.columns`:
   `{"member": m, "columns": [...]}`, with one decision per column of member
   `m` in position order. `m` is not the subject; it has a `primary_key` and
@@ -810,7 +812,9 @@ recipe".
 2. **Item identity.** An item row's identity is the batch origin, the
    system `tabular.key` and the canonical JSON array of `[header, value]`
    pairs of its key columns, as for a title row. When the Item targets are
-   on the subject member the key is the subject's `primary_key`; otherwise
+   on the subject member the key is the subject's `primary_key`, with the
+   copy's number added for the second copy of a row and the next ones
+   ("Values for every copy and rows left out", point 4); otherwise
    it is the item member's own. The identity is stored in `item_origins`.
 3. **Outcomes.** Each item row gets one outcome, listed under its title's:
    - `new`: no identity; it will be created on the Instance its title row
@@ -907,6 +911,22 @@ version of the header thesaurus.
    columns describe and makes no copy by itself. It is refused for a field a
    column gives, and in a recipe without Items. The name is resolved as a
    cell is, so an unknown one refuses the copy in the write review.
+   - **Chosen in the recipe review.** In a recipe with Items the review has a
+     list of the library's branches and one of its circulation policies, and
+     says when the copies still lack one. None is preselected. The branch
+     chosen fills `home_branch` and `holding_branch`. In a catalog of one
+     table the columns of the titles offer the `Item.catalog.*` destinations
+     too, and the lists appear once a column describes the copy.
+   - A library just installed has no branch and no policy. The review says
+     so and opens the registries where they are created in another tab, so
+     that the recipe stays on the screen.
+   - A list is not shown for what a column gives to each copy. A column
+     chosen for a field that had a single value takes its place, and a recipe
+     whose last Item column is taken away keeps no value.
+   - What the lists show, sent back, changes nothing: two different branches
+     written by hand stay, and a name this library does not have stays on the
+     list until another is chosen.
+   - Location and collection are still written in the recipe file.
 2. **`mapping.leave_out`** lists 1 to 8 columns of the subject, in order. A
    row with a value in any of them is not written, and is not checked beyond
    its keys. The rehearsal and each page count these rows apart
@@ -917,7 +937,7 @@ version of the header thesaurus.
    title would disappear without a word.
 3. **`mapping.untitled`** takes only `"leave_out"`: a row without a usable
    title is not written. Old catalogs have a few of them: of the 11,754
-   records of a real CDS/ISIS catalog, 81 have a blank title or an error
+   records of a real CDS/ISIS catalog, 80 have a blank title or an error
    message of the program in its place. One of them made the whole recipe not
    offerable, and the only way on was to edit the file.
    - **Which rows.** Not wholly blank, without a value in a `leave_out`
@@ -952,6 +972,36 @@ version of the header thesaurus.
      link of a junction table that points to the row still counts in the
      rehearsal. At its default the field is left out of the canonical form,
      so a recipe without it keeps its bytes and its `recipe_sha256`.
+
+4. **Several copies in a row.** Old catalogs of one table write the numbers
+   of all the copies of a title in one cell, such as `1511 - 1512`. In a
+   recipe whose Items are on the subject, a `separator` on the column of
+   `Item.catalog.barcode` or `Item.catalog.inventory_number` makes one copy
+   for each number. In a real catalog one title in five has such a cell.
+   - **The other fields** go to every copy of the row: a call number in
+     another column, and the values of `fixed`. Each has one value, as
+     before.
+   - **One column numbers.** With a separator on both columns the barcode
+     numbers the copies, and a row with two inventory numbers is invalid. On
+     an item member, where each row is a copy, and on any other Item column,
+     a cell with several values is still invalid.
+   - **The same number twice** in a cell is one copy, and the spaces around
+     a number are not part of it, even without `trim`. A cell with no number
+     leaves one copy when another Item column has a value, and none
+     otherwise.
+   - **Identity.** The first copy has the identity of its title row, as the
+     only copy of a row has. Each of the others adds the header and its
+     number to it. So a catalog imported before its column had a separator
+     is not doubled when it is imported again with one: the first copy is
+     `differs`, listed and not changed, and the others are `new`. The limit
+     is that the first number taken out of the source later makes the next
+     one the first, which is then also listed as `differs`.
+   - **Counts.** The rehearsal reports `items.copies`, the copies its valid
+     rows describe, and the page "Copies described". Without such a column
+     the field is absent. A page still has at most 8,192 copies, and a row
+     with more is refused with `too_many_copies`.
+   - Nothing is proposed: the separator is the person's choice, made in the
+     recipe review beside the destination of the column.
 
 ## Tables Elzevir knows
 

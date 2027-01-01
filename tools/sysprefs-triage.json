@@ -589,13 +589,11 @@
     },
     "BundleLostValue": {
       "destino": "regra",
-      "item": "W7-13",
-      "nota": "A piece of a kit has a state of its own, not a not-for-loan number."
+      "nota": "An Item in a kit has a state of its own, not a number of its status (docs/specs/circulation/kits.md, item 17). The switch reads the value to take it off the Items Koha gave it to (koha-circulation.md, item 36)."
     },
     "BundleNotLoanValue": {
       "destino": "regra",
-      "item": "W7-13",
-      "nota": "A piece of a kit has a state of its own, not a not-for-loan number."
+      "nota": "An Item in a kit has a state of its own, not a number of its status (docs/specs/circulation/kits.md, item 17). The switch reads the value to take it off the Items Koha gave it to (koha-circulation.md, item 36)."
     },
     "CalculateFinesOnBackdate": {
       "destino": "fixo",

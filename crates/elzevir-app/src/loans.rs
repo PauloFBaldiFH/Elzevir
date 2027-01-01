@@ -127,6 +127,9 @@ pub enum CheckoutRefusal {
     /// The Item is on loan; returning and renewing come with task 3.5.
     #[error("the item is on loan")]
     OnLoan,
+    /// The Item goes with the kit it is in (docs/specs/circulation/kits.md, item 17).
+    #[error("the item is in a kit")]
+    InKit(crate::kit_pieces::InKit),
     /// The rules give no due date (the calendar has no open day).
     #[error("no due date can be found")]
     NoDueDate,
@@ -146,6 +149,7 @@ impl CheckoutRefusal {
             Self::ExceptionReason(refusal) => refusal.message_key(),
             Self::DueDateNotPermitted => "checkout-error-due-not-permitted",
             Self::OnLoan => "checkout-error-on-loan",
+            Self::InKit(_) => "checkout-error-in-kit",
             Self::NoDueDate => "checkout-error-no-due-date",
         }
     }
@@ -298,6 +302,8 @@ pub struct CheckedIn {
     pub patron_has: PatronHas,
     /// The parts the Item comes with, for the desk to look at (item 34).
     pub parts: Option<Box<PartsTold>>,
+    /// The kit it is in (docs/specs/circulation/kits.md, item 17).
+    pub in_kit: Option<Box<crate::kit_pieces::InKit>>,
     /// The first day and the pickup branch of the booking the Item is to be set aside for
     /// (docs/specs/circulation/bookings.md, item 17).
     pub booked: Option<(Date, BranchId)>,

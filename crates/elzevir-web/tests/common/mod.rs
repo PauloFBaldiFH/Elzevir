@@ -1461,6 +1461,13 @@ impl elzevir_app::suggestions::AuthoritySuggestions for Suggestions {
 pub(crate) struct ItemGrid;
 
 impl elzevir_app::items::ItemGridSource for ItemGrid {
+    fn instance_of(
+        &self,
+        _: elzevir_domain::catalog::ItemId,
+    ) -> Result<Option<InstanceId>, CatalogReadError> {
+        Ok(None)
+    }
+
     fn barcodes_starting(&self, head: &str) -> Result<Vec<String>, CatalogReadError> {
         // Item 3 has `000123` and Item 4 `000124`.
         Ok(["000123", "000124"]

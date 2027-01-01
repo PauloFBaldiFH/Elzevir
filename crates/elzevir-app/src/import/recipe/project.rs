@@ -17,7 +17,7 @@
 //! link index, whose keys [`super::link_keys`] gives.
 //! Nothing here reads or writes the catalog.
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use sha2::{Digest, Sha256};
 
@@ -190,9 +190,10 @@ pub struct ProjectedRow {
     /// The non-blank cells of `preserve` columns, as read, as
     /// `[header, value]` pairs in column order.
     pub preserved: Vec<[String; 2]>,
-    /// The row's copies, in source order: its one copy when the recipe maps
-    /// Items on the subject and one of their cells is present, or the rows
-    /// of the item member that refer to it.
+    /// The row's copies, in source order: when the recipe maps Items on the
+    /// subject and one of their cells is present, its one copy or one for
+    /// each number of the column that numbers them; or the rows of the item
+    /// member that refer to it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<ProjectedItem>,
     /// Set when the item member has more than [`PAGE_ITEMS`] copies of
@@ -610,6 +611,17 @@ impl<'r> Projector<'r> {
                     }
                     projected.items.push(copy.item);
                 }
+            } else if projected.items.len() > PAGE_ITEMS {
+                projected.items.clear();
+                projected.too_many_items = true;
+            } else if items.saturating_add(projected.items.len()) > PAGE_ITEMS
+                && !window.rows.is_empty()
+            {
+                // The next page starts with this title and its copies.
+                ended = true;
+                continue;
+            } else {
+                items = items.saturating_add(projected.items.len());
             }
             links = links.saturating_add(projected.links);
             window.end = window.total;
@@ -691,17 +703,9 @@ impl<'r> Projector<'r> {
             &mut record,
             links.into_iter().map(|(_, link, at)| (link, at)).collect(),
         );
-        let items = item_cells(&self.item_fields, &self.fixed, columns, cells)
-            .map_err(|problem| ProjectionError::Item { row, problem })?
-            .map(|fields| ProjectedItem {
-                row,
-                // On the subject, the title's key identifies its one copy.
-                external_id: external_id.clone(),
-                fields,
-                lineage: None,
-            })
-            .into_iter()
-            .collect();
+        let items = self
+            .copies(row, cells)
+            .map_err(|problem| ProjectionError::Item { row, problem })?;
         Ok(Some(ProjectedRow {
             row,
             external_id,
@@ -716,6 +720,54 @@ impl<'r> Projector<'r> {
             left_out_links,
             heading_rows,
         }))
+    }
+
+    /// The copies one subject row describes: one, or one for each number of
+    /// the column that numbers them (spec `import-recipe.md`, "Values for
+    /// every copy and rows left out", point 4).
+    fn copies(&self, row: u64, cells: &[String]) -> Result<Vec<ProjectedItem>, ItemRowProblem> {
+        let columns = &self.subject.columns;
+        let item = |external_id, fields| ProjectedItem {
+            row,
+            external_id,
+            fields,
+            lineage: None,
+        };
+        // The first copy, or the only one, has the title's own key.
+        let key = self.identity(cells).ok_or(ItemRowProblem::BlankKey)?;
+        let numbered = CopyNumbers::of(&self.item_fields, columns, cells);
+        let Some(numbered) = numbered.filter(|found| !found.numbers.is_empty()) else {
+            let fields = item_cells(&self.item_fields, &self.fixed, columns, cells)?;
+            return Ok(fields.map(|fields| item(key, fields)).into_iter().collect());
+        };
+        let mut others = self.item_fields.clone();
+        others.retain(|&(index, _)| index != numbered.index);
+        let shared = item_cells(&others, &self.fixed, columns, cells)?
+            .unwrap_or_else(|| of_fixed(&self.fixed).collect());
+        let header = columns
+            .get(numbered.index)
+            .map_or("", |column| column.header.as_str());
+        let mut copies = Vec::with_capacity(numbered.numbers.len());
+        for (place, number) in numbered.numbers.into_iter().enumerate() {
+            let external_id = if place == 0 {
+                key.clone()
+            } else {
+                self.identity_of_copy(cells, header, &number)
+                    .ok_or(ItemRowProblem::BlankKey)?
+            };
+            let mut fields = shared.clone();
+            fields.insert(numbered.field, number);
+            copies.push(item(external_id, fields));
+        }
+        Ok(copies)
+    }
+
+    /// The identity of a copy after the first of its row: the title's key and
+    /// the copy's own number.
+    fn identity_of_copy(&self, cells: &[String], header: &str, number: &str) -> Option<String> {
+        let mut pairs = identity_pairs(&self.subject.columns, self.key, cells)?;
+        pairs.push([Cow::Borrowed(header), Cow::Borrowed(number)]);
+        serde_json::to_string(&pairs).ok()
     }
 
     /// Says where each title is ordered, for a title whose column takes its
@@ -1027,7 +1079,7 @@ fn same_header(columns: &[Column], header: &[String]) -> bool {
 }
 
 /// The zero-based columns of `decisions` mapped to an Item field.
-fn item_fields(decisions: &[super::Decision]) -> Vec<(usize, &'static str)> {
+pub(super) fn item_fields(decisions: &[super::Decision]) -> Vec<(usize, &'static str)> {
     decisions
         .iter()
         .filter_map(|d| Some((d.position.checked_sub(1)?, item_field(&d.target)?)))
@@ -1080,6 +1132,56 @@ fn item_cells(
     Ok(Some(read))
 }
 
+/// The numbers that tell apart the copies of one subject row: the values of
+/// a barcode or inventory number column that has a separator. A number
+/// written twice is the same copy.
+pub(super) struct CopyNumbers {
+    /// Zero-based column.
+    pub(super) index: usize,
+    /// The Item field it fills.
+    field: &'static str,
+    /// The numbers, in the order of the cell.
+    pub(super) numbers: Vec<String>,
+}
+
+impl CopyNumbers {
+    /// The zero-based column that numbers the copies and its field. The
+    /// barcode comes first, and the other column then has one value, as
+    /// every other field.
+    pub(super) fn column(
+        fields: &[(usize, &'static str)],
+        columns: &[Column],
+    ) -> Option<(usize, &'static str)> {
+        ["barcode", "inventory_number"].iter().find_map(|name| {
+            let found = fields.iter().find(|(_, field)| field == name)?;
+            let separated = columns.get(found.0)?.separator.is_some();
+            separated.then_some(*found)
+        })
+    }
+
+    /// `None` when no column numbers the copies.
+    pub(super) fn of(
+        fields: &[(usize, &'static str)],
+        columns: &[Column],
+        cells: &[String],
+    ) -> Option<Self> {
+        let (index, field) = Self::column(fields, columns)?;
+        // The spaces around a number are of the list, not of the number: they
+        // neither make another copy nor change its identity.
+        let mut numbers: Vec<String> = values(columns.get(index)?, cells.get(index)?)
+            .iter()
+            .map(|number| number.trim().to_owned())
+            .collect();
+        let mut seen = HashSet::new();
+        numbers.retain(|number| seen.insert(number.clone()));
+        Some(Self {
+            index,
+            field,
+            numbers,
+        })
+    }
+}
+
 /// The non-blank cells of the `preserve` columns, untouched, as
 /// `[header, value]` pairs.
 fn preserved_cells(columns: &[Column], preserved: &[usize], cells: &[String]) -> Vec<[String; 2]> {
@@ -1097,17 +1199,23 @@ fn preserved_cells(columns: &[Column], preserved: &[usize], cells: &[String]) ->
 /// each value read as the rehearsal reads it, or `None` when a component is
 /// missing.
 pub(super) fn identity(columns: &[Column], key: &[usize], cells: &[String]) -> Option<String> {
-    let pairs = key
-        .iter()
+    // An array of string pairs serializes the same way every time.
+    serde_json::to_string(&identity_pairs(columns, key, cells)?).ok()
+}
+
+fn identity_pairs<'a>(
+    columns: &'a [Column],
+    key: &[usize],
+    cells: &'a [String],
+) -> Option<Vec<[Cow<'a, str>; 2]>> {
+    key.iter()
         .map(|&position| {
             let index = position.checked_sub(1)?;
             let column = columns.get(index)?;
             let value = present(column, cells.get(index)?)?;
             Some([Cow::Borrowed(column.header.as_str()), value])
         })
-        .collect::<Option<Vec<_>>>()?;
-    // An array of string pairs serializes the same way every time.
-    serde_json::to_string(&pairs).ok()
+        .collect()
 }
 
 /// SHA-256 of a row as read, over the JSON array of its cells.

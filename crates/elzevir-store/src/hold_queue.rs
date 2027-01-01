@@ -48,7 +48,8 @@ pub(crate) fn queued_titles(
         "SELECT n.id, n.title, {AUTHOR}, q.queued, q.oldest,
                 (SELECT count(*) FROM items i
                  WHERE i.instance_id = n.id
-                   AND i.lost = 0 AND i.withdrawn = 0 AND i.not_for_loan <= 0)
+                   AND i.lost = 0 AND i.withdrawn = 0 AND i.not_for_loan <= 0
+                   AND NOT EXISTS (SELECT 1 FROM kit_items k WHERE k.item_id = i.id))
          FROM (SELECT instance_id, count(*) AS queued, min(placed_on) AS oldest
                FROM holds WHERE found IS NULL GROUP BY instance_id) q
          JOIN instances n ON n.id = q.instance_id"

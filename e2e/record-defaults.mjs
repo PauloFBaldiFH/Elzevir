@@ -184,6 +184,7 @@ async function drawn(page, name, base) {
   await page.waitForFunction(() => document.activeElement.closest(".form-field")?.dataset.change === "Summary");
 
   await asks(page, name, base);
+  await sources(page, name, base);
 
   // Off, so that the next browser starts with no template on.
   await page.goto(`${base}/equipe/admin/modelos-de-cadastro`);
@@ -262,6 +263,98 @@ async function asks(page, name, base) {
   await page.keyboard.type("Areia e luz.");
   const created = page.waitForResponse((answer) => answer.request().method() === "POST" && /acervo\/nova$/.test(answer.url()));
   await page.keyboard.press("Control+Enter");
+  assert.equal((await created).status(), 201);
+  await form.waitFor({ state: "detached" });
+}
+
+/**
+ * Where the values of a field come from: a list of the library, one value only, and what
+ * another template does to what was typed (record-templates.md, items 21 to 26).
+ */
+async function sources(page, name, base) {
+  const pages = `${base}/equipe/admin/modelos-de-cadastro`;
+  const said = (text) => page.waitForFunction((wanted) => document.activeElement?.textContent.includes(wanted), text);
+  await page.goto(pages);
+  await page.locator('#content a[href$="/listas"], main a[href$="/listas"]').first().press("Enter");
+  await page.waitForURL(/listas$/);
+  await page.locator('input[name="nome"]').fill(`Editoras ${name}`);
+  await page.locator('textarea[name="valores"]').fill("Aurora\nFarol");
+  await page.locator('.form-actions button').press("Enter");
+  await said("Lista criada.");
+
+  // A template without the source, to pick by hand.
+  await page.goto(pages);
+  await page.fill('input[name="nome"]', `Livre ${name}`);
+  await page.locator('input[name="base"][value="titulos"]').press("Space");
+  await page.locator('button[value="novo"]').press("Enter");
+  await said("Modelo criado");
+  await page.goto(pages);
+  await page.locator(".form-template-list > li", { hasText: `Livre ${name}` }).locator('button[value="liga"]').press("Enter");
+  await said("O modelo está ligado.");
+
+  await page.locator(".form-template-list > li", { hasText: `Tese ${name}` }).locator("a").first().press("Enter");
+  const agent = "instancia:provisionActivity.agent";
+  const mark = page.locator(`input[name="inclui"][value="${agent}"]`);
+  await page.locator("details.rule-group", { has: mark }).locator("summary").press("Enter");
+  await mark.press("Space");
+  await page.locator('button[value="incluir"]').press("Enter");
+  await said("Campos postos");
+  const line = (value) => page.locator(".form-template-fields > li", { has: page.locator(`input[name="campo"][value="${value}"]`) });
+  for (const value of [agent, "obra:contribution"]) await line(value).locator("details > summary").press("Enter");
+  await line(agent).locator('[name="fonte"]').selectOption({ label: `Lista da biblioteca: Editoras ${name}` });
+  await line("obra:contribution").locator('[name="unico"]').press("Space");
+  await line("obra:contribution").locator('[name="tipo"][value="person"]').press("Space");
+  await page.locator('.form-actions button[value="salvar"]').press("Enter");
+  await said("Modelo salvo.");
+
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator('[data-action="new-family"]').press("Enter");
+  const form = page.locator("form.new-record");
+  await form.waitFor();
+  const field = (change) => form.locator(`.form-field[data-change="${change}"]`).first();
+  const choose = async (label) => {
+    await form.locator(".form-lens-choice").selectOption({ label });
+    await page.waitForFunction(() => {
+      const select = document.querySelector("form.new-record .form-lens-choice");
+      return select.value === select.dataset.drawn;
+    });
+  };
+  const publisher = field("Publisher");
+  const labels = () => publisher.locator("option").allTextContents();
+  assert.deepEqual(await labels(), ["", "Aurora", "Farol"]);
+  await publisher.locator("select").selectOption("Farol");
+
+  // One contributor, and only a person: no second row.
+  const people = field("Contributions");
+  const add = people.locator(".row-add");
+  await add.press("Enter");
+  assert.equal(await people.locator(".form-rows > .form-row").count(), 1);
+  assert.equal(await add.isVisible(), false);
+  assert.deepEqual(await people.locator(".form-rows .cell-kind option").evaluateAll((all) => all.map((one) => one.value)), ["person"]);
+  await people.locator(".cell-heading").first().fill("Lima, Ana");
+
+  // The other template takes any text, and what was chosen stays; then back.
+  await choose(`Livre ${name}`);
+  const typed = publisher.locator("input");
+  assert.equal(await typed.inputValue(), "Farol");
+  assert.equal(await people.locator(".form-rows .cell-heading").inputValue(), "Lima, Ana");
+  await form.locator(".form-show-all").press("Enter");
+  await typed.fill("Outra");
+  await choose(`Tese ${name}`);
+  assert.equal(await publisher.locator("select").inputValue(), "Outra");
+  assert.equal((await labels()).at(-1), "Outra (fora da lista)");
+  assert.equal(await people.locator(".form-rows .cell-heading").inputValue(), "Lima, Ana");
+
+  // From outside the list nothing is created; the field is named and has the focus.
+  await field("Summary").locator("textarea").fill("Luz.");
+  const title = form.locator('[data-part="work"] .form-field[data-change="Title"] input').first();
+  await title.fill(`O farol de sal ${name}`);
+  await title.press("Control+Enter");
+  await page.waitForFunction(() => document.activeElement.closest(".form-field")?.dataset.change === "Publisher");
+  assert.match(await publisher.locator(".field-error").textContent(), /“Outra” não está na lista/);
+  await publisher.locator("select").selectOption("Aurora");
+  const created = page.waitForResponse((answer) => answer.request().method() === "POST" && /acervo\/nova$/.test(answer.url()));
+  await publisher.locator("select").press("Control+Enter");
   assert.equal((await created).status(), 201);
   await form.waitFor({ state: "detached" });
 }

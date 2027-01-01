@@ -475,6 +475,30 @@ pub struct RecipeItemsView {
     /// Position, header and chosen target of each column of the item
     /// member; empty when the Items are on the subject.
     pub columns: Vec<(usize, String, String)>,
+    /// The branch of every copy, unless columns give it.
+    pub branch: Option<CopyChoiceView>,
+    /// The circulation policy of every copy, unless a column gives it.
+    pub policy: Option<CopyChoiceView>,
+    /// Whether a copy still lacks a branch or a policy.
+    pub lack_place: bool,
+}
+
+impl RecipeItemsView {
+    /// Whether a list has no name to choose: a library just installed has no
+    /// branch and no policy.
+    #[must_use]
+    pub fn nothing_to_choose(&self) -> bool {
+        let lists = self.branch.iter().chain(&self.policy);
+        lists.into_iter().any(|list| list.names.is_empty())
+    }
+}
+
+/// A list to choose one name for every copy.
+pub struct CopyChoiceView {
+    /// The names, the chosen one included.
+    pub names: Vec<String>,
+    /// The chosen one; empty while none is.
+    pub chosen: String,
 }
 
 /// The review of one recipe page before it is written, or after.
@@ -673,6 +697,15 @@ pub struct RecipeWriteItems {
     /// Items created and Item rows bound to stored Items, once the page is
     /// written.
     pub written: Option<(usize, usize)>,
+}
+
+impl RecipeView {
+    /// Whether a column of the titles may describe a copy: no other table
+    /// holds the copies.
+    #[must_use]
+    pub fn copies_on_subject(&self) -> bool {
+        self.items.as_ref().is_none_or(|items| items.on_subject)
+    }
 }
 
 impl RecipeWriteView {

@@ -2380,6 +2380,7 @@ fn koha_messages(done: &Cancellation) -> String {
                     DeleteRefusal::InTransit => "in_transit",
                     DeleteRefusal::Booked => "booked",
                     DeleteRefusal::OfPartner => "of_partner",
+                    DeleteRefusal::InKit => "in_kit",
                 }
             )),
             DeletedResult::Deleted | DeletedResult::Gone => None,

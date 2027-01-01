@@ -307,6 +307,35 @@ pub(super) fn recalls(plan: &KohaPlan, found: &Footprint) -> TableCheck {
     sorted(check)
 }
 
+/// The Items in their kits (koha-circulation.md, item 35).
+pub(super) fn kits(plan: &KohaPlan, found: &Footprint) -> TableCheck {
+    let mut check = TableCheck::new(Table::ItemBundles);
+    for (number, why) in &plan.kits.left {
+        check.in_dump += 1;
+        check.explain(Cause::Circulation(*why), &number.to_string());
+    }
+    for row in &plan.kits.rows {
+        check.in_dump += 1;
+        let number = row.item.itemnumber.to_string();
+        match found.kits.get(&row.item.itemnumber) {
+            Some(kit) => {
+                check.arrived += 1;
+                if *kit != row.kit.itemnumber {
+                    check.differ(&number, Unexplained::Field("host"));
+                }
+            }
+            None if [&row.item, &row.kit]
+                .iter()
+                .any(|item| !item_in(found, item.itemnumber)) =>
+            {
+                check.explain(Cause::ItemLeftOut, &number);
+            }
+            None => check.differ(&number, Unexplained::Missing),
+        }
+    }
+    sorted(check)
+}
+
 /// A booking that came from Koha.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FoundBooking {

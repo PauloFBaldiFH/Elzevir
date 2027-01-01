@@ -4,11 +4,12 @@
   <div class="grid-tools">
     <strong class="grid-title">{{ t.get("items-grid-title") }}</strong>
     <label>{{ t.get("items-add-count") }} <input type="number" class="grid-add-count" min="1" max="500" value="1"></label>
-    <label>{{ t.get("items-add-inventory") }} <input type="text" class="grid-add-inventory" maxlength="64" placeholder="2026/0001"></label>
-    <label>{{ t.get("items-add-step") }} <input type="number" class="grid-add-step" min="1" max="1000" value="1"></label>
-    <label>{{ t.get("items-add-barcode") }} <input type="text" class="grid-add-barcode" maxlength="64" autocomplete="off" spellcheck="false" title="{{ t.get("items-add-barcode-hint") }}"></label>
+    <label{% if out("inventory_number") %} data-out{% endif %}>{{ t.get("items-add-inventory") }} <input type="text" class="grid-add-inventory" maxlength="64" placeholder="2026/0001"></label>
+    <label{% if out("inventory_number") %} data-out{% endif %}>{{ t.get("items-add-step") }} <input type="number" class="grid-add-step" min="1" max="1000" value="1"></label>
+    <label{% if out("barcode") %} data-out{% endif %}>{{ t.get("items-add-barcode") }} <input type="text" class="grid-add-barcode" maxlength="64" autocomplete="off" spellcheck="false" title="{{ t.get("items-add-barcode-hint") }}"></label>
     <button type="button" data-grid="add">+ {{ t.get("items-add-rows") }}</button>
     <button type="button" data-grid="describe">{{ t.get("items-describe") }}</button>
+    {% if let Some(text) = show_all %}<button type="button" class="quiet" data-grid="columns" aria-pressed="false">{{ text }}</button>{% endif %}
     {% if can_delete %}<button type="button" class="grid-delete-ask" data-grid="delete">{{ t.get("items-delete") }}</button>{% endif %}
     <span class="grid-spacer"></span>
     <button type="button" class="grid-save" data-grid="save">{{ t.get("items-save") }}</button>
@@ -17,11 +18,11 @@
   </div>
   <div class="grid-tools grid-batch" role="group" aria-labelledby="grid-batch-title">
     <strong class="grid-title" id="grid-batch-title">{{ t.get("items-batch-title") }}</strong>
-    {% for column in columns %}{% if let Some(list) = column.list %}<label>{{ t.get(column.label_key) }} <select class="grid-batch-value" data-col="{{ column.name }}" data-list="{{ list }}"><option value="">{{ t.get("items-batch-above") }}</option></select></label>{% endif %}{% endfor %}
+    {% for column in columns %}{% if let Some(list) = column.list %}<label{% if column.out %} data-out{% endif %}>{{ column.label(t) }} <select class="grid-batch-value" data-col="{{ column.name }}" data-list="{{ list }}"><option value="">{{ t.get("items-batch-above") }}</option></select></label>{% endif %}{% endfor %}
   </div>
-  {% if let Some(suggestion) = suggestion %}<p class="form-hint grid-suggestion">{{ t.get("items-suggested-call-number") }} <strong>{{ suggestion.call_number }}</strong> ({{ t.get("items-suggested-entry") }} {{ suggestion.entry }})</p>{% endif %}
+  {% if let Some(suggestion) = suggestion %}<p class="form-hint grid-suggestion"{% if out("call_number") %} data-out{% endif %}>{{ t.get("items-suggested-call-number") }} <strong>{{ suggestion.call_number }}</strong> ({{ t.get("items-suggested-entry") }} {{ suggestion.entry }})</p>{% endif %}
   {% if !profiles.is_empty() %}
-  <div class="grid-tools call-tools" data-unmatched="{{ t.get("call-unmatched") }}" data-manual="{{ t.get("call-explicit") }}" data-empty="{{ t.get("call-empty") }}" data-changed="{{ t.get("call-changed") }}" data-entry="{{ t.get("items-suggested-entry") }}">
+  <div class="grid-tools call-tools"{% if out("call_number") %} data-out{% endif %} data-unmatched="{{ t.get("call-unmatched") }}" data-manual="{{ t.get("call-explicit") }}" data-empty="{{ t.get("call-empty") }}" data-changed="{{ t.get("call-changed") }}" data-entry="{{ t.get("items-suggested-entry") }}">
     <label>{{ t.get("call-profile") }}<select class="call-profile-name">{% if has_scopes %}<option value="">{{ t.get("call-auto") }}</option>{% endif %}{% for name in profiles %}<option>{{ name }}</option>{% endfor %}</select></label>
     <label>{{ t.get("call-volume") }}<input class="call-volume" maxlength="32"></label>
     <label title="{{ t.get("call-volume-each-hint") }}"><input type="checkbox" class="call-volume-each"> {{ t.get("call-volume-each") }}</label>
@@ -82,6 +83,7 @@
   {% endif %}
   <p class="grid-alert" role="alert" hidden></p>
   {% if not_lent %}<p class="grid-not-lent" role="status" data-text="{{ t.get("items-not-lent-in-koha") }}" hidden></p>{% endif %}
+  {% if show_all.is_some() %}<p class="grid-outside" role="status" data-text="{{ t.get("items-columns-outside") }}" hidden></p>{% endif %}
   <p class="grid-cell-reason" id="grid-cell-reason" aria-live="polite" hidden></p>
   {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/impressao" data-labels="/equipe/etiquetas/impressao">{{ t.get("label-print-new-items") }}</a> <a href="/equipe/etiquetas/lotes/adicionar" data-labels="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
   {% if can_delete %}<div class="grid-delete" role="alertdialog" data-not-saved="{{ t.get("items-delete-not-saved") }}" data-pending="{{ t.get("items-delete-pending") }}" hidden>
@@ -97,16 +99,17 @@
   </div>
   <div class="grid-scroll">
   <table role="grid" aria-label="{{ t.get("items-grid-title") }}">
-    <thead><tr><th scope="col" class="grid-signal-head">{{ t.get("items-column-status") }}</th>{% for column in columns %}<th scope="col" data-col="{{ column.name }}">{{ t.get(column.label_key) }}{% if !profiles.is_empty() && column.name == "call_number" %} <button type="button" data-grid="generate" title="{{ t.get("call-generate") }}">{{ t.get("call-short") }}</button>{% endif %}</th>{% endfor %}</tr></thead>
+    <thead><tr><th scope="col" class="grid-signal-head">{{ t.get("items-column-status") }}</th>{% for column in columns %}<th scope="col" data-col="{{ column.name }}"{% if column.out %} data-out{% endif %}{% if column.help.is_some() %} aria-describedby="grid-help-{{ column.name }}"{% endif %}><span class="grid-column-name">{{ column.label(t) }}</span>{% if let Some(demand) = column.demand %} <small class="form-demand">{{ t.get(demand) }}</small>{% endif %}{% if !profiles.is_empty() && column.name == "call_number" %} <button type="button" data-grid="generate" title="{{ t.get("call-generate") }}">{{ t.get("call-short") }}</button>{% endif %}</th>{% endfor %}</tr></thead>
     <tbody>
-      {% for row in rows %}<tr data-id="{{ row.id }}"><td class="grid-signal {{ row.signal_class }}" title="{{ t.get(row.signal_key) }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(row.signal_key) }}</span></td>{% for cell in row.cells %}{% if let Some(name) = cell.name %}<td role="gridcell" tabindex="-1" data-value="{{ cell.value }}">{{ name }}</td>{% else %}<td role="gridcell" tabindex="-1">{{ cell.value }}</td>{% endif %}{% endfor %}</tr>
+      {% for row in rows %}<tr data-id="{{ row.id }}"><td class="grid-signal {{ row.signal_class }}" title="{{ t.get(row.signal_key) }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(row.signal_key) }}</span></td>{% for cell in row.cells %}{% let gone = columns[loop.index0].out %}{% if let Some(name) = cell.name %}<td role="gridcell" tabindex="-1"{% if gone %} data-out{% endif %} data-value="{{ cell.value }}">{{ name }}</td>{% else %}<td role="gridcell" tabindex="-1"{% if gone %} data-out{% endif %}>{{ cell.value }}</td>{% endif %}{% endfor %}</tr>
       {% endfor %}
     </tbody>
   </table>
   </div>
-  {% if !courses.is_empty() %}<p class="grid-courses-title" id="grid-courses">{{ t.get("items-courses") }}</p>
+  {% for column in columns %}{% if let Some(help) = column.help %}<p class="form-hint" id="grid-help-{{ column.name }}"{% if column.out %} data-out{% endif %}><strong>{{ column.label(t) }}</strong>: {{ help }}</p>
+  {% endif %}{% endfor %}  {% if !courses.is_empty() %}<p class="grid-courses-title" id="grid-courses">{{ t.get("items-courses") }}</p>
   <ul class="grid-courses" aria-labelledby="grid-courses">{% for line in courses %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
-  <template class="grid-columns">{% for column in columns %}<i data-col="{{ column.name }}"{% if let Some(list) = column.list %} data-list="{{ list }}"{% endif %}{% if column.inherited %} data-inherited{% endif %}></i>{% endfor %}</template>
+  <template class="grid-columns">{% for column in columns %}<i data-col="{{ column.name }}"{% if let Some(list) = column.list %} data-list="{{ list }}"{% endif %}{% if column.inherited %} data-inherited{% endif %}{% if column.out %} data-out{% endif %}></i>{% endfor %}</template>
   {% for list in lists %}<datalist id="grid-list-{{ list.name }}">{% for option in list.options %}<option value="{{ option.name }}" data-code="{{ option.key }}"{% if let Some(branch) = option.branch %} data-branch="{{ branch }}"{% endif %}{% if option.first %} data-first{% endif %}{% if option.not_lent %} data-not-lent{% endif %}></option>{% endfor %}</datalist>{% endfor %}
   <p class="form-hint grid-keys">{{ t.get("items-keys-hint") }}</p>
 </elz-item-grid>

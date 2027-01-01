@@ -108,7 +108,7 @@ fn the_value_of_the_sets_gives_way_and_the_one_carried_over_stays() {
 fn a_value_out_of_the_list_and_a_field_of_several_parts_are_refused() {
     let t = I18n::english().unwrap();
     let refused = |entity, property: &str, value| {
-        refused(&t, &template(&[(entity, property, value)])).is_some()
+        refused(&t, &template(&[(entity, property, value)]), &[]).is_some()
     };
     assert!(!refused(
         EntityKind::Instance,

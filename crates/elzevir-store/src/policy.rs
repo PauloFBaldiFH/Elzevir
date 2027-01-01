@@ -519,7 +519,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_renewal_limit_override, allow_renewal_debt_override,
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
                     copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin, confirm_parts,
-                    debts_not_counted, recall_goes_first, opening_hours, hold_by_volume
+                    debts_not_counted, recall_goes_first, opening_hours, hold_by_volume,
+                    hold_item_in_kit
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -730,6 +731,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     recall_goes_first: flag(row, 183)?,
                     opening_hours: named(row, 184, ConsiderLibraryHours::from_koha)?,
                     hold_by_volume: flag(row, 185)?,
+                    hold_item_in_kit: flag(row, 186)?,
                 })
             },
         )

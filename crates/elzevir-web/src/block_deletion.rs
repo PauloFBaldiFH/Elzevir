@@ -417,6 +417,9 @@ pub(crate) fn line(t: &I18n, obstacle: &Obstacle, page: Option<&str>) -> Obstacl
                 "/equipe/circulacao/agendamentos".to_owned(),
                 "delete-block-open-bookings",
             )),
+            DeleteRefusal::InKit => {
+                Some((crate::kit_pieces::PATH.to_owned(), "delete-block-open-kits"))
+            }
             DeleteRefusal::Linked | DeleteRefusal::OtherBranch | DeleteRefusal::OfPartner => None,
         },
         KeptFor::Subscription(id) => Some((

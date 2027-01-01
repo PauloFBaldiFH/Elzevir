@@ -308,6 +308,7 @@ pub(super) fn take_off(tx: &WriteTx<'_>, request: RequestId) -> Result<(), Faile
                     | DeleteRefusal::HasHolds
                     | DeleteRefusal::Linked
                     | DeleteRefusal::LastItemForHold
+                    | DeleteRefusal::InKit
                     | DeleteRefusal::Booked
                     | DeleteRefusal::OfPartner => RequestRefusal::BookStays,
                 }));

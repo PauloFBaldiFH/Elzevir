@@ -501,7 +501,8 @@ pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_form_templates::{
     FormTemplatePage, FormTemplateRow, FormTemplatesPage, TemplateChoice, TemplateChoices,
-    TemplateFieldRow, TemplateSectionRow, TemplateStart,
+    TemplateFieldRow, TemplateSectionRow, TemplateStart, ValueListForm, ValueListPage,
+    ValueListRow, ValueListsPage,
 };
 pub use staff_gifts::{
     GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftPapers,
@@ -518,18 +519,18 @@ pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
-    AlternativeOption, AlternativesView, BiblivreForm, DumpColumnRow, DumpOffer, DumpSources,
-    DumpTableRow, DumpTablesView, DumpText, DumpTextChoice, FieldMapping, ImportBatchLink,
-    ImportChoice, ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportLeft,
-    ImportLeftField, ImportLeftGroup, ImportMatch, ImportMatching, ImportPage, ImportPreview,
-    ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
-    KnownTablesView, LibraryBatchRow, OwnLinkView, PatronChoiceView, PatronPartView,
-    PatronProposalView, PatronRecipeView, PatronWriteView, PostgresTable, ProposalView,
-    RecipeAgain, RecipeColumnView, RecipeFinding, RecipeItemsView, RecipeKeyOption, RecipeLinkView,
-    RecipeStepView, RecipeSubjectColumn, RecipeUntitledView, RecipeView, RecipeWholeEnded,
-    RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
-    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent, SourceMemberRow,
-    UnfinishedImport, WholeConfirmed, WholeWriting,
+    AlternativeOption, AlternativesView, BiblivreForm, CopyChoiceView, DumpColumnRow, DumpOffer,
+    DumpSources, DumpTableRow, DumpTablesView, DumpText, DumpTextChoice, FieldMapping,
+    ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail, ImportDraft,
+    ImportLeft, ImportLeftField, ImportLeftGroup, ImportMatch, ImportMatching, ImportPage,
+    ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
+    JunctionMapping, KnownTablesView, LibraryBatchRow, OwnLinkView, PatronChoiceView,
+    PatronPartView, PatronProposalView, PatronRecipeView, PatronWriteView, PostgresTable,
+    ProposalView, RecipeAgain, RecipeColumnView, RecipeFinding, RecipeItemsView, RecipeKeyOption,
+    RecipeLinkView, RecipeStepView, RecipeSubjectColumn, RecipeUntitledView, RecipeView,
+    RecipeWholeEnded, RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView,
+    RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent,
+    SourceMemberRow, UnfinishedImport, WholeConfirmed, WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -564,7 +565,7 @@ pub use staff_item_status::{
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_items_not_found::{NotFoundRow, StaffItemsNotFound, StuckRow};
-pub use staff_kit_pieces::{IncompleteKitRow, KitView, PieceRow, StaffKitPieces};
+pub use staff_kit_pieces::{IncompleteKitRow, KitItemRow, KitView, PieceRow, StaffKitPieces};
 pub use staff_koha_switch::{
     StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
     SwitchListLink, SwitchRow,

@@ -127,7 +127,7 @@ pub(super) async fn propose(
 
 /// The names of the branches and of the circulation policies; none when they
 /// cannot be read, and the draft then has no copy.
-async fn places(state: &AppState) -> (Vec<String>, Vec<String>) {
+pub(super) async fn places(state: &AppState) -> (Vec<String>, Vec<String>) {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let codes = tokio::task::spawn_blocking(move || catalog.codes_for_new_items()).await;
     let Ok(Ok(codes)) = codes else {

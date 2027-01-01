@@ -1655,7 +1655,7 @@ fn status_text(t: &I18n, item: &ItemView) -> String {
         (Some(due), _) => t.get_with("item-status-on-loan", "date", &shown(t, due)),
         (None, Movement::InTransit) => t.get("item-status-in-transit"),
         (None, Movement::OnHoldShelf) => t.get("item-status-on-hold"),
-        (None, Movement::Shelved) => t.get(status_key(item.status)),
+        (None, Movement::Shelved | Movement::InKit) => t.get(status_key(item.status_shown())),
     }
 }
 

@@ -58,6 +58,8 @@ export const FILLINGS = {
   "/equipe/admin/regras": { "v.issuelength": "15" },
   "/equipe/admin/qualidade": { "regra=obra:content": true, press: "acao=salvar" },
   "/equipe/admin/modelos-de-cadastro": { nome: "Fictional template", press: "acao=novo" },
+  "/equipe/admin/modelos-de-cadastro/listas": { nome: "Fictional list", valores: "Fictional value" },
+  "/equipe/admin/modelos-de-cadastro/listas/{id}": { nome: "Fictional list again", press: "acao=salvar" },
   "/equipe/admin/modelos-de-cadastro/{id}": { nome: "Fictional template again", press: "acao=salvar" },
   "/equipe/admin/perfil-da-biblioteca": { arquivo: file("profile.json", '{"elzevir_profile": 1, "choices": {}, "rules": {"renewalsallowed": "7"}}', "application/json"), then: { reason: "Fictional reason", "marcar=renewalsallowed": true } },
   "/equipe/admin/autoatendimento/novo": { nome: "Fictional terminal at the door" },

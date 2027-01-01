@@ -183,7 +183,7 @@ fn a_template_is_prepared_saved_and_told_in_the_history() {
     let empty = desk.get(PAGE);
     assert!(has_status(&empty, 200), "{empty}");
     assert!(empty.contains("There are no templates yet"), "{empty}");
-    assert!(empty.contains("follows the templates that are on"));
+    assert!(empty.contains("follow the templates that are on"));
 
     let created = desk.follow(PAGE, "nome=Tese&base=titulos&acao=novo");
     assert!(
@@ -625,4 +625,293 @@ fn a_starting_value_that_is_not_of_the_list_is_not_saved() {
     let mut boxes = rules.split("name=\"regra\"").skip(1);
     assert!(rules.contains("name=\"regra\""));
     assert!(!boxes.any(|one| one.split('>').next().unwrap().contains(" checked")));
+}
+
+const LISTS: &str = "/equipe/admin/modelos-de-cadastro/listas";
+
+/// The sources of a thesis: its publisher of a list, its content of the official list, its
+/// one contributor a person.
+const SOURCES: &str = "nome=Tese&descricao=&uso=conteudo%3Atxt&secao=Tudo&campo=obra%3Atitle\
+    &campo=instancia%3Atitle&campo=obra%3Acontribution&exigencia=optional&unico=sim&tipo=person\
+    &campo=obra%3Acontent&exigencia=optional&fonte=oficial\
+    &campo=instancia%3AprovisionActivity.agent&exigencia=optional&fonte=lista%3A1";
+
+/// Items 22 and 23: the lists are written a value on each line, and told in the History.
+#[test]
+fn a_list_of_values_is_written_used_and_kept_while_a_template_uses_it() {
+    let data = tempfile::tempdir().unwrap();
+    library_with_a_thesis(data.path());
+    let (_server, address) = start(data.path());
+    let chief = Desk::new(address, "chefe");
+    let other = Desk::new(address, "catalogo");
+    assert!(has_status(&other.get(LISTS), 403));
+    assert!(has_status(&other.post(LISTS, "nome=A&valores=B"), 403));
+
+    let empty = chief.post(LISTS, "nome=Editoras&valores=+%0D%0A");
+    assert!(has_status(&empty, 422), "{empty}");
+    assert!(empty.contains("the list has no value") && empty.contains("value=\"Editoras\""));
+    let made = chief.follow(
+        LISTS,
+        "nome=Editoras&valores=Aurora%0D%0AFarol%0D%0A%0D%0AAurora",
+    );
+    assert!(
+        made.contains("List created.") && made.contains("2 values"),
+        "{made}"
+    );
+    let page = format!("{LISTS}/1");
+    assert!(chief.get(&page).contains(">Aurora\nFarol</textarea>"));
+
+    // A starting value from outside the list is not saved, and one of it is.
+    chief.follow(PAGE, "nome=Tese&base=titulos&acao=novo");
+    let template = format!("{PAGE}/1");
+    let save =
+        |starting: &str| format!("row_version=1&{SOURCES}&inicio_valor={starting}&acao=salvar");
+    let refused = chief.post(&template, &save("Outra"));
+    assert!(has_status(&refused, 422), "{refused}");
+    assert!(
+        refused.contains("cannot start with this value"),
+        "{refused}"
+    );
+    let saved = chief.follow(&template, &save("Farol"));
+    for kept in [
+        "<option value=\"lista:1\" selected>List of the library: Editoras",
+        "<option value=\"oficial\" selected>",
+        "<option value=\"Farol\" selected>",
+        "name=\"tipo\" value=\"person\" checked",
+        "name=\"unico\" value=\"sim\" checked",
+    ] {
+        assert!(saved.contains(kept), "{kept}: {saved}");
+    }
+    let wrong = SOURCES.replace("fonte=oficial", "fonte=lista%3A1");
+    let refused = chief.post(&template, &format!("row_version=2&{wrong}&acao=salvar"));
+    assert!(has_status(&refused, 422));
+    assert!(refused.contains("cannot come from there"), "{refused}");
+
+    // Used, it stays; what two people change is told.
+    assert!(chief.get(LISTS).contains("Used by: Tese"));
+    let refused = chief.post(&page, "row_version=1&acao=apagar");
+    assert!(has_status(&refused, 422));
+    assert!(
+        refused.contains("these record templates use it: Tese"),
+        "{refused}"
+    );
+    let changed = "nome=Editoras&valores=Farol%0AMar%C3%A9&acao=salvar";
+    let saved = chief.follow(&page, &format!("row_version=1&{changed}"));
+    assert!(saved.contains("List saved. No record changed."), "{saved}");
+    let late = chief.post(
+        &page,
+        "row_version=1&nome=Editoras&valores=Minha&acao=salvar",
+    );
+    assert!(has_status(&late, 422));
+    assert!(
+        late.contains(">Minha</textarea>") && late.contains("meanwhile"),
+        "{late}"
+    );
+
+    chief.follow(PAGE, "nome=Outro&base=titulos&acao=novo");
+    chief.follow(LISTS, "nome=Cursos&valores=Letras");
+    let gone = chief.follow(&format!("{LISTS}/2"), "row_version=1&acao=apagar");
+    assert!(
+        gone.contains("List deleted.") && !gone.contains("Cursos</a>"),
+        "{gone}"
+    );
+    let history = chief.get(&format!("{PAGE}/historico"));
+    for told in [
+        "“Editoras” created",
+        "“Editoras” changed",
+        "“Cursos” deleted",
+    ] {
+        assert!(history.contains(told), "{told}: {history}");
+    }
+}
+
+/// Items 21 and 24 to 26.
+#[test]
+fn the_form_takes_the_values_of_the_source_and_keeps_what_the_record_had() {
+    let data = tempfile::tempdir().unwrap();
+    library_with_a_thesis(data.path());
+    let (_server, address) = start(data.path());
+    let chief = Desk::new(address, "chefe");
+    chief.follow(LISTS, "nome=Editoras&valores=Aurora%0D%0AFarol");
+    chief.follow(PAGE, "nome=Tese&base=titulos&acao=novo");
+    chief.follow(
+        &format!("{PAGE}/1"),
+        &format!("row_version=1&{SOURCES}&acao=salvar"),
+    );
+    chief.follow(PAGE, "modelo=1&row_version=2&acao=liga");
+    let desk = Desk::new(address, "catalogo");
+
+    // The publisher the record has is no longer offered to others, and stays in it.
+    let form = desk.get("/equipe/acervo/instancia/1/campos?level=instance");
+    let publisher = field(&form, "data-change=\"Publisher\"");
+    assert!(publisher.contains("data-source=\"list:1\""), "{publisher}");
+    assert!(publisher.contains("<option value=\"Cais\" selected>Cais (not on the list)"));
+    let form = desk.get(FIELDS);
+    let people = field(&form, "data-change=\"Contributions\"");
+    assert!(people.contains("data-single") && people.contains("data-source=\"kinds:person\""));
+    assert!(!people.contains("value=\"organization\""), "{people}");
+    assert!(field(&form, "data-property=\"content\"").contains("data-source=\"official\""));
+
+    let (work, instance) = ("/equipe/acervo/obra/1", "/equipe/acervo/instancia/1");
+    let save = |path: &str, version: u32, change: &str| {
+        let body = format!("{{\"version\":{version},\"instance\":1,\"changes\":[{change}]}}");
+        desk.send(path, &body)
+    };
+    let untouched = save(
+        instance,
+        1,
+        "{\"Publisher\":\"Cais\"},{\"Edition\":\"2. ed.\"}",
+    );
+    assert!(has_status(&untouched, 200), "{untouched}");
+    let other = save(instance, 2, "{\"Publisher\":\"Outra\"}");
+    assert!(has_status(&other, 422), "{other}");
+    assert!(
+        other.contains("“Outra” is not on the list that the record template “Tese” has"),
+        "{other}"
+    );
+    assert!(has_status(
+        &save(instance, 2, "{\"Publisher\":\"Farol\"}"),
+        200
+    ));
+
+    let by = |kind: &str, name: &str| {
+        format!("{{\"kind\":\"{kind}\",\"heading\":\"{name}\",\"role\":null,\"primary\":false}}")
+    };
+    let people = |rows: &[String]| format!("{{\"Contributions\":[{}]}}", rows.join(","));
+    let refused = save(work, 1, &people(&[by("organization", "Cais")]));
+    assert!(has_status(&refused, 422));
+    assert!(refused.contains("“Cais” is not of a kind"), "{refused}");
+    let two = [by("person", "Lima, Ana"), by("person", "Reis, Rui")];
+    let refused = save(work, 1, &people(&two));
+    assert!(has_status(&refused, 422));
+    assert!(refused.contains("takes one value for"), "{refused}");
+    assert!(has_status(&save(work, 1, &people(&two[..1])), 200));
+}
+
+/// [`library_with_a_thesis`] with a branch and a circulation type, and the template `posted`
+/// on.
+fn library_with_copies(data: &Path, posted: &str) -> (running_server::Server, Desk) {
+    library_with_a_thesis(data);
+    let store = open(data);
+    let (branch, policy) = ("Sede".to_owned(), "Livros".to_owned());
+    for setup in [
+        CatalogCommand::CreateBranch { name: branch },
+        CatalogCommand::CreatePolicy { name: policy },
+    ] {
+        let made = store.submit(WriteCommand::Catalog(setup)).unwrap().wait();
+        made.unwrap();
+    }
+    store.shutdown().unwrap();
+    let (server, address) = start(data);
+    let chief = Desk::new(address, "chefe");
+    chief.follow(PAGE, "nome=Tese&base=titulos&acao=novo");
+    let page = format!("{PAGE}/1");
+    chief.follow(&page, &format!("row_version=1&{posted}&acao=salvar"));
+    chief.follow(PAGE, "modelo=1&row_version=2&acao=liga");
+    (server, Desk::new(address, "catalogo"))
+}
+
+const TITLES: &str = "nome=Tese&descricao=&uso=conteudo%3Atxt&secao=Tudo&campo=obra%3Atitle\
+    &campo=instancia%3Atitle";
+const GRID: &str = "/equipe/acervo/instancia/1/exemplares";
+
+/// Items 27, 28, 30 and 32.
+#[test]
+fn the_item_grid_follows_the_template_and_asks_what_it_requires() {
+    let data = tempfile::tempdir().unwrap();
+    let asks = format!(
+        "{TITLES}&campo=exemplar%3AidentifiedBy&exigencia=optional\
+         &campo=exemplar%3AshelfMark&exigencia=required&rotulo=Nota%C3%A7%C3%A3o&ajuda=Da+lombada."
+    );
+    let (_server, desk) = library_with_copies(data.path(), &asks);
+    let grid = desk.get(GRID);
+    for drawn in [
+        "data-col=\"location\" data-out",
+        "data-col=\"collection\" data-out",
+        "<span class=\"grid-column-name\">Notação</span>",
+        "<strong>Notação</strong>: Da lombada.",
+        "Show all columns (11)",
+    ] {
+        assert!(grid.contains(drawn), "{drawn}: {grid}");
+    }
+    for always in ["home_branch", "policy", "price", "barcode"] {
+        assert!(!grid.contains(&format!("data-col=\"{always}\" data-out")));
+    }
+
+    let save = |version: u32, row: &str| {
+        let body = format!(
+            "{{\"version\":{version},\"rows\":[{{\"home_branch\":\"1\",\"policy\":\"1\",{row}}}]}}"
+        );
+        desk.send(GRID, &body)
+    };
+    let refused = save(1, "\"barcode\":\"0001\"");
+    assert!(has_status(&refused, 422), "{refused}");
+    assert!(refused.contains("\"field\":\"call_number\""), "{refused}");
+    assert!(refused.contains("The record template “Tese” requires “Notação”. Fill it in"));
+    let made = save(1, "\"barcode\":\"0001\",\"call_number\":\"869.3\"");
+    assert!(has_status(&made, 200), "{made}");
+    let emptied = save(2, "\"id\":1,\"barcode\":\"0001\"");
+    assert!(has_status(&emptied, 422), "{emptied}");
+    assert!(emptied.contains("and it had a value"), "{emptied}");
+    // The barcode is only offered.
+    let unnumbered = save(2, "\"id\":1,\"call_number\":\"869.3\"");
+    assert!(has_status(&unnumbered, 200), "{unnumbered}");
+
+    // Turned off, everything is as before.
+    let chief = Desk::new(desk.address, "chefe");
+    chief.follow(PAGE, "modelo=1&row_version=3&acao=desliga");
+    assert!(!desk.get(GRID).contains("data-out"));
+    assert!(has_status(&save(3, "\"id\":1"), 200));
+}
+
+/// Item 27: a template made for the record alone takes no column away.
+#[test]
+fn a_template_with_no_field_of_copies_leaves_the_grid_as_it_is() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, desk) = library_with_copies(data.path(), TITLES);
+    let grid = desk.get(GRID);
+    assert!(grid.contains("data-col=\"barcode\""), "{grid}");
+    assert!(!grid.contains("data-out") && !grid.contains("Show all columns"));
+}
+
+/// Item 31.
+#[test]
+fn the_form_of_a_copy_follows_the_template_of_its_record() {
+    let data = tempfile::tempdir().unwrap();
+    let asks = format!(
+        "{TITLES}&secao=Do+exemplar&campo=exemplar%3Anote&exigencia=required&unico=sim\
+         &rotulo=Nota+do+exemplar"
+    );
+    let (_server, desk) = library_with_copies(data.path(), &asks);
+    let row = "{\"version\":1,\"rows\":[{\"home_branch\":\"1\",\"policy\":\"1\"}]}";
+    // What has no column is not asked of a new copy.
+    let made = desk.send(GRID, row);
+    assert!(has_status(&made, 200), "{made}");
+    let address = "/equipe/acervo/exemplar/1";
+    let form = desk.get(&format!("{address}/campos"));
+    assert!(form.contains("By the record template “Tese”."), "{form}");
+    assert!(form.contains("Do exemplar") && form.contains("form-show-all"));
+    assert!(!form.contains("form-lens-choice"));
+    let note = field(&form, "data-property=\"note\"");
+    assert!(note.contains("data-single") && note.contains("data-name=\"Nota do exemplar\""));
+    assert!(note.contains("form-demand\">required"), "{note}");
+
+    let save = |version: u32, notes: &[&str]| {
+        let rows: Vec<_> = notes
+            .iter()
+            .map(|note| format!("{{\"text\":\"{note}\"}}"))
+            .collect();
+        let body = format!(
+            "{{\"version\":{version},\"changes\":[{{\"Statements\":{{\"property\":\"note\",\"rows\":[{}]}}}}]}}",
+            rows.join(",")
+        );
+        desk.send(address, &body)
+    };
+    let several = save(1, &["Doação.", "Capa solta."]);
+    assert!(has_status(&several, 422), "{several}");
+    assert!(several.contains("takes one value for"), "{several}");
+    assert!(has_status(&save(1, &["Doação."]), 200));
+    let emptied = save(2, &[]);
+    assert!(has_status(&emptied, 422), "{emptied}");
+    assert!(emptied.contains("requires “Nota do exemplar”, and it had a value"));
 }

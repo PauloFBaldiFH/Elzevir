@@ -1,6 +1,6 @@
 # Record templates
 
-> Status: v2. The page of the templates exists (items 1 to 3 as data, 13 to 15), and the form of a Work and of an Instance is drawn by them (1a to 1e, 4 to 7, 12). Demands, names, helps and starting values act on it (8 to 9b, 18 to 18c). "One only" is kept and does not act yet, and the page says so. Basis: [ADR 0050](../../adr/0050-record-templates.md), findings FRAME-1 to FRAME-5 of the cataloging study (Paulo, 2026-12-31). It changes [complete BIBFRAME](complete-bibframe.md), items 24 and 25, and [what the library expects](quality-rules.md), item 2, from the pull request that turns each part on.
+> Status: v4. The page of the templates exists (items 1 to 3 as data, 13 to 15), and the form of a Work and of an Instance is drawn by them (1a to 1e, 4 to 7, 12). Demands, names, helps and starting values act on it (8 to 9b, 18 to 18c), and so do the source of a value and "one only" (21 to 26). The item grid and the form of one copy follow them too (27 to 32). Basis: [ADR 0050](../../adr/0050-record-templates.md), findings FRAME-1 to FRAME-5 of the cataloging study (Paulo, 2026-12-31). It changes [complete BIBFRAME](complete-bibframe.md), items 24 and 25, and [what the library expects](quality-rules.md), item 2, from the pull request that turns each part on.
 
 A record template ("modelo de cadastro") lets the library choose what the cataloging form shows for a thesis, a book or a record, without changing what the record can keep.
 
@@ -33,7 +33,7 @@ A record template ("modelo de cadastro") lets the library choose what the catalo
 
 A field that is not in the template is hidden.
 
-3a. **The fields a template may have** are the properties of the ontology for each entity, without the ones that are the structure of the catalog (`expressionOf`, `hasExpression`, `hasInstance`, `instanceOf`, `hasItem`, `itemOf`), and the place, the agent and the date of the publication, which the form shows apart from the other provision activities. The other parts of item 3, such as one kind of note or of identifier, join the list with the source of the value (pull request 19); they need no migration.
+3a. **The fields a template may have** are the properties of the ontology for each entity, without the ones that are the structure of the catalog (`expressionOf`, `hasExpression`, `hasInstance`, `instanceOf`, `hasItem`, `itemOf`), and the place, the agent and the date of the publication, which the form shows apart from the other provision activities. The other parts of item 3, such as one kind of note or of identifier, are not in the list yet; they need no migration.
 
 3b. **The titles** of the Work and of the Instance are in every template, required: no record is created without them.
 
@@ -55,14 +55,14 @@ A field that is not in the template is hidden.
 
 8b. **What counts as a value** is what the [list of incomplete records](quality-rules.md) counts, item 5: in a field of its own or as a statement of the ontology, and never a text of blanks.
 
-8c. **The demands on a copy** (an Item) are kept and wait for the form of Items (pull request 21).
+8c. **The demands on a copy** (an Item) hold in the item grid and in its form (items 30 and 31).
 9. **Recommended** marks and never refuses.
 
 9a. **The marks.** What a template requires or recommends joins what the library expects of every record: the same list, the same filter and the same mark on the block, each record by its own template. They are read again when a template is saved, turned on, turned off or deleted, and when a record's choice changes, as a new rule is (quality rules, item 8). The cover and the whole of the other provision activities are refused when required, and have no mark there (quality rules, item 4).
 
 9b. **On the form**, a required or recommended field says so beside its name, for screen readers too.
 10. **Imports, batches, merges, undo, the API and the protocols** are never refused by a template. The record comes in and is marked.
-11. **A list** does not refuse a value the record already had. It shows it as "not on the list".
+11. **A list** does not refuse a value the record already had. It shows it as "not on the list" (item 24).
 12. **The boundary.** The modules that map MARC and write RDF do not depend on templates, and a test checks it: with any template, a save that changes nothing leaves every export as it was, byte for byte.
 
 ### Who manages them
@@ -96,6 +96,52 @@ A field that is not in the template is hidden.
 19. **What the library expects.** The rules of today are for every record, and go on as they are beside the demands of the templates (item 9a). Where both ask for one property, it is one mark.
 20. **The minimal record of the desk** uses the template marked as quick, when there is one, and is otherwise as today.
 
+### Where a value comes from
+
+21. **The source** of a field is anything BIBFRAME allows, as before, unless the template says one of these. Each field is offered only the one that fits it:
+
+| Source | Fields | What the form does |
+|---|---|---|
+| The official list only | those with an official list and, beside it, a text or an address | hides the text and the address |
+| A list of the library | those of one text, or of texts in rows, without an official list: the publisher, the place, the edition | the text becomes a choice |
+| Authorities of some kinds | the contributions and the subjects of a Work | offers those kinds only, and for the subjects no term of no list |
+
+A new name of a kind the field takes is still a new authority, as in every form (editing, item 44). The languages come from their official list alone, with or without a template.
+
+22. **A list of the library** has a name and its values, in the library's order, one on each line of one text. A value is the very text the record keeps: it has no code, and the record no link to the list. The page "Lists of values" is under the record templates, with the same permission and the same History. Limits: 100 lists; 500 values in each, of 200 characters.
+
+23. **Changing a list changes no record.** A list that a template uses is not deleted, and the refusal names the templates. Two people changing one list: the second is told and keeps what they typed.
+
+24. **What the record had stays.** A value from outside the source shows, is marked "not on the list" in a list, and is saved as it was. The same holds for the values of a draft from another catalog, a photograph or a file, when the record is created from it. A copy is a new record: a value from outside is refused until another one is chosen.
+
+25. **Checked on the server**, by the template whose demands hold (item 8a), when a person creates or saves. The refusal names the field, the template, the value and the next step. Imports, batches, merges, undo, the API and the protocols are not refused (item 10). Choosing another template on the form changes how the field is filled and keeps what it has.
+
+26. **One only** takes one value: with one in the field the button that adds another is not there, and the server refuses a second. A record that already had more keeps them and may not gain another. All the values of the property count, where the form has two fields for it. It is offered where the form has rows, except the relations between Works and "Contained in", whose fields hold more than one property.
+
+### The copies
+
+27. **The item grid** follows the template that draws the form of its record. A column is of one property of the Item:
+
+| Property of the template | Columns |
+|---|---|
+| Identifiers | barcode, inventory number, copy number |
+| Shelf mark | call number |
+| Sublocation | location, collection |
+| Held by | home branch, holding branch: always there |
+| Usage and access policy | circulation type: always there |
+
+The two prices are of no property and always show. The columns keep the order of the grid, so a spreadsheet is pasted as before. **A template with no field of the Item says nothing of copies:** the grid and the form of the copy stay as they are. The library that made a template before this item, with the titles only, loses no column.
+
+28. **What is out of sight is not lost.** The button "Show all columns" brings every one, and puts them away again. A notice names the columns out of sight that have a value in some copy. Saving sends the value they have. A new row gets nothing in a column nobody sees: neither the value of the row above, nor the suggested call number, nor the value for the whole batch. A refused cell brings its column back.
+
+29. **Keyboard, spreadsheet and barcode reader.** The arrows and `Tab` go through the columns on the screen only. A pasted block fills them from the focused cell on, and a block wider than what is left of them is refused, as before (items.md, items 36 to 42). Reading barcodes one after another goes on, and where the barcode is out of sight it comes back. The tools that fill a column leave with it.
+
+30. **Required, in the grid.** For the identifiers, the shelf mark and the sublocation the server refuses a new copy without any of the columns of the property, and a stored one that loses the last. The cell says so, with the template and the next step. What a copy already lacked is not refused. A barcode that the save gives by itself counts. Another property has no column: a new copy is saved without it, and the record is marked as incomplete (item 9a).
+
+31. **The form of one copy** ("Full description of the item") is drawn in the sections of the template, with its names, helps, demands, sources and "one only", and with "Show all fields" and the notice of item 6. It follows the record and has no choice of its own. Saving is checked as for a record (items 8, 24 and 25).
+
+32. **Names and helps in the grid.** The library's name takes the place of the header where the property has one column, the call number. Where it has several, each keeps its own. The help is under the grid, and a screen reader reads it with the header. A copy has no starting value: the grid starts it with the row above and the values for the batch. Copies received with a serial, an order or a loan between libraries, and those of an import or of a batch change, are not refused (item 10).
+
 ## 2. Storage
 
 Migration 500 adds four empty tables: `form_templates`, `form_template_uses`, `form_template_sections` and `form_template_fields`. It changes no table that exists. A field is kept by its entity and the name of its property, never by a MARC tag. Everything is written by the writer thread (`form_template.add`, `.save`, `.move_up`, `.move_down`, `.turn_on`, `.turn_off`, `.delete`).
@@ -104,12 +150,15 @@ Migration 506 adds `instance_form_templates`, empty: the choice of item 1c, a te
 
 Migration 510 adds two columns: `form_template_fields.starting`, the starting value of a field, and `quality_rules.for_all`, which tells a rule for every record from one that only templates ask for. What exists keeps its meaning.
 
-The source of the value has a migration of its own, with the pull request that uses it (19).
+Migration 518 adds two empty tables, `value_lists` and `value_list_values`, and two columns of `form_template_fields`: `source` (`official`, or the kinds of authority) and `list_id`. Everything is written by the writer thread (`form_template.add_list`, `.save_list`, `.delete_list`).
 
 ## 3. Out of scope
 
 - Editable MARC frameworks (doc 03).
 - Changing what a property means, or creating one.
+- A list of the library in place of an official list, and a shorter official list: the value would say less than BIBFRAME does.
+- Authorities for the place and the publisher, which become links in a pull request of their own.
+- Lists brought from Koha: its authorized values are codes of each installation, and here a value is the text of the record.
 - The form of patrons, which has a specification of its own when its turn comes.
 
 ## 4. Order of the work
@@ -119,9 +168,9 @@ The source of the value has a migration of its own, with the pull request that u
 | 15 | The tables and the page, that the form does not read yet (migration 500): done | this document |
 | 16 | The form drawn by the template, "Show all fields", the notice of item 6 and the template each Instance remembers (migration 506): done | 15 |
 | 17, 18 | Required and recommended, checked on the server; name and help on the form; the starting value (migration 510): done | 16 |
-| 19 | Source of the value, and one only (migration) | 16 |
+| 19 | Source of the value, the lists of the library, and one only (migration 518): done | 16 |
 | 20 | The suggestions, and the desk | 17, 18 and a librarian |
-| 21 | The form and the grid of Items | 16 |
+| 21 | The form and the grid of Items (no migration): done | 16 |
 | 22 | A template in a file, to take to another library (optional) | 19 |
 
 The numbers are those of the plan of the study.
@@ -135,6 +184,10 @@ The numbers are those of the plan of the study.
 Of the page: the pure rules (`crates/elzevir-domain/src/form_template_tests.rs`), the buttons of the form (`crates/elzevir-web/src/form_templates/draft.rs`), the tables, the order, the concurrent edit and the counts of the preview (`crates/elzevir-store/tests/form_templates.rs`), and the page through the running server (`crates/elzevir/tests/form_templates_page.rs`).
 
 Of the form: which template opens and the boundary of item 12 (`crates/elzevir-app/src/form_templates_tests.rs`), the sections and what is out of sight (`crates/elzevir-web/src/form_templates/lens_tests.rs`), the choice kept (`crates/elzevir-store/tests/form_templates.rs`), and, through the running server, that with fields hidden and filled saving another changes none of them, nor does the template change an export (`crates/elzevir/tests/form_templates_page.rs`). By keyboard in a browser: `e2e/record-defaults.mjs`.
+
+Of the sources: a list as it is kept (`crates/elzevir-domain/src/value_list.rs`), what is refused and what stays (`crates/elzevir-app/src/form_sources_tests.rs`), how each field is drawn (`crates/elzevir-web/src/form_templates/sources_tests.rs`), and the pages and the refusals through the running server (`crates/elzevir/tests/form_templates_page.rs`).
+
+Of the copies: what is refused and what stays (`crates/elzevir-app/src/form_items_tests.rs`), the grid and the form of a copy through the running server (`crates/elzevir/tests/form_templates_page.rs`), and paste, barcode reading and keyboard in a browser (`e2e/record-defaults.mjs`).
 
 ### To come
 
