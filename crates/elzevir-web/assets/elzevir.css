@@ -1390,6 +1390,16 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .piece-text { width: 20rem; max-width: 60vw; }
 .record-form .piece-add, .record-form .piece-remove { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .form-section + .form-section { margin-top: 10px; }
+.record-form .form-fold > summary { cursor: pointer; }
+.record-form .form-fold > summary > .form-section-heading { display: inline; }
+.record-form .form-more { margin-top: 8px; }
+.record-form .form-more > summary { cursor: pointer; font-size: 0.85rem; color: var(--text-muted); }
+.record-form .form-lens { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 12px; }
+.record-form .form-lens .form-hint { flex-basis: 100%; margin: 0; }
+.record-form :is(.form-show-all, .form-outside button) { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 4px 12px; background: transparent; color: inherit; cursor: pointer; }
+.record-form .form-show-all[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.record-form .form-outside { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 14px; padding: 8px 12px; border: 1px solid var(--card-border); border-radius: 8px; font-size: 0.85rem; }
+.record-form .form-outside-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .record-form .form-section-heading { margin: 0 0 4px; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--pill-text); }
 .record-form .form-row .cell-label, .record-form .form-row .cell-iri { flex: 2; }
 .record-form .form-row .cell-language { flex: 0 0 5em; }

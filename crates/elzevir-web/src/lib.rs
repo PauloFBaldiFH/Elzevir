@@ -402,6 +402,7 @@ mod sru;
 mod staff;
 mod staff_account;
 mod staff_bar;
+mod staff_own_password;
 mod staff_preferences;
 mod staff_profiles;
 mod staff_reading_history;
@@ -789,6 +790,8 @@ struct Shared {
     /// The API's patron tokens, apart from the OPAC's cookie sessions (api.md, item 9).
     api_tokens: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
     report_slots: Arc<tokio::sync::Semaphore>,
+    /// The numbers of the manager's page that took long to count.
+    kept_numbers: Arc<report_studio::kept_numbers::KeptNumbers>,
     /// The one report that runs for the public at a time.
     public_report_slot: Arc<tokio::sync::Semaphore>,
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
@@ -874,6 +877,7 @@ impl Shared {
             api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE)
                 .at_most(patron_login::TOKEN_LONGEST),
             report_slots: Arc::new(tokio::sync::Semaphore::new(REPORT_PLACES)),
+            kept_numbers: Arc::default(),
             public_report_slot: Arc::new(tokio::sync::Semaphore::new(1)),
             search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
@@ -2194,6 +2198,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/unidade", post(active_branch::change))
         .route(branch_desks::CHOICE, post(branch_desks::choose))
         .merge(service::routes())
+        .merge(staff_own_password::routes())
         .merge(staff_preferences::routes())
         .merge(list_views::routes())
         .merge(own_items::routes())

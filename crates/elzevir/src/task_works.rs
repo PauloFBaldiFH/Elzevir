@@ -416,7 +416,7 @@ async fn round(works: Arc<Works>) {
                 Tried::Ran(_) | Tried::NotBegun | Tried::Held => false,
             };
             if again {
-                works.work(task, &at).await;
+                Box::pin(works.work(task, &at)).await;
             }
         }
         works.next_in(&ROUND, EVERY);

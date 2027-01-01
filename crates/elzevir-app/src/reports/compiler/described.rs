@@ -62,12 +62,18 @@ fn described(classes: &str, property: &str, scheme: &str, codes: &str) -> Descri
 
 /// The content of an Instance: that of its Work, unless the Instance is tactile.
 pub(super) fn content(instance: &Reached) -> String {
-    let work = format!("{}.work_id", instance.alias);
+    content_of(&format!("{}.work_id", instance.alias), &instance.key())
+}
+
+/// The number of the content of the Instance `instance` of the Work `work`, both the SQL of
+/// an id, by the rules of [`RESOURCE`]. For the fixed reports, which are not compiled.
+#[must_use]
+pub fn content_of(work: &str, instance: &str) -> String {
     format!(
         "content_kind({}, {}, {})",
-        classes(WORK, &work),
-        codes(WORK, &work, "content", "contentTypes"),
-        classes(INSTANCE, &instance.key())
+        classes(WORK, work),
+        codes(WORK, work, "content", "contentTypes"),
+        classes(INSTANCE, instance)
     )
 }
 

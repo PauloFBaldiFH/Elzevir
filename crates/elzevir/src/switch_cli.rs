@@ -360,7 +360,7 @@ pub(crate) fn refuse_used_directory(store: &ElzevirStore, data_dir: &Path) -> Re
 }
 
 /// What the order lines are needed for: their claims, which find them by Koha number, and
-/// the invoices with what is kept with them.
+/// the invoices with what is kept with them; then the electronic resources.
 fn migrate_after_lines(
     store: &Arc<ElzevirStore>,
     (args, lock): (&SwitchFromKohaArgs, &Arc<crate::InstitutionLock>),
@@ -373,12 +373,16 @@ fn migrate_after_lines(
     report.push(crate::koha_invoices_cli::run(store, plan).map_err(|e| format!("invoices: {e}"))?);
     let files = (args.data_dir.as_path(), Arc::clone(lock));
     report.push(
-        crate::koha_invoice_files_cli::run(store, files, plan)
+        crate::koha_invoice_files_cli::run(store, files.clone(), plan)
             .map_err(|e| format!("files of invoices: {e}"))?,
     );
     report.push(
         crate::koha_purchase_fields_cli::run(store, plan)
             .map_err(|e| format!("fields of baskets and invoices: {e}"))?,
+    );
+    report.push(
+        crate::koha_online_cli::run(store, files, plan)
+            .map_err(|e| format!("electronic resources: {e}"))?,
     );
     Ok(())
 }

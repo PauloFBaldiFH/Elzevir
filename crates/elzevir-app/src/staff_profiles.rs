@@ -209,6 +209,14 @@ pub enum ProfileCommand {
         /// Argon2id hash of the new password (PHC string); never in the audit log.
         password_hash: String,
     },
+    /// Replaces the password of the account that sends the command, which needs no permission
+    /// over the accounts (item 15b).
+    ChangeOwnPassword {
+        /// The account; the writer refuses any other than the one that sends it.
+        staff: StaffId,
+        /// Argon2id hash of the new password (PHC string); never in the audit log.
+        password_hash: String,
+    },
     /// Disables or enables an account (item 14).
     SetActive {
         /// The account.
@@ -242,6 +250,7 @@ impl ProfileCommand {
             Self::Give { .. } => "staff.give_profile",
             Self::Open { .. } => "staff.open_account",
             Self::SetPassword { .. } => "staff.set_password",
+            Self::ChangeOwnPassword { .. } => "staff.change_own_password",
             Self::SetActive { .. } => "staff.set_active",
             Self::SetReach { .. } => "staff.set_reach",
             Self::SetEmergency { .. } => "staff.set_emergency",

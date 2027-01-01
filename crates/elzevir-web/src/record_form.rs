@@ -214,6 +214,7 @@ fn field(
         term: "",
         inherited: None,
         expected: false,
+        tucked: false,
     }
 }
 
@@ -447,6 +448,7 @@ pub(crate) fn work_form<'a>(
         history: Some(format!("/equipe/acervo/obra/{work}/historico")),
         authority: None,
         missing: None,
+        lens: None,
     }
 }
 
@@ -466,6 +468,7 @@ pub(crate) fn instance_form<'a>(
         history: Some(format!("/equipe/acervo/instancia/{instance}/historico")),
         authority: None,
         missing: None,
+        lens: None,
     }
 }
 
@@ -934,11 +937,15 @@ mod tests {
             version: 1,
             sections: vec![elzevir_web_templates::FormSection {
                 heading_key: Some("staff-fields-subjects"),
+                name: None,
+                folded: false,
+                out: false,
                 fields: vec![subjects_field(&t, &[stored])],
             }],
             history: None,
             authority: None,
             missing: None,
+            lens: None,
         };
         let html = form.render().unwrap();
         assert!(html.contains(r#"data-name="heading" value="Contos""#));
@@ -966,11 +973,15 @@ mod tests {
                 version: 1,
                 sections: vec![elzevir_web_templates::FormSection {
                     heading_key: None,
+                    name: None,
+                    folded: false,
+                    out: false,
                     fields: vec![classification_field(&t, &record)],
                 }],
                 history: None,
                 authority: None,
                 missing: None,
+                lens: None,
             }
             .render()
             .unwrap()

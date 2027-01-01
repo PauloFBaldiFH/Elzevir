@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The record templates on SQLite (docs/specs/catalog/record-templates.md, items 13 to 15).
+//! The record templates on SQLite (docs/specs/catalog/record-templates.md, items 13 to 15),
+//! and what was chosen for the form of a record (item 1c).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::form_templates::{
-    FormTemplateCommand, FormTemplateError, FormTemplateId, FormTemplateRefusal, FormTemplates,
-    KeptTemplate, MAX_TEMPLATES, TemplateEffect,
+    FormChoice, FormTemplateCommand, FormTemplateError, FormTemplateId, FormTemplateRefusal,
+    FormTemplates, KeptTemplate, MAX_TEMPLATES, TemplateEffect,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::form_template::{
     Demand, FieldName, FormTemplate, TemplateField, TemplateSection, TemplateUse, offered,
 };
@@ -73,8 +75,67 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &FormTemplateCommand) -> Outcome<
             ))?;
             *id
         }
+        FormTemplateCommand::Choose { instance, choice } => {
+            let chosen = choose(connection, *instance, *choice)?;
+            return Ok(WriteOutput::FormTemplates(chosen));
+        }
     };
-    Ok(WriteOutput::FormTemplates(id))
+    Ok(WriteOutput::FormTemplates(Some(id)))
+}
+
+/// Keeps what the form of `instance` is drawn by, over what was chosen before.
+fn choose(
+    connection: &Connection,
+    instance: InstanceId,
+    choice: Option<FormChoice>,
+) -> Outcome<Option<FormTemplateId>> {
+    let is_there = |table: &str, id: i64| -> Outcome<bool> {
+        let sql = format!("SELECT EXISTS (SELECT 1 FROM {table} WHERE id = ?1)");
+        let there = connection.query_row(&sql, [id], |row| row.get(0));
+        Ok(there.map_err(StoreError::from)?)
+    };
+    if !is_there("instances", instance.0)? {
+        return Err(refused(FormTemplateRefusal::NoRecord));
+    }
+    let template = match choice {
+        None => {
+            connection
+                .execute(
+                    "DELETE FROM instance_form_templates WHERE instance_id = ?1",
+                    [instance.0],
+                )
+                .map_err(StoreError::from)?;
+            return Ok(None);
+        }
+        Some(FormChoice::Complete) => None,
+        Some(FormChoice::Template(id)) => Some(id),
+    };
+    if let Some(id) = template
+        && !is_there("form_templates", id.0)?
+    {
+        return Err(refused(FormTemplateRefusal::Stale));
+    }
+    connection
+        .execute(
+            "INSERT INTO instance_form_templates (instance_id, template_id) VALUES (?1, ?2)
+             ON CONFLICT (instance_id) DO UPDATE SET template_id = excluded.template_id",
+            params![instance.0, template.map(|id| id.0)],
+        )
+        .map_err(StoreError::from)?;
+    Ok(template)
+}
+
+/// What was chosen for the form of `instance`.
+fn chosen(connection: &Connection, instance: InstanceId) -> Result<Option<FormChoice>, StoreError> {
+    let template: Option<Option<i64>> = connection
+        .prepare_cached("SELECT template_id FROM instance_form_templates WHERE instance_id = ?1")?
+        .query_row([instance.0], |row| row.get(0))
+        .optional()?;
+    Ok(template.map(|template| {
+        template.map_or(FormChoice::Complete, |id| {
+            FormChoice::Template(FormTemplateId(id))
+        })
+    }))
 }
 
 /// Refuses a change that found no row of the version read.
@@ -460,6 +521,12 @@ impl FormTemplates for ElzevirStore {
             .map_err(|error| FormTemplateError::Unavailable(error.to_string()))
     }
 
+    fn form_choice(&self, instance: InstanceId) -> Result<Option<FormChoice>, FormTemplateError> {
+        self.readers()
+            .read(|connection| chosen(connection, instance))
+            .map_err(|error| FormTemplateError::Unavailable(error.to_string()))
+    }
+
     fn template_effect(
         &self,
         template: &FormTemplate,
@@ -473,7 +540,7 @@ impl FormTemplates for ElzevirStore {
         &self,
         actor: StaffId,
         command: FormTemplateCommand,
-    ) -> Result<FormTemplateId, FormTemplateError> {
+    ) -> Result<Option<FormTemplateId>, FormTemplateError> {
         let pending = self
             .submit_as(actor.0, WriteCommand::FormTemplates(command))
             .map_err(|error| match error {

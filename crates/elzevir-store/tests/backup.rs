@@ -53,6 +53,40 @@ fn interrupted_snapshot_leaves_no_image_and_the_live_pool_remains_usable() {
 }
 
 #[test]
+fn a_copy_ends_however_much_is_recorded_while_it_is_made() {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("live.db");
+    let store = ElzevirStore::open(&source, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let desk = rusqlite::Connection::open(&source).unwrap();
+    desk.execute_batch("CREATE TABLE fixture (n INTEGER)")
+        .unwrap();
+    let desk = std::sync::Mutex::new(desk);
+    let recorded = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = std::sync::Arc::clone(&recorded);
+    // Asked before each piece of the copy: something is recorded between any two of them.
+    let busy_desk = move || {
+        let desk = desk.lock().unwrap();
+        desk.execute("INSERT INTO fixture VALUES (1)", []).unwrap();
+        count.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 5_000
+    };
+    let image = root.path().join("snapshot.db");
+    store
+        .readers()
+        .snapshot_controlled(&image, std::sync::Arc::new(busy_desk))
+        .unwrap();
+    assert!(recorded.load(std::sync::atomic::Ordering::Relaxed) > 3);
+    let copy = rusqlite::Connection::open(image).unwrap();
+    let copied: i64 = copy
+        .query_row("SELECT COUNT(*) FROM fixture", [], |row| row.get(0))
+        .unwrap();
+    assert!(
+        copied <= 2,
+        "the copy is of the moment it started: {copied}"
+    );
+    store.shutdown().unwrap();
+}
+
+#[test]
 fn online_snapshot_reads_committed_data_during_a_wal_write() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("live.db");

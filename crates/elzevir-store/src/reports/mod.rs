@@ -86,7 +86,7 @@ use elzevir_domain::labels::dewey_main_class;
 use jiff::civil::Date;
 use rusqlite::{Connection, params};
 
-use crate::{ElzevirStore, StoreError};
+use crate::ElzevirStore;
 
 /// The barcode in a column, `None` when the Item has none.
 fn barcode(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<String>> {
@@ -162,9 +162,7 @@ const PAYMENTS: &str = "SELECT b.name, a.debit_type IS NOT NULL AS handed,
               method COLLATE NOCASE, method";
 
 /// Items 5 to 7: every Item not withdrawn, with its Instance and Work.
-const ITEMS: &str = "SELECT i.instance_id, n.work_id, i.call_number
-     FROM items i JOIN instances n ON n.id = i.instance_id
-     WHERE i.withdrawn = 0";
+const ITEMS: &str = "SELECT instance_id, call_number FROM items WHERE withdrawn = 0";
 
 fn failed(error: impl std::fmt::Display) -> ReportError {
     ReportError(error.to_string())
@@ -797,20 +795,33 @@ fn circulation_lines(
     rows.collect()
 }
 
-/// Items 5 to 7: the Items by main class and content; the content is read once per
-/// Instance.
-fn collection(c: &Connection) -> Result<Vec<CollectionLine>, StoreError> {
+/// The content of each Instance with an Item in the collection. The whole description of a
+/// record is many times what this needs of it.
+fn contents(c: &Connection) -> rusqlite::Result<HashMap<i64, Option<ContentKind>>> {
+    run::lend(c)?;
+    let mut statement = c.prepare_cached(&format!(
+        "SELECT n.id, {} FROM instances n
+         WHERE EXISTS (SELECT 1 FROM items WHERE instance_id = n.id AND withdrawn = 0)",
+        elzevir_app::reports::compiler::content_of("n.work_id", "n.id")
+    ))?;
+    statement
+        .query_map([], |row| {
+            let code: Option<u8> = row.get(1)?;
+            let known = |kind: &&ContentKind| Some(kind.code()) == code;
+            Ok((row.get(0)?, ContentKind::all().iter().find(known).copied()))
+        })?
+        .collect()
+}
+
+/// Items 5 to 7: the Items by main class and content.
+fn collection(c: &Connection) -> rusqlite::Result<Vec<CollectionLine>> {
+    let contents = contents(c)?;
     let mut statement = c.prepare_cached(ITEMS)?;
     let items = statement
         .query_map([], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, i64>(1)?,
-                row.get::<_, Option<String>>(2)?,
-            ))
+            Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let mut contents: HashMap<i64, Option<ContentKind>> = HashMap::new();
     // Classes in order, none last; contents in the order of their list, none last.
     let rank = |content: Option<ContentKind>| {
         content.map_or(usize::MAX, |kind| {
@@ -821,14 +832,8 @@ fn collection(c: &Connection) -> Result<Vec<CollectionLine>, StoreError> {
         })
     };
     let mut counts: BTreeMap<(u16, usize), (Option<ContentKind>, u64)> = BTreeMap::new();
-    for (instance, work, call_number) in items {
-        let content = if let Some(content) = contents.get(&instance) {
-            *content
-        } else {
-            let content = crate::catalog::material(c, work, instance)?.content;
-            contents.insert(instance, content);
-            content
-        };
+    for (instance, call_number) in items {
+        let content = contents.get(&instance).copied().flatten();
         let class = call_number.as_deref().and_then(dewey_main_class);
         let key = (class.unwrap_or(u16::MAX), rank(content));
         counts.entry(key).or_insert((content, 0)).1 += 1;
