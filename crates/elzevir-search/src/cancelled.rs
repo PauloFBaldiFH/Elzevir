@@ -5,10 +5,11 @@
 use elzevir_app::search::normalized_identifier;
 use elzevir_domain::catalog::IdentifierKind;
 use tantivy::Term;
-use tantivy::query::{BoostQuery, Occur, Query, TermQuery};
+use tantivy::query::{Occur, Query, TermQuery};
 use tantivy::schema::IndexRecordOption;
 
 use crate::TantivyIndex;
+use crate::ranking::{CANCELLED_CODE, worth};
 
 impl TantivyIndex {
     /// Makes the search box find a record by its cancelled and wrong numbers too, or not
@@ -24,8 +25,7 @@ impl TantivyIndex {
             let number = normalized_identifier(IdentifierKind::Isbn, typed);
             let term = Term::from_field_text(self.fields.cancelled_number, &number);
             let query: Box<dyn Query> = Box::new(TermQuery::new(term, IndexRecordOption::Basic));
-            let boosted: Box<dyn Query> = Box::new(BoostQuery::new(query, 5.0));
-            (Occur::Should, boosted)
+            (Occur::Should, worth(CANCELLED_CODE, query))
         })
     }
 }

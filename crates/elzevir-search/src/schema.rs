@@ -10,12 +10,15 @@ use tantivy::tokenizer::{
     AsciiFoldingFilter, Language, LowerCaser, RemoveLongFilter, Stemmer, TextAnalyzer,
 };
 
+use crate::plurals::Singulars;
 use crate::words::Words;
 
 /// Words lower-cased, stemmed as Portuguese and without accents, so `coração` finds
 /// `Coracao` and `histórias` finds `história`. Folding runs before stemming so that a
-/// word typed without accents gets the same stem as the accented one.
-pub(crate) const FOLDED: &str = "elzevir_folded";
+/// word typed without accents gets the same stem as the accented one. The schema of each index
+/// has this name, which changes with the way words are kept, so that an index written
+/// another way is built again when it opens. Two: plurals became singulars (item 2c).
+pub(crate) const FOLDED: &str = "elzevir_folded_2";
 
 /// The fields of the schema.
 pub(crate) struct Fields {
@@ -97,6 +100,9 @@ pub(crate) struct Fields {
     /// The Instance's and the Work's titles whole, folded, for "starts with"
     /// (docs/specs/catalog/advanced-search.md, item 9).
     pub(crate) title_start: tantivy::schema::Field,
+    /// The Instance's title whole, folded, with and without its initial article: the title a
+    /// search names comes first (docs/specs/catalog/search.md, item 6a).
+    pub(crate) title_key: tantivy::schema::Field,
     /// The main contributor whole, folded, for "starts with".
     pub(crate) author_start: tantivy::schema::Field,
     /// Each name or title of a row field whole, folded, after its field's name and a
@@ -278,6 +284,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         host: builder.add_u64_field("host", INDEXED),
         cover: builder.add_text_field("cover", STRING),
         usable: builder.add_u64_field("usable", INDEXED),
+        title_key: builder.add_text_field("title_key", STRING),
     };
     // No document has it: its name says how the values are written, so that an index with
     // them written another way has another schema and is built again when it opens. Two: the
@@ -295,6 +302,7 @@ pub(crate) fn register_tokenizers(index: &Index) {
             .filter(RemoveLongFilter::limit(40))
             .filter(LowerCaser)
             .filter(AsciiFoldingFilter)
+            .filter(Singulars)
             .filter(Stemmer::new(Language::Portuguese))
             .build(),
     );
