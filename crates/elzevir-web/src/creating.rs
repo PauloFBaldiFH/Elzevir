@@ -7,18 +7,25 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
-use elzevir_app::catalog::{InstanceChange, NewInstance, NewInstanceOfWork, WorkChange};
+use elzevir_app::catalog::{InstanceChange, NewInstance, NewInstanceOfWork, NewRecord, WorkChange};
 use elzevir_app::creating::{new_instance, new_part, new_record};
 use elzevir_app::drafts::approved;
 use elzevir_app::editing::{Edit, FieldError};
+use elzevir_app::form_demands::Left;
 use elzevir_app::host_editing::NewPart;
 use elzevir_app::statement_rows::RowRefused;
 use elzevir_domain::catalog::WorkId;
+use elzevir_domain::form_template::RecordKinds;
+use elzevir_domain::statement::EntityKind;
 use serde::Deserialize;
 
 use crate::AppState;
 use crate::duplicates::Created;
 use crate::editing::{FormChange, apply, authorize, instance_changes, invalid, work_changes};
+use crate::form_templates::demands::{refused_new, refused_new_instance};
+
+/// The blocks of a new family.
+pub(crate) const BOTH: [EntityKind; 2] = [EntityKind::Work, EntityKind::Instance];
 
 /// A new family as the screen sends it.
 #[derive(Deserialize)]
@@ -34,6 +41,10 @@ pub(crate) struct NewFamilyBody {
     /// "Create anyway": the possible duplicates were seen (item 33).
     #[serde(default)]
     confirmed: bool,
+    /// The choice of its form, by which its record template is known
+    /// (docs/specs/catalog/record-templates.md, item 8a).
+    #[serde(default)]
+    template: Option<String>,
 }
 
 /// A new Instance as the screen sends it.
@@ -47,6 +58,10 @@ pub(crate) struct NewInstanceBody {
     /// "Create anyway": the possible duplicates were seen (item 33).
     #[serde(default)]
     confirmed: bool,
+    /// The choice of its form, by which its record template is known
+    /// (docs/specs/catalog/record-templates.md, item 8a).
+    #[serde(default)]
+    template: Option<String>,
 }
 
 /// `POST /equipe/acervo/nova` (item 5).
@@ -64,6 +79,7 @@ pub(crate) async fn create_family(
         instance,
         draft,
         confirmed,
+        template,
     } = body;
     let (work, instance) = match (work_changes(work), instance_changes(instance)) {
         (Ok(work), Ok(instance)) => (work, instance),
@@ -83,6 +99,14 @@ pub(crate) async fn create_family(
         Err(errors) => return invalid(&state, &errors),
     };
     let (mut record, hosts) = (part.record, part.hosts);
+    let kinds = RecordKinds::of(&record.work_description, &record.instance.description);
+    let left = Left {
+        record: &record,
+        host: !hosts.is_empty(),
+    };
+    if let Some(refused) = refused_new(&state, template, &kinds, &BOTH, left).await {
+        return refused;
+    }
     if let Some(key) = draft {
         record.source = match from_draft(&state, &key, &mut record.instance) {
             Ok(source) => source,
@@ -113,6 +137,10 @@ pub(crate) struct NewWorkAlone {
     /// "Create anyway": the possible duplicates were seen.
     #[serde(default)]
     confirmed: bool,
+    /// The choice of its form, by which its record template is known
+    /// (docs/specs/catalog/record-templates.md, item 8a).
+    #[serde(default)]
+    template: Option<String>,
 }
 
 /// `POST /equipe/acervo/obras` (docs/specs/catalog/copy-cataloging.md, item 27e).
@@ -133,6 +161,11 @@ pub(crate) async fn create_work(
         Ok(record) => record,
         Err(errors) => return invalid(&state, &errors),
     };
+    let kinds = RecordKinds::of(&record.work_description, &record.instance.description);
+    let (parts, left) = ([EntityKind::Work], Left::stored(&record));
+    if let Some(refused) = refused_new(&state, body.template, &kinds, &parts, left).await {
+        return refused;
+    }
     if !body.confirmed
         && let Some(duplicates) =
             crate::duplicates::refused(&state, Created::Work(Box::new(record.clone()))).await
@@ -183,8 +216,23 @@ pub(crate) async fn create_instance(
         Ok(changes) => changes,
         Err(errors) => return invalid(&state, &errors),
     };
+    let host = changes
+        .iter()
+        .any(|change| matches!(change, InstanceChange::Hosts(rows) if !rows.is_empty()));
     match new_instance(changes) {
         Ok(mut instance) => {
+            let record = NewRecord {
+                instance: instance.clone(),
+                ..crate::new_record::blank()
+            };
+            let left = Left {
+                record: &record,
+                host,
+            };
+            let refused = refused_new_instance(&state, body.template, WorkId(id), left);
+            if let Some(refused) = refused.await {
+                return refused;
+            }
             let source = match &body.draft {
                 Some(key) => match from_draft(&state, key, &mut instance) {
                     Ok(source) => source,

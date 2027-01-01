@@ -18,8 +18,8 @@ use elzevir_domain::initial_articles::starts;
 use elzevir_domain::quality::{self, QualityRule};
 use elzevir_domain::statement::{EntityKind, Statement, Value, is_typed};
 use elzevir_web_templates::{
-    ColumnKind, DetailCell, FormCell, FormColumn, FormField, FormInput, FormOption, FormSection,
-    I18n,
+    ColumnKind, DetailCell, FieldAsked, FormCell, FormColumn, FormField, FormInput, FormOption,
+    FormSection, I18n,
 };
 
 use crate::concepts;
@@ -519,6 +519,7 @@ pub(crate) fn statement_field(
         inherited: None,
         expected: false,
         tucked: false,
+        asked: FieldAsked::default(),
     }
 }
 

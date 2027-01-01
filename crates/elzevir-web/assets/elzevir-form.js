@@ -109,7 +109,7 @@ function found(form, typed) {
   const begins = asked.join(" ");
   return [...form.querySelectorAll(".form-field[data-name]")]
     .map((field) => {
-      const names = [field.dataset.name, field.dataset.english ?? "", field.dataset.term ?? "", (field.dataset.term ?? "").replace(/([A-Z])/g, " $1")].map((name) => words(name));
+      const names = [field.dataset.name, field.dataset.official ?? "", field.dataset.english ?? "", field.dataset.term ?? "", (field.dataset.term ?? "").replace(/([A-Z])/g, " $1")].map((name) => words(name));
       const answers = names.some((name) => asked.every((word) => name.some((one) => one.startsWith(word))));
       return { field, answers, first: names.some((name) => name.join(" ").startsWith(begins)) };
     })

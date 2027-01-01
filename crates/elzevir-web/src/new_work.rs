@@ -8,18 +8,21 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::catalog::{InstanceChange, NewRecord, WorkChange};
+use elzevir_app::catalog::{InstanceChange, NewRecord, NewWorkRelation, WorkChange};
 use elzevir_app::creating::new_record;
 use elzevir_app::editing::FieldError;
 use elzevir_app::expression::NewWorkKind;
+use elzevir_app::form_demands::Left;
 use elzevir_domain::catalog::{InstanceId, WorkId, WorkRelationKind};
+use elzevir_domain::form_template::RecordKinds;
 use elzevir_domain::statement::Description;
 use elzevir_web_templates::{FormPart, I18n, NewRecordForm, RelationChoice, RelationOption};
 use serde::Deserialize;
 
-use crate::creating::from_draft;
+use crate::creating::{BOTH, from_draft};
 use crate::editing::{FormChange, apply, authorize, instance_changes, invalid, work_changes};
 use crate::form_sections::{instance_sections, work_sections};
+use crate::form_templates::demands::refused_new;
 use crate::form_templates::lens::Lenses;
 use crate::new_record::{FromDraft, blank, drafted, draw, mark, read, refused};
 use crate::{AppState, render};
@@ -52,7 +55,7 @@ pub(crate) async fn new_work(
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
-    let lenses = Lenses::load(&state, None, params.modelo).await;
+    let mut lenses = Lenses::load(&state, None, params.modelo).await;
     let mut form = work_form(t, view.work, &source);
     let mut start = started_from(&source);
     if let Some(key) = &params.rascunho {
@@ -70,6 +73,8 @@ pub(crate) async fn new_work(
         }
         form.draft = Some(drafted.note);
         start = drafted.start;
+    } else {
+        lenses = lenses.fresh(&state);
     }
     draw(&mut form, &lenses, &start);
     render(&form)
@@ -186,6 +191,10 @@ pub(crate) struct NewWorkBody {
     /// "Create anyway": the possible duplicates were seen (item 33).
     #[serde(default)]
     confirmed: bool,
+    /// The choice of its form, by which its record template is known
+    /// (docs/specs/catalog/record-templates.md, item 8a).
+    #[serde(default)]
+    template: Option<String>,
 }
 
 /// `POST /equipe/acervo/obra/{id}/obras` (item 26).
@@ -222,6 +231,17 @@ pub(crate) async fn create_work(
     };
     match new_record(work, instance) {
         Ok(mut record) => {
+            let kinds = RecordKinds::of(&record.work_description, &record.instance.description);
+            // The relation the form asks first is of the new Work too.
+            let mut whole = record.clone();
+            (whole.relations).extend(kind.relation().map(|kind| NewWorkRelation {
+                kind,
+                work: WorkId(id),
+            }));
+            let left = Left::stored(&whole);
+            if let Some(refused) = refused_new(&state, body.template, &kinds, &BOTH, left).await {
+                return refused;
+            }
             if let Some(key) = &body.draft {
                 record.source = match from_draft(&state, key, &mut record.instance) {
                     Ok(source) => source,

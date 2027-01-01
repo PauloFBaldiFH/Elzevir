@@ -20,6 +20,8 @@ mod recipe_columns;
 mod recipe_items;
 #[path = "staff_import/recipe_links.rs"]
 mod recipe_links;
+#[path = "staff_import/recipe_own.rs"]
+mod recipe_own;
 #[path = "staff_import/recipe_patrons.rs"]
 mod recipe_patrons;
 #[path = "staff_import/recipe_propose.rs"]

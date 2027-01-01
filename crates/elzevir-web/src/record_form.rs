@@ -11,8 +11,8 @@ use elzevir_domain::catalog::{AgentKind, IdentifierKind, NoteKind, SubjectKind, 
 use elzevir_domain::initial_articles::{filed, is_start, starts};
 use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{
-    ColumnKind, DetailCell, FormCell, FormColumn, FormField, FormInput, FormOption, I18n,
-    RecordForm,
+    ColumnKind, DetailCell, FieldAsked, FormCell, FormColumn, FormField, FormInput, FormOption,
+    I18n, RecordForm,
 };
 
 use crate::concepts;
@@ -215,6 +215,7 @@ fn field(
         inherited: None,
         expected: false,
         tucked: false,
+        asked: FieldAsked::default(),
     }
 }
 

@@ -1,6 +1,6 @@
 # Record templates
 
-> Status: v2. The page of the templates exists (items 1 to 3 as data, 13 to 15), and the form of a Work and of an Instance is drawn by them (1a to 1e, 4 to 7, 12). Demands, names, helps and "one only" are kept and do not act yet, and the page says so. Basis: [ADR 0050](../../adr/0050-record-templates.md), findings FRAME-1 to FRAME-5 of the cataloging study (Paulo, 2026-12-31). It changes [complete BIBFRAME](complete-bibframe.md), items 24 and 25, and [what the library expects](quality-rules.md), item 2, from the pull request that turns each part on.
+> Status: v2. The page of the templates exists (items 1 to 3 as data, 13 to 15), and the form of a Work and of an Instance is drawn by them (1a to 1e, 4 to 7, 12). Demands, names, helps and starting values act on it (8 to 9b, 18 to 18c). "One only" is kept and does not act yet, and the page says so. Basis: [ADR 0050](../../adr/0050-record-templates.md), findings FRAME-1 to FRAME-5 of the cataloging study (Paulo, 2026-12-31). It changes [complete BIBFRAME](complete-bibframe.md), items 24 and 25, and [what the library expects](quality-rules.md), item 2, from the pull request that turns each part on.
 
 A record template ("modelo de cadastro") lets the library choose what the cataloging form shows for a thesis, a book or a record, without changing what the record can keep.
 
@@ -50,7 +50,17 @@ A field that is not in the template is hidden.
 6. **A hidden field with a value** is named in a notice above the buttons of the form, with a button that opens it. A field refused by the server is shown too, wherever it is. Saving something else sends nothing about it, so it keeps its value.
 7. **Changing the template** of a record changes the screen only: no new version of the record and no line in its History.
 8. **Required** refuses, on the server, to create without a value and to remove the last one. The refusal names the field, the template and the next step. A record that already lacked the value is saved and marked as incomplete, in the list that exists.
+
+8a. **Whose demands.** Those of the template that draws the form: the one chosen for the record, or the one its kind opens. "Complete" is a way to see every field and not a way around: with it, the demands are those of the template of the record's kind. With two equal, or none, nothing is asked.
+
+8b. **What counts as a value** is what the [list of incomplete records](quality-rules.md) counts, item 5: in a field of its own or as a statement of the ontology, and never a text of blanks.
+
+8c. **The demands on a copy** (an Item) are kept and wait for the form of Items (pull request 21).
 9. **Recommended** marks and never refuses.
+
+9a. **The marks.** What a template requires or recommends joins what the library expects of every record: the same list, the same filter and the same mark on the block, each record by its own template. They are read again when a template is saved, turned on, turned off or deleted, and when a record's choice changes, as a new rule is (quality rules, item 8). The cover and the whole of the other provision activities are refused when required, and have no mark there (quality rules, item 4).
+
+9b. **On the form**, a required or recommended field says so beside its name, for screen readers too.
 10. **Imports, batches, merges, undo, the API and the protocols** are never refused by a template. The record comes in and is marked.
 11. **A list** does not refuse a value the record already had. It shows it as "not on the list".
 12. **The boundary.** The modules that map MARC and write RDF do not depend on templates, and a test checks it: with any template, a save that changes nothing leaves every export as it was, byte for byte.
@@ -76,8 +86,14 @@ A field that is not in the template is hidden.
 
 ### What it takes in
 
-18. **Default values.** A template has its own starting values. The sets of today go on where there is no template. A starting value stays marked until somebody confirms it, as today.
-19. **What the library expects.** Each rule gains "of which template", and those of today are for every record.
+18. **Starting values.** A field of a template may start with a value, the current year or today's date, in the form of a new record. The sets of today ([record creation](record-creation.md), items 37 to 46) go on, and where both have a value the template's is the one that shows. It stays marked until somebody confirms it, as today.
+
+18a. **Only where a new record has nothing of its own:** in an empty field, in one that a set of today filled, and in one that holds what every blank form has (the printed book). A value carried over from the record before stays. A copy, a draft and a record that exists do not get it, and one emptied before creating stays empty. An import gets none. Choosing another template in the form changes the starting values that nobody confirmed, and nothing else.
+
+18b. **Which fields may have one:** those of one text or one choice from a list, also as the first row of a field that repeats. The year and the day are for texts only. A field whose rows have several parts, such as the authors, starts with the sets of today. A value that is not in the field's list is refused when the template is saved.
+
+18c. **Names and helps.** The library's name of a field takes the place of the official one on the form, and the search box finds it by both. The help is under the field, and a screen reader reads it with the field. Where one field of the form stands for several of the template (item 3d), the first one shown names it.
+19. **What the library expects.** The rules of today are for every record, and go on as they are beside the demands of the templates (item 9a). Where both ask for one property, it is one mark.
 20. **The minimal record of the desk** uses the template marked as quick, when there is one, and is otherwise as today.
 
 ## 2. Storage
@@ -86,7 +102,9 @@ Migration 500 adds four empty tables: `form_templates`, `form_template_uses`, `f
 
 Migration 506 adds `instance_form_templates`, empty: the choice of item 1c, a template or "Complete", for an Instance. It goes with the Instance and with the template (`form_template.choose`, with the permission to catalog).
 
-What comes later has a migration of its own, with the pull request that uses it: the starting value (18) and the source of the value (19).
+Migration 510 adds two columns: `form_template_fields.starting`, the starting value of a field, and `quality_rules.for_all`, which tells a rule for every record from one that only templates ask for. What exists keeps its meaning.
+
+The source of the value has a migration of its own, with the pull request that uses it (19).
 
 ## 3. Out of scope
 
@@ -100,8 +118,7 @@ What comes later has a migration of its own, with the pull request that uses it:
 |---|---|---|
 | 15 | The tables and the page, that the form does not read yet (migration 500): done | this document |
 | 16 | The form drawn by the template, "Show all fields", the notice of item 6 and the template each Instance remembers (migration 506): done | 15 |
-| 17 | Required and recommended, checked on the server (migration) | 16 |
-| 18 | Name and help on the form, and the starting value (migration) | 16 |
+| 17, 18 | Required and recommended, checked on the server; name and help on the form; the starting value (migration 510): done | 16 |
 | 19 | Source of the value, and one only (migration) | 16 |
 | 20 | The suggestions, and the desk | 17, 18 and a librarian |
 | 21 | The form and the grid of Items | 16 |
@@ -111,7 +128,7 @@ The numbers are those of the plan of the study.
 
 ## 5. Koha
 
-`koha-tmpl/.../cataloguing/addbiblio.tt`, `C4::Biblio::TransformHtmlToMarc` and `Koha::UI::Form::Builder::Biblio`. We keep one good habit of Koha: a hidden subfield that has a value shows anyway. We do not keep the other: a subfield the framework does not describe leaves the record on saving. Recorded on the oracle on 2026-12-31 (`crates/elzevir/tests/data/koha-frameworks-oracle.tsv`), with what it does of required fields and default values, for pull requests 17 and 18. The difference is [DEV-0103](../../known-deviations.md).
+`koha-tmpl/.../cataloguing/addbiblio.tt`, `C4::Biblio::TransformHtmlToMarc` and `Koha::UI::Form::Builder::Biblio`. We keep one good habit of Koha: a hidden subfield that has a value shows anyway. We do not keep the other: a subfield the framework does not describe leaves the record on saving. Recorded on the oracle on 2026-12-31 (`crates/elzevir/tests/data/koha-frameworks-oracle.tsv`), with what it does of required fields and default values, for pull requests 17 and 18. The differences are [DEV-0103 and DEV-0106](../../known-deviations.md).
 
 ## 6. Tests
 

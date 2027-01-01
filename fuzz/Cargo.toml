@@ -13,6 +13,7 @@ cargo-fuzz = true
 elzevir-ai = { path = "../crates/elzevir-ai" }
 elzevir-app = { path = "../crates/elzevir-app" }
 elzevir-domain = { path = "../crates/elzevir-domain" }
+elzevir-edifact = { path = "../crates/elzevir-edifact" }
 elzevir-marc = { path = "../crates/elzevir-marc" }
 elzevir-sip2 = { path = "../crates/elzevir-sip2" }
 elzevir-sources = { path = "../crates/elzevir-sources" }
@@ -202,6 +203,13 @@ bench = false
 [[bin]]
 name = "iso18626_message"
 path = "fuzz_targets/iso18626_message.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "edifact"
+path = "fuzz_targets/edifact.rs"
 test = false
 doc = false
 bench = false

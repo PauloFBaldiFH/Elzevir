@@ -1427,10 +1427,23 @@ date: 2026-12-31
 
 Koha accepts, through its API, a booking whose days are over or whose last day comes before the first. It keeps the days of preparation between two bookings on the page alone, and at the desk it reads those before a booking (`bookings_lead_period`) only from the rule for all branches. It leaves open for ever a booking nobody collected. In Elzevir the first two are refused, the days of preparation come from the rule of the home branch of the Item and stand in every way of booking, and the daily run closes what nobody collected ([bookings](specs/circulation/bookings.md), items 3 and 5 to 7).
 
-## DEV-0106: The same Item read twice in Renewal is renewed once
+## DEV-0106: What a template requires is checked on the server
 
 ```deviation
 id: DEV-0106
+area: marc
+koha: cataloguing/addbiblio.pl, C4::Biblio::AddBiblio, C4::Biblio::ModBiblio
+scenarios: crates/elzevir/tests/data/koha-frameworks-oracle.tsv, crates/elzevir/tests/form_templates_page.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+In Koha, a mandatory field is checked by the script of the cataloging page alone: a form sent without it is saved, even without a title, and so is a record of the REST API or of an import. In Elzevir, the server refuses the form of a person who creates a record without a required field, or who empties one, and says which field and which template. An import, a batch, a merge, an undo and the protocols are still never refused: their records come in and are marked as incomplete ([record templates](specs/catalog/record-templates.md), items 8 to 10).
+
+## DEV-0107: The same Item read twice in Renewal is renewed once
+
+```deviation
+id: DEV-0107
 area: circulacao
 koha: circ/renew.pl, C4::Circulation::AddRenewal
 scenarios: crates/elzevir-store/tests/checkout_policy_choices/rental_fees.rs, crates/elzevir/tests/operate_by_code/repeated.rs

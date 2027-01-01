@@ -3,7 +3,7 @@
 // to 1e, 4 and 6). Every field is in the page with its value: what the template does not
 // show is hidden, and changing the template moves the same fields to other sections.
 
-import { showAlert } from "/static/elzevir-catalog.js";
+import { showAlert, snapshot } from "/static/elzevir-catalog.js";
 import { enter, filled, mark, showAll } from "/static/elzevir-form.js";
 
 const barOf = (form) => form.querySelector(".form-lens");
@@ -46,14 +46,58 @@ function blocks(form) {
   return new Map((parts.length ? parts : [form.querySelector(".form-parts")]).map((part) => [part.dataset.part ?? "", part]));
 }
 
+let helps = 0;
+
+/** Ties the help of each field to its inputs, for screen readers. */
+function tieHelps(form) {
+  for (const help of form.querySelectorAll(".form-help")) {
+    help.id ||= `form-help-${++helps}`;
+    const part = help.closest(".form-field").querySelector("[data-shape]");
+    const about = part.localName === "fieldset" ? part : part.querySelector("input, select, textarea");
+    about?.setAttribute("aria-describedby", help.id);
+  }
+}
+
+/** Gives `typed` the name, the help and the demand that the new template has for it. */
+function rename(typed, drawn) {
+  const [old, name] = [typed.dataset.name, drawn.dataset.name];
+  typed.dataset.name = name;
+  if (drawn.dataset.official) typed.dataset.official = drawn.dataset.official;
+  else delete typed.dataset.official;
+  const [label, fresh] = [typed, drawn].map((field) => field.querySelector("[data-shape] > span, [data-shape] > legend"));
+  label?.replaceChildren(...(fresh?.childNodes ?? []));
+  const rows = [typed, ...[...typed.querySelectorAll("template")].map((one) => one.content)];
+  for (const part of rows.flatMap((one) => [...one.querySelectorAll("[aria-label]")])) if (part.getAttribute("aria-label") === old) part.setAttribute("aria-label", name);
+  const help = drawn.querySelector(".form-help");
+  typed.querySelector(".form-help")?.remove();
+  typed.querySelector("[aria-describedby^=form-help-]")?.removeAttribute("aria-describedby");
+  if (help) typed.querySelector(".field-error").before(help);
+}
+
+/**
+ * Whether the field drawn now, with its starting value, takes the place of the one in the
+ * form: only where nobody wrote or went (record-templates.md, item 18a).
+ */
+function startsOver(form, typed, drawn) {
+  if (!form.dataset.create || !(typed.hasAttribute("data-started") || drawn.hasAttribute("data-started"))) return false;
+  return filled(typed) ? typed.hasAttribute("data-started") && typed.hasAttribute("data-inherited") : !typed.hasAttribute("data-visited");
+}
+
 /** Puts the fields of `form`, with what was typed, in the sections of `drawn`. */
 function move(form, drawn) {
   const live = new Map([...form.querySelectorAll(".form-field")].map((field) => [fieldKey(field), field]));
+  const started = [];
   for (const field of drawn.querySelectorAll(".form-field")) {
     const key = fieldKey(field);
     const typed = live.get(key);
     if (!typed) continue;
     live.delete(key);
+    if (startsOver(form, typed, field)) {
+      typed.remove();
+      started.push(key);
+      continue;
+    }
+    rename(typed, field);
     field.replaceWith(typed);
   }
   const fresh = blocks(drawn);
@@ -67,6 +111,12 @@ function move(form, drawn) {
       sections[0].querySelector(".form-fields").append(...section.querySelectorAll(".form-field"));
       section.remove();
     }
+  }
+  // What the template wrote is no change of the person: closing the form loses nothing.
+  if (started.length) {
+    const [initial, now] = [JSON.parse(form.dataset.initial || "{}"), snapshot(form)];
+    for (const key of started) initial[key] = now[key];
+    form.dataset.initial = JSON.stringify(initial);
   }
   const [index, other] = [form, drawn].map((one) => one.querySelector(".form-index-list"));
   if (index && other) index.replaceChildren(...other.childNodes);
@@ -107,6 +157,7 @@ async function redraw(form) {
   }
   const focused = document.activeElement === select;
   move(form, drawn);
+  tieHelps(form);
   const bar = barOf(form);
   choiceOf(drawn).replaceWith(select);
   bar.replaceChildren(...barOf(drawn).childNodes);
@@ -143,8 +194,14 @@ export async function rememberCreated(form, instance) {
 export function startLens(form) {
   const select = choiceOf(form);
   if (select) select.dataset.drawn = select.value;
+  tieHelps(form);
   tellOutside(form);
 }
+
+document.addEventListener("focusin", (event) => {
+  const field = event.target instanceof Element ? event.target.closest("[data-create] .form-field") : null;
+  if (field) field.dataset.visited = "";
+});
 
 document.addEventListener("change", (event) => {
   if (event.target instanceof Element && event.target.matches(".form-lens-choice")) redraw(event.target.closest(".record-form"));

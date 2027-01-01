@@ -1,0 +1,1 @@
+{{ field.label(t) }}{% if !field.term.is_empty() %} <small class="form-term" lang="en"><a href="{{ t.field_help(field.term) }}" target="_blank" rel="noopener noreferrer" tabindex="-1" title="{{ t.get("form-field-help") }}">bf:{{ field.term }}</a></small>{% endif %}{% if let Some(demand) = field.asked.demand %} <small class="form-demand">{{ t.get(demand) }}</small>{% endif %}

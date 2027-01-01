@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use elzevir_domain::form_template::{
-    Demand, FieldName, FormTemplate, TemplateField, TemplateSection, TemplateUse,
+    Demand, FieldName, FormTemplate, StartingValue, TemplateField, TemplateSection, TemplateUse,
 };
 use elzevir_domain::statement::EntityKind;
 
@@ -153,6 +153,21 @@ impl Draft {
                 "unico" => draft.last_field()?.single = true,
                 "rotulo" => draft.last_field()?.label = (!value.is_empty()).then_some(value),
                 "ajuda" => draft.last_field()?.help = (!value.is_empty()).then_some(value),
+                // A year or a day goes before the text beside it.
+                "inicio" => {
+                    draft.last_field()?.starting = match value.as_str() {
+                        "texto" => None,
+                        "ano" => Some(StartingValue::Year),
+                        "hoje" => Some(StartingValue::Today),
+                        _ => return None,
+                    }
+                }
+                "inicio_valor" => {
+                    let field = draft.last_field()?;
+                    if field.starting.is_none() && !value.is_empty() {
+                        field.starting = Some(StartingValue::Text(value));
+                    }
+                }
                 "marcado" => {
                     draft.marked.insert(field_of(&value)?);
                 }
