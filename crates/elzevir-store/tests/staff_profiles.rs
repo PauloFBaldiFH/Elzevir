@@ -58,6 +58,7 @@ fn save(
                 name: ProfileName::new(name).unwrap(),
                 permissions: permissions.iter().copied().collect(),
                 read: None,
+                second_factor: None,
             },
         )
         .map(|output| output.changed)
@@ -237,6 +238,7 @@ fn a_refused_sign_in_goes_to_the_audit_log_with_no_actor() {
             refusals: 5,
             wait_seconds: 30,
             unchecked: 2,
+            after_proof: false,
         })
         .unwrap();
     store
@@ -246,6 +248,7 @@ fn a_refused_sign_in_goes_to_the_audit_log_with_no_actor() {
             refusals: 1,
             wait_seconds: 0,
             unchecked: 0,
+            after_proof: false,
         })
         .unwrap();
     assert_eq!(permissions(&store, "ana"), before);

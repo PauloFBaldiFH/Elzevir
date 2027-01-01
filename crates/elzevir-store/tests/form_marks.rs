@@ -132,6 +132,7 @@ fn a_staff_profile() {
             profile,
             name: ProfileName::new(name).unwrap(),
             permissions: permissions.iter().copied().collect(),
+            second_factor: None,
             read,
         }))
     };

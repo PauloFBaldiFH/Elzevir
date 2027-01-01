@@ -347,6 +347,7 @@ fn profile_command(author: StaffId) -> WriteCommand {
         name: ProfileName::new(&format!("Perfil {}", author.0)).unwrap(),
         permissions: BTreeSet::new(),
         read: None,
+        second_factor: None,
     }))
 }
 

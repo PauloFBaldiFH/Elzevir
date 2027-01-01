@@ -10,6 +10,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::second_factor::RecoveryCode;
 use elzevir_app::sign_in_providers::{
     AccountLinks, INVITATION_LASTS, InvitationDigest, LinkCommand, LinkError, LinkRefusal,
     LinkedBy, NamedProvider, Person, StaffLinks,
@@ -29,7 +30,7 @@ use crate::circulation::{ok, refused};
 use crate::security::{random_token, tokens_match};
 use crate::session::ActiveSession;
 use crate::staff::{check_password, current_session, origin};
-use crate::{AppState, render};
+use crate::{AppState, render, second_factor};
 
 /// One's own links.
 pub(crate) const OWN: &str = "/equipe/minha-entrada";
@@ -99,7 +100,7 @@ pub(super) struct OwnParams {
 }
 
 /// The words of a refusal.
-pub(crate) fn why(t: &I18n, refusal: LinkRefusal) -> String {
+fn why(t: &I18n, refusal: LinkRefusal) -> String {
     match refusal {
         LinkRefusal::BeyondOwn(missing) => {
             crate::staff_profiles::refusal_text(t, &ProfileRefusal::BeyondOwn(missing))
@@ -124,17 +125,38 @@ pub(super) async fn own(
         "perdida" => Some(refused(t.get("staff-link-lost"))),
         _ => None,
     };
-    own_page(&state, &session, notice, StatusCode::OK).await
+    let notice = notice.or_else(|| second_factor::done(t, &params.feito));
+    let codes = match crate::after_post::take(&state, &headers, &session, OWN) {
+        Some(Kept::RecoveryCodes(codes)) => codes,
+        _ => Vec::new(),
+    };
+    show_own(&state, &session, (notice, &codes), StatusCode::OK).await
 }
 
-async fn own_page(
+/// The page of one's own sign-in, with what was just asked for or why it was not done.
+pub(crate) async fn own_page(
     state: &AppState,
     session: &ActiveSession,
     notice: Option<Notice>,
     status: StatusCode,
 ) -> Response {
-    let links = match of_account(state, session.identity.id).await {
-        Ok(links) => links,
+    show_own(state, session, (notice, &[]), status).await
+}
+
+async fn show_own(
+    state: &AppState,
+    session: &ActiveSession,
+    (notice, codes): (Option<Notice>, &[RecoveryCode]),
+    status: StatusCode,
+) -> Response {
+    let code = match second_factor::own_part(state, session, codes).await {
+        Ok(code) => code,
+        Err(response) => return *response,
+    };
+    let linked = match of_account(state, session.identity.id).await {
+        Ok(links) => Some(links),
+        // This library has the second factor alone.
+        Err(_) if code.is_some() && links(state).is_none() => None,
         Err(response) => return *response,
     };
     // Read for what the screens offer, too.
@@ -145,13 +167,18 @@ async fn own_page(
         csrf: &session.csrf,
         login: &session.identity.login,
         page: OWN,
-        rows: rows(t, &links),
+        rows: linked.map_or_else(Vec::new, |links| rows(t, &links)),
+        code,
         notice,
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;
     }
-    response
+    if codes.is_empty() {
+        response
+    } else {
+        second_factor::not_kept(response)
+    }
 }
 
 /// `GET /equipe/minha-entrada/{id}/ligar`: goes to the provider. Nothing is linked before
@@ -542,7 +569,8 @@ pub(crate) async fn change_account(
     match change(&state, session.identity.id, command).await {
         Ok(()) => {}
         Err(NotChanged::Refused(refusal)) => {
-            return crate::staff_account::refused_link(&state, &session, staff, refusal).await;
+            let text = why(&state.inner.i18n, refusal);
+            return crate::staff_account::refused_change(&state, &session, staff, text).await;
         }
         Err(NotChanged::Ended(response)) => return *response,
     }

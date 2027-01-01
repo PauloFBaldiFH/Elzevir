@@ -60,7 +60,9 @@ for the passwords of the servers records are copied from (`server-passwords/`):
 after a restore the list says which servers need theirs
 ([copy cataloging](../catalog/copy-cataloging.md), item 10c), and for the
 secrets of the [institution's login](institutional-login.md) (`sign-in-secrets/`,
-item 6).
+item 6). The key that closes those of the [second factor](second-factor.md)
+(`second-factor.key`, item 19) does not go either: after a restore without it
+each person enters with a recovery code and turns it on again.
 
 File staging uses a private process temporary directory outside the
 service-writable directory. Auxiliary files are opened using capabilities

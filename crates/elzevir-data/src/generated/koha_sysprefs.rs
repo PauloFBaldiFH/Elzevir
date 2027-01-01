@@ -5521,7 +5521,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "disabled",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UNIMARCAuthorityField100",

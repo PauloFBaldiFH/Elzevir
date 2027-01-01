@@ -250,6 +250,7 @@ mod staff_registries;
 mod staff_reports;
 mod staff_return_claims;
 mod staff_routing_list;
+mod staff_second_factor;
 mod staff_serials;
 mod staff_shelf_inventory;
 mod staff_source_servers;
@@ -707,6 +708,9 @@ pub use staff_reports::{
     StudioDictionary, StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
+pub use staff_second_factor::{
+    AccountCode, CodeAtTheDoor, CodesAtTheDoor, KeyShown, NewKeyPage, OwnCode,
+};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
     ClaimPreview, ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields,

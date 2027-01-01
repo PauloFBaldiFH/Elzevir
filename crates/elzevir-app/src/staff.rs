@@ -930,6 +930,11 @@ pub struct SignInRefused {
     pub wait_seconds: u64,
     /// Attempts refused without checking the password during the wait before this one.
     pub unchecked: u32,
+    /// Whether it was the code of the second factor, after the right password or the
+    /// institution's sign-in: who tried knows one of them
+    /// (docs/specs/operations/second-factor.md, item 11).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub after_proof: bool,
 }
 
 /// A staff sign-in that worked, as the audit log keeps it when the library chose to record
@@ -944,6 +949,10 @@ pub struct SignedIn {
     /// kept here (docs/specs/operations/institutional-login.md, item 23).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// Whether a code of the second factor was asked too
+    /// (docs/specs/operations/second-factor.md, item 21).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub with_code: bool,
 }
 
 /// Port: where staff sign-ins are recorded.

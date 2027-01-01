@@ -164,6 +164,7 @@ mod restore_leftovers;
 mod restore_new;
 mod restore_rehearsal;
 mod runtime_info;
+mod second_factor_key;
 mod server_config;
 mod service;
 mod shutdown;
@@ -359,6 +360,16 @@ enum StaffAction {
         #[arg(long)]
         revoke: bool,
     },
+    /// Takes the second factor away from an account, whose person lost the phone and the
+    /// recovery codes, when nobody can do it on the page of the account.
+    RemoveSecondFactor {
+        /// Institution data directory.
+        #[arg(long)]
+        data_dir: PathBuf,
+        /// Existing staff login.
+        #[arg(long)]
+        login: String,
+    },
     /// Creates a staff account. The password is read from `ELZEVIR_STAFF_PASSWORD` or, if
     /// unset, from the first line of standard input.
     Add {
@@ -431,6 +442,9 @@ fn main() -> ExitCode {
             branch,
             revoke,
         }) => set_report_branch(&data_dir, login, branch, !revoke),
+        Command::Staff(StaffAction::RemoveSecondFactor { data_dir, login }) => {
+            remove_second_factor(&data_dir, &login)
+        }
         Command::Staff(StaffAction::Add {
             data_dir,
             login,
@@ -1197,12 +1211,19 @@ fn with_partners(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) ->
     }
 }
 
-/// The institution's sign-in, whose test takes the certificates of this computer
+/// The second factor of the staff (docs/specs/operations/second-factor.md) and the
+/// institution's sign-in, whose test takes the certificates of this computer
 /// (docs/specs/operations/institutional-login.md).
 fn with_sign_in(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) -> AppState {
     let line = sign_in_line::WebLine::new()
         .inspect_err(|error| eprintln!("elzevir: no provider of sign-in is asked: {error}"));
     let providers = provider_directory::Directory::new(Arc::clone(store) as _, data_dir.to_owned());
+    let codes =
+        elzevir_identity::codes::Codes::new(Box::new(second_factor_key::KeyFile::of(data_dir)));
+    let state = state.with_second_factor(elzevir_web::SecondFactorLogin {
+        factors: Arc::clone(store) as _,
+        keys: Arc::new(codes),
+    });
     state.with_institutional_login(elzevir_web::InstitutionalLogin {
         providers: Arc::new(providers),
         links: Arc::clone(store) as _,
@@ -2107,6 +2128,21 @@ fn set_report_branch(
         .map_err(|e| e.to_string())?
         .wait()
         .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Takes the second factor away from an account, for who has nobody left to ask
+/// (docs/specs/operations/second-factor.md, item 17).
+fn remove_second_factor(data_dir: &Path, login: &str) -> Result<(), String> {
+    use elzevir_app::second_factor::{SecondFactorCommand, SecondFactors as _};
+    use elzevir_app::staff::StaffDirectory as _;
+    let data = open_store(data_dir)?;
+    let account = data.store.by_login(login).map_err(|e| e.to_string())?;
+    let account = account.ok_or_else(|| format!("there is no staff account `{login}`"))?;
+    data.store
+        .change_second_factor(None, SecondFactorCommand::Remove(account.id))
+        .map_err(|e| e.to_string())?;
+    println!("elzevir: the second factor of `{login}` was removed");
     Ok(())
 }
 

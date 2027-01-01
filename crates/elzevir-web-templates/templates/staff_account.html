@@ -44,6 +44,14 @@
 {% if sign_in.can_invite %}<button type="submit" name="action" value="convidar">{% if sign_in.invited.is_some() %}{{ t.get("staff-invitation-another") }}{% else %}{{ t.get("staff-invitation-make") }}{% endif %}</button>{% endif %}
 {% if sign_in.invited.is_some() %}<button type="submit" name="action" value="cancelar" class="tool-btn">{{ t.get("staff-invitation-take-back") }}</button>{% endif %}
 </form>{% endif %}
+{% if let Some(code) = code %}<h2 id="second-factor">{{ t.get("second-factor-title") }}</h2>
+<p>{{ code.now }}{% if let Some(left) = code.left %} {{ left }}{% endif %}</p>
+{% if emergency %}<p class="form-hint">{{ t.get("second-factor-emergency") }}</p>{% endif %}
+{% if code.left.is_some() %}{% if code.own %}<p class="form-hint">{{ t.get("second-factor-own") }} <a href="/equipe/minha-entrada">{{ t.get("staff-own-sign-in") }}</a></p>{% else %}<form method="post" action="/equipe/admin/perfis/contas/{{ id }}/codigo" class="checkout-box" aria-labelledby="second-factor">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button type="submit">{{ t.get("second-factor-remove") }}</button>
+<p class="form-hint">{{ t.get("second-factor-remove-hint") }}</p>
+</form>{% endif %}{% endif %}{% endif %}
 <h2 id="report-branches">{{ t.get("staff-report-branches") }}</h2>
 <p class="form-hint">{{ scope }}</p>
 {% if let Some(text) = without_circulation %}<p class="form-hint">{{ text }}</p>{% endif %}

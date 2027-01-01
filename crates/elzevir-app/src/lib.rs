@@ -269,6 +269,7 @@ pub mod saved_searches;
 pub mod search;
 pub mod search_combination;
 pub mod search_place;
+pub mod second_factor;
 pub mod self_check;
 pub mod self_registration;
 pub mod self_renewal;

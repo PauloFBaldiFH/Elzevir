@@ -387,6 +387,7 @@ mod saved_searches;
 mod screen_trail;
 mod screens;
 mod search_feed;
+mod second_factor;
 mod security;
 mod see_references;
 mod self_check_terminals;
@@ -465,6 +466,7 @@ pub use print_notices::{notice_text, overdue_report_text, passed_on_report_text}
 pub use proxies::{TrustedProxies, behind as behind_proxies};
 pub use release_inventory::release_inventory;
 pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
+pub use second_factor::SecondFactorLogin;
 pub use self_check_terminals::SelfCheckTerminals;
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
@@ -601,6 +603,8 @@ pub struct AppState {
     languages: opac_language::Languages,
     /// The institution's sign-in.
     institution: institutional_login::LoginPorts,
+    /// The second factor of the staff.
+    second_factor: second_factor::CodePorts,
     capture_settings: Option<Arc<ai_settings::Admin>>,
     /// The daily limits of AI.
     ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
@@ -977,6 +981,7 @@ impl AppState {
         Self {
             imports: None,
             institution: institutional_login::LoginPorts::default(),
+            second_factor: second_factor::CodePorts::default(),
             capture_settings: None,
             ai_limits: None,
             ai_center: None,
@@ -2940,6 +2945,7 @@ fn admin_routes() -> Router<AppState> {
         )
         .merge(staff_profiles::routes())
         .merge(institutional_login::routes())
+        .merge(second_factor::routes())
 }
 
 /// Renders a template, or answers 500 without leaking the error to the visitor.

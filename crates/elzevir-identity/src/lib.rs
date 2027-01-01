@@ -20,6 +20,7 @@ use serde_json::Value;
 use url::form_urlencoded::Serializer;
 use zeroize::Zeroizing;
 
+pub mod codes;
 mod end;
 mod signed;
 #[cfg(test)]

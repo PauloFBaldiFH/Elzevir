@@ -20,7 +20,9 @@
 {% for item in profile.boxes %}{% if item.hidden %}<input type="hidden" name="permission" value="{{ item.value }}">{% else %}<label><input type="checkbox" name="permission" value="{{ item.value }}" aria-describedby="about-{{ profile.id }}-{{ item.value }}"{% if item.checked %} checked{% endif %}> {{ item.label }}</label>
 <p class="form-hint" id="about-{{ profile.id }}-{{ item.value }}">{{ item.about }}</p>
 {% endif %}{% endfor %}</fieldset>
-<p class="form-hint">{{ profile.accounts }}</p>
+{% if let Some(required) = profile.second_factor %}<input type="hidden" name="second-factor-shown" value="1">
+<p><label><input type="checkbox" name="second-factor" value="1"{% if *required %} checked{% endif %}> {{ t.get("staff-profiles-second-factor") }}</label></p>
+{% endif %}<p class="form-hint">{{ profile.accounts }}</p>
 <p class="entity-history-link"><a href="/equipe/admin/perfis/{{ profile.id }}/historico">{{ t.get("trail-item-link") }}</a></p>
 <button type="submit" name="action" value="save">{{ t.get("registries-save") }}</button>
 <button type="submit" name="action" value="remove" formnovalidate>{{ t.get("registries-delete") }}</button>

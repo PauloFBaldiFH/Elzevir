@@ -1895,6 +1895,15 @@
     empty at first. It has no Koha preference: Koha always accepts such a hold
     (DEV-0108). It has no key in the file. Its effect is in
     [kits](../circulation/kits.md), item 17a.
+160. **The second factor of the staff** (card `U-02`), two choices of the group
+    "Staff and access" that need the system permission. Migration 520 adds
+    `staff.accounts.second_factor` (Koha: `TwoFactorAuthentication`, with its
+    three values, `disabled` at first) and
+    `staff.accounts.second_factor_after_institution` (Koha always asks: yes) to
+    `staff_settings`. The preview says how many accounts would be asked for a
+    code and how many would have to turn it on first. Neither has a key in the
+    file. Their effect is in [second factor](second-factor.md), items 1 to 3
+    and 13.
 
 ## 2. Koha origins
 

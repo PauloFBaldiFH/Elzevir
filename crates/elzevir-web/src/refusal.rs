@@ -663,6 +663,7 @@ mod tests {
             name: name.to_owned(),
             permissions: permissions.iter().copied().collect(),
             accounts: 0,
+            requires_second_factor: false,
         };
         let profiles = [
             profile(1, "Desk", &[Permission::OperateDesk]),
