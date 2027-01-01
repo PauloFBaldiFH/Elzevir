@@ -185,6 +185,10 @@ pub const REGISTERS: &[Register] = &[
             "patrons.delete_field",
         ],
     ),
+    register(
+        "patron-template",
+        &["patrons.save_template", "patrons.reset_template"],
+    ),
     register("guarantor-relationships", &["patrons.set_relationships"]),
     register(
         "serial-frequencies-and-patterns",

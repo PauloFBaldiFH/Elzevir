@@ -40,6 +40,9 @@ pub enum PatronCommand {
     /// Creates, changes or deletes an additional patron field
     /// (docs/specs/circulation/patron-attributes.md, items 1 to 7).
     ChangeField(Box<crate::patron_fields::FieldChange>),
+    /// Changes the template of the desk form
+    /// (docs/specs/circulation/patron-form.md, items 15 to 24).
+    ChangeTemplate(Box<crate::patron_template::PatronTemplateChange>),
     /// Enrols a new patron.
     Add(Box<PatronFields>),
     /// Enrols a new patron and links the guarantor they come with, both or neither
@@ -601,6 +604,8 @@ pub enum PatronOutput {
     CategoryChanged(Option<PatronCategoryId>),
     /// The field created or changed; `None` after a delete.
     FieldChanged(Option<elzevir_domain::patron::PatronFieldId>),
+    /// The template of the desk form changed.
+    TemplateChanged,
     /// The new patron.
     Added(PatronId),
     /// The patron changed.
@@ -797,6 +802,21 @@ pub fn check_form(
     }
 }
 
+/// Fluent key of why the template of the desk form was refused.
+const fn template_key(
+    problem: elzevir_domain::patron_template::PatronTemplateProblem,
+) -> &'static str {
+    use elzevir_domain::patron_template::PatronTemplateProblem as P;
+    match problem {
+        P::Sections => "patron-template-error-sections",
+        P::SectionName => "patron-template-error-section-name",
+        P::Label(_) => "patron-template-error-label",
+        P::Help(_) => "patron-template-error-help",
+        P::Starting(_) => "patron-template-error-starting",
+        P::Twice(_) => "patron-template-error-twice",
+    }
+}
+
 /// Why a patron command was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 pub enum PatronRefusal {
@@ -858,6 +878,10 @@ pub enum PatronRefusal {
     /// (docs/specs/operations/staff-profiles.md, item 42b).
     #[error("this staff account does not see the patrons of branch {}", .0.0)]
     OtherBranch(BranchId),
+    /// The template of the desk form cannot be kept as written
+    /// (docs/specs/circulation/patron-form.md, items 18 to 24).
+    #[error(transparent)]
+    Template(#[from] elzevir_domain::patron_template::PatronTemplateProblem),
     /// The patron changed since the form was read.
     #[error("the patron changed since it was read")]
     Stale,
@@ -1039,6 +1063,7 @@ impl PatronRefusal {
             Self::UnknownBranch => "patron-error-unknown-branch",
             Self::UnknownPatron => "patron-error-unknown",
             Self::OtherBranch(_) => "patron-error-other-branch",
+            Self::Template(problem) => template_key(problem),
             Self::Stale => "patron-error-stale",
             Self::FormStale => "form-stale",
             Self::HasLoans => "patron-error-has-loans",
@@ -1635,6 +1660,14 @@ pub trait PatronDesk: Send + Sync {
     ///
     /// When storage fails.
     fn fields(&self) -> Result<Vec<crate::patron_fields::PatronFieldLine>, PatronDeskError>;
+
+    /// The template of the desk form, with every field
+    /// (docs/specs/circulation/patron-form.md, items 15 to 24).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn form_template(&self) -> Result<crate::patron_template::KeptPatronTemplate, PatronDeskError>;
 
     /// The patron's guarantors and guarantees
     /// (docs/specs/circulation/guarantors.md, item 6).

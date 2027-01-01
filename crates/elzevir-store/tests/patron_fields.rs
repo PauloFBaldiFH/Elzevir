@@ -112,7 +112,7 @@ fn spec(name: &str, kind: FieldKind) -> PatronFieldSpec {
         repeatable: true,
         unique: false,
         required: false,
-        category: None,
+        categories: Vec::new(),
         opac_shown: false,
         searchable: true,
         printed_on_cards: false,
@@ -239,7 +239,7 @@ fn names_are_unique_and_the_category_must_exist() {
     );
     assert_eq!(taken, Err(PatronRefusal::FieldNameTaken));
     let mut lost = spec("Grade", FieldKind::Text);
-    lost.category = Some(PatronCategoryId(999));
+    lost.categories = vec![PatronCategoryId(999)];
     let refused = submit(
         &library.store,
         PatronCommand::ChangeField(Box::new(FieldChange::Create(lost))),
@@ -358,9 +358,9 @@ fn a_field_keeps_its_category_from_being_deleted() {
         panic!("no category");
     };
     let mut limited = spec("Grade", FieldKind::Text);
-    limited.category = Some(empty);
+    limited.categories = vec![empty];
     let field = create(&library, limited);
-    assert_eq!(stored(&library, field).category, Some(empty));
+    assert_eq!(stored(&library, field).categories, [empty]);
     let delete = || {
         submit(
             &library.store,
@@ -520,7 +520,7 @@ fn a_required_field_of_the_category_asks_for_a_value() {
     let library = library();
     let mut required = spec("School", FieldKind::Text);
     required.required = true;
-    required.category = Some(library.category);
+    required.categories = vec![library.category];
     let school = create(&library, required);
     assert_eq!(
         save(&library, library.patrons[0], Vec::new()),
@@ -555,7 +555,7 @@ fn of_another_category(library: &Library) -> (PatronId, PatronFieldId, PatronCat
     save(library, patron, vec![text(course, "Letters")]).unwrap();
     let visitor = visitors(library);
     let limited = PatronFieldSpec {
-        category: Some(visitor),
+        categories: vec![visitor],
         ..spec("Course", FieldKind::Text)
     };
     update(library, course, limited).unwrap();
@@ -580,7 +580,7 @@ fn a_patron_does_not_get_a_field_of_another_category() {
     let library = library();
     let visitor = visitors(&library);
     let mut limited = spec("Grade", FieldKind::Text);
-    limited.category = Some(visitor);
+    limited.categories = vec![visitor];
     let grade = create(&library, limited);
     save(&library, library.patrons[0], vec![text(grade, "5")]).unwrap();
     assert!(shown(&library, library.patrons[0]).is_empty());
@@ -642,7 +642,7 @@ fn values_of_another_category_follow_koha() {
     let library = library();
     let visitor = visitors(&library);
     let mut limited = spec("FICTCOURSE", FieldKind::Text);
-    limited.category = Some(library.category);
+    limited.categories = vec![library.category];
     let course = create(&library, limited.clone());
     let locker = create(&library, spec("FICTLOCKER", FieldKind::Text));
     let [patron, other] = library.patrons;
@@ -855,4 +855,54 @@ fn printed_on_cards_is_kept_and_starts_off() {
         PatronCommand::ChangeField(Box::new(FieldChange::Delete(field))),
     )
     .unwrap();
+}
+
+/// Item 1: a field is for each of the categories marked, asked of all of them and of no
+/// other.
+#[test]
+fn a_field_for_two_categories_is_asked_of_both() {
+    let library = library();
+    let visitors = visitors(&library);
+    let staff = match submit(
+        &library.store,
+        PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Staff".to_owned(),
+            enrolment: Enrolment::Months(12),
+        }),
+    ) {
+        Ok(PatronOutput::CategoryChanged(Some(category))) => category,
+        other => panic!("unexpected {other:?}"),
+    };
+    let mut department = spec("Department", FieldKind::Text);
+    department.required = true;
+    department.categories = vec![staff, library.category, staff];
+    let field = create(&library, department);
+    let mut both = vec![library.category, staff];
+    both.sort_unstable();
+    assert_eq!(stored(&library, field).categories, both);
+
+    let moved = |category| {
+        let patron = library.patrons[0];
+        let stored = library.store.patron(patron).unwrap().unwrap();
+        let fields = PatronFields {
+            category,
+            ..stored.fields
+        };
+        submit(
+            &library.store,
+            PatronCommand::Update(Box::new(PatronUpdate {
+                patron,
+                row_version: stored.row_version,
+                category_notices: false,
+                checked_on: None,
+                erase: Vec::new(),
+                fields,
+            })),
+        )
+    };
+    for category in [library.category, staff] {
+        let missing = PatronRefusal::BadExtra(field, ExtraProblem::Missing);
+        assert_eq!(moved(category), Err(missing));
+    }
+    moved(visitors).unwrap();
 }

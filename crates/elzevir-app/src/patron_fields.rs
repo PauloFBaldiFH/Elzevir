@@ -26,6 +26,14 @@ pub enum FieldKind {
     List(Vec<FieldOption>),
 }
 
+impl PatronFieldSpec {
+    /// Whether the field applies to the patrons of `category` (spec, item 1).
+    #[must_use]
+    pub fn applies_to(&self, category: PatronCategoryId) -> bool {
+        self.categories.is_empty() || self.categories.contains(&category)
+    }
+}
+
 impl FieldKind {
     /// Whether two kinds hold the same sort of value, whatever their options.
     #[must_use]
@@ -63,8 +71,9 @@ pub struct PatronFieldSpec {
     pub unique: bool,
     /// Whether the staff form refuses a patron without a value.
     pub required: bool,
-    /// The category it applies to; `None` for every patron.
-    pub category: Option<PatronCategoryId>,
+    /// The categories it applies to; none for every patron.
+    #[serde(default)]
+    pub categories: Vec<PatronCategoryId>,
     /// Whether the patron sees it on their OPAC account.
     pub opac_shown: bool,
     /// Whether the staff patron search finds patrons by it.
@@ -156,7 +165,7 @@ pub struct ExtraLine {
     pub name: String,
     /// The value, as shown.
     pub value: String,
-    /// The category the field is only for, when it is not the patron's: the value is kept
+    /// The categories the field is only for, when none is the patron's: the value is kept
     /// and does not count for them (docs/specs/circulation/patron-attributes.md, item 11).
     pub other_category: Option<String>,
 }
@@ -209,7 +218,15 @@ pub fn checked_field(spec: PatronFieldSpec) -> Result<PatronFieldSpec, PatronRef
         }
         other => other,
     };
-    Ok(PatronFieldSpec { name, kind, ..spec })
+    let mut categories = spec.categories;
+    categories.sort_unstable();
+    categories.dedup();
+    Ok(PatronFieldSpec {
+        name,
+        kind,
+        categories,
+        ..spec
+    })
 }
 
 /// `text` trimmed, when it is not empty and fits in `max` characters.
@@ -229,7 +246,7 @@ mod tests {
             repeatable: false,
             unique: false,
             required: false,
-            category: None,
+            categories: Vec::new(),
             opac_shown: false,
             searchable: true,
             printed_on_cards: false,

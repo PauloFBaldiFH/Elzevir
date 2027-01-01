@@ -29,21 +29,21 @@ pub(crate) fn change(connection: &Connection, change: &FieldChange) -> Changed {
             connection
                 .execute(
                     "INSERT INTO patron_fields (name, kind, repeatable, is_unique, required,
-                         category_id, opac_shown, searchable)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                         opac_shown, searchable)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                     params![
                         spec.name,
                         kind_number(&spec.kind),
                         spec.repeatable,
                         spec.unique,
                         spec.required,
-                        spec.category.map(|category| category.0),
                         spec.opac_shown,
                         spec.searchable
                     ],
                 )
                 .map_err(StoreError::from)?;
             let field = PatronFieldId(connection.last_insert_rowid());
+            write_categories(connection, field, &spec.categories)?;
             write_options(connection, field, &spec.kind)?;
             write_printed(connection, field, spec.printed_on_cards)?;
             Ok(PatronOutput::FieldChanged(Some(field)))
@@ -98,14 +98,39 @@ fn check_shared(
     if taken {
         return Err(refused(PatronRefusal::FieldNameTaken));
     }
-    if let Some(category) = spec.category
-        && count(
+    for category in &spec.categories {
+        if count(
             connection,
             "SELECT count(*) FROM patron_categories WHERE id = ?1",
             category.0,
         )? == 0
-    {
-        return Err(refused(PatronRefusal::UnknownCategory));
+        {
+            return Err(refused(PatronRefusal::UnknownCategory));
+        }
+    }
+    Ok(())
+}
+
+/// Limits `field` to the patrons of `categories`; none leaves it to every patron (spec,
+/// item 1).
+fn write_categories(
+    connection: &Connection,
+    field: PatronFieldId,
+    categories: &[PatronCategoryId],
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    connection
+        .execute(
+            "DELETE FROM patron_field_categories WHERE field_id = ?1",
+            [field.0],
+        )
+        .map_err(StoreError::from)?;
+    for category in categories {
+        connection
+            .execute(
+                "INSERT INTO patron_field_categories (field_id, category_id) VALUES (?1, ?2)",
+                [field.0, category.0],
+            )
+            .map_err(StoreError::from)?;
     }
     Ok(())
 }
@@ -152,7 +177,7 @@ fn update(
     connection
         .execute(
             "UPDATE patron_fields SET name = ?2, kind = ?3, repeatable = ?4, is_unique = ?5,
-                 required = ?6, category_id = ?7, opac_shown = ?8, searchable = ?9,
+                 required = ?6, opac_shown = ?7, searchable = ?8,
                  row_version = row_version + 1
              WHERE id = ?1",
             params![
@@ -162,12 +187,12 @@ fn update(
                 spec.repeatable,
                 spec.unique,
                 spec.required,
-                spec.category.map(|category| category.0),
                 spec.opac_shown,
                 spec.searchable
             ],
         )
         .map_err(StoreError::from)?;
+    write_categories(connection, field, &spec.categories)?;
     write_options(connection, field, &spec.kind)?;
     if stored.printed_on_cards && !spec.printed_on_cards {
         refuse_printed(connection, field)?;
@@ -310,7 +335,7 @@ fn read_field(
 /// Every field, by name, with its options and how many patrons hold a value.
 pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, StoreError> {
     let mut statement = connection.prepare_cached(
-        "SELECT f.id, f.name, f.kind, f.repeatable, f.is_unique, f.required, f.category_id,
+        "SELECT f.id, f.name, f.kind, f.repeatable, f.is_unique, f.required,
                 f.opac_shown, f.searchable,
                 (SELECT count(DISTINCT v.patron_id) FROM patron_field_values v
                  WHERE v.field_id = f.id),
@@ -326,17 +351,19 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
                 row.get::<_, bool>(3)?,
                 row.get(4)?,
                 row.get(5)?,
+                row.get(6)?,
                 row.get(7)?,
-                row.get(8)?,
             ],
-            row.get::<_, Option<i64>>(6)?.map(PatronCategoryId),
-            u64::try_from(row.get::<_, i64>(9)?).unwrap_or(0),
-            row.get::<_, bool>(10)?,
+            u64::try_from(row.get::<_, i64>(8)?).unwrap_or(0),
+            row.get::<_, bool>(9)?,
         ))
     })?;
     let rows = rows.collect::<rusqlite::Result<Vec<_>>>()?;
     let mut options = connection.prepare_cached(
         "SELECT id, label FROM patron_field_options WHERE field_id = ?1 ORDER BY position, id",
+    )?;
+    let mut categories = connection.prepare_cached(
+        "SELECT category_id FROM patron_field_categories WHERE field_id = ?1 ORDER BY category_id",
     )?;
     let mut lines = Vec::with_capacity(rows.len());
     for (
@@ -344,7 +371,6 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
         name,
         kind,
         [repeatable, unique, required, opac_shown, searchable],
-        category,
         patrons,
         printed_on_cards,
     ) in rows
@@ -371,7 +397,9 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
                 repeatable,
                 unique,
                 required,
-                category,
+                categories: categories
+                    .query_map([id.0], |row| row.get(0).map(PatronCategoryId))?
+                    .collect::<rusqlite::Result<_>>()?,
                 opac_shown,
                 searchable,
                 printed_on_cards,
@@ -392,7 +420,10 @@ fn applying(
 ) -> Result<Vec<Applying>, StoreError> {
     let mut statement = connection.prepare_cached(
         "SELECT id, kind, repeatable, is_unique, required FROM patron_fields
-         WHERE category_id IS NULL OR category_id = ?1",
+         WHERE NOT EXISTS (SELECT 1 FROM patron_field_categories c
+                           WHERE c.field_id = patron_fields.id)
+            OR EXISTS (SELECT 1 FROM patron_field_categories c
+                       WHERE c.field_id = patron_fields.id AND c.category_id = ?1)",
     )?;
     let rows = statement.query_map([category.0], |row| {
         Ok((
@@ -436,7 +467,7 @@ pub(crate) fn check_required(
     Ok(())
 }
 
-/// The fields `patron` holds a value for and that are for another category than `category`.
+/// The fields `patron` holds a value for and that are for other categories than `category`.
 fn of_other_category(
     connection: &Connection,
     patron: i64,
@@ -444,7 +475,10 @@ fn of_other_category(
 ) -> Result<Vec<Applying>, StoreError> {
     let mut statement = connection.prepare_cached(
         "SELECT id, kind, repeatable, is_unique, required FROM patron_fields
-         WHERE category_id <> ?1
+         WHERE EXISTS (SELECT 1 FROM patron_field_categories c
+                       WHERE c.field_id = patron_fields.id)
+           AND NOT EXISTS (SELECT 1 FROM patron_field_categories c
+                           WHERE c.field_id = patron_fields.id AND c.category_id = ?1)
            AND id IN (SELECT field_id FROM patron_field_values WHERE patron_id = ?2)",
     )?;
     let rows = statement.query_map(params![category.0, patron], |row| {
@@ -613,10 +647,17 @@ pub(crate) fn lines_of(
     opac: bool,
 ) -> rusqlite::Result<Vec<ExtraLine>> {
     let mut statement = connection.prepare_cached(
-        "SELECT f.name, coalesce(o.label, v.text), c.name FROM patron_field_values v
+        "SELECT f.name, coalesce(o.label, v.text),
+                CASE WHEN NOT EXISTS (SELECT 1 FROM patron_field_categories own
+                                      WHERE own.field_id = f.id
+                                        AND own.category_id = p.category_id)
+                THEN (SELECT group_concat(c.name, ', ' ORDER BY c.name)
+                      FROM patron_field_categories l
+                      JOIN patron_categories c ON c.id = l.category_id
+                      WHERE l.field_id = f.id) END
+         FROM patron_field_values v
          JOIN patron_fields f ON f.id = v.field_id
          JOIN patrons p ON p.id = v.patron_id
-         LEFT JOIN patron_categories c ON c.id = f.category_id AND c.id <> p.category_id
          LEFT JOIN patron_field_options o ON o.id = v.option_id
          WHERE v.patron_id = ?1 AND (?2 = 0 OR f.opac_shown = 1)
          ORDER BY f.name, v.id",

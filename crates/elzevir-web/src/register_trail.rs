@@ -100,6 +100,7 @@ const KEPT: &[Kept] = &[
     ),
     kept("page-problems", &["/equipe/portal/problemas"]),
     kept("patron-fields", &["/equipe/leitores/campos"]),
+    kept("patron-template", &["/equipe/leitores/modelo"]),
     kept("guarantor-relationships", &["/equipe/leitores/categorias"]),
     kept(
         "serial-frequencies-and-patterns",

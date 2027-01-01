@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{CashChoice, I18n, PatronBookingRow, PatronSection};
+use crate::{CashChoice, DeskField, DeskSection, I18n, PatronBookingRow, PatronSection};
 
 /// The patron search.
 #[derive(Template)]
@@ -1112,8 +1112,8 @@ pub struct PatronFieldForm {
     pub unique: bool,
     /// Whether the staff form asks for a value.
     pub required: bool,
-    /// The category it applies to, `0` for every patron.
-    pub category: i64,
+    /// The categories it applies to; none for every patron.
+    pub categories: Vec<i64>,
     /// Whether the patron sees it on the OPAC.
     pub opac_shown: bool,
     /// Whether the patron search finds patrons by it.
@@ -1128,8 +1128,13 @@ pub struct PatronFieldForm {
 #[derive(Template)]
 #[template(path = "staff_patron_form.html")]
 pub struct StaffPatronForm<'a> {
-    /// The additional fields, by name.
-    pub extra_fields: Vec<ExtraInput>,
+    /// The fields in the sections of the library's template, without the folded ones
+    /// (docs/specs/circulation/patron-form.md, items 15 to 18).
+    pub sections: Vec<DeskSection>,
+    /// The folded fields, in the template's order.
+    pub folded_fields: Vec<DeskField>,
+    /// How many of them hold something, for the heading of "More fields" (item 12).
+    pub folded_filled: u64,
     /// Interface texts.
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
@@ -1142,13 +1147,6 @@ pub struct StaffPatronForm<'a> {
     pub row_version: i64,
     /// The values in the fields.
     pub values: PatronFormValues,
-    /// The fields the library requires, folds and leaves out.
-    pub rules: PatronFormRules,
-    /// The length of the library's card numbers, said beside the field when it chose one.
-    pub card_length: Option<String>,
-    /// The greatest age the library registers, said beside the date of birth when it chose
-    /// one.
-    pub age_limit: Option<String>,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.
@@ -1163,9 +1161,6 @@ pub struct StaffPatronForm<'a> {
     pub anonymize: Option<AnonymizeSection>,
     /// The notices before and on the due date, on the edit form.
     pub due_notices: Option<crate::DueNoticesSection>,
-    /// Whether the mobile number shows: only when the library has a channel to the phone
-    /// (docs/specs/circulation/message-preferences.md, item 22).
-    pub mobile: bool,
     /// Message key of what the last action did, besides saving (a category created).
     pub notice: Option<&'static str>,
     /// The first category, created in place, when a new patron's form finds none
@@ -1263,32 +1258,6 @@ pub struct PatronFormRules {
     pub address: FieldRule,
     /// Note only the staff sees.
     pub staff_note: FieldRule,
-}
-
-impl PatronFormRules {
-    /// How many folded fields hold something, for the heading of "More fields"; `None` when
-    /// no field is folded (docs/specs/circulation/patron-form.md, item 12).
-    fn folded(&self, values: &PatronFormValues) -> Option<u64> {
-        let fields = [
-            (self.first_name, &values.first_name),
-            (self.preferred_name, &values.preferred_name),
-            (self.cpf, &values.cpf),
-            (self.external_id, &values.external_id),
-            (self.date_of_birth, &values.date_of_birth),
-            (self.email, &values.email),
-            (self.second_email, &values.second_email),
-            (self.phone, &values.phone),
-            (self.address, &values.address),
-            (self.staff_note, &values.staff_note),
-        ];
-        let mut folded = fields.iter().filter(|(rule, _)| rule.folded()).peekable();
-        folded.peek()?;
-        Some(
-            folded
-                .map(|(_, value)| u64::from(!value.trim().is_empty()))
-                .sum(),
-        )
-    }
 }
 
 /// The first patron category as typed on the new patron's form (patrons.md, item 18b).
@@ -1443,7 +1412,7 @@ pub struct ExtraInput {
     pub kind: &'static str,
     /// Whether it asks for a value.
     pub required: bool,
-    /// The name of the only category it applies to, if it is limited to one.
+    /// The names of the only categories it applies to, if it is limited.
     pub only_for: Option<String>,
     /// Options of a list: id, label and whether it is chosen.
     pub options: Vec<(i64, String, bool)>,
@@ -1461,8 +1430,9 @@ pub struct ExtraInput {
 impl StaffPatronForm<'_> {
     /// How many of the fields hold a value though they are for another category.
     fn kept(&self) -> u64 {
-        let fields = self.extra_fields.iter();
+        let fields = self.sections.iter().flat_map(|section| &section.fields);
         fields
+            .filter_map(|field| field.extra.as_ref())
             .map(|field| u64::from(field.erasing != Erasing::NotOffered))
             .sum()
     }

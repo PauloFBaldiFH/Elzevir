@@ -277,6 +277,10 @@ jobs:
         if: matrix.part == 3
         working-directory: e2e
         run: npm run patron-search-keys -- ../target/debug/elzevir chromium firefox
+      - name: Check the template of the patron form by keyboard in Chromium and Firefox
+        if: matrix.part == 3
+        working-directory: e2e
+        run: npm run patron-form-template -- ../target/debug/elzevir chromium firefox
       - name: Check registration at the desk, from no category to the first loan, in Chromium and Firefox
         if: matrix.part == 3
         working-directory: e2e

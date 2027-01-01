@@ -371,9 +371,18 @@ impl NewForm {
         PatronBatchField {
             id: field.id.0,
             name: field.spec.name.clone(),
-            only: field.spec.category.map(|category| {
-                let category = names.category(t, category);
-                t.get_with("patron-batch-field-only", "category", &category)
+            only: (!field.spec.categories.is_empty()).then(|| {
+                let categories: Vec<_> = field
+                    .spec
+                    .categories
+                    .iter()
+                    .map(|category| names.category(t, *category))
+                    .collect();
+                t.get_with(
+                    "patron-batch-field-only",
+                    "category",
+                    &categories.join(", "),
+                )
             }),
             date: matches!(field.spec.kind, FieldKind::Date),
             options: match &field.spec.kind {

@@ -1,0 +1,53 @@
+{# One field of the desk form (docs/specs/circulation/patron-form.md, item 16). The attributes of `state` are the program's. #}
+{% if field.leads_extras %}{% let kept = self.kept() %}{% if kept > 0 %}<p class="form-hint">{{ t.get_numbers("patron-extra-other-category", [("count", kept)]) }} {{ t.get("patron-extra-kept") }}</p>{% endif %}{% endif %}
+{% if field.helped() && field.extra.is_none() %}<div class="patron-field">{% endif %}
+{% match field.name %}
+{% when "cardnumber" %}<label>{{ field.label }} <input type="text" name="cardnumber" value="{{ values.cardnumber }}" maxlength="32"{{ field.state()|safe }}></label>
+{% when "surname" %}<label>{{ field.label }} <input type="text" name="surname" value="{{ values.surname }}" maxlength="256"{{ field.state()|safe }}></label>
+{% when "first_name" %}<label>{{ field.label }} <input type="text" name="first_name" value="{{ values.first_name }}" maxlength="256"{{ field.state()|safe }}></label>
+{% when "preferred_name" %}<label>{{ field.label }} <input type="text" name="preferred_name" value="{{ values.preferred_name }}" maxlength="256" autocomplete="off"{{ field.state()|safe }}></label>
+{% when "cpf" %}<label>{{ field.label }} <input type="text" name="cpf" value="{{ values.cpf }}" maxlength="14" inputmode="numeric" autocomplete="off"{{ field.state()|safe }}></label>
+{% when "external_id" %}<label>{{ field.label }} <input type="text" name="external_id" value="{{ values.external_id }}" maxlength="64" autocomplete="off"{{ field.state()|safe }}></label>
+{% when "date_of_birth" %}<label>{{ field.label }} <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}"{{ field.state()|safe }}></label>
+{% when "email" %}<label>{{ field.label }} <input type="email" name="email" value="{{ values.email }}" maxlength="254"{{ field.state()|safe }}></label>
+{% when "second_email" %}<label>{{ field.label }} <input type="email" name="second_email" value="{{ values.second_email }}" maxlength="254" autocomplete="off"{{ field.state()|safe }}></label>
+{% when "phone" %}<label>{{ field.label }} <input type="tel" name="phone" value="{{ values.phone }}" maxlength="50"{{ field.state()|safe }}></label>
+{% when "mobile_number" %}<label>{{ field.label }} <input type="tel" name="mobile_number" value="{{ values.mobile_number }}" maxlength="30" autocomplete="off"{{ field.state()|safe }}></label>
+{% when "address" %}<label>{{ field.label }} <textarea name="address" maxlength="512" rows="2"{{ field.state()|safe }}>{{ values.address }}</textarea></label>
+{% when "staff_note" %}<label>{{ field.label }} <textarea name="staff_note" maxlength="1000" rows="2"{{ field.state()|safe }}>{{ values.staff_note }}</textarea></label>
+{% when "expires" %}<label>{{ field.label }} <input type="date" name="expires" value="{{ values.expires }}"{{ field.state()|safe }}></label>
+{% when "branch" %}<label>{{ field.label }} <select name="branch"{{ field.state()|safe }}>
+    {% for (id, name) in branches %}<option value="{{ id }}"{% if *id == values.branch %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select></label>
+{% when "category" %}<label>{{ field.label }} <select name="category"{{ field.state()|safe }}>
+    {% for (id, name) in categories %}<option value="{{ id }}"{% if *id == values.category %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select></label>
+  {% if let Some(first) = first_category %}<fieldset class="patron-first-category">
+    <legend>{{ t.get("patron-first-category") }}</legend>
+    <p class="form-hint">{{ t.get("patron-first-category-hint") }}</p>
+    <label>{{ t.get("patron-first-category-name") }} <input type="text" name="category_name" value="{{ first.name }}" maxlength="256"></label>
+    <label>{{ t.get("patron-first-category-months") }} <input type="number" name="category_months" value="{{ first.months }}" min="1" max="999" inputmode="numeric"></label>
+    <button type="submit" name="op" value="category" formnovalidate>{{ t.get("patron-first-category-create") }}</button>
+  </fieldset>{% endif %}
+{% when _ %}{% if let Some(extra) = &field.extra %}
+  <fieldset class="patron-extra"{% if extra.invalid %} aria-invalid="true"{% endif %}{% if field.hint().is_some() %} aria-describedby="{{ field.hint_id() }}"{% endif %}>
+    <legend>{{ extra.name }}{% if extra.required %} *{% endif %}{% if let Some(category) = &extra.only_for %} <span class="form-hint">({{ t.get("patron-extra-only-for") }} {{ category }})</span>{% endif %}</legend>
+    {% if extra.kind == "list" %}
+      {% if extra.several %}
+        {% for (id, label, chosen) in extra.options %}<label><input type="checkbox" name="extra.{{ extra.id }}.{{ id }}" value="{{ id }}"{% if *chosen %} checked{% endif %}{% if field.focused && loop.first %} autofocus{% endif %}> {{ label }}</label>{% endfor %}
+      {% else %}
+        <select name="extra.{{ extra.id }}.0" aria-label="{{ extra.name }}"{% if field.focused %} autofocus{% endif %}>
+          <option value=""></option>
+          {% for (id, label, chosen) in extra.options %}<option value="{{ id }}"{% if *chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      {% endif %}
+    {% else %}
+      {% for value in extra.boxes %}<input type="{{ extra.kind }}" name="extra.{{ extra.id }}.{{ loop.index0 }}" value="{{ value }}"{% if extra.kind == "text" %} maxlength="255"{% endif %} aria-label="{{ extra.name }}"{% if field.focused && loop.first %} autofocus{% endif %}>{% endfor %}
+    {% endif %}
+    {% if extra.erasing != Erasing::NotOffered %}<label><input type="checkbox" name="erase_extra" value="{{ extra.id }}"{% if extra.erasing == Erasing::Marked %} checked{% endif %}> {{ t.get_with("patron-extra-erase", "field", extra.name) }}</label>{% endif %}
+    {% if let Some(hint) = field.hint() %}<p class="form-hint" id="{{ field.hint_id() }}">{{ hint }}</p>{% endif %}
+  </fieldset>{% endif %}
+{% endmatch %}
+{% if field.extra.is_none() %}{% if let Some((id, text)) = &field.limit %}<small id="{{ id }}">{{ text }}</small>{% endif %}
+{% if let Some(hint) = field.hint() %}<p class="form-hint" id="{{ field.hint_id() }}">{{ hint }}</p>{% endif %}
+{% if field.helped() %}</div>{% endif %}{% endif %}

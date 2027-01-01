@@ -1952,7 +1952,11 @@ main:has(.record-batch) { max-width: 64rem; }
 .registry-branch > .code-rows input[type=text] { font-weight: 600; }
 .registry-contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; margin: 8px 0; }
 .registry-contact label { display: grid; gap: 2px; font-size: 0.85rem; }
-.registry-contact > .patron-more { grid-column: 1 / -1; }
+.registry-contact > :is(.patron-more, .patron-section) { grid-column: 1 / -1; }
+.patron-section { border: 1px solid var(--elzevir-color-border); border-radius: 8px; padding: 4px 12px 8px; margin: 0; min-width: 0; }
+.patron-section > legend { font-weight: 700; padding: 0 4px; }
+.patron-field { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.patron-field > .form-hint { margin: 0; }
 .registry-contact input { font: inherit; padding: 4px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; min-width: 0; }
 .registry-contact button { justify-self: start; align-self: end; font: inherit; color: inherit; padding: 4px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: transparent; cursor: pointer; }
 .registry-prefix-hint { grid-column: 1 / -1; margin: 0; }
@@ -3458,7 +3462,7 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .form-template-fields > li { padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
 .form-template-field { flex: 1 1 14rem; overflow-wrap: anywhere; }
 .form-templates button.quiet { min-height: 32px; padding: 4px 12px; border-radius: 9px; font: inherit; cursor: pointer; }
-.form-templates :is(input, select, button):focus { scroll-margin-top: 120px; }
+.form-templates :is(input, select, textarea, button):focus { scroll-margin-top: 120px; }
 @media (max-width: 40rem) {
   .serial-table td.serial-actions { text-align: left; padding-top: 6px; }
 }

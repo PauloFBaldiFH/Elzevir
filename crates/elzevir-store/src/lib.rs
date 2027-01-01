@@ -358,6 +358,7 @@ mod patron_list_privacy;
 mod patron_lists;
 mod patron_loan_log;
 mod patron_retention;
+mod patron_template;
 mod patrons;
 mod pending;
 mod places;

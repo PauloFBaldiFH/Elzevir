@@ -1633,6 +1633,43 @@ patron-category-patrons = { $count ->
     [one] 1 leitor
    *[other] { $count } leitores
 }
+patron-template-title = Modelo do cadastro de leitores
+patron-template-intro = A ordem, as seções, os nomes e as ajudas da ficha que cadastra um leitor. Vale para todos os leitores. Nada aqui muda o que já está no cadastro de alguém.
+patron-template-of-fields = ordem, seções, nomes e ajudas de todos os campos
+patron-template-keep = Mostrar a ficha de novo
+patron-template-total = { $count ->
+    [one] { $count } campo, na ordem da ficha
+   *[other] { $count } campos, na ordem da ficha
+}
+patron-template-demand-locked = O seu perfil não muda quanto se pede de cada campo. Isso cabe a quem muda as regras de circulação.
+patron-template-always = Sempre obrigatório
+patron-template-left-out = Fora da ficha
+patron-template-in-fields = mudar nos campos adicionais
+patron-template-section-name = Nome da seção (vazio deixa sem título)
+patron-template-section-unnamed = Seção { $number }, sem título
+patron-template-section-empty = Ainda sem campos. Marque campos e leve-os para cá.
+patron-template-section-remove-of = Tirar o título “{ $name }” e manter os seus campos
+patron-template-section-removed = Seção tirada. Os campos dela foram para a seção ao lado. Ainda não está salvo.
+patron-template-nothing-moved = Nada mudou: marque antes pelo menos um campo e escolha outra seção.
+patron-template-more = Nome, ajuda e valor inicial
+patron-template-more-of = Nome, ajuda e valor inicial de “{ $name }”
+patron-template-starting = Valor inicial para um leitor novo
+patron-template-start-day = O dia abaixo
+patron-template-start-date = Dia com que começa (vazio para nenhum)
+patron-template-saved = Modelo do cadastro salvo.
+patron-template-reset = Voltar à ficha original
+patron-template-reset-warning = Isto apaga a ordem, as seções, os nomes, as ajudas e os valores iniciais escritos aqui. O que é obrigatório ou fica de fora continua como está, e também os campos adicionais e os leitores.
+patron-template-reset-confirm = Voltar à ficha original
+patron-template-was-reset = A ficha do leitor voltou a ser a original.
+patron-template-stale = Nada foi salvo: alguém mudou o modelo do cadastro enquanto isso. Abra a página de novo para ver como ele está agora e faça a sua mudança por cima.
+patron-template-demand-refused = O que é obrigatório ou fica de fora não foi salvo. { $reason }
+patron-template-demand-refused-only = A ordem, os nomes e as ajudas foram salvos, mas o que é obrigatório ou fica de fora não. { $reason }
+patron-template-error-sections = Nada foi salvo: a ficha tem de 1 a 40 seções. Tire algumas.
+patron-template-error-section-name = Nada foi salvo: o nome de uma seção passa de 80 letras. Encurte.
+patron-template-error-label = Nada foi salvo: o nome dado a “{ $name }” passa de 80 letras, ou o campo já tem nome próprio. Encurte ou deixe vazio.
+patron-template-error-help = Nada foi salvo: a ajuda de “{ $name }” passa de 500 letras. Encurte.
+patron-template-error-starting = Nada foi salvo: “{ $name }” não pode começar com este valor. Escreva outro ou deixe vazio.
+patron-template-error-twice = Nada foi salvo: o campo “{ $name }” está duas vezes na ficha. Abra a página de novo.
 patron-fields-title = Campos adicionais do leitor
 patron-fields-intro = Campos que a biblioteca acrescenta ao cadastro do leitor. Um campo de lista escolhe entre as opções dele; escreva as opções novas uma por linha. Uma opção que algum leitor tem pode ser renomeada, mas não retirada.
 patron-field-kind = Tipo
@@ -1640,7 +1677,7 @@ patron-field-kind-text = Texto
 patron-field-kind-date = Data
 patron-field-kind-list = Lista
 patron-field-category = Vale para
-patron-field-every-category = Todas as categorias
+patron-field-category-hint = Marque as categorias que têm este campo. Sem nenhuma marcada, todo leitor tem.
 patron-field-repeatable = Repetível
 patron-field-unique = Único
 patron-field-required = Obrigatório
@@ -11372,7 +11409,7 @@ patron-batch-new-category = Nova categoria
 patron-batch-new-branch = Nova unidade
 patron-batch-new-value = Novo valor de { $field }
 patron-batch-clear = Deixar em branco
-patron-batch-field-only = Só para a categoria { $category }.
+patron-batch-field-only = Só para { $category }.
 patron-batch-move-hint = Nada foi alterado ainda. Escolha o que cada leitor do lote recebe da nova categoria e veja o que vai mudar.
 patron-batch-move-notices = Usar os avisos da categoria no lugar dos de cada leitor
 patron-batch-see = Ver o que vai mudar

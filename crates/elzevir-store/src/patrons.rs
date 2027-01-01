@@ -70,6 +70,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     let output = match command {
         PatronCommand::ChangeCategory(change) => change_category(connection, change)?,
         PatronCommand::ChangeField(change) => crate::patron_fields::change(connection, change)?,
+        PatronCommand::ChangeTemplate(change) => {
+            crate::patron_template::change(connection, change)?
+        }
         PatronCommand::Add(fields) => PatronOutput::Added(enrol(tx, fields)?),
         PatronCommand::AddDependent(new) => add_dependent(tx, new)?,
         PatronCommand::Update(update) => edit(tx, update)?,
@@ -522,7 +525,7 @@ fn delete_category(
                   + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
                   + (SELECT count(*) FROM due_notice_preferences
                      WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL', 'REQUEST', 'RECALL'))
-                  + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)
+                  + (SELECT count(*) FROM patron_field_categories WHERE category_id = ?1)
                   + (SELECT count(*) FROM patron_sign_in_providers WHERE newcomer_category = ?1)
                   + (SELECT count(*) FROM patron_categories
                      WHERE next_category_id = ?1)",
