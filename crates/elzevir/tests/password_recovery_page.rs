@@ -557,19 +557,19 @@ fn a_mail_that_does_not_go_takes_the_link_back() {
     configure(data.path(), closed);
     let (_server, address) = start(data.path());
     ask(address, "000123");
+    // The mail goes, and the link comes back, after the answer; the log may lag both.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let taken_back =
+        "SELECT count(*) FROM audit_log WHERE kind = 'patrons.withdraw_password_recovery'";
+    while count(data.path(), taken_back) == 0 {
+        assert!(Instant::now() < deadline, "the link was not taken back");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(count(data.path(), taken_back), 1);
     assert_eq!(
         count(data.path(), "SELECT count(*) FROM patron_password_recovery"),
         0
     );
-    assert_eq!(
-        count(
-            data.path(),
-            "SELECT count(*) FROM audit_log WHERE kind = 'patrons.withdraw_password_recovery'"
-        ),
-        1
-    );
-    // The log is written in the background; it may lag the answer.
-    let deadline = Instant::now() + Duration::from_secs(5);
     while !logged(data.path(), "patrons.recovery_mail_failed") {
         assert!(Instant::now() < deadline, "no log line");
         std::thread::sleep(Duration::from_millis(20));
