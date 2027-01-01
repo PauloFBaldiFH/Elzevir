@@ -1849,6 +1849,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "elzevir-edifact"
+version = "0.1.0-alpha.5"
+dependencies = [
+ "jiff 0.2.43",
+ "proptest",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "elzevir-identity"
 version = "0.1.0-alpha.5"
 dependencies = [
