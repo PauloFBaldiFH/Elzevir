@@ -80,6 +80,13 @@ mod tests {
             panic!("the staff area leaves the open address")
         };
         assert!(listen.ip().is_loopback() && listen.port() > 7390 && allow_ips.is_empty());
+        choose("protected");
+        let (listen, staff) = read(&config);
+        assert_eq!(listen, "0.0.0.0:7390");
+        let StaffMode::EncryptedNetwork { listen } = staff else {
+            panic!("the staff area enters by a protected address")
+        };
+        assert!(listen.ip().is_unspecified() && listen.port() > 7390);
         choose("all");
         assert_eq!(read(&config), ("0.0.0.0:7390".into(), StaffMode::default()));
         choose("here");
@@ -106,6 +113,8 @@ mod tests {
             save(Some(&config), folder.path(), "all"),
             Err("network-needs-protection")
         );
+        assert_eq!(save(Some(&config), folder.path(), "protected"), Ok(()));
+        assert!(read(&config).1.is_protected());
     }
 
     #[test]
@@ -144,6 +153,7 @@ mod tests {
             save(Some(&config), folder.path(), "catalog"),
             Err("network-published")
         );
+        assert_eq!(save(Some(&config), folder.path(), "protected"), Ok(()));
         assert_eq!(save(Some(&config), folder.path(), "all"), Ok(()));
     }
 }
