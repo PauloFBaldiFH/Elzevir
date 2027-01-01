@@ -94,7 +94,7 @@ zstd = { version = "0.13", default-features = false, features = ["zstdmt"] }
 tantivy.workspace = true
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
-rustix = { version = "1", features = ["fs", "process"] }
+rustix = { version = "1", features = ["fs", "process", "thread"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 widestring = "1"

@@ -198,6 +198,40 @@ audit, finding J3-02).
      first folder goes, so an institution that cannot record refuses with
      nothing removed.
 
+## A backup cut short
+
+A power cut or a killed server in the middle of a backup leaves behind the
+files it was working with, which may be as large as the database and hold a
+copy of it. They are made in the data folder with the name `.elzevir-backup-…`.
+When the server starts, holding the lock of the library, no backup can be
+running, so whatever has that name is left over and is removed. So are:
+
+- a folder `.tmp…` of an older version, only when it holds `database.sqlite`
+  and nothing that a backup does not put there;
+- an unfinished archive in `backups/`, by the same name;
+- a folder `.tmp…` in `cloud-downloads/` that holds only `elzevir-…` files.
+
+A link is never followed, and a finished backup is never touched. The log says
+how many went and their size (`backup.leftovers_removed`), or that some could
+not be removed (`backup.leftovers_kept`).
+
+## Run by the administrator
+
+On Linux the service runs with an account of its own. An administrator who runs
+`serve` or `backup now` on that library (`sudo elzevir …`) used to leave files
+that the service could not open afterwards, and it did not start. When the data
+folder and its database belong to one account and the command runs as root:
+
+- `serve` goes on as the owner of the library, and keeps only what it needs to
+  use a port below 1024 and to read its configuration;
+- `backup now` does the same when the server is stopped. With the server on,
+  the server itself makes the backup, as before;
+- what an earlier command left as root's, among the names Elzevir writes in
+  that folder, is given back to the owner. A link, a file with a second name
+  and a name Elzevir does not write stay as they are.
+
+Nothing changes for whoever runs Elzevir with one account only, and on Windows.
+
 ## Opening a backup from the file manager
 
 `elzevir open <FILE>` opens the panel with the file already in the restore

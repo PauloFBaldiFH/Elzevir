@@ -10,6 +10,7 @@ mod access_config;
 mod addresses;
 mod admin;
 mod age_run;
+mod as_owner;
 mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
@@ -1724,6 +1725,7 @@ fn serve_controlled(
     }
     access_config::check_previous_hosts(&settings.data_dir, &settings.staff)?;
     let data_dir = &settings.data_dir;
+    as_owner::work(data_dir)?;
     let loaded = config::load(data_dir)?;
     say_loaded(data_dir, &loaded);
     let DataDir {
