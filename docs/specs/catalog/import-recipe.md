@@ -399,6 +399,7 @@ the operator can declare, both inside the recipe executor.
    ```json
    {"position": 2, "header": "ISBN", "clean": "identifier"}
    {"position": 5, "header": "Nascimento", "clean": {"date": "dmy"}}
+   {"position": 10, "header": "titulo", "clean": "brackets"}
    ```
 
    Left out, it is not in the canonical form, so a recipe without it keeps
@@ -418,6 +419,24 @@ the operator can declare, both inside the recipe executor.
    without a zone after the date (`00:00`, `00:00:00`, with zeros as the
    fraction) is dropped; another time, a two-digit year and a day that does
    not exist leave the value as it was.
+   **`brackets`** takes away the angle brackets with which catalogs born in
+   CDS/ISIS mark part of a text, and keeps every word: `<O> MITO` is read as
+   `O MITO`. There the brackets hold the article that the title is not
+   ordered by, and the terms to index one by one (indexing technique 2), as
+   in `<CENSO><CRIANCAS>`. With `>` as the column's `separator` that cell
+   gives the parts `<CENSO` and `<CRIANCAS`, and the step takes the bracket
+   each one begins with. Without the step a value that begins with `<` is
+   taken for a record in XML and refused. On a title, one bracket that opens
+   it and holds one word also says where the title is ordered
+   ([title-order.md](title-order.md), item 2), up to nine characters, so `O
+   MITO` stands under M; a record already stored keeps its own. Of
+   `<100=CEM> ANOS`, where ISIS shows the first text and orders by the
+   second, `100 ANOS` is read; the second text stays only in the file, and
+   the title is ordered by its number. The step leaves as it was, whole, a
+   value where a bracket has no pair or stands inside another, and one whose
+   brackets hold nothing, a quotation mark, a `/` at either end, or a `=`
+   without a text on each side or with a space in the first: those are
+   markup.
 4. **Where it applies.** The step runs on each value after the `null`
    tokens and `separator`, wherever the executor reads the cell: a
    destination, a primary or foreign key, an item, a link or a patron
@@ -431,7 +450,8 @@ the operator can declare, both inside the recipe executor.
    ISBN, ISSN, ISMN, EAN, OCLC, an Item's barcode and inventory number, and
    a patron's card number and CPF. It does not fit an LCCN, whose hyphen
    carries zeros. `date` fits a patron's date of birth and expiry and the
-   literal properties of the Work and the Instance. Another pairing refuses
+   literal properties of the Work and the Instance, and `brackets` fits
+   those literal properties. Another pairing refuses
    the recipe, naming the member and column. A column without a destination
    takes any step, since a key can need one.
 6. **The diagnosis.** The rehearsal, of a draft too, returns `columns`: one
@@ -467,8 +487,8 @@ the operator can declare, both inside the recipe executor.
    header.
 7. **CLI.** `elzevir import recipe` takes `--clean MEMBER:COLUMN=STEP`, any
    number of times, on a rehearsal: `STEP` is `none`, `trim`, `identifier`,
-   `date-dmy`, `date-mdy` or `date-ymd`, and `none` takes both `trim` and
-   `clean` away. The edited recipe is checked, rehearsed, stored and printed
+   `date-dmy`, `date-mdy`, `date-ymd` or `brackets`, and `none` takes both
+   `trim` and `clean` away. The edited recipe is checked, rehearsed, stored and printed
    with its `columns` like one edited by hand. It is refused with `--write`,
    which takes the recipe as reviewed.
 8. **Staff.** The recipe review lists the diagnosis per column, with the

@@ -21,14 +21,15 @@ use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
 
+use super::clean::marked_start;
 use super::link_values::{
     self, HeadingRow, HeadingRows, Link, LinkPart, LinkRefusal, LinkRows, MAX_TITLE_LINKS,
 };
 use super::links::{LinkMapping, LinkRole, LinkShape, leaves_out_orphans, shape as link_shape};
-use super::rehearse::{RefusedLink, item_values_fit, present, values};
+use super::rehearse::{RefusedLink, filled, item_values_fit, present, values};
 use super::{
-    Column, IGNORE, Member, PRESERVE, Recipe, RecipeError, Status, is_item_target, item_field,
-    leaves_out,
+    Clean, Column, IGNORE, Member, PRESERVE, Recipe, RecipeError, Status, TITLE, is_item_target,
+    item_field, leaves_out,
 };
 use crate::catalog::NewRecord;
 use crate::import::sheet::DescriptionMapping;
@@ -263,6 +264,8 @@ pub struct Projector<'r> {
     key: &'r [usize],
     mapping: DescriptionMapping,
     targets: Vec<String>,
+    /// Zero-based columns of the Work's and the Instance's title.
+    titles: [Option<usize>; 2],
     /// Zero-based positions of the `preserve` columns, in column order.
     preserved: Vec<usize>,
     /// Zero-based subject columns mapped to an Item field.
@@ -317,6 +320,10 @@ impl<'r> Projector<'r> {
                 .filter(|decision| decision.target == PRESERVE)
                 .filter_map(|decision| decision.position.checked_sub(1))
                 .collect(),
+            titles: [TITLE, "Instance.title"].map(|title| {
+                let decision = decisions.iter().find(|decision| decision.target == title)?;
+                decision.position.checked_sub(1)
+            }),
             targets: decisions
                 .iter()
                 .map(|decision| decision.target.as_str())
@@ -644,6 +651,7 @@ impl<'r> Projector<'r> {
             .mapping
             .record(lists.iter().map(Vec::as_slice))
             .ok_or(ProjectionError::Invalid { row })?;
+        self.order_titles(cells, &mut record);
         let mut left_out_links = Vec::new();
         let (links, link_refusal) = match self.links(row, cells, outside, &mut left_out_links) {
             Ok(links) => (links, None),
@@ -688,6 +696,27 @@ impl<'r> Projector<'r> {
             left_out_links,
             heading_rows,
         }))
+    }
+
+    /// Says where each title is ordered, for a title whose column takes its
+    /// brackets away and whose bracket marks the article (spec
+    /// `import-recipe.md`, "Column diagnosis and declared cleaning", point 3).
+    fn order_titles(&self, cells: &[String], record: &mut NewRecord) {
+        let marked = |place: Option<usize>| {
+            let place = place?;
+            let column = self.subject.columns.get(place)?;
+            let cell = filled(column, cells.get(place)?)?;
+            (column.clean == Some(Clean::Brackets) && column.separator.is_none())
+                .then(|| marked_start(cell))
+                .flatten()
+        };
+        let [of_work, of_instance] = self.titles;
+        let work = marked(of_work);
+        let instance = &mut record.instance;
+        // Without a title of its own, the Instance has the Work's.
+        instance.nonsort.instance = marked(of_instance)
+            .or_else(|| work.filter(|_| instance.title.starts_with(&record.work_title)));
+        instance.nonsort.work = work;
     }
 
     /// The links of one subject row, in mapping order then link order, each

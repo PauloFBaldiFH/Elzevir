@@ -351,8 +351,8 @@ struct RecipeArgs {
     #[arg(long, requires = "write")]
     approve: Option<String>,
     /// Declare a cleaning step on a source column, as `MEMBER:COLUMN=STEP`
-    /// with `none`, `trim`, `identifier`, `date-dmy`, `date-mdy` or
-    /// `date-ymd`; the recipe is rehearsed with it.
+    /// with `none`, `trim`, `identifier`, `date-dmy`, `date-mdy`,
+    /// `date-ymd` or `brackets`; the recipe is rehearsed with it.
     #[arg(long = "clean", conflicts_with = "write")]
     clean: Vec<String>,
     #[command(flatten)]

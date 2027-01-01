@@ -8,8 +8,9 @@
 )]
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, InstanceChange, InstanceUpdate,
-    TitleStart, WorkChange, WorkUpdate,
+    CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal, HubLink, InstanceChange,
+    InstanceUpdate, NewInstance, NewInstanceOfWork, NewRecord, TitleCounts, TitleStart, WorkChange,
+    WorkUpdate,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::export::{RecordFormat, export_record};
@@ -438,6 +439,46 @@ fn a_cataloguer_says_the_word_the_title_is_put_in_order_by() {
     library.edit_work(other, WorkChange::TitleOrder(TitleStart::After(7)));
     assert_eq!(exported(&library, "Buenos Aires").1, '7');
     assert_eq!(library.listed()[0], "Buenos Aires");
+}
+
+/// A record without a MARC21 source says its counts itself: a copied form, an RDF document
+/// and a table whose titles mark the article bring them so.
+#[test]
+fn a_record_without_a_source_keeps_the_counts_it_brings() {
+    let record = |title: &str, count| NewRecord {
+        work_title: title.to_owned(),
+        hub: Some(HubLink::Titled(title.to_owned())),
+        instance: NewInstance {
+            title: title.to_owned(),
+            nonsort: TitleCounts {
+                work: count,
+                hub: count,
+                instance: count,
+            },
+            ..NewInstance::default()
+        },
+        ..NewRecord::default()
+    };
+    let library = Library::of(&[source("por", b'0', "Navios")]);
+    for (title, count) in [("O mito", Some(2)), ("O zelador", None)] {
+        library.run(CatalogCommand::AddRecord(Box::new(record(title, count))));
+    }
+    assert_eq!(library.listed(), ["O mito", "Navios", "O zelador"]);
+    let said = |table: &str| {
+        library.number(&format!(
+            "SELECT coalesce(nonsort, -1) FROM {table} WHERE title = 'O mito'"
+        ))
+    };
+    assert_eq!(["works", "hubs", "instances"].map(said), [2, 2, 2]);
+
+    // Another edition of a stored Work, too.
+    library.run(CatalogCommand::AddInstance(Box::new(NewInstanceOfWork {
+        work: library.work("O zelador"),
+        instance: record("O mito", Some(2)).instance,
+        source: None,
+    })));
+    let editions = "SELECT count(*) FROM instances WHERE title = 'O mito' AND nonsort = 2";
+    assert_eq!(library.number(editions), 2);
 }
 
 #[test]
