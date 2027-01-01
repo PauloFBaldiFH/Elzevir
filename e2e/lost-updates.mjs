@@ -128,7 +128,7 @@ async function ask([address, filling, leftOut]) {
       const now = again(await open(), form);
       if (!now || (!whole(form) && value(at(now, other)) !== wrote)) continue;
       result.second = other.name;
-      const kept = whole(form) ? value(at(now, result.one)).includes("First") : value(at(now, result.one)) !== result.before;
+      const kept = whole(form) ? value(at(now, result.one)).includes(result.wrote) : value(at(now, result.one)) !== result.before;
       result.said = kept ? "merged" : "lost";
       break;
     }
