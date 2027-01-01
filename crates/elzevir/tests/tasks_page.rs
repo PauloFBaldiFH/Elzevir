@@ -501,8 +501,12 @@ fn a_loan_that_cannot_be_read_is_told_and_does_not_stop_the_fines() {
         .unwrap();
     let (_server, address) = start(data);
     first_round(data);
-    let ana = Person::of(address, "ana");
     assert_eq!(number(data, LINES), 0);
+    // The page tells how the last run ended, also once the record was put right.
+    database
+        .execute("UPDATE loans SET due = ?1", [was])
+        .unwrap();
+    let ana = Person::of(address, "ana");
     let page = ana.get(PAGE);
     for task in [FINES, OVERDUE_NOTICES] {
         says(
@@ -520,9 +524,6 @@ fn a_loan_that_cannot_be_read_is_told_and_does_not_stop_the_fines() {
         .find(|line| line.contains("task.record_unread") && line.contains("\"fines\""))
         .unwrap();
     says(unread, &["\"kind\":\"loan\"", "\"number\":1"]);
-    database
-        .execute("UPDATE loans SET due = ?1", [was])
-        .unwrap();
     says(&ana.run(FINES), &["200 OK"]);
     assert_eq!(number(data, OWED), 500);
     assert!(!row(&ana.get(PAGE), FINES).contains("record out"));
