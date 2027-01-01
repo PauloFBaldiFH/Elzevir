@@ -268,7 +268,7 @@ enum NeedsPassword {
 }
 
 /// The message that refuses a new password (item 26b).
-fn password_refusal(refusal: StaffPasswordRefusal) -> &'static str {
+pub(crate) fn password_refusal(refusal: StaffPasswordRefusal) -> &'static str {
     match refusal {
         StaffPasswordRefusal::Length => "staff-account-invalid-password",
         StaffPasswordRefusal::Login => "staff-account-password-is-login",

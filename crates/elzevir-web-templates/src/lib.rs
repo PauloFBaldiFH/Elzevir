@@ -682,7 +682,7 @@ pub use staff_record_form::{
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{
     NotOffered, OpacBusy, OpacMaintenance, OpacNoAddress, OpacNotOffered, StaffBranchRefused,
-    StaffBusy, StaffNotDone, StaffNotFound, StaffRefusal,
+    StaffBusy, StaffNotDone, StaffNotFound, StaffOwnPassword, StaffRefusal,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{

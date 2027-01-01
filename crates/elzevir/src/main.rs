@@ -107,6 +107,7 @@ mod library_zone;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
+mod local_listener;
 mod logging;
 mod lost_database;
 mod managed_restore;
@@ -180,7 +181,6 @@ mod verify_cli;
 mod version_started;
 mod z3950_server;
 
-use std::future::IntoFuture;
 use std::io::BufRead;
 use std::net::SocketAddr;
 use std::num::NonZeroUsize;
@@ -1847,13 +1847,8 @@ async fn serve_staff(
     let Some((listener, policy)) = binding else {
         return Ok(());
     };
-    axum::serve(
-        listener,
-        elzevir_web::restrict_access(app, policy)
-            .into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(wait_shutdown(stop))
-    .await
+    let app = elzevir_web::restrict_access(app, policy);
+    local_listener::serve(listener, app, wait_shutdown(stop)).await
 }
 
 async fn run_http(
@@ -1872,6 +1867,8 @@ async fn run_http(
         .catalog_policy()
         .map_err(|error| error.to_string())?;
 
+    #[cfg(unix)]
+    local_listener::make_room();
     let mut signals =
         shutdown::Signals::register(control).map_err(|_| "cannot register shutdown signals")?;
     let listener = tokio::net::TcpListener::bind(listen)
@@ -1921,9 +1918,8 @@ async fn run_http(
         web.state,
         control.clone(),
     );
-    let health_server = axum::serve(health_listener, health_app)
-        .with_graceful_shutdown(wait_shutdown(receiver.clone()))
-        .into_future();
+    let health_server =
+        local_listener::serve(health_listener, health_app, wait_shutdown(receiver.clone()));
     let staff_server = serve_staff(
         staff_binding.map(|(listener, _, policy)| {
             (
@@ -1937,13 +1933,11 @@ async fn run_http(
     logging::emit(probe.instance(), logging::Event::ServerStarted);
     println!("elzevir: listening on http://{address}");
     println!("elzevir: health on http://{health_address}/health");
-    let server = axum::serve(
+    let server = local_listener::serve(
         listener,
-        elzevir_web::restrict_access(app, catalog_policy)
-            .into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(wait_shutdown(control.receiver()))
-    .into_future();
+        elzevir_web::restrict_access(app, catalog_policy),
+        wait_shutdown(control.receiver()),
+    );
     if !control.requested() {
         ready()?;
     }

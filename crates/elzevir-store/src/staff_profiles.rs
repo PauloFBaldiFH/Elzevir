@@ -239,6 +239,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
             crate::staff_accounts::set_password(connection, *staff, password_hash)?;
             signed_out.push(*staff);
         }
+        ProfileCommand::ChangeOwnPassword {
+            staff,
+            password_hash,
+        } => {
+            // Who sends it is the account itself, or nobody is.
+            if tx.actor() != Some(staff.0) {
+                return Err(refused(ProfileRefusal::UnknownAccount));
+            }
+            crate::staff_accounts::set_password(connection, *staff, password_hash)?;
+            signed_out.push(*staff);
+        }
         ProfileCommand::SetActive { staff, active } => {
             crate::staff_accounts::set_active(connection, *staff, *active)?;
             if !active {
@@ -314,6 +325,8 @@ fn guard_system(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<(), Failed
         )
     };
     let reached = match command {
+        // Its own account, whose permissions it already has.
+        ProfileCommand::ChangeOwnPassword { .. } => false,
         ProfileCommand::Save {
             profile,
             permissions,

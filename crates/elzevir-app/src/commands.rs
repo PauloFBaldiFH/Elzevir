@@ -1453,9 +1453,10 @@ impl WriteCommand {
                 StaffCommand::Create { login, .. }
                 | StaffCommand::Profile(ProfileCommand::Open { login, .. }),
             ) => AuditPayload::Staff { target: login },
-            Self::Staff(StaffCommand::Profile(ProfileCommand::SetPassword { staff, .. })) => {
-                AuditPayload::StaffAccount { staff: *staff }
-            }
+            Self::Staff(StaffCommand::Profile(
+                ProfileCommand::SetPassword { staff, .. }
+                | ProfileCommand::ChangeOwnPassword { staff, .. },
+            )) => AuditPayload::StaffAccount { staff: *staff },
             Self::Patrons(command) if let Some(payload) = patron_audit(command) => payload,
             Self::PatronLists(command) => {
                 let (patron, list, change) = command.audited();
@@ -2133,8 +2134,10 @@ const fn staff_permission(command: &StaffCommand) -> Permission {
         // Koha: any staff member changes the library of their own session
         // (`changelibrary`); the account sends it for itself.
         // An account's own navigation is its own too (personal-navigation.md, item 1),
-        // and so are its preferences (account-preferences.md, item 1).
+        // and so are its preferences (account-preferences.md, item 1) and its password
+        // (staff-profiles.md, item 15b), which the writer changes for nobody else.
         StaffCommand::ActiveBranch(_)
+        | StaffCommand::Profile(ProfileCommand::ChangeOwnPassword { .. })
         | StaffCommand::SignedIn(_)
         | StaffCommand::Navigation(_)
         | StaffCommand::Preferences(_)

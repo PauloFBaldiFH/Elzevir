@@ -5,7 +5,7 @@
 
 mod authority;
 mod keys;
-mod listener;
+pub(crate) mod listener;
 mod settings;
 mod store;
 #[cfg(test)]
