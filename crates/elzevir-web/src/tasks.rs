@@ -672,6 +672,7 @@ fn answer(t: &I18n, task: Task, ran: AskedRun, next: Option<&Zoned>) -> Notice {
                 &[("task", &name), ("why", &off_text(t, task))],
             ),
         ),
+        AskedRun::Held => (true, t.get_with("task-refused-clock", "task", &name)),
         AskedRun::Running => (true, t.get_with("task-refused-running", "task", &name)),
         AskedRun::NotBegun => (true, t.get_with("task-refused-busy", "task", &name)),
     };
@@ -725,6 +726,7 @@ mod tests {
                 AskedRun::GoesOn,
                 AskedRun::DoneToday,
                 AskedRun::Off,
+                AskedRun::Held,
                 AskedRun::Running,
                 AskedRun::NotBegun,
             ] {

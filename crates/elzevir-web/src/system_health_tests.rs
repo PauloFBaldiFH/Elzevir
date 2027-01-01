@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use elzevir_app::system_health::{Refusals, SearchHealth, WaitingChanges};
+use elzevir_app::system_health::{Refusals, SearchHealth, ServerZone, WaitingChanges};
 
 use super::*;
 use crate::tasks::CopyHealth;
@@ -81,6 +81,11 @@ fn well() -> ServerHealth {
             uncleaned: false,
         }),
         last_change: Some(at("2026-12-24T11:59:00Z")),
+        zone: ServerZone {
+            name: Some("America/Sao_Paulo".to_owned()),
+            chosen: true,
+            no_place: false,
+        },
         version: "1.2.3".to_owned(),
         up_since: at("2026-12-24T08:00:00Z"),
     }
@@ -89,14 +94,14 @@ fn well() -> ServerHealth {
 /// How many parts there are, and the names of those that need attention.
 fn troubled(tasks: Option<&TasksHealth>, server: &ServerHealth) -> (usize, Vec<String>) {
     let t = I18n::english().unwrap();
-    let parts = parts(&t, tasks, server, true, &now());
+    let parts = parts(&t, tasks, server, (true, None), &now());
     let named = parts.iter().filter(|part| !part.troubles.is_empty());
     (parts.len(), named.map(|part| part.name.clone()).collect())
 }
 
 #[test]
 fn a_part_speaks_up_only_when_something_is_wrong() {
-    assert_eq!(troubled(Some(&tasks()), &well()), (8, Vec::new()));
+    assert_eq!(troubled(Some(&tasks()), &well()), (9, Vec::new()));
     let mut server = well();
     server.last_change = Some(at("2026-12-24T13:00:00Z"));
     let (parts, named) = troubled(Some(&tasks()), &server);
@@ -109,7 +114,7 @@ fn a_database_that_waits_to_be_cleaned_is_told_and_is_no_failure() {
     let waits = |uncleaned| {
         let mut server = well();
         server.disk.as_mut().unwrap().uncleaned = uncleaned;
-        let parts = parts(&t, Some(&tasks()), &server, true, &now());
+        let parts = parts(&t, Some(&tasks()), &server, (true, None), &now());
         let disk = parts.into_iter().find(|part| part.name == "Disk").unwrap();
         assert!(disk.troubles.is_empty());
         disk.now.iter().any(|line| line.contains("deleted"))
@@ -136,7 +141,11 @@ fn a_part_that_could_not_be_read_says_so_and_the_others_still_show() {
         ..well()
     };
     let (parts, named) = troubled(None, &server);
-    assert_eq!((parts, named.len()), (9, 8), "every one but the version");
+    assert_eq!(
+        (parts, named.len()),
+        (10, 8),
+        "every one but the clock and the version"
+    );
 }
 
 #[test]
@@ -206,7 +215,7 @@ fn a_search_made_again_is_told_and_asks_for_nothing() {
         (IndexName::Records, Remade::Damaged),
         (IndexName::Pages, Remade::Ahead),
     ];
-    assert_eq!(troubled(Some(&tasks()), &server), (8, Vec::new()));
+    assert_eq!(troubled(Some(&tasks()), &server), (9, Vec::new()));
     let said = indexes(&t, &server).now.join("\n");
     assert!(
         said.contains("Records: the files of this search were damaged"),

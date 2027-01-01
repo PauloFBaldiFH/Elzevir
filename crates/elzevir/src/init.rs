@@ -9,7 +9,8 @@ use elzevir_data::library_profile::LibraryProfile;
 use elzevir_domain::staff_password::{self, StaffPasswordRefusal};
 use elzevir_domain::starting_rules::StartingRules;
 use elzevir_panel::Messages;
-use std::io::{self, BufRead, IsTerminal, Write};
+use jiff::tz::TimeZone;
+use std::io::{self, BufRead, IsTerminal, Read as _, Write};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
@@ -37,6 +38,9 @@ pub(crate) struct InitArgs {
     lang: Option<String>,
     #[arg(long, value_parser = profile_parser())]
     profile: Option<LibraryProfile>,
+    /// The library's time zone, as in `America/Sao_Paulo`; asked on a terminal without it.
+    #[arg(long, value_name = "ZONE", value_parser = crate::library_zone::named)]
+    time_zone: Option<String>,
     /// Read a password line from redirected stdin instead of prompting.
     #[arg(long, requires = "name")]
     password_stdin: bool,
@@ -128,6 +132,7 @@ impl InitArgs {
             insecure_cookies: insecure,
             lang,
             profile: None,
+            time_zone: None,
             password_stdin: false,
             check_port: true,
         }
@@ -179,6 +184,12 @@ pub(crate) fn initialize(
     let choices = initial_choices(args, &messages, selected)?;
     let (name, login, password, profile) = choices;
     validate_login(&login)?;
+    let zone = match &args.time_zone {
+        None if !reviewed && !args.password_stdin && io::stdin().is_terminal() => {
+            ask_zone(io::stdin().lock(), &TimeZone::system(), &messages)?
+        }
+        chosen => chosen.clone(),
+    };
     let insecure = args
         .insecure_cookies
         .unwrap_or_else(|| using_default && args.listen.ip().is_loopback());
@@ -221,8 +232,16 @@ pub(crate) fn initialize(
         .tempdir_in(parent)
         .map_err(|error| format!("cannot create new data directory: {error}"))
         .and_then(|directory| {
+            let administrator = (login.as_str(), hash);
+            let backups = zone_of(zone.as_deref());
             finish(
-                directory, &config, &source, &login, hash, profile, &messages,
+                directory,
+                &config,
+                &source,
+                administrator,
+                profile,
+                &backups,
+                &messages,
             )
         });
     if restore_empty && result.is_err() {
@@ -234,6 +253,7 @@ pub(crate) fn initialize(
     }
     result?;
     println!("elzevir: initialized {}", config.display());
+    keep_zone(&data_dir, zone.as_deref(), reviewed, &messages)?;
     // The setup screens showed the rule before creating the library.
     if !reviewed {
         println!("{}", setup_rule(profile).line(&messages));
@@ -342,22 +362,45 @@ fn initial_choices(
     ))
 }
 
+/// Writes the time zone chosen for the library, or says that the computer has none.
+fn keep_zone(
+    data_dir: &Path,
+    zone: Option<&str>,
+    reviewed: bool,
+    messages: &Messages,
+) -> Result<(), String> {
+    if let Some(zone) = zone {
+        crate::library_zone::save(data_dir, zone)?;
+    } else if !reviewed && elzevir_domain::clock::follows_no_place(&TimeZone::system()) {
+        // The setup screens open the panel, whose next step is this one.
+        eprintln!("elzevir: {}", messages.get("setup-zone-missing"));
+    }
+    Ok(())
+}
+
+/// The time zone of the library just created: the one chosen for it, or the computer's.
+fn zone_of(chosen: Option<&str>) -> TimeZone {
+    chosen
+        .and_then(|name| TimeZone::get(name).ok())
+        .unwrap_or_else(TimeZone::system)
+}
+
 fn finish(
     directory: tempfile::TempDir,
     config: &Path,
     source: &str,
-    login: &str,
-    hash: String,
+    administrator: (&str, String),
     profile: Option<LibraryProfile>,
+    zone: &TimeZone,
     messages: &Messages,
 ) -> Result<(), String> {
     match populate(
         directory.path(),
         config,
         source,
-        login,
-        hash,
+        administrator,
         profile,
+        zone,
         messages,
     ) {
         Ok(()) => {
@@ -425,6 +468,47 @@ fn password(from_stdin: bool, messages: &Messages) -> Result<String, String> {
         return Err("password confirmation does not match".to_owned());
     }
     Ok(first.to_string())
+}
+
+/// How many times the time zone is asked before the library is created without one.
+const ZONE_TRIES: usize = 3;
+
+/// Asks the library's time zone (docs/specs/operations/clock.md, item 11). An empty answer
+/// takes the computer's, when it is that of a place; a rented server has none to offer.
+fn ask_zone(
+    mut answers: impl BufRead,
+    computer: &TimeZone,
+    messages: &Messages,
+) -> Result<Option<String>, String> {
+    let offered = computer
+        .iana_name()
+        .filter(|_| !elzevir_domain::clock::follows_no_place(computer));
+    for _ in 0..ZONE_TRIES {
+        match offered {
+            Some(zone) => println!(
+                "{}",
+                messages.values("setup-zone-offer", &[("value", zone.to_owned())])
+            ),
+            None => println!("{}", messages.get("setup-zone-ask")),
+        }
+        let mut line = String::new();
+        let read = (&mut answers)
+            .take(256)
+            .read_line(&mut line)
+            .map_err(|_| "cannot read the time zone from the terminal".to_owned())?;
+        if read == 0 {
+            break;
+        }
+        match (line.trim(), offered) {
+            ("", Some(zone)) => return Ok(Some(zone.to_owned())),
+            ("", None) => {}
+            (typed, _) => match crate::library_zone::named(typed) {
+                Ok(zone) => return Ok(Some(zone)),
+                Err(_) => println!("{}", messages.get("setup-zone-unknown")),
+            },
+        }
+    }
+    Ok(None)
 }
 
 fn read_password_line(reader: impl BufRead) -> Result<String, String> {
@@ -531,9 +615,9 @@ fn populate(
     data_dir: &Path,
     config: &Path,
     source: &str,
-    login: &str,
-    hash: String,
+    (login, hash): (&str, String),
     profile: Option<LibraryProfile>,
+    zone: &TimeZone,
     messages: &Messages,
 ) -> Result<(), String> {
     // On errors, DataDir drops the store before releasing the single-writer lock.
@@ -589,11 +673,7 @@ fn populate(
     drop(opener.catalog()?);
     drop(opener.subscriptions()?);
     drop(opener.lone_works()?);
-    crate::operations::start_daily(
-        data_dir,
-        &jiff::tz::TimeZone::system(),
-        jiff::Timestamp::now(),
-    )?;
+    crate::operations::start_daily(data_dir, zone, jiff::Timestamp::now())?;
     // Finish the writer and checkpoint the database before publishing its config.
     data.store.shutdown().map_err(|error| error.to_string())?;
     let mut file =
@@ -616,6 +696,24 @@ fn populate(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// O-5 of the operation audit: on a rented server the day ended at nine in the evening.
+    #[test]
+    fn the_time_zone_is_asked_and_a_rented_server_offers_none() {
+        let messages = Messages::new("pt-BR").unwrap();
+        let bahia = TimeZone::get("America/Bahia").unwrap();
+        let ask = |typed: &str, computer: &TimeZone| {
+            ask_zone(typed.as_bytes(), computer, &messages).unwrap()
+        };
+        assert_eq!(ask("\n", &bahia).as_deref(), Some("America/Bahia"));
+        for computer in [&bahia, &TimeZone::UTC] {
+            let zone = ask("Marte\namerica/sao_paulo\n", computer);
+            assert_eq!(zone.as_deref(), Some("America/Sao_Paulo"));
+        }
+        for given_up in ["", "\n\n\nAmerica/Bahia\n"] {
+            assert_eq!(ask(given_up, &TimeZone::UTC), None);
+        }
+    }
 
     #[test]
     fn redirected_password_is_bounded_without_truncation() {
@@ -642,9 +740,9 @@ mod tests {
                 data,
                 &config,
                 "replacement",
-                "admin",
-                hash,
+                ("admin", hash),
                 None,
+                &TimeZone::UTC,
                 &Messages::new("en").unwrap()
             )
             .is_err()

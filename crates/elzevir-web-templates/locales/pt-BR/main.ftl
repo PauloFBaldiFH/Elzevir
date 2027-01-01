@@ -4447,6 +4447,7 @@ task-goes-on = { $task }: começou e continua rodando. Abra esta página de novo
 task-ran-and-failed = { $task }: começou e falhou. O motivo está no registro do servidor. Próximo passo: espere alguns minutos e tente de novo; se falhar outra vez, mostre isto a quem cuida do servidor.
 task-refused-today = { $task }: já foi feita hoje, por isso não rodou de novo. Esta tarefa roda uma vez por dia, e isso evita que alguém receba o mesmo aviso duas vezes. Próxima vez: { $next }.
 task-refused-off = { $task }: nada rodou. { $why }
+task-refused-clock = { $task }: nada rodou, porque a data deste computador está em dúvida. Próximo passo: confirme a data em Saúde do sistema.
 task-refused-running = { $task }: já está rodando neste momento, por isso não começou outra vez. Próximo passo: abra esta página de novo em alguns minutos.
 task-refused-busy = { $task }: nada rodou, porque o servidor não conseguiu gravar o início. Próximo passo: espere um minuto e tente de novo.
 task-runs-back = Voltar às tarefas automáticas
@@ -4465,6 +4466,7 @@ task-runs-history = Histórico: quem mandou rodar esta tarefa
 trail-task-about = { $name }: quem mandou rodar
 trail-task-back = Voltar à tarefa
 trail-tasks-run-now = Mandou rodar a tarefa
+trail-tasks-clock-confirmed = Confirmou a data do computador
 hub-pending-late-tasks = { $count ->
     [one] 1 tarefa automática precisa de atenção
    *[other] { $count } tarefas automáticas precisam de atenção
@@ -4745,8 +4747,30 @@ health-disk-uncleaned = O que foi apagado antes desta versão ainda está dentro
 health-disk-low = Resta pouco espaço: uma cópia de segurança pode precisar de { $least }. Sem espaço, nada pode ser gravado. Peça a quem cuida do servidor para liberar espaço.
 health-clock = O relógio do computador
 health-clock-about = Prazos, multas e avisos seguem este relógio.
-health-clock-now = Ele marca { $now }, e a última mudança foi gravada em { $last }.
-health-clock-behind = O relógio voltou, ou estava adiantado antes. Peça a quem cuida do servidor para acertar a data e a hora.
+health-clock-says = Ele marca { $now }.
+health-clock-zone-chosen = Os dias da biblioteca seguem o fuso horário { $zone }, escolhido por ela.
+health-clock-zone-computer = Os dias da biblioteca seguem o fuso horário deste computador, { $zone }. Ninguém escolheu um.
+health-clock-zone-unnamed = Os dias da biblioteca seguem o fuso horário deste computador, que não tem nome. Ninguém escolheu um.
+health-clock-no-zone = Ninguém escolheu o fuso horário, e este computador usa o de Greenwich, como os servidores alugados. O dia da biblioteca pode virar no meio da noite, e quem devolve no prazo paga multa. Escolha o fuso no painel do servidor, em Ajustes, Fuso horário, e reinicie o servidor.
+health-clock-behind = O relógio voltou, ou estava adiantado antes: a última mudança foi gravada em { $last }. Peça a quem cuida do servidor para acertar a data e a hora.
+health-clock-see = Ver o que espera e confirmar a data
+clock-title = A data deste computador está certa?
+clock-back = Este computador diz que é { $now }, mas a biblioteca já estava funcionando em { $last }.
+clock-ahead = Este computador diz que é { $now }, e a última vez que a biblioteca funcionou foi em { $last }.
+clock-came-right = Este computador dizia que era { $found }, e alguém trabalhou com essa data. Ela já foi acertada e agora marca { $now }.
+clock-waits = Multas, suspensões, avisos, renovações automáticas e as tarefas que apagam dados esperam até alguém confirmar a data.
+clock-look = Ver e confirmar
+clock-tell = Avise quem cuida do sistema.
+clock-loans = { $count ->
+    [one] 1 empréstimo em aberto foi feito ou renovado com essa data. Confira o vencimento. Se estiver errado, devolva e empreste de novo, com o relógio certo e antes de confirmar: enquanto isso nenhuma multa é cobrada.
+   *[other] { $count } empréstimos em aberto foram feitos ou renovados com essa data. Confira os vencimentos. Se algum estiver errado, devolva e empreste de novo, com o relógio certo e antes de confirmar: enquanto isso nenhuma multa é cobrada.
+    }
+clock-loan-item = Exemplar
+clock-loan-title = Título
+clock-loan-due = Vencimento
+clock-ask = Se a data estiver errada, acerte primeiro o relógio do computador. Se { $now } estiver certo, confirme.
+clock-confirm = A data está certa
+clock-not-recorded = Não foi possível gravar a resposta, e tudo continua esperando. Espere um minuto e tente de novo.
 health-names = Nomes no arquivo do servidor
 health-names-about = O arquivo elzevir.toml cita algumas categorias de leitor e unidades pelo nome, e não acompanha quando uma tela troca esse nome.
 health-names-registration-category = O arquivo diz que quem se cadastra pelo OPAC espera na categoria “{ $name }”, e nenhuma categoria tem esse nome. Depois que o servidor reinicia, ninguém consegue se cadastrar por lá. Marque uma categoria para isso em Categorias de leitor, ou peça a quem cuida do servidor para corrigir o arquivo.
