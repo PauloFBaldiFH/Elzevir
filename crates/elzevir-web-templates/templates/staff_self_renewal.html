@@ -10,6 +10,7 @@
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 <form method="post" action="/equipe/leitores/categorias/{{ id }}/renovacao" class="registry-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="read" value="{{ read }}">
   <p><label><input type="checkbox" name="oferece" value="1"{% if form.offered %} checked{% endif %} autofocus> {{ t.get("self-renewal-offered") }}</label></p>
   <p><label>{{ t.get("self-renewal-before") }} <input type="number" name="antes" value="{{ form.before }}" min="0" max="{{ max_days }}"{% if before_hint.is_some() %} aria-describedby="before-hint"{% endif %}></label>
   {% if let Some(hint) = before_hint %}<span class="form-hint" id="before-hint">{{ hint }}</span>{% endif %}</p>

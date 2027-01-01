@@ -330,6 +330,7 @@ mod tests {
             at: "2026-12-21T23:30:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
+            send: None,
         }
     }
 

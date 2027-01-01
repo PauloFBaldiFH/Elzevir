@@ -202,6 +202,7 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
         .submit(WriteCommand::Patrons(PatronCommand::SetDueNotices {
             patron,
             notices: chosen,
+            read: None,
         }))
         .unwrap()
         .wait()

@@ -339,6 +339,7 @@ fn profile_command(author: StaffId) -> WriteCommand {
         profile: None,
         name: ProfileName::new(&format!("Perfil {}", author.0)).unwrap(),
         permissions: BTreeSet::new(),
+        read: None,
     }))
 }
 
@@ -357,6 +358,7 @@ fn notice_text_command() -> WriteCommand {
         branch: None,
         language: None,
         text: None,
+        read: None,
     })
 }
 

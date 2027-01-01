@@ -56,6 +56,7 @@ fn save_profile(
         profile: None,
         name: ProfileName::new(name).unwrap(),
         permissions: permissions.iter().copied().collect(),
+        read: None,
     };
     settle(store, actor, saved).map(|output| output.created.unwrap())
 }
@@ -114,6 +115,7 @@ fn who_does_not_administer_the_system_does_not_change_who_does() {
         profile: Some(profile),
         name: ProfileName::new("Outro nome").unwrap(),
         permissions: permissions.iter().copied().collect(),
+        read: None,
     };
     let opened = |login: &str, profile: ProfileId| ProfileCommand::Open {
         login: login.to_owned(),

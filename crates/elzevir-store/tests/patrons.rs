@@ -349,6 +349,7 @@ fn a_category_with_patrons_or_a_branch_with_patrons_stays() {
                 category: other,
                 name: "Estudante".to_owned(),
                 enrolment: Enrolment::Months(24),
+                read: None
             }),
         )),
         PatronRefusal::CategoryNameTaken

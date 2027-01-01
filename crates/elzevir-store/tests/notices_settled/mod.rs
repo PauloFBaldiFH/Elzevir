@@ -175,6 +175,7 @@ fn a_hold_cancelled_since_calls_nobody_to_the_library() {
                 hold: Some(DueNotice::email(false)),
                 ..DueNotices::default()
             },
+            read: None,
         }),
     )
     .unwrap();

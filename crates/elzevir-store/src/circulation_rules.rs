@@ -8,6 +8,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loan_simulator::{NothingToSimulate, Simulated, SimulatedLoan};
 use elzevir_app::loss_charges::{LossCharge, LossChargeChange};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
@@ -196,17 +197,25 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::MarkLongOverdue { at, settings } => {
             crate::long_overdue::mark_long_overdue(connection, at, settings, &policy)
         }
-        CirculationCommand::SetOverdueNoticeRule(rule) => notices::set_rule(connection, rule),
+        CirculationCommand::SetOverdueNoticeRule(rule) => {
+            notices_unchanged(connection, rule.read.as_ref(), |stored| {
+                ReadMark::of(&stored.levels_at(rule.branch, rule.category))
+            })?;
+            notices::set_rule(connection, rule)
+        }
         CirculationCommand::SetNoticeText {
             kind,
             branch,
             language,
             text,
-        } => crate::branch_notice_texts::set_text(
-            connection,
-            (*kind, *branch, *language),
-            text.as_ref(),
-        ),
+            read,
+        } => {
+            notices_unchanged(connection, read.as_ref(), |stored| {
+                ReadMark::of(&stored.text_at(*branch, *language, *kind))
+            })?;
+            let scope = (*kind, *branch, *language);
+            crate::branch_notice_texts::set_text(connection, scope, text.as_ref())
+        }
         CirculationCommand::MigrateKohaNoticeTexts(texts) => migrate_koha_texts(connection, texts),
         CirculationCommand::ReadTelegram {
             changes,
@@ -218,11 +227,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             branch,
             language,
             text,
-        } => crate::branch_notice_texts::set_short_text(
-            connection,
-            (*kind, *branch, *language),
-            text.as_deref(),
-        ),
+            read,
+        } => {
+            notices_unchanged(connection, read.as_ref(), |stored| {
+                ReadMark::of(&stored.short_text_at(*branch, *language, *kind))
+            })?;
+            let scope = (*kind, *branch, *language);
+            crate::branch_notice_texts::set_short_text(connection, scope, text.as_deref())
+        }
         CirculationCommand::MarkNotice {
             notice,
             outcome,
@@ -236,9 +248,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::QueueOverdueNotices { at } => {
             notices::queue_overdue_notices(connection, at, &policy)
         }
-        CirculationCommand::SetDueNotices { category, notices } => {
-            due_notices::set_category(connection, *category, *notices)
-        }
+        CirculationCommand::SetDueNotices {
+            category,
+            notices,
+            read,
+        } => due_notices::set_category(connection, *category, *notices, read.as_ref()),
         CirculationCommand::QueueDueNotices { at } => due_notices::queue(connection, at),
         CirculationCommand::QueueExpiryNotices { at, phone } => {
             crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
@@ -259,6 +273,20 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::AutoRenew { at } => renewals::auto_renew(connection, at, &policy),
     }
+}
+
+/// Refuses a change of the notices when what its form had `read`, by its `mark`, is another
+/// now.
+fn notices_unchanged(
+    connection: &Connection,
+    read: Option<&ReadMark>,
+    mark: impl FnOnce(&NoticeRules) -> ReadMark,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    crate::read_marks::unchanged(
+        read,
+        || notices::notice_rules(connection).map(|stored| Some(mark(&stored))),
+        CirculationRefusal::Stale,
+    )
 }
 
 /// Confirms that every id of the scope exists.

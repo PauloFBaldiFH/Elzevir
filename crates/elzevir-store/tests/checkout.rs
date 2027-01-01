@@ -2124,6 +2124,7 @@ fn a_hold_starting_to_wait_queues_its_notice_once_by_the_patron_preference() {
                 }),
                 ..Default::default()
             },
+            read: None,
         }),
     )
     .unwrap();

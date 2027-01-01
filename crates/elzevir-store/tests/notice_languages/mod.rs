@@ -41,6 +41,7 @@ fn write(library: &Library, language: Option<Language>, body: Option<&str>) {
                 subject: "S".to_owned(),
                 body: body.to_owned(),
             }),
+            read: None,
         }),
     )
     .unwrap();
@@ -131,6 +132,7 @@ fn a_text_in_another_language_is_checked_like_the_librarys() {
                     subject: "S".to_owned(),
                     body: text.to_owned(),
                 }),
+                read: None,
             }),
         );
         assert!(
@@ -146,6 +148,7 @@ fn a_text_in_another_language_is_checked_like_the_librarys() {
                 branch: None,
                 language: Some(Language::English),
                 text: Some(text.to_owned()),
+                read: None,
             }),
         )
     };
@@ -188,6 +191,7 @@ fn a_branch_has_its_own_text_before_the_librarys() {
                     subject: "S".to_owned(),
                     body: body.to_owned(),
                 }),
+                read: None,
             }),
         )
     };
@@ -269,6 +273,7 @@ fn a_branch_has_its_own_short_text_for_the_phone() {
                 branch,
                 language: None,
                 text: Some(text.to_owned()),
+                read: None,
             }),
         )
         .unwrap();

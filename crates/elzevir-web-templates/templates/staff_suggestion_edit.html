@@ -15,6 +15,7 @@
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
 <form method="post" action="/equipe/aquisicao/sugestoes/{{ id }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="read" value="{{ read }}">
   {% include "suggestion_fields.html" %}
   {% include "suggestion_cost_fields.html" %}
   <div class="suggestion-fields suggestion-staff-fields">

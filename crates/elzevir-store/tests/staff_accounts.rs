@@ -57,6 +57,7 @@ fn profile(
                 profile: None,
                 name: ProfileName::new(name).unwrap(),
                 permissions: permissions.iter().copied().collect(),
+                read: None,
             },
         )
         .unwrap();

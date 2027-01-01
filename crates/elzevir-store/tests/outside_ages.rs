@@ -83,6 +83,7 @@ fn library() -> Library {
                 range: AgeRange { from, to },
                 next,
             },
+            read: None,
         });
     }
     Library {

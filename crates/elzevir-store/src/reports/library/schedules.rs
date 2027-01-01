@@ -16,7 +16,7 @@ use elzevir_app::reports::studio::PreviewError;
 use elzevir_app::staff::StaffId;
 use jiff::Timestamp;
 use rusqlite::types::Type;
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::{deliveries, kept, of_institution, sharing};
 use crate::reports::run::{Granted, granted};
@@ -77,7 +77,19 @@ pub(crate) fn change(
                 ],
             )
         }
-        ScheduleChange::Set(id, plan) => {
+        ScheduleChange::Set(id, plan, read) => {
+            crate::read_marks::unchanged(
+                read.as_ref(),
+                || {
+                    let sql = format!(
+                        "{LISTED} WHERE s.id = ?1 AND s.report_id = ?2 AND s.staff_id = ?3"
+                    );
+                    db.query_row(&sql, [id.0, *report, by.0], schedule)
+                        .optional()
+                        .map(|stored| stored.map(|stored| stored.plan.mark()))
+                },
+                ReportRefusal::Stale,
+            )?;
             let (weekdays, month_day) = days(plan.when.days);
             db.execute(
                 "UPDATE report_schedules
@@ -122,7 +134,7 @@ pub(crate) fn change(
     }
     let named = match change {
         ScheduleChange::Make(plan) => Some((ScheduleId(db.last_insert_rowid()), &plan.to)),
-        ScheduleChange::Set(id, plan) => Some((*id, &plan.to)),
+        ScheduleChange::Set(id, plan, _) => Some((*id, &plan.to)),
         _ => None,
     };
     if let Some((schedule, to)) = named

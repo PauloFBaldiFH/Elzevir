@@ -286,7 +286,11 @@ impl Library {
         submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::SetTransferLimits(
-                TransferLimitsChange { policy, blocked },
+                TransferLimitsChange {
+                    policy,
+                    blocked,
+                    read: None,
+                },
             )),
         )
         .unwrap();
@@ -484,7 +488,11 @@ fn a_transfer_limit_refuses_the_transfer_and_the_return_from_that_branch() {
         submit(
             &library.store,
             WriteCommand::Circulation(CirculationCommand::SetTransferLimits(
-                TransferLimitsChange { policy, blocked },
+                TransferLimitsChange {
+                    policy,
+                    blocked,
+                    read: None,
+                },
             )),
         )
     };

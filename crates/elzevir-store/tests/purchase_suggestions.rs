@@ -25,6 +25,7 @@ use elzevir_app::purchase_suggestions::{
     NewSuggestion, PurchaseSuggestions, ReasonChange, ReasonList, SuggestionFields, SuggestionId,
     SuggestionRefusal, TITLES_ASKED_PER_PAGE, VISITOR_SUGGESTIONS_PER_DAY,
 };
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::search::SearchError;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::suggestion_cost::SuggestionCost;
@@ -809,6 +810,33 @@ fn staff_save_a_suggestion_with_its_note_and_manager() {
     assert_eq!(record.managed, None, "an edit is not a status change");
     assert_eq!(record.patron.unwrap().card, "100");
     assert_eq!(library.store.record(SuggestionId(id.0 + 50)).unwrap(), None);
+}
+
+/// Two people open the form, and the second to save does not undo what the first did.
+#[test]
+fn a_suggestion_changed_since_it_was_read_is_not_written_over() {
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let id = library
+        .suggest(titled("Um título"), today, SuggestionLimits::default())
+        .unwrap();
+    let stored = || library.store.record(id).unwrap().unwrap();
+    let save = |title: &str, note: Option<&str>, read: &ReadMark| {
+        let note = note.map(str::to_owned);
+        let update = SuggestionUpdate::checked(id, titled(title), note, None, None, today)
+            .unwrap()
+            .reading(Some(read.clone()));
+        library.store.update(library.staff, update).unwrap()
+    };
+    let opened = stored().mark();
+    save("Um título", Some("Ver o preço"), &opened).unwrap();
+    assert_eq!(
+        save("Um título melhor", None, &opened),
+        Err(SuggestionRefusal::Stale)
+    );
+    assert_eq!(stored().staff_note.as_deref(), Some("Ver o preço"));
+    assert_eq!(stored().suggestion.fields.title, "Um título");
+    save("Um título melhor", None, &stored().mark()).unwrap();
 }
 
 #[test]

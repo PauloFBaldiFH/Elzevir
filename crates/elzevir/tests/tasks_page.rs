@@ -136,6 +136,7 @@ fn rules(store: &ElzevirStore, category: PatronCategoryId) {
                     },
                     restrict: false,
                 }],
+                read: None,
             },
         )),
     );

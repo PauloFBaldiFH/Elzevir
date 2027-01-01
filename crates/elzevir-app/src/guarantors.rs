@@ -4,6 +4,8 @@
 use elzevir_domain::guarantor::{GuarantorRefusal, GuarantorView};
 use elzevir_domain::patron::PatronId;
 
+use crate::read_mark::ReadMark;
+
 /// One guarantor or guarantee of a patron.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuarantorLine {
@@ -30,6 +32,19 @@ pub struct Guarantors {
     pub may_have_dependents: bool,
     /// What the patron lets their guarantors see (item 13).
     pub view: GuarantorView,
+}
+
+impl Guarantors {
+    /// The mark of who answers for the patron. A guarantor who is a patron goes by their
+    /// number: another name of theirs changes no link.
+    #[must_use]
+    pub fn mark(&self) -> ReadMark {
+        let link = |line: &GuarantorLine| {
+            let outside = line.patron.is_none().then(|| line.name.clone());
+            (line.patron, outside, line.relationship.clone())
+        };
+        ReadMark::of(&self.guarantors.iter().map(link).collect::<Vec<_>>())
+    }
 }
 
 /// A guarantee who lets the patron, their guarantor, see something on the OPAC

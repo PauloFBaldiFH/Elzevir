@@ -29,7 +29,7 @@ A subscription keeps a **history**: when it started and ended for the library, w
 3. **What manual history stops.** With manual history on, changing or deleting issues leaves both lists as they are (Koha's `ModSerialStatus` and `DelIssue` skip them).
 
    An issue added by staff that the subscription did not expect ([receiving](receiving.md), item 12) still adds its number to the lists, as Koha's `NewIssue` ignores `manualhistory`. This is kept for parity, so the lists match Koha's after the same steps.
-4. **Editing the history.** Staff who may edit subscriptions (`edit_subscriptions`, Koha's `serials.edit_subscription`) edit the history on its own form: the two dates, the two lists and the two notes.
+4. **Editing the history.** Staff who may edit subscriptions (`edit_subscriptions`, Koha's `serials.edit_subscription`) edit the history on its own form: the two dates, the two lists and the two notes. A history someone else changed while the form was open, by hand or by an issue that arrived, is not saved over ([interaction patterns](../interface/interaction-patterns.md), 1.10, item 7).
 
    A leading `; ` is removed from each list and from the public note, as Koha's `ModSubscriptionHistory` does. Each list is kept up to 100,000 characters (Koha's `longtext` has no practical limit); a longer one is refused with the form kept as typed.
 

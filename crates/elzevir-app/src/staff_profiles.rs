@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use elzevir_domain::catalog::BranchId;
 use serde::{Deserialize, Serialize};
 
+use crate::read_mark::ReadMark;
 use crate::staff::{Permission, StaffId};
 
 /// Internal identifier of a staff profile.
@@ -79,6 +80,14 @@ pub struct StaffProfile {
     pub permissions: BTreeSet<Permission>,
     /// How many accounts follow it.
     pub accounts: u32,
+}
+
+impl StaffProfile {
+    /// The mark of what its form shows, without the accounts that follow it.
+    #[must_use]
+    pub fn mark(&self) -> ReadMark {
+        ReadMark::of(&(&self.name, &self.permissions))
+    }
 }
 
 /// Where the permissions of a staff account hold (docs/specs/operations/staff-profiles.md,
@@ -183,6 +192,9 @@ pub enum ProfileCommand {
         name: ProfileName,
         /// Its permissions.
         permissions: BTreeSet<Permission>,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Removes a profile no account follows.
     Remove(ProfileId),
@@ -261,6 +273,9 @@ pub enum ProfileRefusal {
     /// Accounts follow the profile.
     #[error("{0} accounts follow this profile")]
     InUse(u32),
+    /// Someone else changed it since the form was opened.
+    #[error("someone else changed it since it was read")]
+    Stale,
     /// The profile does not exist.
     #[error("unknown profile")]
     UnknownProfile,
@@ -307,6 +322,7 @@ impl ProfileRefusal {
             Self::NameTaken(_) => "staff-profile-name-taken",
             Self::TooMany => "staff-profile-too-many",
             Self::InUse(_) => "staff-profile-in-use",
+            Self::Stale => "form-stale",
             Self::UnknownProfile | Self::UnknownAccount => "staff-profile-gone",
             Self::LoginTaken(_) => "staff-account-login-taken",
             Self::LastAdministrator => "staff-profile-last-administrator",

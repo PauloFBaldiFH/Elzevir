@@ -154,7 +154,11 @@ impl Library {
     fn wants(&self, patron: PatronId, notices: DueNotices) {
         submit(
             &self.store,
-            WriteCommand::Patrons(PatronCommand::SetDueNotices { patron, notices }),
+            WriteCommand::Patrons(PatronCommand::SetDueNotices {
+                patron,
+                notices,
+                read: None,
+            }),
         )
         .unwrap();
     }
@@ -441,6 +445,7 @@ fn a_category_gives_the_preference_and_records_the_requirement() {
         WriteCommand::Circulation(CirculationCommand::SetDueNotices {
             category: library.category,
             notices: told_by(true, false),
+            read: None,
         }),
     )
     .unwrap();

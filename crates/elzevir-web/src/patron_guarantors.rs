@@ -11,8 +11,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patrons::{
     PatronCommand, PatronDesk, PatronDeskError, PatronQuery, PatronRefusal,
 };
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
-use elzevir_domain::guarantor::{Guarantor, GuarantorRefusal, MAX_GUARANTORS};
+use elzevir_domain::guarantor::{Guarantor, GuarantorRefusal, GuarantorView, MAX_GUARANTORS};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{OpacGuarantorView, StaffPatronGuarantors};
 use serde::Deserialize;
@@ -28,8 +29,17 @@ use crate::{AppState, render};
 struct Shown {
     rows: Vec<(String, String)>,
     outside: (String, String),
+    /// The mark of the guarantors as read.
+    read: String,
     saved: bool,
     refused: Option<&'static str>,
+}
+
+/// What was sent and refused: the guarantors, or what the patron lets them see with the mark
+/// it was read with.
+enum Typed {
+    Guarantors(Shown),
+    View(GuarantorView, String),
 }
 
 /// `?salvo=1` after a stored change.
@@ -66,7 +76,7 @@ async fn page(
     session: &ActiveSession,
     desk: Arc<dyn PatronDesk>,
     patron: PatronId,
-    typed: Option<(Shown, PatronRefusal)>,
+    typed: Option<(Typed, PatronRefusal)>,
     saved: bool,
 ) -> Response {
     let actor = session.identity.id;
@@ -94,14 +104,19 @@ async fn page(
             }
         }
     }
-    let (shown, status) = if let Some((shown, refusal)) = typed {
-        (
-            Shown {
-                refused: Some(refusal.message_key()),
-                ..shown
-            },
-            StatusCode::UNPROCESSABLE_ENTITY,
-        )
+    let (typed, refused) = match typed {
+        Some((typed, refusal)) => (Some(typed), Some(refusal.message_key())),
+        None => (None, None),
+    };
+    let (view, view_read) = match &typed {
+        Some(Typed::View(view, read)) => (*view, read.clone()),
+        _ => (
+            stored.guarantors.view,
+            ReadMark::of(&stored.guarantors.view).as_str().to_owned(),
+        ),
+    };
+    let shown = if let Some(Typed::Guarantors(shown)) = typed {
+        Shown { refused, ..shown }
     } else {
         let lines = &stored.guarantors.guarantors;
         let rows = lines
@@ -117,13 +132,13 @@ async fn page(
             .find(|line| line.patron.is_none())
             .map(|line| (line.name.clone(), line.relationship.clone()))
             .unwrap_or_default();
-        let shown = Shown {
+        Shown {
             rows,
             outside,
+            read: stored.guarantors.mark().as_str().to_owned(),
             saved,
-            refused: None,
-        };
-        (shown, StatusCode::OK)
+            refused,
+        }
     };
     let mut rows = shown.rows;
     rows.resize(MAX_GUARANTORS, (String::new(), String::new()));
@@ -146,12 +161,14 @@ async fn page(
         saved: shown.saved,
         refused: shown.refused,
         view: OpacGuarantorView {
-            checkouts: stored.guarantors.view.checkouts,
-            fines: stored.guarantors.view.fines,
+            checkouts: view.checkouts,
+            fines: view.fines,
         },
+        read: shown.read,
+        view_read,
     });
-    if response.status() == StatusCode::OK {
-        *response.status_mut() = status;
+    if refused.is_some() && response.status() == StatusCode::OK {
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     response
 }
@@ -176,6 +193,7 @@ fn typed(fields: &[(String, String)]) -> Shown {
             .filter(|(card, _)| !card.is_empty())
             .collect(),
         outside: (value("outside_name"), value("outside_rel")),
+        read: value("read"),
         saved: false,
         refused: None,
     }
@@ -249,7 +267,15 @@ pub(crate) async fn save(
     let writer = Arc::clone(&desk);
     let Ok((shown, outcome)) = tokio::task::spawn_blocking(move || {
         let outcome = guarantors(writer.as_ref(), actor, patron, &shown).and_then(|guarantors| {
-            writer.apply(actor, PatronCommand::SetGuarantors { patron, guarantors })
+            let read = ReadMark::sent(&shown.read);
+            writer.apply(
+                actor,
+                PatronCommand::SetGuarantors {
+                    patron,
+                    guarantors,
+                    read,
+                },
+            )
         });
         (shown, outcome)
     })
@@ -265,7 +291,7 @@ pub(crate) async fn save(
                 &session,
                 desk,
                 patron,
-                Some((shown, refusal)),
+                Some((Typed::Guarantors(shown), refusal)),
                 false,
             )
             .await
@@ -292,15 +318,24 @@ pub(crate) async fn set_view(
     }
     let actor = session.identity.id;
     let patron = PatronId(id);
-    let outcome = tokio::task::spawn_blocking(move || {
-        desk.apply(actor, PatronCommand::SetGuarantorView { patron, view })
-    })
-    .await;
+    let sent = fields.iter().find(|(name, _)| name == "read");
+    let sent = sent.map_or_else(String::new, |(_, mark)| mark.clone());
+    let command = PatronCommand::SetGuarantorView {
+        patron,
+        view,
+        read: ReadMark::sent(&sent),
+    };
+    let writer = Arc::clone(&desk);
+    let outcome = tokio::task::spawn_blocking(move || writer.apply(actor, command)).await;
     match outcome {
         Ok(Ok(_)) => Redirect::to(&format!(
             "/equipe/leitores/{id}/fiadores?salvo=1#guarantor-view-title"
         ))
         .into_response(),
+        Ok(Err(PatronDeskError::Refused(refusal @ PatronRefusal::FormStale))) => {
+            let typed = (Typed::View(view, sent), refusal);
+            page(&state, &session, desk, patron, Some(typed), false).await
+        }
         Ok(Err(error)) => failed(&error),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }

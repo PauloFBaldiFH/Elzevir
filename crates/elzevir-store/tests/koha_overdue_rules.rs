@@ -418,6 +418,7 @@ fn the_other_daily_runs_of_the_day_of_the_switch_are_kohas_too() {
                     advance: Some(AdvanceNotice::email(days, false)),
                     ..DueNotices::default()
                 },
+                read: None,
             }),
         );
     }

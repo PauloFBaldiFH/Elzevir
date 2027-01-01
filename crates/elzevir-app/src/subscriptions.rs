@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::patron_batches::BatchId;
 use crate::purchase_suggestions::{SuggestionFields, SuggestionRefusal};
+use crate::read_mark::ReadMark;
 use crate::serials::{FrequencyId, PatternId};
 use crate::vendors::VendorId;
 
@@ -200,6 +201,9 @@ pub enum SubscriptionCommand {
         id: SubscriptionId,
         /// The history as typed; the writer applies its rules.
         form: Box<HistoryForm>,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// A renewal: a new start, length and end date (renewal-and-expiry.md, items 6 to 8).
     Renew {
@@ -394,6 +398,16 @@ impl SwitchMissing {
     }
 }
 
+/// The mark of what the form of a subscription's history shows.
+#[must_use]
+pub fn history_mark(history: &History) -> ReadMark {
+    ReadMark::of(&(
+        (history.start, history.end),
+        (&history.lists.received, &history.lists.missing),
+        (&history.staff_note, &history.public_note),
+    ))
+}
+
 /// Why a subscription command was refused (items 4, 14 and 16).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SubscriptionRefusal {
@@ -458,6 +472,9 @@ pub enum SubscriptionRefusal {
     /// A count of issues to show is outside 1 to 100 (history-and-alerts.md, item 5).
     #[error("a count of issues to show is outside 1 to 100")]
     BadIssueCount,
+    /// Someone changed the history since its form was opened, or receiving an issue did.
+    #[error("the history changed since it was read")]
+    HistoryStale,
     /// The history breaks one of its rules (history-and-alerts.md, item 4).
     #[error("the history is refused: {0:?}")]
     History(HistoryRefusal),
@@ -498,6 +515,7 @@ impl SubscriptionRefusal {
         match self {
             Self::Unknown => "subscription-unknown",
             Self::Stale => "subscription-stale",
+            Self::HistoryStale => "form-stale",
             Self::UnknownInstance => "subscription-unknown-instance",
             Self::UnknownBranch => "subscription-unknown-branch",
             Self::OtherBranch => "subscription-other-branch",

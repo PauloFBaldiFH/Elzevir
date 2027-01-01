@@ -83,6 +83,7 @@ impl Library {
                     range: AgeRange { from, to },
                     next: next.map(PatronCategoryId),
                 },
+                read: None,
             });
         }
         let library = Self { dir, store };

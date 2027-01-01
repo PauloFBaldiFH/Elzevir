@@ -349,6 +349,7 @@ fn the_public_reads_where_the_branches_are_and_whose_news_it_chose() {
                 email: Some("vila@biblioteca.example".to_owned()),
                 url: Some("javascript:alert(1)".to_owned()),
             },
+            read: None,
         },
     );
     registered(

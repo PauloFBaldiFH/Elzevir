@@ -14,6 +14,7 @@
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 <form method="post" action="/equipe/leitores/{{ id }}/fiadores" class="registry-contact">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="read" value="{{ read }}">
   <fieldset>
     <legend>{{ t.get("guarantors-patrons") }}</legend>
     {% for (index, card, chosen) in rows %}
@@ -33,6 +34,7 @@
   <p class="form-hint">{{ t.get("guarantor-view-staff-hint") }}</p>
   <form method="post" action="/equipe/leitores/{{ id }}/fiadores/visao" class="registry-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="read" value="{{ view_read }}">
     <label><input type="checkbox" name="emprestimos" value="1"{% if view.checkouts %} checked{% endif %}> {{ t.get("guarantor-view-checkouts") }}</label>
     <label><input type="checkbox" name="multas" value="1"{% if view.fines %} checked{% endif %}> {{ t.get("guarantor-view-fines") }}</label>
     <button type="submit">{{ t.get("registries-save") }}</button>

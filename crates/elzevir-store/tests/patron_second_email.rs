@@ -214,7 +214,11 @@ impl Library {
             expiry: Some(DueNotice::email(false)),
             ..DueNotices::default()
         };
-        let command = PatronCommand::SetDueNotices { patron, notices };
+        let command = PatronCommand::SetDueNotices {
+            patron,
+            notices,
+            read: None,
+        };
         submit(&self.store, WriteCommand::Patrons(command)).unwrap();
     }
 }

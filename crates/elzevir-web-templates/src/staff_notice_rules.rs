@@ -23,8 +23,11 @@ pub struct StaffNoticeRules<'a> {
     pub categories: Vec<Choice>,
     /// The three levels of the open rule.
     pub levels: Vec<NoticeLevelRow>,
-    /// Each patron category's name and the message preferences its new patrons start from.
-    pub due: Vec<(String, crate::DueNoticesForm)>,
+    /// The mark of the open rule as read, which its form sends back.
+    pub levels_read: String,
+    /// Each patron category's name, the message preferences its new patrons start from and
+    /// their mark as read, which the form sends back.
+    pub due: Vec<(String, crate::DueNoticesForm, String)>,
     /// The text of each notice, in the language of `languages` that is current.
     pub texts: Vec<NoticeTextForm>,
     /// The languages the texts are written in, the library's first; none while the library
@@ -133,11 +136,15 @@ pub struct NoticeTextForm {
     /// Whether the notice goes only once the library has saved its text
     /// (docs/specs/circulation/holds.md, item 24b).
     pub waits: bool,
+    /// The mark of the text as read, which its form sends back.
+    pub read: String,
     /// Where the subject and the body come from.
     pub state: NoticeTextState,
     /// The short text for the phone (docs/specs/circulation/message-preferences.md,
     /// item 23); none for a notice that never goes to a phone.
     pub short: Option<String>,
+    /// The mark of the short text as read, which its form sends back.
+    pub short_read: String,
     /// Where the short text comes from.
     pub short_state: NoticeTextState,
     /// The preview of the text just asked for, under its form

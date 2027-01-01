@@ -168,6 +168,7 @@ pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRu
             branch: branch.map(BranchId),
             category: PatronCategoryId(category),
             levels,
+            read: None,
         })
         .collect();
     overdue.sort_by_key(|rule| (rule.branch, rule.category));

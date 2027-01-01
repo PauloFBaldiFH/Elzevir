@@ -10,11 +10,12 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::{
     HistorySettings, SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionOutput,
-    SubscriptionRefusal, Subscriptions, SubscriptionsError,
+    SubscriptionRefusal, Subscriptions, SubscriptionsError, history_mark,
 };
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::serial::history::{HistoryForm, HistoryRefusal};
@@ -118,6 +119,7 @@ fn edit(
     let command = SubscriptionCommand::EditHistory {
         id,
         form: Box::new(form),
+        read: None,
     };
     Subscriptions::change(&library.store, actor, command)
 }
@@ -138,6 +140,38 @@ fn a_new_subscription_reads_an_empty_history_from_its_start_date() {
             .unwrap(),
         None
     );
+}
+
+/// Two people open the form, and the second to save does not undo what the first did.
+#[test]
+fn a_history_changed_since_it_was_read_is_not_written_over() {
+    let library = library();
+    let id = create(&library, HistorySettings::default()).unwrap();
+    let stored = || library.store.subscription_history(id).unwrap().unwrap();
+    let save = |form: HistoryForm, read: &ReadMark| {
+        let command = SubscriptionCommand::EditHistory {
+            id,
+            form: Box::new(form),
+            read: Some(read.clone()),
+        };
+        Subscriptions::change(&library.store, EDITOR, command)
+    };
+    let opened = history_mark(&stored());
+    save(form(), &opened).unwrap();
+    let kept = stored();
+    let other = HistoryForm {
+        public_note: "Só na estante fictícia".to_owned(),
+        ..form()
+    };
+    assert_eq!(
+        save(other.clone(), &opened),
+        Err(SubscriptionsError::Refused(
+            SubscriptionRefusal::HistoryStale
+        ))
+    );
+    assert_eq!(stored(), kept);
+    save(other, &history_mark(&kept)).unwrap();
+    assert_ne!(stored(), kept);
 }
 
 #[test]

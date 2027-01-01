@@ -211,7 +211,17 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
             profile,
             name,
             permissions,
+            read,
         } => {
+            crate::read_marks::unchanged(
+                read.as_ref(),
+                || {
+                    let profiles = read_profiles(connection)?;
+                    let stored = profiles.iter().find(|stored| Some(stored.id) == *profile);
+                    Ok::<_, rusqlite::Error>(stored.map(StaffProfile::mark))
+                },
+                ProfileRefusal::Stale,
+            )?;
             let id = save(connection, *profile, name, permissions)?;
             created = profile.is_none().then_some(id);
         }

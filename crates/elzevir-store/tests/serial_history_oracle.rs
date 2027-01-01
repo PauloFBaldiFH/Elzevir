@@ -300,6 +300,7 @@ fn send(store: &ElzevirStore, ids: &BTreeMap<String, SubscriptionId>, step: &Ste
                 WriteCommand::Subscriptions(SubscriptionCommand::EditHistory {
                     id: ids[of],
                     form: Box::new(form.clone()),
+                    read: None,
                 }),
             );
         }
