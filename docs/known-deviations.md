@@ -1452,3 +1452,16 @@ date: 2027-01-01
 ```
 
 Koha's renewal desk renews at each reading, so a book read twice by mistake takes two periods from the patron's renewals and, where the library charges for a loan, two fees. At the staff's desk Elzevir answers that the loan had already been renewed, and writes nothing, when the staff renewed it in the last 5 minutes, as it answers a checkout or a return read twice (DEV-0015; [operating by code](specs/catalog/barcode-scan.md), item 30). The button of the loan on the patron's record renews each time, the patron's own renewal is not counted as the desk's, and self-service terminals keep the 60 seconds of DEV-0086.
+
+## DEV-0108: A lone accent says that a record is Latin-1
+
+```deviation
+id: DEV-0108
+area: marc
+koha: C4::Charset::MarcToUTF8Record, C4::Charset::_default_marc21_charconv_to_utf8
+scenarios: crates/elzevir-marc/tests/charset.rs, crates/elzevir-app/tests/import_damaged.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+In Koha, a record that is not in UTF-8 is read as MARC-8 whenever each byte has a place in its tables, and an accent with no letter after it is dropped: `Paraná` in Latin-1 becomes `Paran`. A record of ASCII bytes alone counts as UTF-8, so the escape sequences of MARC-8 stay in the text. In Elzevir, an accent at the end of a value, or before a space or a punctuation sign, says that the record is Latin-1, and the whole record is read so; and a record of ASCII bytes with a MARC-8 escape sequence is converted ([character conversion](specs/marc/character-conversion.md), items 1 and 2a). Records that are right in MARC-8 or in UTF-8 are read as before.

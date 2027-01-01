@@ -37,6 +37,10 @@ pub struct Marc8Text<'a> {
     /// Byte offsets that had no mapping and were skipped. Koha treats any of these as a
     /// failed MARC-8 conversion.
     pub unmapped: Vec<usize>,
+    /// Byte offsets of the diacritics with no letter to go on: at the end of the value, or
+    /// before a space or a sign. MARC-8 writes each one right before its letter, so they say
+    /// that the value is in another character set.
+    pub stray: Vec<usize>,
 }
 
 /// Decodes a MARC-8 value.
@@ -54,6 +58,7 @@ pub fn marc8_to_utf8(bytes: &[u8]) -> Marc8Text<'_> {
         return Marc8Text {
             text: Cow::Borrowed(text),
             unmapped: Vec::new(),
+            stray: Vec::new(),
         };
     }
     let mut decoder = Decoder {
@@ -61,12 +66,15 @@ pub fn marc8_to_utf8(bytes: &[u8]) -> Marc8Text<'_> {
         g1: EXTENDED_LATIN,
         text: String::with_capacity(bytes.len()),
         combining: String::new(),
+        waiting: Vec::new(),
         unmapped: Vec::new(),
+        stray: Vec::new(),
     };
     decoder.run(bytes);
     Marc8Text {
         text: Cow::Owned(decoder.text),
         unmapped: decoder.unmapped,
+        stray: decoder.stray,
     }
 }
 
@@ -75,7 +83,10 @@ struct Decoder {
     g1: u8,
     text: String,
     combining: String,
+    /// Where each diacritic of `combining` is.
+    waiting: Vec<usize>,
     unmapped: Vec<usize>,
+    stray: Vec<usize>,
 }
 
 impl Decoder {
@@ -83,6 +94,7 @@ impl Decoder {
         let mut index = 0;
         while let Some(&byte) = bytes.get(index) {
             if is_whitespace(byte) {
+                self.stray.append(&mut self.waiting);
                 self.text.push(char::from(byte));
                 index += 1;
                 continue;
@@ -100,6 +112,7 @@ impl Decoder {
             }
         }
         // Diacritics still waiting for a base character are lost, as in MARC::Charset.
+        self.stray.append(&mut self.waiting);
     }
 
     /// Koha: `MARC::Charset::_process_escape`. Returns `index` when there is no escape.
@@ -147,8 +160,14 @@ impl Decoder {
             if character.combining {
                 if !dropped {
                     self.combining.push_str(&character.text);
+                    self.waiting.push(index);
                 }
             } else {
+                if character.text.chars().any(char::is_alphanumeric) {
+                    self.waiting.clear();
+                } else {
+                    self.stray.append(&mut self.waiting);
+                }
                 self.text.push_str(&character.text);
                 self.text.push_str(&self.combining);
                 self.combining.clear();

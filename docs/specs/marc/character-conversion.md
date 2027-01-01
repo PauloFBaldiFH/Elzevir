@@ -6,8 +6,10 @@
 
 ### MARC21 record with unknown encoding (`MarcToUTF8Record`)
 
-1. If all record values are valid UTF-8, treat the record as UTF-8. Ignore leader position 9 because many systems set it incorrectly.
+1. If all record values are valid UTF-8, treat the record as UTF-8. Ignore leader position 9 because many systems set it incorrectly. A record of ASCII bytes alone is valid UTF-8 and can still be MARC-8: when it has an escape sequence that designates a character set (item 7), convert it as MARC-8.
 2. Otherwise, convert each subfield value from MARC-8. If any byte fails to map in any subfield, discard the entire attempt and convert the whole record from ISO-8859-1 (each byte becomes the Unicode character with the same number).
+   - **2a.** An accent with no letter to go on also means that the record is not MARC-8: one at the end of a value, or before a space or a punctuation sign. Latin-1 puts the accent in the letter itself, so `Paraná` ends in a byte that MARC-8 reads as a lone accent. Convert the whole record from Latin-1, as in item 2 (§5).
+   - **2b.** The operator may choose the character set of a file instead ([import](../catalog/import.md), items 2b to 2d). Latin-1 is then read as Windows writes it, with bytes `0x80` to `0x9F`.
 3. Leave control fields and indicators as they are.
 4. Output the leader with position 9 = `a`. Report which encoding was used: UTF-8, MARC-8, or ISO-8859-1.
 
@@ -64,8 +66,8 @@ The differential scenario with a corpus of legacy records converted by the oracl
 
 ## 4. Edge cases
 
-1. Diacritics at the end of a value, with no letter afterward: **lost**, as in `MARC::Charset`.
-2. Diacritic followed by a space: emit the space first and attach the diacritic to the next letter.
+1. Diacritics at the end of a value, with no letter afterward: **lost** in the conversion of the text, as in `MARC::Charset`; in a record they say that it is Latin-1 (item 2a).
+2. Diacritic followed by a space: emit the space first and attach the diacritic to the next letter; in a record, item 2a applies.
 3. Second ligature half without the first: discarded anyway.
 4. CJK with fewer than 3 bytes remaining: lookup fails and attempts G1 with 1 byte.
 5. A MARC-8 error in any subfield sends the **entire** record to ISO-8859-1, even subfields that converted correctly.
@@ -76,7 +78,7 @@ The differential scenario with a corpus of legacy records converted by the oracl
 
 ## 5. Deviations
 
-None.
+[DEV-0108](../../known-deviations.md#dev-0108-a-lone-accent-says-that-a-record-is-latin-1): a lone accent says that the record is Latin-1 (item 2a), and ASCII with MARC-8 escapes is converted (item 1).
 
 ## 6. Out of scope
 
@@ -84,4 +86,4 @@ None.
 - Record with leader 9 = `a` and bytes that are invalid UTF-8: Koha's `MARC::File::USMARC` decodes before conversion, and this path has not been verified.
 - UNIMARC record conversion (record-level ISO 5426 and marking in `100$a`) is in [UNIMARC](../catalog/unimarc.md), item 2. This spec covers ISO 5426 text conversion.
 - NFC/NFD normalization on export (1.11).
-- User-selected encodings (`$source_encoding` via `Text::Iconv`).
+- User-selected encodings other than the three of item 2b (`$source_encoding` via `Text::Iconv`).
