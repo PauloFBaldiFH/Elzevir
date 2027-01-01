@@ -907,6 +907,26 @@ version of the header thesaurus.
    columns describe and makes no copy by itself. It is refused for a field a
    column gives, and in a recipe without Items. The name is resolved as a
    cell is, so an unknown one refuses the copy in the write review.
+   - **Chosen in the recipe review.** In a recipe with Items the review has a
+     list of the library's branches and one of its circulation policies, and
+     says when the copies still lack one. None is preselected. The branch
+     chosen fills `home_branch` and `holding_branch`. In a catalog of one
+     table the columns of the titles offer the `Item.catalog.*` destinations
+     too, and the lists appear once a column describes the copy.
+   - A library just installed has no branch and no policy. The review says
+     so and opens the registries where they are created in another tab, so
+     that the recipe stays on the screen.
+   - A list is not shown for what a column gives to each copy. A column
+     chosen for a field that had a single value takes its place, and a recipe
+     whose last Item column is taken away keeps no value.
+   - What the lists show, sent back, changes nothing: two different branches
+     written by hand stay, and a name this library does not have stays on the
+     list until another is chosen.
+   - Location and collection are still written in the recipe file.
+   - **One row, one copy.** A cell with several inventory numbers stays whole
+     in the one copy of its title, and a `separator` on an Item column with
+     more than one value refuses the row. A real catalog has such a cell in
+     about one title in five.
 2. **`mapping.leave_out`** lists 1 to 8 columns of the subject, in order. A
    row with a value in any of them is not written, and is not checked beyond
    its keys. The rehearsal and each page count these rows apart
@@ -917,7 +937,7 @@ version of the header thesaurus.
    title would disappear without a word.
 3. **`mapping.untitled`** takes only `"leave_out"`: a row without a usable
    title is not written. Old catalogs have a few of them: of the 11,754
-   records of a real CDS/ISIS catalog, 81 have a blank title or an error
+   records of a real CDS/ISIS catalog, 80 have a blank title or an error
    message of the program in its place. One of them made the whole recipe not
    offerable, and the only way on was to edit the file.
    - **Which rows.** Not wholly blank, without a value in a `leave_out`

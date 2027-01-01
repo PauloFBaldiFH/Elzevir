@@ -292,6 +292,7 @@
         <option value="pending">{{ t.get("import-fields-wait") }}</option><option value="preserve">{{ t.get("import-fields-keep") }}</option><option value="ignore">{{ t.get("import-recipe-ignore") }}</option>
         {% if !recipe.links.is_empty() %}<option value="link">{{ t.get("import-recipe-link-decision") }}</option>{% endif %}
         {% for target in recipe.targets %}<option value="{{ target }}"></option>{% endfor %}
+        {% if recipe.copies_on_subject() %}{% for target in recipe.item_targets %}<option value="{{ target }}"></option>{% endfor %}{% endif %}
         {% for link in recipe.own_links %}<option value="{{ link.name }}">{% call own_link(link) %}{% endcall %}</option>{% endfor %}
       </datalist>
       {% if let Some(keys) = recipe.key %}<label for="recipe-key">{{ t.get("import-recipe-own-key") }}</label>
@@ -317,7 +318,13 @@
         <tbody>{% for (position, header, target) in items.columns %}
           <tr><th scope="row"><label for="recipe-item-target-{{ position }}">{{ position }}</label></th><td>{{ header }}</td>
             <td><input id="recipe-item-target-{{ position }}" name="item-target-{{ position }}" list="recipe-item-targets" value="{{ target }}" required></td></tr>
-        {% endfor %}</tbody></table>{% endif %}</section>{% endif %}
+        {% endfor %}</tbody></table>{% endif %}
+      {% if items.branch.is_some() || items.policy.is_some() %}<p id="recipe-copies-help">{{ t.get("import-recipe-copies-help") }}</p>{% endif %}
+      {% if items.nothing_to_choose() %}<p class="form-hint"><strong>{{ t.get("import-recipe-copies-none") }}</strong> <a href="/equipe/admin/cadastros" target="_blank" rel="noopener">{{ t.get("tool-registries") }}</a></p>{% else if items.lack_place %}<p class="form-hint"><strong>{{ t.get("import-recipe-copies-lack") }}</strong></p>{% endif %}
+      {% if let Some(choice) = &items.branch %}<label for="recipe-branch">{{ t.get("import-propose-branch") }}</label>
+      <select id="recipe-branch" name="branch" aria-describedby="recipe-copies-help"><option value="">{{ t.get("import-propose-no-copies") }}</option>{% for name in &choice.names %}<option value="{{ name }}"{% if *name == choice.chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}
+      {% if let Some(choice) = &items.policy %}<label for="recipe-policy">{{ t.get("import-propose-policy") }}</label>
+      <select id="recipe-policy" name="policy" aria-describedby="recipe-copies-help"><option value="">{{ t.get("import-propose-no-copies") }}</option>{% for name in &choice.names %}<option value="{{ name }}"{% if *name == choice.chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}</section>{% endif %}
       {% if !recipe.links.is_empty() %}<section class="import-recipe-links"><h2>{{ t.get("import-recipe-links") }}</h2><p>{{ t.get("import-recipe-links-help") }}</p>
       <table><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-recipe-link-role") }}</th><th scope="col">{{ t.get("import-recipe-link-shape") }}</th><th scope="col">{{ t.get("import-recipe-link-columns") }}</th><th scope="col">{{ t.get("import-recipe-link-counts") }}</th></tr></thead>
         <tbody>{% for link in recipe.links %}<tr><th scope="row">{{ link.index }}</th><td>{{ t.get(link.role) }}</td>
