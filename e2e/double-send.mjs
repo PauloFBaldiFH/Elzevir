@@ -103,6 +103,16 @@ async function walk(name, browser, base, dir) {
     }, 120));
   }, typed);
 
+  // Where a second sending takes the place of the first, Firefox tells the first as a failed
+  // navigation, which `waitForURL` would throw: only where the page ends up is asked here.
+  const left = async () => {
+    for (const end = Date.now() + 30_000; new URL(page.url()).pathname === VENDOR;) {
+      assert.ok(Date.now() < end, `${name}: the form was not answered`);
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    await page.waitForLoadState().catch(() => {});
+  };
+
   // A double click on Save: one vendor.
   const vendors = () => count("SELECT count(*) FROM vendors");
   let before = vendors();
@@ -118,7 +128,7 @@ async function walk(name, browser, base, dir) {
   await open(VENDOR);
   await page.locator("main [name=name]").first().fill(`First of ${name}`);
   await twice(save, `Second of ${name}`);
-  await page.waitForURL((url) => url.pathname !== VENDOR);
+  await left();
   assert.equal(sent.length, 2, `${name}: another content goes`);
 
   // The network fails, and the person opens the form again: it can be sent.
@@ -155,7 +165,7 @@ async function walk(name, browser, base, dir) {
       done();
     }, 120));
   });
-  await page.waitForURL((url) => url.pathname !== VENDOR);
+  await left();
   assert.equal(sent.length, 2, `${name}: Esc lets it be sent again`);
 
   // The answer is a file, twice in a row with nothing changed: the page stayed, and is free.
