@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Correcting a name writes only the name over its field
+//! Correcting one thing writes only that over its field: a name, a role, a language, a
+//! place, a number, a barcode
 //! (docs/specs/catalog/marc21-mapping.md, §7, item 4a; audit of rules, BIB-1).
 #![expect(
     clippy::unwrap_used,
@@ -171,4 +172,155 @@ fn another_person_in_the_place_of_one_gets_a_field_of_their_own() {
         model.contributions[0].role_term = Some("ilustrador".to_owned());
     });
     assert_eq!(written, ["700 1# $aPrado, Ana Maria,$eilustrador"]);
+}
+
+#[test]
+fn another_role_keeps_the_link_and_the_other_roles_in_codes() {
+    let lines = [
+        "700 1# $aReis, Ivo,$d1960-$etradutor,$erevisor.$4trl$4rev$0(viaf)222",
+        "700 12 $aSá, Ana,$eaut$tA margem.$5BR-X",
+    ];
+    let written = edited(&lines, |model| {
+        for contribution in &mut model.contributions {
+            contribution.role = Some("edt".to_owned());
+            contribution.role_term = None;
+        }
+    });
+    assert_eq!(
+        written,
+        [
+            "700 1# $aReis, Ivo,$d1960-$4edt$4rev$0(viaf)222",
+            "700 12 $aSá, Ana$tA margem.$5BR-X$4edt",
+        ]
+    );
+}
+
+#[test]
+fn another_language_keeps_what_the_field_says_of_the_translation() {
+    let lines = [
+        "041 1# $apor$heng$hlat",
+        "041 17 $apt-BR$2bcp47",
+        "041 1# $aspa$hfre",
+    ];
+    let written = |languages: &[&str]| {
+        edited(&lines, |model| {
+            assert_eq!(model.languages, ["por", "ptb", "spa"]);
+            model.languages = languages.iter().map(|code| (*code).to_owned()).collect();
+        })
+    };
+    assert_eq!(
+        written(&["por", "ptb", "spa", "eng"]),
+        [
+            "041 1# $apor$aeng$heng$hlat",
+            "041 17 $apt-BR$2bcp47",
+            "041 1# $aspa$hfre"
+        ]
+    );
+    // A language taken away takes its field, except what that says of the original.
+    assert_eq!(
+        written(&["por"]),
+        ["041 1# $apor$heng$hlat", "041 1# $hfre"]
+    );
+    // The first language is the one of the first field.
+    assert_eq!(
+        written(&["spa", "por"]),
+        ["041 1# $aspa$apor$heng$hlat", "041 1# $hfre"]
+    );
+}
+
+/// The record of two places, each with its publisher.
+const PAIRS: &str =
+    "264 #1 $31. ed.:$aSão Paulo :$bEditora Farol ;$aLisboa :$bCais Editora,$c2020$cc2019.";
+
+#[test]
+fn another_place_publisher_or_date_keeps_each_publisher_with_its_place() {
+    let written = |place: &str, publisher: &str, date: &str| {
+        edited(&[PAIRS], |model| {
+            assert_eq!(model.instance.place.as_deref(), Some("São Paulo ; Lisboa"));
+            model.instance.place = Some(place.to_owned());
+            model.instance.publisher = Some(publisher.to_owned());
+            model.instance.date = Some(date.to_owned());
+        })
+        .remove(0)
+    };
+    let (place, publisher) = ("São Paulo ; Lisboa", "Editora Farol : Cais Editora");
+    assert_eq!(written(place, publisher, "2020"), PAIRS);
+    assert_eq!(
+        written("Rio de Janeiro ; Lisboa", publisher, "2020"),
+        PAIRS.replace("São Paulo", "Rio de Janeiro")
+    );
+    assert_eq!(
+        written(place, "Editora Farol : Cais Editorial", "2020"),
+        PAIRS.replace("Cais Editora", "Cais Editorial")
+    );
+    assert_eq!(
+        written(place, publisher, "2021"),
+        PAIRS.replace("$c2020", "$c2021")
+    );
+    // One taken away, and one more.
+    assert_eq!(
+        written("São Paulo", "Editora Farol", "2020"),
+        "264 #1 $31. ed.:$aSão Paulo :$bEditora Farol,$c2020$cc2019."
+    );
+    assert_eq!(
+        written(
+            "São Paulo ; Lisboa ; Porto",
+            "Editora Farol : Cais Editora : Douro",
+            "2020"
+        ),
+        "264 #1 $31. ed.:$aSão Paulo :$bEditora Farol ;$aLisboa :$bCais Editora ;$aPorto :$bDouro,$c2020$cc2019."
+    );
+}
+
+#[test]
+fn another_qualifier_keeps_the_price_of_the_number() {
+    let lines = [
+        "020 ## $a9786585000017$q(brochura) :$c45,00",
+        "020 ## $a9786586000016 (capa dura) :$c90,00",
+    ];
+    let written = edited(&lines, |model| {
+        for identifier in &mut model.instance.identifiers {
+            identifier.qualifier = Some("(encadernado)".to_owned());
+        }
+    });
+    assert_eq!(
+        written,
+        [
+            "020 ## $a9786585000017$q(encadernado) :$c45,00",
+            "020 ## $a9786586000016 (encadernado) :$c90,00",
+        ]
+    );
+    // Another number is another book: its price is not this one's.
+    let written = edited(&lines, |model| {
+        model.instance.identifiers[0].value = "9786580000012".to_owned();
+    });
+    assert_eq!(written, ["020 ## $a9786580000012$q(brochura)", lines[1]]);
+}
+
+#[test]
+fn another_barcode_keeps_where_the_item_came_from() {
+    let lines = [
+        "952 ## $00$10$40$50$70$99001$aCEN$bCEN$eLivraria$iT1$pA1$yLIV",
+        "952 ## $00$10$40$50$70$99002$aCEN$bCEN$eDoação$pA2$yLIV",
+        "952 ## $00$10$40$50$70$99003$aCEN$bCEN$eTroca$pA3$yLIV",
+    ];
+    let barcode = |model: &mut NewRecord, at: usize, barcode: &str| {
+        let mut items = std::mem::take(&mut model.items).into_marc();
+        items[at].barcode = Some(barcode.to_owned());
+        model.items = items.into();
+    };
+    for (at, line) in lines.iter().enumerate() {
+        let written = edited(&lines, |model| barcode(model, at, "NEW"));
+        let mut expected = lines.map(str::to_owned);
+        expected[at] = line.replace(&format!("$pA{}", at + 1), "$pNEW");
+        assert_eq!(written, expected);
+    }
+    // An item that came in the place of another has no origin of its own.
+    let written = edited(&lines, |model| {
+        let mut items = std::mem::take(&mut model.items).into_marc();
+        items[1].barcode = Some("NEW".to_owned());
+        items[1].call_number = Some("869".to_owned());
+        model.items = items.into();
+    });
+    assert!(!written[1].contains("Doação"), "{}", written[1]);
 }
