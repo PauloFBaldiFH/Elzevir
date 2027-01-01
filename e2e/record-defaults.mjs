@@ -240,7 +240,8 @@ async function templates(page, name, base) {
   await page.locator("details.rule-group", { has: text }).locator("summary").press("Enter");
   await text.press("Space");
   await page.locator('input[name="nome"]').press("Enter");
-  await said("Prévia, ainda sem salvar: hoje nenhum registro é dos tipos marcados.");
+  // The browsers before this one left their texts in the catalog.
+  await said(name === browsers[0] ? "Prévia, ainda sem salvar: hoje nenhum registro é dos tipos marcados." : "Prévia, ainda sem salvar: este modelo se destina a");
   assert.ok(await page.locator("#form-template-unsaved").isVisible());
   await press("salvar");
   await said("Modelo salvo.");
