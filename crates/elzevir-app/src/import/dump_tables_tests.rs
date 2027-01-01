@@ -12,11 +12,11 @@ fn choice(table: &str, leave_out: &[&str]) -> TableChoice {
 }
 
 fn written(dump: &[u8], choices: &[TableChoice]) -> Result<(Vec<String>, Vec<Extraction>), String> {
-    let listed = list(dump, DumpReader::of(dump))?;
+    let listed = list(dump, DumpReader::of(dump), None)?;
     let mut outputs = vec![Vec::new(); choices.len()];
     let extracted = extract(
         dump,
-        &listed,
+        (&listed, None),
         choices,
         outputs.iter_mut().collect(),
         1 << 20,
@@ -83,7 +83,7 @@ fn a_row_of_one_blank_cell_is_still_a_row() {
 #[test]
 fn a_choice_that_cannot_be_written_is_refused_before_writing() {
     let refused = |dump: &str, choices: &[TableChoice]| {
-        let listed = list(dump.as_bytes(), DumpReader::SqlValues).unwrap();
+        let listed = list(dump.as_bytes(), DumpReader::SqlValues, None).unwrap();
         check(&listed, choices).unwrap_err()
     };
     for (choices, reason) in [
@@ -175,11 +175,11 @@ fn a_value_that_cannot_be_written_names_its_table_column_and_row() {
 #[test]
 fn the_limit_covers_every_table_and_a_changed_dump_is_noticed() {
     let dump = VALUES.as_bytes();
-    let listed = list(dump, DumpReader::SqlValues).unwrap();
+    let listed = list(dump, DumpReader::SqlValues, None).unwrap();
     let choices = [choice("obras", &[]), choice("leitores", &[])];
     let attempt = |input: &[u8], limit| {
         let outputs = vec![std::io::sink(), std::io::sink()];
-        extract(input, &listed, &choices, outputs, limit)
+        extract(input, (&listed, None), &choices, outputs, limit)
     };
     let (texts, _) = written(dump, &choices).unwrap();
     let size = texts.iter().map(String::len).sum::<usize>() as u64;
@@ -217,7 +217,7 @@ CREATE TABLE `solta` (`x` int);
 ALTER TABLE `solta` ADD PRIMARY KEY (`x`);
 "
     .as_bytes();
-    let listed = list(dump, DumpReader::of(dump)).unwrap();
+    let listed = list(dump, DumpReader::of(dump), None).unwrap();
     let keys = serde_json::to_value(&listed.tables).unwrap();
     assert_eq!(
         keys[0],

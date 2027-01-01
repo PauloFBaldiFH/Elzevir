@@ -10,6 +10,7 @@ use elzevir_app::import::batches::{
 };
 use elzevir_app::import::dump_tables::TableChoice;
 use elzevir_app::import::independent::Class;
+use elzevir_app::import::isis_text::TextCode;
 use elzevir_app::import::recipe::confirm::{ConfirmedReport, Standing};
 use elzevir_app::import::recipe::propose::Choice;
 use elzevir_app::import::recipe::ready::CopiesAt;
@@ -551,6 +552,10 @@ struct TableSetArgs {
     /// Leave a column out, as `TABLE.COLUMN`; repeat it for more.
     #[arg(long = "leave-out")]
     leave_out: Vec<String>,
+    /// How the text of a base of ISIS is written, when it is not as
+    /// `elzevir import tables` proposes: cp850, windows1252, utf8 or cp852.
+    #[arg(long)]
+    text: Option<TextCode>,
     /// Tables, by the names `elzevir import tables` prints.
     #[arg(required = true)]
     tables: Vec<String>,
@@ -567,17 +572,22 @@ impl TableSetArgs {
             })
             .collect();
         for text in &self.leave_out {
-            let (table, column) = text
-                .rsplit_once('.')
-                .ok_or_else(|| format!("--leave-out {text:?}: use TABLE.COLUMN"))?;
-            let choice = choices
+            if !text.contains('.') {
+                return Err(format!("--leave-out {text:?}: use TABLE.COLUMN"));
+            }
+            // Both names can have dots: the longest chosen table is meant.
+            let column = |table: &str| text.strip_prefix(table)?.strip_prefix('.');
+            let (choice, column) = choices
                 .iter_mut()
-                .find(|choice| choice.table == table)
+                .filter_map(|choice| Some((column(&choice.table)?, choice)))
+                .max_by_key(|(_, choice)| choice.table.len())
+                .map(|(column, choice)| (choice, column))
                 .ok_or_else(|| format!("--leave-out {text:?}: the table is not chosen"))?;
             choice.leave_out.push(column.to_owned());
         }
         let dump = self.dump;
-        let command = BatchCommand::TableSet(dump.id, dump.revision, dump.member, choices);
+        let command =
+            BatchCommand::TableSet(dump.id, dump.revision, dump.member, choices, self.text);
         Ok((dump.owner, command))
     }
 }

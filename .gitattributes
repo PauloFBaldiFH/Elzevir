@@ -23,3 +23,6 @@ crates/elzevir-web/assets/blockly/** -text linguist-vendored
 
 # Import samples kept byte for byte: tests read their exact sizes and line endings.
 crates/elzevir-store/tests/data/import-samples/** -text
+
+# Bases of ISIS, read byte for byte.
+crates/elzevir-app/tests/data/isis/** -text

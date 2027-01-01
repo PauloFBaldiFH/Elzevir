@@ -382,12 +382,14 @@ pub enum BatchCommand {
     /// List the tables of a member that is a database dump; the member can be
     /// left out when the set has one (ADR 0047).
     DumpTables(String, u64, Option<usize>),
-    /// Create a separate source set from chosen tables of a dump.
+    /// Create a separate source set from chosen tables of a dump. The text of
+    /// a base of ISIS is read as proposed unless another way is given.
     TableSet(
         String,
         u64,
         Option<usize>,
         Vec<super::dump_tables::TableChoice>,
+        Option<super::isis_text::TextCode>,
     ),
     /// Inspect one verified original by digest and reader.
     Inspect(String, u64, String, super::inspection::Request),
