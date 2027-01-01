@@ -583,7 +583,7 @@ struct Placed {
 
 /// What the hold costs, in cents, and when it goes to the account.
 #[derive(Serialize)]
-pub(super) struct PlacedFee {
+pub(crate) struct PlacedFee {
     amount: i64,
     charged: &'static str,
 }
@@ -601,7 +601,7 @@ impl From<(HoldFeeDue, Money)> for PlacedFee {
 }
 
 /// The code of a hold refusal (item 16), in the groups the OPAC tells apart.
-pub(super) const fn hold_reason(refusal: &HoldRefused) -> &'static str {
+pub(crate) const fn hold_reason(refusal: &HoldRefused) -> &'static str {
     match refusal {
         // Setting aside is the desk's; its refusals never reach a patron.
         HoldRefused::UnknownPatron

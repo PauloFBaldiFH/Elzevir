@@ -13,6 +13,7 @@ mod common;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 #[expect(dead_code, reason = "only the check against a schema is used here")]
 mod contract;
+#[expect(dead_code, reason = "nothing starts again in these tests")]
 mod other_system;
 mod running_server;
 

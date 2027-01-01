@@ -1926,6 +1926,8 @@ const MIGRATIONS: &[&str] = &[
     // 522: the accounts of other systems, their keys and their calls (staff-api.md), and a
     // column added by `system_accounts::add_columns`.
     include_str!("system_accounts.sql"),
+    // 523: what other systems asked to write, for a day (the same, item 15).
+    include_str!("system_requests.sql"),
 ];
 
 /// The migration that creates `match_keys`.
