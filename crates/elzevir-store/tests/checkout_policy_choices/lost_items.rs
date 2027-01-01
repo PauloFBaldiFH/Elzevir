@@ -13,7 +13,7 @@ use super::*;
 
 const LOST: &str = "2026-11-30T10:00:00-03:00";
 
-fn saved(library: &Library, choice: ChoiceKey, value: ChoiceValue) {
+pub(super) fn saved(library: &Library, choice: ChoiceKey, value: ChoiceValue) {
     change(
         library,
         CirculationSettingsCommand::Save {
@@ -27,7 +27,7 @@ fn saved(library: &Library, choice: ChoiceKey, value: ChoiceValue) {
 }
 
 /// A library with one Item on loan, due on 2026-11-26, and a fine of 1.00 still growing.
-fn overdue(dir: &tempfile::TempDir) -> Library {
+pub(super) fn overdue(dir: &tempfile::TempDir) -> Library {
     let library = library(dir);
     library.rules(&[
         ("maxissueqty", "9"),
@@ -44,7 +44,7 @@ fn overdue(dir: &tempfile::TempDir) -> Library {
     library
 }
 
-fn lose(library: &Library) -> ItemStatusChanged {
+pub(super) fn lose(library: &Library) -> ItemStatusChanged {
     set_status(library, "0001", (StatusKind::Lost, 0, 1), LOST).unwrap()
 }
 

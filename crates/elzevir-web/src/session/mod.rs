@@ -1008,6 +1008,8 @@ mod operational_tests {
                 lost_on: None,
                 put_back: None,
                 transfer: None,
+                loss: None,
+                on_site: None,
                 settled: false,
                 last_issued_on: None,
                 hold: None,

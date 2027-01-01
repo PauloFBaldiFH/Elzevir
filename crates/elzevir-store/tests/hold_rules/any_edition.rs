@@ -970,6 +970,76 @@ fn two_requests_of_one_patron_for_one_work_become_one_with_the_older_day() {
     assert_eq!(day, "2026-01-02");
 }
 
+/// Two requests united, the older for another branch: the Item set aside for the newer one is
+/// still picked up where it waits, and the editions in the queue follow the older.
+#[test]
+fn an_item_set_aside_keeps_its_branch_when_two_requests_become_one() {
+    for waits in [2, 1] {
+        let family = family();
+        let library = &family.library;
+        let (ana, bia) = (library.patron("1"), library.patron("2"));
+        submit(
+            &library.store,
+            WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+                table: CodeTable::Branch,
+                code: "B2".to_owned(),
+                name: "Annex".to_owned(),
+            }])),
+        )
+        .unwrap();
+        let branches = library.store.codes().unwrap().branches;
+        let other = branches
+            .iter()
+            .find(|branch| branch.name == "Annex")
+            .unwrap()
+            .id;
+        for (patron, pickup) in [(ana, other), (bia, library.central)] {
+            let asked = family.asked(patron, true);
+            family.place(AnyEditionHold { pickup, ..asked }).unwrap();
+        }
+        let hold: i64 = library
+            .database()
+            .query_row(
+                "SELECT h.id FROM holds h JOIN items i ON i.instance_id = h.instance_id
+                 WHERE h.request_id = ?1 AND i.barcode = 'E1'",
+                [waits],
+                |row| row.get(0),
+            )
+            .unwrap();
+        library.returned("E1");
+        library.set_aside(HoldId(hold), "E1").unwrap();
+        let state = || -> String {
+            library
+                .database()
+                .query_row(
+                    "SELECT coalesce(found, '-') || ' ' || pickup_id FROM holds WHERE id = ?1",
+                    [hold],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        };
+        let before = state();
+        library
+            .database()
+            .execute(
+                "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
+                [ana.0, bia.0],
+            )
+            .unwrap();
+        library.follow();
+        assert_eq!(state(), before, "the Item of request {waits}");
+        let queue: Vec<i64> = library
+            .database()
+            .prepare("SELECT DISTINCT pickup_id FROM holds WHERE found IS NULL")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(queue, [other.0], "the queue of request {waits}");
+    }
+}
+
 #[test]
 fn the_library_may_charge_each_edition_as_koha_does() {
     let amounts =

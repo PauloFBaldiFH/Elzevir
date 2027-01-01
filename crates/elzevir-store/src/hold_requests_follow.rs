@@ -68,8 +68,9 @@ fn follow_the_editions(connection: &Connection) -> rusqlite::Result<()> {
         .map(drop)
 }
 
-/// Two requests of one patron for one Work become one, with the older day: the Works were
-/// merged, or the patrons.
+/// Two requests of one patron for one Work become one, with the older day and its pickup branch:
+/// the Works were merged, or the patrons. An Item set aside is where it is, so its hold keeps the
+/// branch it waits at or travels to.
 fn unite(connection: &Connection) -> rusqlite::Result<()> {
     let twins = pairs(
         connection,
@@ -93,8 +94,10 @@ fn unite(connection: &Connection) -> rusqlite::Result<()> {
         }
         connection.execute(
             "UPDATE holds SET request_id = ?1,
-                    pickup_id = coalesce((SELECT k.pickup_id FROM holds k
-                                          WHERE k.request_id = ?1 LIMIT 1), pickup_id)
+                    pickup_id = CASE WHEN found IS NULL
+                        THEN coalesce((SELECT k.pickup_id FROM holds k WHERE k.request_id = ?1
+                                       ORDER BY k.found IS NOT NULL, k.id LIMIT 1), pickup_id)
+                        ELSE pickup_id END
              WHERE request_id = ?2",
             [kept, other],
         )?;
