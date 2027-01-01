@@ -19,6 +19,7 @@ use elzevir_app::interlibrary::requests::Requests;
 use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
 use elzevir_app::offline::OfflineDesk;
 use elzevir_app::online_collection::OnlineCollection;
+use elzevir_app::online_collection::title_search::LooseTitleIndex;
 use elzevir_app::reading_lists::ReadingLists;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
 use elzevir_data::module::Module;
@@ -43,6 +44,7 @@ pub(crate) struct Modules {
     request_batches: Option<Arc<dyn Batches>>,
     own_requests: Option<Arc<dyn OwnRequests>>,
     online_collection: Option<Arc<dyn OnlineCollection>>,
+    loose_titles: Option<Arc<dyn LooseTitleIndex>>,
     /// The day the bar of the OPAC was last told whether a reading list is open.
     bar_told: Arc<Mutex<Option<Date>>>,
     /// Where the library switches them.
@@ -124,6 +126,11 @@ impl Modules {
     pub(crate) fn online_collection(&self) -> Option<&Arc<dyn OnlineCollection>> {
         let on = self.switches.is_on(Module::ElectronicResources);
         self.online_collection.as_ref().filter(|_| on)
+    }
+
+    /// The search of the titles of packages without a record.
+    pub(crate) fn loose_titles(&self) -> Option<&Arc<dyn LooseTitleIndex>> {
+        self.loose_titles.as_ref()
     }
 
     /// Whether the library lends and borrows between libraries.
@@ -268,6 +275,15 @@ impl AppState {
     #[must_use]
     pub fn with_online_collection(mut self, port: Arc<dyn OnlineCollection>) -> Self {
         self.modules.online_collection = Some(port);
+        self
+    }
+
+    /// Connects the search of the titles of packages without a record
+    /// (docs/specs/acquisitions/electronic-resources.md, section 12). Without it the public
+    /// search shows none.
+    #[must_use]
+    pub fn with_loose_titles(mut self, index: Arc<dyn LooseTitleIndex>) -> Self {
+        self.modules.loose_titles = Some(index);
         self
     }
 

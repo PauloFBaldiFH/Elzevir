@@ -31,7 +31,7 @@
   </div>{% endif %}
   {% if !access.is_empty() %}<ul class="online-access">
     {% for one in access.addresses %}<li>{% if one.link %}<a class="online-link" href="{% if let Some(through) = one.through %}{{ through }}{% else %}{{ one.address }}{% endif %}" rel="noopener noreferrer">{{ one.address }}</a>{% if one.through.is_some() %} <span class="muted">{{ t.get("opac-record-by-subscription") }}</span>{% endif %}{% else %}{{ one.address }}{% endif %}</li>
-    {% endfor %}{% for line in access.subscribed %}<li class="online-subscribed">{% if let Some(way) = line.way %}<a class="online-link" href="{{ way }}" rel="noopener noreferrer">{{ line.name }}</a> <span class="muted">{{ t.get("opac-record-by-library-subscription") }}</span>{% else %}<strong>{{ line.name }}</strong>{% endif %}{% for stretch in line.covers %}<span class="online-covers">{{ stretch }}</span>{% endfor %}{% if !line.whom.is_empty() %}<span class="online-whom">{{ t.get("opac-record-online-whom") }} {% for whom in line.whom %}{{ whom }}{% if !loop.last %}; {% endif %}{% endfor %}.</span>{% endif %}</li>
+    {% endfor %}{% for line in access.subscribed %}{% include "opac_online_line.html" %}
     {% endfor %}
   </ul>{% endif %}
   {% if let Some(address) = access.sign_in %}<p><a href="{{ address }}" rel="nofollow">{{ t.get("opac-record-online-sign-in") }}</a></p>{% endif %}

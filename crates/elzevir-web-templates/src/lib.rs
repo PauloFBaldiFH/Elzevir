@@ -320,7 +320,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
     RemovableTitle, SharedWith,
 };
-pub use opac_online::{OnlineAccess, OnlineAddress, SubscribedLine};
+pub use opac_online::{LooseTitles, OnlineAccess, OnlineAddress, SubscribedLine, SubscribedTitle};
 pub use opac_own_searches::{AccountSearch, OnAccount, OpacOwnSearches, SearchKeeping};
 pub use opac_popular::OpacPopular;
 pub use opac_reading_lists::{
@@ -1886,6 +1886,8 @@ pub struct OpacResults<'a> {
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
+    /// The titles of packages with the search's words and no record, below the results.
+    pub loose: LooseTitles,
     /// What the page does with the rows selected.
     pub picked: PickedTitles,
     /// Where this search is kept (docs/specs/opac/own-searches.md, items 2 and 10).

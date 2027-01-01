@@ -8,6 +8,7 @@ use elzevir_app::authority_search::REINDEX_AUTHORITY;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::invoices::InvoiceId;
 use elzevir_app::lone_works::REINDEX_LONE_WORK;
+use elzevir_app::online_collection::title_search::REINDEX_LOOSE_TITLES;
 use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::order_lines::LineId;
 use elzevir_app::page_search::REINDEX_PAGES;
@@ -137,6 +138,8 @@ where
                     Effect::ReindexLoneWork(WorkId(payload.work))
                 } else if kind == REINDEX_PAGES {
                     Effect::ReindexPages
+                } else if kind == REINDEX_LOOSE_TITLES {
+                    Effect::ReindexLooseTitles
                 } else {
                     Effect::Other
                 };

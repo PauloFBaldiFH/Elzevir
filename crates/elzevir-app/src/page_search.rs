@@ -102,36 +102,48 @@ where
     D: PageSearchDocuments + ?Sized,
     I: PageIndex + ?Sized,
 {
+    whole_index_until(
+        (log, Effect::ReindexPages),
+        || documents.page_search_documents(),
+        || index.cursor(),
+        |pages, cursor| index.apply(PageBatch { pages, cursor }),
+        (batch, &mut should_stop),
+    )
+}
+
+/// Brings an index that is always built whole up to the end of the outbox: `read` gives all
+/// it holds, and `wanted` is the effect that asks for it again.
+pub(crate) fn whole_index_until<L, T>(
+    (log, wanted): (&L, Effect),
+    read: impl Fn() -> Result<Vec<T>, SearchError>,
+    cursor: impl Fn() -> Result<Option<i64>, SearchError>,
+    apply: impl Fn(Option<Vec<T>>, i64) -> Result<(), SearchError>,
+    (batch, should_stop): (NonZeroUsize, &mut dyn FnMut() -> bool),
+) -> Result<IndexReport, PageIndexError>
+where
+    L: EffectLog + ?Sized,
+{
     let mut report = IndexReport::default();
-    if index.cursor()?.is_none() {
-        let pages = documents.page_search_documents()?;
-        report.indexed = count(pages.len());
-        index.apply(PageBatch {
-            pages: Some(pages),
-            cursor: 0,
-        })?;
+    if cursor()?.is_none() {
+        let all = read()?;
+        report.indexed = count(all.len());
+        apply(Some(all), 0)?;
     }
     while !should_stop() {
-        let effects = log.after(index.cursor()?.unwrap_or(0), batch.get())?;
+        let effects = log.after(cursor()?.unwrap_or(0), batch.get())?;
         let Some(last) = effects.last().map(|logged| logged.id) else {
             break;
         };
         report.effects = report.effects.saturating_add(count(effects.len()));
         // However many changes the batch holds, the index is built once.
-        let changed = effects
-            .iter()
-            .any(|logged| logged.effect == Effect::ReindexPages);
-        let pages = if changed {
-            let pages = documents.page_search_documents()?;
-            report.indexed = report.indexed.saturating_add(count(pages.len()));
-            Some(pages)
+        let all = if effects.iter().any(|logged| logged.effect == wanted) {
+            let all = read()?;
+            report.indexed = report.indexed.saturating_add(count(all.len()));
+            Some(all)
         } else {
             None
         };
-        index.apply(PageBatch {
-            pages,
-            cursor: last,
-        })?;
+        apply(all, last)?;
     }
     Ok(report)
 }

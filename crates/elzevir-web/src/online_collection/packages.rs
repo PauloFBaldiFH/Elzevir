@@ -212,6 +212,7 @@ fn values(details: &PackageDetails) -> Typed {
     form.put("nota", &details.note);
     form.tick("em_uso", details.in_use);
     audience::put(&mut form, &details.audience);
+    form.tick("na_busca", details.shows_loose);
     for agreement in details.agreements.iter().flatten() {
         form.tick(&format!("acordo-{}", agreement.0), true);
     }
@@ -237,6 +238,7 @@ fn details(form: &Typed, sees: bool) -> Result<PackageDetails, Unread> {
         note: form.text("nota"),
         in_use: form.is_ticked("em_uso"),
         audience: audience::read(form)?,
+        shows_loose: form.is_ticked("na_busca"),
     })
 }
 

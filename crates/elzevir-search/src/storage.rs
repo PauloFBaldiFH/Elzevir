@@ -2,7 +2,7 @@
 //! The files of an index: how it opens, when it is damaged, and how a batch goes in
 //! (docs/specs/catalog/search.md, items 8 and 11 to 11b).
 //!
-//! The six indexes share this, because each keeps the same promise: what is in the index
+//! The seven indexes share this, because each keeps the same promise: what is in the index
 //! can always be made again from the database, so a file that cannot be used never stops
 //! the server, and a write that failed never costs the search a document.
 

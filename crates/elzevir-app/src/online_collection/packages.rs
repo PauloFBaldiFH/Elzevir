@@ -74,6 +74,9 @@ pub struct PackageDetails {
     /// Whom it is for (item 39).
     #[serde(default)]
     pub audience: Audience,
+    /// Whether its titles without a record show in the public search (item 71).
+    #[serde(default)]
+    pub shows_loose: bool,
 }
 
 impl PackageDetails {

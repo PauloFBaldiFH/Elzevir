@@ -532,14 +532,14 @@ const READING = /^(inventory\.read|offline\.receive)$/;
 
 /**
  * A work done in pieces, so that the desk does not wait for it: the History has one line for the
- * whole of it, and each kind here is told by the line of the kind it names.
+ * whole of it, and each kind here is told by the line of one of the kinds it names.
  */
 const PIECES = new Map([
-  ["online.read_titles", "online.begin_titles"],
-  ["online.apply_titles", "online.apply_titles"],
-  ["online.look_again", "online.look_again"],
-  ["online.read_usage", "online.begin_usage"],
-  ["online.clean_usage", "online.use_usage"],
+  ["online.read_titles", ["online.begin_titles"]],
+  ["online.apply_titles", ["online.apply_titles"]],
+  ["online.look_again", ["online.look_again"]],
+  ["online.read_usage", ["online.begin_usage"]],
+  ["online.clean_usage", ["online.use_usage", "online.discard_usage"]],
 ]);
 
 /** The types of field a person writes in. */
@@ -905,7 +905,7 @@ async function writeAll(browser, base, db, screens, addressOf, seen) {
       await visit(page, base + link);
       row.shown = await page.evaluate((who) => [...document.querySelectorAll("main .history-who")].some((part) => part.textContent === who), login);
     }
-    for (const row of rows) row.shown ||= rows.some(({ kind, shown }) => shown && kind === PIECES.get(row.kind));
+    for (const row of rows) row.shown ||= rows.some(({ kind, shown }) => shown && PIECES.get(row.kind)?.includes(kind));
     commands.get(screen.route).push({ at, status, ...stands, rows, own: left.some(({ kind }) => OWN.test(kind)) });
   };
   await all(async (own, screen) => {

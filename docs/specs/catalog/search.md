@@ -30,7 +30,7 @@
 
 7. `index_pending` reads `effect_outbox` in order from the **cursor** saved in the index, in batches (8,192 effects by default: each batch is one Tantivy commit, so fewer batches make a bulk run faster; task 9.9). Each `catalog.reindex_instance` rebuilds the document for that Instance. An Instance repeated in the batch is read once. The document for an Instance that no longer exists is removed. Other effects are skipped.
 8. Each batch is committed in Tantivy **together with the cursor** (commit payload). After a crash, the index has both the batch and the cursor, or neither. Running again does not redo anything.
-8a. **A write that fails changes nothing.** With the disk full, for example, the batch is not committed and is tried again at the next run. The writer that failed is let go of, and the next batch starts another: Tantivy's writer does not survive a failure, and would go on removing the documents it is given to replace without adding the new ones. This holds for the six indexes. The log says which index failed and why (`disk_full`, `database`, or `search`).
+8a. **A write that fails changes nothing.** With the disk full, for example, the batch is not committed and is tried again at the next run. The writer that failed is let go of, and the next batch starts another: Tantivy's writer does not survive a failure, and would go on removing the documents it is given to replace without adding the new ones. This holds for the seven indexes. The log says which index failed and why (`disk_full`, `database`, or `search`).
 9. The index has one writer (`IndexWriter` behind a `Mutex`) and one shared reader (`IndexReader`), reloaded after each commit.
 10. **`ELZEVIR_SERIAL=index`**: the batch documents are built on one thread, and the Tantivy writer uses one indexing thread (up to 8 without the switch).
 11. An on-disk index created with a different schema (different fields) is deleted and recreated on open. With no cursor, the indexer rereads the whole outbox. The index is derived from the database, so nothing is lost.
@@ -54,8 +54,8 @@ Koha indexes from MARC with Zebra or Elasticsearch (`Koha::SearchEngine::Elastic
   - barcode, call number, classification, and ISBN with or without hyphens come first;
   - `310*` returns only classifications starting with `310`;
   - disk index: documents and cursor survive close and reopen.
-- `elzevir-search` (unit, `storage_tests.rs`): each of the six indexes with a disk that fills up and empties again, and nine ways of damaging an index.
-- `crates/elzevir/tests/index_repair.rs`, with the server running: the six indexes damaged at once, an index ahead of the database, and a record that cannot be read.
+- `elzevir-search` (unit, `storage_tests.rs`): each of the seven indexes with a disk that fills up and empties again, and nine ways of damaging an index.
+- `crates/elzevir/tests/index_repair.rs`, with the server running: the seven indexes damaged at once, an index ahead of the database, and a record that cannot be read.
 - `crates/elzevir/tests/accents.rs`: one record in MARC-8, in UTF-8 with the accents joined, and in UTF-8 with them apart, found by the same words and with one author.
 - `elzevir-app::search` (unit): batches follow the outbox, a duplicate Instance becomes one document, and a deleted Instance becomes a removal.
 

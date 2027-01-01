@@ -6,6 +6,7 @@ mod access;
 mod agreements;
 mod costs;
 mod koha;
+mod loose;
 mod packages;
 mod platforms;
 mod titles;
@@ -42,6 +43,7 @@ use rusqlite::{Connection, Row};
 pub(crate) use access::{open_among, tell_all};
 pub(crate) use costs::{move_payments, packages_paid_by};
 pub(crate) use koha::bring;
+pub(crate) use loose::announce_deletion;
 
 use crate::cached::CachedStatements as _;
 use crate::{
@@ -76,6 +78,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &OnlineCommand) -> Result<WriteOu
             OnlineOutput::Refreshed(access::refresh(connection, *today, instances)?)
         }
     };
+    loose::announce_after(tx, command, &output)?;
     Ok(WriteOutput::Online(output))
 }
 
@@ -338,6 +341,12 @@ impl OnlineCollection for ElzevirStore {
     fn readable_now(&self, instances: &[InstanceId]) -> Result<BTreeSet<InstanceId>, OnlineError> {
         self.readers()
             .read(|connection| open_among(connection, instances))
+            .map_err(unavailable)
+    }
+
+    fn loose_titles(&self, ids: &[TitleId]) -> Result<Vec<HeldTitle>, OnlineError> {
+        self.readers()
+            .read(|connection| loose::held(connection, ids))
             .map_err(unavailable)
     }
 

@@ -53,6 +53,9 @@ pub enum Effect {
     /// Rebuild the pages' index from the stored pages
     /// (docs/specs/interface/page-builder.md, item 34); the catalog skips it.
     ReindexPages,
+    /// Rebuild the index of the titles of packages without a record
+    /// (docs/specs/acquisitions/electronic-resources.md, item 72); the catalog skips it.
+    ReindexLooseTitles,
     /// An effect for another worker (notices, caches); the indexer skips it.
     Other,
 }
@@ -1335,6 +1338,7 @@ where
                 | Effect::ReindexAuthority(_)
                 | Effect::ReindexLoneWork(_)
                 | Effect::ReindexPages
+                | Effect::ReindexLooseTitles
                 | Effect::Other => None,
             })
             .chain(index.unread())

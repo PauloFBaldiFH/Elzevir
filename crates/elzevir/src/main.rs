@@ -201,14 +201,15 @@ use elzevir_app::authority_search::{
 };
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::lone_works::{LoneWorkIndexError, index_lone_works_until};
+use elzevir_app::online_collection::title_search::index_loose_titles_until;
 use elzevir_app::page_search::{PageIndexError, index_pages_until};
 use elzevir_app::search::{IndexError, IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::subscription_search::{SubscriptionIndexError, index_subscriptions_until};
 use elzevir_app::system_health::{FiledName, FiledNameOf, IndexName};
 use elzevir_search::{
-    AcquisitionsIndex, PagesIndex, TantivyAuthorities, TantivyIndex, TantivyLoneWorks,
-    TantivySubscriptions,
+    AcquisitionsIndex, LooseTitlesIndex, PagesIndex, TantivyAuthorities, TantivyIndex,
+    TantivyLoneWorks, TantivySubscriptions,
 };
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig};
@@ -620,8 +621,8 @@ fn private_folder(folder: &Path) -> Result<(), String> {
         .map_err(|e| format!("cannot create {}: {e}", folder.display()))
 }
 
-/// The catalog's, the acquisitions', the subscriptions', the authorities', the pages' and
-/// the Works with no Instance's indexes.
+/// The catalog's, the acquisitions', the subscriptions', the authorities', the pages',
+/// the Works with no Instance's, and the titles without a record's indexes.
 type Indexes<'a, C> = (
     &'a C,
     &'a AcquisitionsIndex,
@@ -629,6 +630,7 @@ type Indexes<'a, C> = (
     &'a TantivyAuthorities,
     &'a PagesIndex,
     &'a TantivyLoneWorks,
+    &'a LooseTitlesIndex,
 );
 
 /// [`Indexes`] shared with the indexer's thread.
@@ -639,6 +641,7 @@ type SharedIndexes<C> = (
     Arc<TantivyAuthorities>,
     Arc<PagesIndex>,
     Arc<TantivyLoneWorks>,
+    Arc<LooseTitlesIndex>,
 );
 
 /// Opens the indexes beside the catalog's `index`.
@@ -653,6 +656,7 @@ fn open_indexes(
         Arc::new(opener.authorities()?),
         Arc::new(opener.pages()?),
         Arc::new(opener.lone_works()?),
+        Arc::new(opener.loose_titles()?),
     ))
 }
 
@@ -665,6 +669,7 @@ fn shared<C>(indexes: &SharedIndexes<C>) -> SharedIndexes<C> {
         Arc::clone(&indexes.3),
         Arc::clone(&indexes.4),
         Arc::clone(&indexes.5),
+        Arc::clone(&indexes.6),
     )
 }
 
@@ -678,7 +683,7 @@ fn index_once<C: SearchIndex>(
     options: &IndexOptions,
     mut should_stop: impl FnMut() -> bool,
 ) -> Result<u64, (IndexName, bool)> {
-    let (catalog, acquisitions, subscriptions, authorities, pages, lone) = indexes;
+    let (catalog, acquisitions, subscriptions, authorities, pages, lone, loose) = indexes;
     let catalog = index_pending_until(store, store, catalog, options, &mut should_stop);
     let acquisitions =
         index_acquisitions_until(store, store, acquisitions, options.batch, &mut should_stop);
@@ -687,7 +692,8 @@ fn index_once<C: SearchIndex>(
     let authorities =
         index_authorities_until(store, store, authorities, options.batch, &mut should_stop);
     let pages = index_pages_until(store, store, pages, options.batch, &mut should_stop);
-    let lone = index_lone_works_until(store, store, lone, options.batch, should_stop);
+    let lone = index_lone_works_until(store, store, lone, options.batch, &mut should_stop);
+    let loose = index_loose_titles_until(store, store, loose, options.batch, should_stop);
     // Whether the database could not be read, instead of the index.
     let catalog = catalog
         .map_err(|e| (IndexName::Records, !matches!(e, IndexError::Index(_))))?
@@ -721,12 +727,21 @@ fn index_once<C: SearchIndex>(
             matches!(e, LoneWorkIndexError::Effects(_)),
         )
     })?;
+    let loose = loose
+        .map_err(|e| {
+            (
+                IndexName::LooseTitles,
+                matches!(e, PageIndexError::Effects(_)),
+            )
+        })?
+        .effects;
     Ok(catalog
         .max(acquisitions)
         .max(subscriptions)
         .max(authorities)
         .max(pages)
-        .max(lone))
+        .max(lone)
+        .max(loose))
 }
 
 /// The free space under which a failure of the indexer is put down to the disk.
@@ -753,7 +768,7 @@ fn spawn_indexer<C: SearchIndex + 'static>(
     probe: Arc<health::Probe>,
     data_dir: PathBuf,
 ) -> Result<Indexer, String> {
-    let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
+    let (index, acquisitions, subscriptions, authorities, pages, lone, loose) = indexes;
     let (stop, receiver) = mpsc::channel();
     let instance = probe.instance().to_owned();
     let task = std::thread::Builder::new()
@@ -770,6 +785,7 @@ fn spawn_indexer<C: SearchIndex + 'static>(
                     &*authorities,
                     &*pages,
                     &*lone,
+                    &*loose,
                 );
                 let stopped = || matches!(receiver.try_recv(), Err(TryRecvError::Disconnected));
                 // What the library expects of a record reads a large catalog in slices,
@@ -1294,7 +1310,7 @@ fn health_reader(
     config: &WebConfig,
     set_up: health_page::SetUp,
 ) -> health_page::Reader {
-    let (records, acquisitions, subscriptions, authorities, pages, lone) = shared(indexes);
+    let (records, acquisitions, subscriptions, authorities, pages, lone, loose) = shared(indexes);
     health_page::Reader {
         store: Arc::clone(store),
         indexes: vec![
@@ -1304,6 +1320,7 @@ fn health_reader(
             (IndexName::Subscriptions, subscriptions as _),
             (IndexName::Acquisitions, acquisitions as _),
             (IndexName::Pages, pages as _),
+            (IndexName::LooseTitles, loose as _),
         ],
         server,
         directory: data_dir.to_owned(),
@@ -1337,7 +1354,7 @@ fn web_app(
     let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, set_up);
     let health = extras.told_to(health, store)?;
     let clock = tasks.clock();
-    let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
+    let (index, acquisitions, subscriptions, authorities, pages, lone, loose) = indexes;
     let opac = OpacPorts {
         catalog: Arc::clone(store) as _,
         index,
@@ -1404,6 +1421,7 @@ fn web_app(
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages)
+    .with_loose_titles(loose)
     .with_authority_lookup(found_authorities);
     let printer = Arc::new(printer);
     let state = with_partners(with_catalog_extras(state, store), store, data_dir);
@@ -1422,13 +1440,7 @@ fn web_app(
         .with_printer(Arc::clone(&printer) as _)
         .with_label_printer(printer)
         .with_reports(Arc::clone(store) as _);
-    // The screens show the mobile number and boxes only when a channel sends to the phone
-    // (docs/specs/circulation/message-preferences.md, item 22).
-    let state = if phone.is_empty() {
-        state
-    } else {
-        state.with_phone(Arc::new(notice_phone::Phone(phone)))
-    };
+    let state = with_phone(state, phone);
     let state = extras.turn_on(state, store)?;
     let state = draft_search::connect(state, store, sources, instance)?;
     let state = with_harvest_and_search(state, oai, sru);
@@ -1437,6 +1449,16 @@ fn web_app(
         router: elzevir_web::router(state.clone()),
         state,
     })
+}
+
+/// `state` with the phone: the screens show the mobile number and boxes only when a channel
+/// sends to it (docs/specs/circulation/message-preferences.md, item 22).
+fn with_phone(state: AppState, phone: Vec<notice_phone::Channel>) -> AppState {
+    if phone.is_empty() {
+        state
+    } else {
+        state.with_phone(Arc::new(notice_phone::Phone(phone)))
+    }
 }
 
 /// `state` with the OAI-PMH and SRU servers the library turned on.
@@ -2251,6 +2273,7 @@ mod indexer_tests {
         let authorities = Arc::new(TantivyAuthorities::in_memory().unwrap());
         let pages = Arc::new(PagesIndex::in_memory().unwrap());
         let lone = Arc::new(TantivyLoneWorks::in_memory().unwrap());
+        let loose = Arc::new(LooseTitlesIndex::in_memory().unwrap());
         let indexes = (
             Arc::clone(&index),
             acquisitions,
@@ -2258,6 +2281,7 @@ mod indexer_tests {
             authorities,
             pages,
             lone,
+            loose,
         );
         let folder = root.path().to_owned();
         let mut worker =
