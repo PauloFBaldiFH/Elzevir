@@ -58,6 +58,9 @@ pub(crate) struct Settings {
     /// The address readers reach the server at, which exports write a deposit's `856` with
     /// (docs/specs/repository/deposit.md, item 26).
     pub(crate) public_address: Option<String>,
+    /// The address the staff open Elzevir at, when it is not the one above
+    /// (docs/specs/operations/configuration.md, item 2).
+    pub(crate) staff_address: Option<String>,
     /// Most threads for blocking work, when the installation sets it
     /// (docs/specs/operations/configuration.md, item 2).
     pub(crate) blocking_threads: Option<usize>,
@@ -91,6 +94,9 @@ struct Server {
     /// The address readers reach the server at, such as `https://library.example`.
     #[serde(skip_serializing_if = "Option::is_none")]
     public_address: Option<String>,
+    /// The address the staff open Elzevir at, such as `https://staff.library.example`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    staff_address: Option<String>,
     /// Interface language; `--lang` overrides it, the system's applies without either.
     #[serde(skip_serializing_if = "Option::is_none")]
     lang: Option<String>,
@@ -107,6 +113,7 @@ impl Default for Server {
             insecure_cookies: false,
             iri_base: None,
             public_address: None,
+            staff_address: None,
             lang: None,
             blocking_threads: None,
         }
@@ -138,6 +145,10 @@ pub(crate) enum ConfigError {
         "server.public_address must be an http:// or https:// address without a query, fragment or trailing slash"
     )]
     InvalidPublicAddress,
+    #[error(
+        "server.staff_address must be an http:// or https:// address without a query, fragment or trailing slash"
+    )]
+    InvalidStaffAddress,
     #[error("blocking threads must be a number from 1 to 512")]
     InvalidBlockingThreads,
     #[error("cannot serialize initialization configuration")]
@@ -199,6 +210,7 @@ impl ServeArgs {
             insecure_cookies: self.insecure_cookies.unwrap_or(server.insecure_cookies),
             iri_base: self.iri_base.or(server.iri_base),
             public_address: server.public_address,
+            staff_address: server.staff_address,
         })
     }
 }
@@ -270,12 +282,42 @@ impl FileConfig {
         }
         if self
             .server
+            .staff_address
+            .as_deref()
+            .is_some_and(|address| !valid_public_address(address))
+        {
+            return Err(ConfigError::InvalidStaffAddress);
+        }
+        if self
+            .server
             .blocking_threads
             .is_some_and(|threads| !valid_blocking_threads(threads))
         {
             return Err(ConfigError::InvalidBlockingThreads);
         }
         Ok(())
+    }
+}
+
+impl Settings {
+    /// The address the staff open Elzevir at, for a site that has to send a browser back to
+    /// it: the one configured, or what the public address and the staff topology say. A
+    /// separate listener has an address that nothing else tells.
+    pub(crate) fn address_of_staff(&self) -> Option<String> {
+        use crate::access_config::StaffMode;
+        if self.staff_address.is_some() {
+            return self.staff_address.clone();
+        }
+        let public = self.public_address.as_deref()?;
+        match &self.staff {
+            StaffMode::SameAddress {} => Some(public.to_owned()),
+            StaffMode::Hostname { staff_host, .. } => {
+                let mut address = url::Url::parse(public).ok()?;
+                address.set_host(Some(staff_host)).ok()?;
+                Some(address.as_str().trim_end_matches('/').to_owned())
+            }
+            StaffMode::SeparateListener { .. } => None,
+        }
     }
 }
 
@@ -335,6 +377,7 @@ pub(crate) fn render_init(
             insecure_cookies,
             iri_base: None,
             public_address: None,
+            staff_address: None,
             lang: language.map(str::to_owned),
             blocking_threads: None,
         },
@@ -361,6 +404,7 @@ pub(crate) fn snapshot(settings: &Settings) -> Result<String, ConfigError> {
             insecure_cookies: settings.insecure_cookies,
             iri_base: settings.iri_base.clone(),
             public_address: settings.public_address.clone(),
+            staff_address: settings.staff_address.clone(),
             lang: Some(settings.lang.clone()),
             blocking_threads: settings.blocking_threads,
         },
@@ -650,6 +694,40 @@ mod tests {
             .unwrap();
             assert_eq!(settings.iri_base.as_deref(), Some(expected));
         }
+    }
+
+    #[test]
+    fn the_address_of_the_staff_follows_the_public_one_or_is_written() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("server.toml");
+        let of = |server: &str, staff: &str| {
+            std::fs::write(&path, format!("[server]\n{server}\n[staff]\n{staff}")).unwrap();
+            let args = ServeArgs {
+                config: Some(path.clone()),
+                ..args()
+            };
+            args.resolve().map(|settings| settings.address_of_staff())
+        };
+        let public = "public_address = 'https://library.example:8443'";
+        let both = "public_address = 'https://library.example'
+                    staff_address = 'https://desk.library.example'";
+        let same = "mode = 'same_address'";
+        let hosts = "mode = 'hostname'
+                     catalog_host = 'library.example'
+                     staff_host = 'staff.library.example'";
+        let apart = "mode = 'separate_listener'
+                     listen = '127.0.0.1:7391'";
+        for (server, staff, expected) in [
+            ("", same, None),
+            (public, same, Some("https://library.example:8443")),
+            (public, hosts, Some("https://staff.library.example:8443")),
+            (public, apart, None),
+            (both, apart, Some("https://desk.library.example")),
+            (both, same, Some("https://desk.library.example")),
+        ] {
+            assert_eq!(of(server, staff).unwrap().as_deref(), expected, "{staff}");
+        }
+        assert!(of("staff_address = 'desk.library.example'", same).is_err());
     }
 
     #[test]

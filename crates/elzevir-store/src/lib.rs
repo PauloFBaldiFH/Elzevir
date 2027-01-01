@@ -320,6 +320,7 @@ mod serial_item_making;
 mod serial_settings;
 mod server_discovery;
 mod shelf_inventory;
+mod sign_in_providers;
 mod sip_terminals;
 mod sort_bins;
 mod source_servers;

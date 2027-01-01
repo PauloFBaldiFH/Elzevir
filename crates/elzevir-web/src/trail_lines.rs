@@ -13,8 +13,8 @@ use elzevir_app::offline::ActKind;
 use elzevir_app::reports::delivery::Outcome;
 use elzevir_app::trail::registers::Act;
 use elzevir_app::trail::{
-    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ReadHow, ServerPart, TrailEntry,
-    TrailReader, VendorPart, What, describe,
+    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ProviderPart, ReadHow, ServerPart,
+    TrailEntry, TrailReader, VendorPart, What, describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -582,6 +582,9 @@ pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {
         (Part::Server(part), text) => {
             crate::source_servers::part_value(t, part, text).unwrap_or_else(|| blank(text))
         }
+        (Part::Provider(part), text) => {
+            crate::institutional_login::part_value(t, part, text).unwrap_or_else(|| blank(text))
+        }
         _ => blank(text),
     };
     TrailChange {
@@ -620,6 +623,14 @@ fn part_label(part: Part) -> &'static str {
             ServerPart::Login => "sources-login",
             ServerPart::Password => "sources-password",
             ServerPart::OwnNetwork => "sources-own-network-short",
+        },
+        Part::Provider(part) => match part {
+            ProviderPart::Name => "signin-name",
+            ProviderPart::Issuer => "signin-issuer",
+            ProviderPart::ClientId => "signin-client-id",
+            ProviderPart::Domains => "signin-domains",
+            ProviderPart::OwnNetwork => "sources-own-network-short",
+            ProviderPart::Secret => "signin-secret",
         },
     }
 }

@@ -57,6 +57,8 @@
 /equipe/admin/ia/historico: system
 /equipe/admin/ia/uso: system
 /equipe/admin/lixeira: catalog_policy
+/equipe/admin/login-da-instituicao: none
+/equipe/admin/login-da-instituicao/novo: none
 /equipe/admin/modelos-de-cadastro: catalog_policy
 /equipe/admin/modelos-de-cadastro/historico: catalog_policy
 /equipe/admin/modulos: system

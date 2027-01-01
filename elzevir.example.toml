@@ -7,5 +7,7 @@ listen = "127.0.0.1:8080"
 insecure_cookies = false
 # iri_base = "https://catalog.example/bibframe"
 # public_address = "https://catalog.example"
+# Endereço em que a equipe abre o Elzevir, quando é outro (login da instituição).
+# staff_address = "https://equipe.catalog.example"
 # Máximo de threads para trabalho bloqueante (padrão: 2 por núcleo, de 4 a 16).
 # blocking_threads = 8

@@ -174,6 +174,7 @@ mod import_sheets;
 mod importing;
 mod incomplete;
 mod instance_move;
+mod institutional_login;
 mod interlibrary;
 mod inventory;
 mod invoice_adjustments;
@@ -449,6 +450,7 @@ pub use access::{
 };
 pub use catalog::StaffPorts;
 pub use importing::harvest_message;
+pub use institutional_login::InstitutionalLogin;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use page_problems::problems_text;
@@ -477,6 +479,9 @@ pub struct WebConfig {
     /// deposit's `856` with; the requested host when `None`
     /// (docs/specs/repository/deposit.md, item 26).
     pub public_address: Option<String>,
+    /// The address the staff open Elzevir at, which the institution's sign-in sends the
+    /// browser back to (docs/specs/operations/institutional-login.md, item 8).
+    pub staff_address: Option<String>,
     /// The library's author table, which the item grid's suggested call number reads
     /// (docs/specs/catalog/call-number.md); no suggestion without one.
     pub author_table: Option<Arc<AuthorTable>>,
@@ -542,6 +547,7 @@ impl Default for WebConfig {
             session_idle: Duration::from_hours(8),
             iri_base: None,
             public_address: None,
+            staff_address: None,
             author_table: None,
             time_zone: jiff::tz::TimeZone::UTC,
             reading_history_days: None,
@@ -585,6 +591,8 @@ pub struct AppState {
     inner: Arc<Inner>,
     /// The languages of the interface and the ones the OPAC offers.
     languages: opac_language::Languages,
+    /// The institution's sign-in.
+    institution: institutional_login::LoginPorts,
     capture_settings: Option<Arc<ai_settings::Admin>>,
     /// The daily limits of AI.
     ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
@@ -952,6 +960,7 @@ impl AppState {
     ) -> Self {
         Self {
             imports: None,
+            institution: institutional_login::LoginPorts::default(),
             capture_settings: None,
             ai_limits: None,
             ai_center: None,
@@ -2388,44 +2397,7 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/qualidade",
             get(quality_rules::form).post(quality_rules::change),
         )
-        .route(
-            "/equipe/admin/aparencia",
-            get(appearance::form).post(appearance::save),
-        )
-        .route(
-            "/equipe/admin/aparencia/logo",
-            post(appearance::send_logo).layer(axum::extract::DefaultBodyLimit::max(
-                appearance::MAX_LOGO_UPLOAD,
-            )),
-        )
-        .route(
-            "/equipe/admin/aparencia/logo/remover",
-            post(appearance::remove_logo),
-        )
-        .route(
-            "/equipe/admin/aparencia/fundo",
-            post(appearance_images::choose_background),
-        )
-        .route(
-            "/equipe/admin/aparencia/fundo/imagem",
-            post(appearance_images::send_background).layer(axum::extract::DefaultBodyLimit::max(
-                appearance_images::MAX_BACKGROUND_UPLOAD,
-            )),
-        )
-        .route(
-            "/equipe/admin/aparencia/fundo/imagem/remover",
-            post(appearance_images::remove_background),
-        )
-        .route(
-            "/equipe/admin/aparencia/icone",
-            post(appearance_images::send_icon).layer(axum::extract::DefaultBodyLimit::max(
-                appearance_images::MAX_ICON_UPLOAD,
-            )),
-        )
-        .route(
-            "/equipe/admin/aparencia/icone/remover",
-            post(appearance_images::remove_icon),
-        )
+        .merge(appearance::routes())
         .merge(language_settings::routes())
         .merge(form_settings::routes())
         .merge(discovery::routes())
@@ -2949,6 +2921,7 @@ fn admin_routes() -> Router<AppState> {
             get(registries::registries).post(registries::change_registry),
         )
         .merge(staff_profiles::routes())
+        .merge(institutional_login::routes())
 }
 
 /// Renders a template, or answers 500 without leaking the error to the visitor.
