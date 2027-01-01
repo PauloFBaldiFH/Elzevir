@@ -111,7 +111,8 @@ pub struct KohaCash {
     pub cash_ups_left: usize,
     /// Lines since the last cash-up that belong to no session, because none opens.
     pub loose_lines: usize,
-    /// Sales and refunds of sales to nobody at a register, which have no patron.
+    /// Lines at a register of sales to nobody that do not come, because what was sold is not
+    /// in the dump.
     pub sales: usize,
     /// What those since the last cash-up left in the drawer of a register that opens, if any.
     pub sales_in_drawer: Option<Money>,
@@ -152,6 +153,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
         .collect();
     let comes: BTreeSet<u64> = (plan.accounts.iter())
         .flat_map(|account| &account.lines)
+        .chain(plan.sales.sales.iter().flat_map(|sale| &sale.lines))
         .map(|line| line.accountlines_id)
         .collect();
     let lines = at_registers(tables, &registers);
@@ -214,13 +216,18 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
             );
         }
     }
-    sales(rows(Table::AccountLines), &lines, &mut cash, |line| {
-        closed(line).is_none() && opens.contains(&line.register)
-    });
+    sales(
+        rows(Table::AccountLines),
+        (&lines, &comes),
+        &mut cash,
+        |line| closed(line).is_none() && opens.contains(&line.register),
+    );
+    let of_sales = plan.sales.sales.iter_mut().flat_map(|sale| &mut sale.lines);
     for line in plan
         .accounts
         .iter_mut()
         .flat_map(|account| &mut account.lines)
+        .chain(of_sales)
     {
         line.cash = places.remove(&line.accountlines_id);
     }
@@ -393,10 +400,10 @@ fn at_registers(
     lines
 }
 
-/// The lines of a sale to nobody: how many, and the money of those `in_open` a drawer.
+/// The lines of a sale to nobody that does not come (sales.md, item 24): how many, and the money of those `in_open` a drawer.
 fn sales(
     rows: &[Row],
-    lines: &BTreeMap<u64, AtRegister>,
+    (lines, comes): (&BTreeMap<u64, AtRegister>, &BTreeSet<u64>),
     cash: &mut KohaCash,
     in_open: impl Fn(&AtRegister) -> bool,
 ) {
@@ -405,6 +412,7 @@ fn sales(
             continue;
         }
         let Some(line) = number(text(row, "accountlines_id").as_deref())
+            .filter(|id| !comes.contains(id))
             .and_then(|id| lines.get(&id))
             .filter(|line| !line.is_void)
         else {

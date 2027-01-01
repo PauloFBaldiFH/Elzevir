@@ -385,6 +385,7 @@ mod repository;
 mod repository_staff;
 mod return_claims;
 mod return_when;
+mod sales;
 mod saved_searches;
 mod screen_trail;
 mod screens;
@@ -2833,6 +2834,7 @@ fn block_routes() -> Router<AppState> {
         .merge(missed_searches::routes())
         .merge(desk_records::routes())
         .merge(cash::routes())
+        .merge(sales::routes())
         .merge(courses::routes())
         .merge(courses::portal::routes())
         .merge(interlibrary::routes().merge(online_collection::routes()))

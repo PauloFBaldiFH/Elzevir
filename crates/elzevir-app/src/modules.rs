@@ -139,6 +139,13 @@ pub enum ModuleRefusal {
     /// (docs/specs/circulation/bookings.md, item 1).
     #[error("{0} bookings are open")]
     OpenBookings(u64),
+    /// What is sold goes to a cash register, and the library has none switched on
+    /// (docs/specs/circulation/sales.md, item 1).
+    #[error("the sales need the cash register")]
+    SalesNeedCash,
+    /// The library sells, and what is sold goes to a cash register.
+    #[error("the sales are on and need the cash register")]
+    CashHoldsSales,
 }
 
 /// A module could not be read or switched.
@@ -188,6 +195,8 @@ pub enum ModuleUse {
     Bookings(u64),
     /// The stations where patrons serve themselves, on and with a browser authorized.
     SelfService(u64),
+    /// The articles in use of the point of sale.
+    Sales(u64),
     /// The electronic resources.
     ElectronicResources(ElectronicResourcesUse),
     /// The staff API.

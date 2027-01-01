@@ -46,11 +46,14 @@ pub enum DebitType {
     ReserveExpired,
     /// A credit that was voided (`VOID`).
     Void,
+    /// Something the library sold (`SALE`, the Elzevir's). It comes last, because the reports
+    /// number the types by their order.
+    Sale,
 }
 
 impl DebitType {
-    /// Every type, in the order of the codes.
-    pub const ALL: [Self; 16] = [
+    /// Every type, in their order.
+    pub const ALL: [Self; 17] = [
         Self::Account,
         Self::AccountRenew,
         Self::ArticleRequest,
@@ -67,6 +70,7 @@ impl DebitType {
         Self::Reserve,
         Self::ReserveExpired,
         Self::Void,
+        Self::Sale,
     ];
 
     /// The code stored in the account, Koha's.
@@ -88,6 +92,7 @@ impl DebitType {
             Self::RentRenew => "RENT_RENEW",
             Self::Reserve => "RESERVE",
             Self::ReserveExpired => "RESERVE_EXPIRED",
+            Self::Sale => "SALE",
             Self::Void => "VOID",
         }
     }

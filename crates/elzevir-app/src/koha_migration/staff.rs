@@ -230,6 +230,9 @@ pub fn koha_permissions(
             }
             // Koha: `admin/cash_registers.pl`.
             Permission::CashRegisters => sub(PARAMETERS, "manage_cash_registers"),
+            // Koha: `admin/debit_types.pl`, where a kind of charge is marked as sold.
+            Permission::SaleArticles => sub(PARAMETERS, "manage_accounts"),
+            Permission::RefundSales => sub(CASH_MANAGEMENT, "anonymous_refund"),
             // Koha: `course_reserves/*.pl`.
             Permission::CourseReserves => sub(COURSE_RESERVES, "manage_courses"),
             Permission::CourseItemsAdd => sub(COURSE_RESERVES, "add_reserves"),

@@ -28,6 +28,8 @@ pub enum Module {
     StaffApi,
     /// `self_service`.
     SelfService,
+    /// `sales`.
+    Sales,
 }
 
 impl Module {
@@ -274,6 +276,25 @@ impl Module {
                 choices: &["circulation.self_service."],
                 permissions: &[],
             },
+            Self::Sales => &ModuleInfo {
+                module: Self::Sales,
+                key: "sales",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/vendas",
+                    "/equipe/circulacao/vendas/lista",
+                    "/equipe/circulacao/vendas/{sale}",
+                    "/equipe/circulacao/vendas/{sale}/historico",
+                    "/equipe/admin/artigos",
+                    "/equipe/admin/artigos/novo",
+                    "/equipe/admin/artigos/{article}",
+                    "/equipe/admin/artigos/{article}/historico",
+                ],
+                commands: &["sales."],
+                choices: &[],
+                permissions: &["sale_articles", "refund_sales"],
+            },
         }
     }
 }
@@ -290,4 +311,5 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::Bookings.info(),
     *Module::StaffApi.info(),
     *Module::SelfService.info(),
+    *Module::Sales.info(),
 ];

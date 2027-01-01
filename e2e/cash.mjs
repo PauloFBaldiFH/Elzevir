@@ -2,7 +2,7 @@
 // A day at the cash register (docs/specs/circulation/cash-register.md, items 31 to 42;
 // evolution roadmap item W7-02): the module switched on, a register added and opened, a
 // payment received in cash, money taken out, and the count that does not agree closed with
-// its reason, by keyboard alone, with the focus where the work goes on.
+// its reason, by keyboard alone, with the focus where the work goes on; then a sale to nobody.
 //
 // Usage: node cash.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -192,7 +192,73 @@ async function walk(name, browser, base) {
   await page.getByText("10.00 taken out: Bank").waitFor();
   await page.goto(base + PAGE);
   await page.getByText("Shut").waitFor();
+  await sell(name, page, base);
   await page.close();
+}
+
+// A day at the counter that sells (docs/specs/circulation/sales.md, items 4 to 16; item W7-03):
+// an article added, sold to nobody into the open register, and its money given back.
+async function sell(name, page, base) {
+  const SALES = "/equipe/circulacao/vendas";
+  const enter = async (address) => {
+    await page.keyboard.press("Enter");
+    await page.waitForURL(address);
+  };
+  assert.equal((await page.goto(base + SALES)).status(), 404, `${name}: off, nothing is sold`);
+  await page.goto(`${base}/equipe/admin/modulos?modulo=sales`);
+  await page.getByRole("button", { name: /^Switch on/ }).focus();
+  await enter(/feito=sales/);
+  await page.goto(`${base}/equipe/admin/artigos/novo`);
+  assert.equal((await focused(page)).name, "nome", `${name}: a new article starts at the name`);
+  await page.keyboard.type("Bag");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("12.50");
+  await page.keyboard.press("Enter");
+  await page.getByRole("status").filter({ hasText: "Article saved." }).waitFor();
+  await page.goto(`${base}${PAGE}/1`);
+  assert.equal((await focused(page)).name, "troco");
+  await page.keyboard.press("Enter");
+  await page.getByRole("status").filter({ hasText: "The register is open" }).waitFor();
+
+  // From the hub to the first quantity; the method comes before the button.
+  await page.goto(`${base}/equipe/modulo/circulacao`);
+  await page.locator(`.hub-links a[href="${SALES}"]`).focus();
+  await enter(base + SALES);
+  assert.equal((await focused(page)).name, "quantos", `${name}: ready for how many`);
+  await page.keyboard.type("2");
+  await page.locator("[name=metodo]").selectOption("1");
+  await page.locator("[name=entregue]").focus();
+  await page.keyboard.type("30");
+  await page.getByRole("button", { name: "Work out the total" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("status").filter({ hasText: "Total: 25.00." }).waitFor();
+  await page.getByText("Change to give back: 5.00.").waitFor();
+  await page.getByRole("button", { name: "Sell", exact: true }).focus();
+  await enter(new RegExp(`${SALES}/1`));
+  await page.getByRole("status").filter({ hasText: "Sold." }).waitFor();
+  await page.getByText("This is not a fiscal document").waitFor();
+  assert.equal(await page.getByText("Fictícia").count(), 0, `${name}: the receipt names nobody`);
+
+  // More than was paid is refused with the most there is, and what was typed stays.
+  await page.getByRole("radio", { name: /^Bag/ }).focus();
+  await page.keyboard.press("Space");
+  // The form starts with all that was paid.
+  await page.locator("[name=valor]").focus();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("26");
+  await page.locator("[name=motivo]").focus();
+  await page.keyboard.type("Torn");
+  await page.locator("form [name=metodo]").selectOption("1");
+  await page.getByRole("button", { name: "Give money back" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").filter({ hasText: "at most 25.00" }).waitFor();
+  const at = await focused(page);
+  assert.deepEqual([at.name, at.value], ["valor", "26"], `${name}: what was typed stays`);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("12.50");
+  await page.getByRole("button", { name: "Give money back" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("status").filter({ hasText: "12.50 given back." }).waitFor();
 }
 
 for (const name of browsers) {

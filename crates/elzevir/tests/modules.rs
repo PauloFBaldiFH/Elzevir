@@ -244,6 +244,7 @@ fn built() -> Site {
     .with_circulation_settings(Arc::clone(&store) as _)
     .with_offline_desk(Arc::clone(&store) as _)
     .with_cash_desk(Arc::clone(&store) as _)
+    .with_sales_desk(Arc::clone(&store) as _)
     .with_self_service(SelfServiceDesk::new(
         Arc::clone(&store) as _,
         Arc::clone(&store) as _,
@@ -456,6 +457,11 @@ impl Site {
         }
         if route.starts_with("/equipe/circulacao/pedidos-de-devolucao") {
             return route.replace("{hold}", "1");
+        }
+        if route.starts_with("/equipe/circulacao/vendas")
+            || route.starts_with("/equipe/admin/artigos")
+        {
+            return route.replace("{sale}", "1").replace("{article}", "1");
         }
         if route.starts_with("/equipe/admin/estacoes") {
             return route.replace("{id}", "1");

@@ -459,6 +459,9 @@ pub enum What {
     /// What was done at a cash register
     /// (docs/specs/circulation/cash-register.md, item 42).
     Cash(crate::cash::CashCommand),
+    /// What was done to an article the library sells, or to a sale
+    /// (docs/specs/circulation/sales.md, item 22).
+    Sales(crate::sales::SalesCommand),
     /// What was done to a course, to an offering, or to an Item set aside for one
     /// (docs/specs/circulation/course-reserves.md, item 22).
     Courses(crate::courses::CourseCommand),
@@ -666,12 +669,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             if entry.kind == "offline.returned_at_checkout" {
                 return done(Some(&line.barcode));
             }
-            What::Offline {
-                act: line.act,
-                barcode: line.barcode.clone(),
-                amount: line.amount,
-                moment: line.moment.clone(),
-            }
+            offline_line(line)
         }
         WriteCommand::Patrons(PatronCommand::SetReadingHistory {
             reading_history, ..
@@ -742,11 +740,22 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             staff_line(&entry.kind, staff, earlier).unwrap_or_else(|| done(None))
         }
         WriteCommand::Cash(command) => What::Cash(command.clone()),
+        WriteCommand::Sales(command) => What::Sales(command.clone()),
         WriteCommand::Courses(command) => What::Courses(command.clone()),
         WriteCommand::Interlibrary(command) => What::Interlibrary(command.clone()),
         WriteCommand::Online(command) => What::Online(command.clone()),
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
+    }
+}
+
+/// The line of what was done with no connection and sent afterwards.
+fn offline_line(line: &crate::offline::ApplyLine) -> What {
+    What::Offline {
+        act: line.act,
+        barcode: line.barcode.clone(),
+        amount: line.amount,
+        moment: line.moment.clone(),
     }
 }
 

@@ -368,6 +368,7 @@ impl<'a> Words<'a> {
                 self.of_batch(number, undone),
             ),
             What::Cash(command) => (crate::cash::logged(t, &command), Vec::new()),
+            What::Sales(command) => (crate::sales::logged(t, &command), Vec::new()),
             What::Interlibrary(command) => {
                 let asked = command.asked().and_then(|id| self.courses.get(&id.0));
                 let said = crate::interlibrary::logged(t, &command, asked.map(String::as_str));

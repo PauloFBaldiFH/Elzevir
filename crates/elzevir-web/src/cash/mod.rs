@@ -255,7 +255,7 @@ struct Asked {
 
 /// The branches where the account works, with the one asked for selected, and that one; the
 /// active branch, or the first, when none is asked for.
-async fn at_branch(
+pub(crate) async fn at_branch(
     state: &AppState,
     session: &ActiveSession,
     (asked, permission): (Option<BranchId>, Permission),
@@ -277,7 +277,7 @@ async fn at_branch(
 }
 
 /// What the last operation left for `page`.
-fn notice(
+pub(crate) fn notice(
     state: &AppState,
     headers: &HeaderMap,
     session: &ActiveSession,
@@ -290,7 +290,7 @@ fn notice(
 }
 
 /// Leaves `said` for the page at `address` and goes there.
-fn go(
+pub(crate) fn go(
     state: &AppState,
     (headers, session): (&HeaderMap, &ActiveSession),
     address: &str,
@@ -304,7 +304,7 @@ fn go(
 }
 
 /// A page rendered, with the status of a refusal when its form came back.
-fn answered(page: &impl askama::Template, warns: bool) -> Response {
+pub(crate) fn answered(page: &impl askama::Template, warns: bool) -> Response {
     let mut response = render(page);
     if warns && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -313,14 +313,14 @@ fn answered(page: &impl askama::Template, warns: bool) -> Response {
 }
 
 /// A moment as the store keeps it, in the words of the page.
-fn stored_moment(t: &I18n, stored: &str) -> String {
+pub(crate) fn stored_moment(t: &I18n, stored: &str) -> String {
     elzevir_domain::moment::stored(stored).map_or_else(
         |_| stored.to_owned(),
         |at| crate::patrons::moment_text(t, at.datetime()),
     )
 }
 
-fn counted(t: &I18n, key: &str, count: usize) -> String {
+pub(crate) fn counted(t: &I18n, key: &str, count: usize) -> String {
     t.get_numbers(key, &[("count", u64::try_from(count).unwrap_or(u64::MAX))])
 }
 

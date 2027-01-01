@@ -12,6 +12,8 @@ use elzevir_app::staff::{Permission, hash_password};
 use super::{Server, assert_status, csrf, library, selected_desk, sign_in, start, value_of};
 use crate::store_access::{open, submit};
 
+mod sales;
+
 const DESK: &str = "/equipe/circulacao/caixa";
 const KEPT: &str = "/equipe/admin/caixas";
 const METHODS: &str = "/equipe/circulacao/formas-de-pagamento";

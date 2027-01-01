@@ -171,7 +171,7 @@ The branches and types that `longoverdue.pl` filters by its options do not exist
 ## 6. Outside this part
 
 - Paying out a credit without a refund (Koha: "Issue payout").
-- The point of sale, a card of its own (`W7-03`). The payment method (item 50) and the cash register (item 53) are here. Out: change. The printed receipt is in [receipts](receipts.md), and the receipt by e-mail (`AutomaticEmailReceipts`) in [messages about the account](account-messages.md).
+- The point of sale, which has its own specification ([sales](sales.md)). The payment method (item 50) and the cash register (item 53) are here. Out: change. The printed receipt is in [receipts](receipts.md), and the receipt by e-mail (`AutomaticEmailReceipts`) in [messages about the account](account-messages.md).
 - Cancelling a charge (`CANCELLATION`).
 - The note of a line coming from Koha: the switch does not bring notes.
 - A note on a payment or settlement (only a void takes one), and the Item a replacement brought.

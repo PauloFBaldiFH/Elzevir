@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use elzevir_app::accounts::LineKind;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{
-    KohaAccount, KohaAccountBatch, KohaAccountLine, KohaAccountsMigrated,
+    KohaAccount, KohaAccountBatch, KohaAccountLine, KohaAccountsMigrated, KohaOffset,
 };
 use elzevir_app::patrons::PatronOutput;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -52,9 +52,25 @@ fn add_account(
     }
     let mut ids = BTreeMap::new();
     for line in &account.lines {
-        ids.insert(line.accountlines_id, add_line(connection, patron, line)?);
+        ids.insert(
+            line.accountlines_id,
+            add_line(connection, (Some(patron), None), line)?,
+        );
     }
-    for offset in &account.offsets {
+    add_offsets(connection, &ids, &account.offsets)?;
+    done.accounts += 1;
+    done.lines += account.lines.len();
+    done.offsets += account.offsets.len();
+    Ok(())
+}
+
+/// The movements between lines just added, by the numbers Koha gave them.
+pub(crate) fn add_offsets(
+    connection: &Connection,
+    ids: &BTreeMap<u64, i64>,
+    offsets: &[KohaOffset],
+) -> Result<(), StoreError> {
+    for offset in offsets {
         connection.execute(
             "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -67,16 +83,13 @@ fn add_account(
             ],
         )?;
     }
-    done.accounts += 1;
-    done.lines += account.lines.len();
-    done.offsets += account.offsets.len();
     Ok(())
 }
 
 /// Item 10: the line as Koha had it; the Item, loan and branch when they are here.
-fn add_line(
+pub(crate) fn add_line(
     connection: &Connection,
-    patron: i64,
+    (patron, sale): (Option<i64>, Option<i64>),
     line: &KohaAccountLine,
 ) -> Result<i64, StoreError> {
     let item_id = match &line.item {
@@ -107,8 +120,9 @@ fn add_line(
     connection.execute(
         "INSERT INTO account_lines (patron_id, debit_type, credit_type, status, amount,
                                     outstanding, item_id, loan_id, branch_id, created_at,
-                                    updated_at, payment_method, note, counts_to_loans)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                                    updated_at, payment_method, note, counts_to_loans,
+                                    sale_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
         params![
             patron,
             debit,
@@ -123,7 +137,8 @@ fn add_line(
             line.updated_at,
             line.method,
             line.reason,
-            line.counts_to_loans
+            line.counts_to_loans,
+            sale
         ],
     )?;
     let id = connection.last_insert_rowid();

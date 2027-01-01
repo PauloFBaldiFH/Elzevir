@@ -284,7 +284,9 @@ fn every_loss_is_said_in_portuguese_before_and_after_the_switch() {
         "{before}"
     );
     assert!(
-        before.contains("accountlines, note: 1 linha preenchida"),
+        before.contains(
+            "linhas da conta de leitores cuja nota, ou o nome de quem registrou, fica no Koha: 1"
+        ),
         "{before}"
     );
     // The marks of the branch (KOH-17) and of each kind of debt (KOH-11) come: no loss.

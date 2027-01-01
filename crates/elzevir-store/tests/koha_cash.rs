@@ -9,10 +9,11 @@
 
 use elzevir_app::cash::{CashCommand, CashDesk as _, CashRegisterId, CashSessionId, SessionState};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::koha_migration::{KohaCashMigrated, KohaPlan, plan};
+use elzevir_app::koha_migration::{KohaCashMigrated, KohaPlan, KohaSalesMigrated, plan};
 use elzevir_app::modules::{Module, ModuleCommand, ModuleSettings as _};
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::reports::Period;
+use elzevir_app::sales::{SaleId, SalesDesk as _};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -164,4 +165,97 @@ fn count(store: &ElzevirStore, desk: BranchId, session: CashSessionId) {
     let session = store.session(session).unwrap().unwrap();
     assert_eq!(session.state, SessionState::Closed);
     assert_eq!(session.difference(), Some(Money(0)));
+}
+
+/// What a library with Koha's point of sale has: two charges sold to nobody and one of them
+/// given back in part (docs/specs/circulation/sales.md, items 23 and 24).
+const SOLD: &str = "\
+CREATE TABLE `account_debit_types` (`code` varchar(80), `description` varchar(200),
+  `can_be_invoiced` tinyint(1), `can_be_sold` tinyint(1), `default_amount` decimal(28,6),
+  `is_system` tinyint(1), `archived` tinyint(1));
+INSERT INTO `account_debit_types` VALUES ('BAG','Cloth bag',0,1,12.500000,0,0),
+  ('PEN','Pen',0,1,3.000000,0,0);
+CREATE TABLE `account_debit_types_branches` (`debit_type_code` varchar(80),
+  `branchcode` varchar(10));
+INSERT INTO `account_debit_types_branches` VALUES ('PEN','GONE');
+CREATE TABLE `cash_registers` (`id` int, `name` varchar(24), `description` longtext,
+  `branch` varchar(10), `branch_default` tinyint(1), `starting_float` decimal(28,6),
+  `archived` tinyint(1));
+INSERT INTO `cash_registers` VALUES (1,'Desk','','CTR',1,20.000000,0);
+CREATE TABLE `accountlines` (`accountlines_id` int, `borrowernumber` int, `date` timestamp,
+  `amount` decimal(28,6), `credit_type_code` varchar(80), `debit_type_code` varchar(80),
+  `payment_type` varchar(80), `amountoutstanding` decimal(28,6), `timestamp` timestamp,
+  `register_id` int, `branchcode` varchar(10), `note` mediumtext, `manager_id` int);
+INSERT INTO `accountlines` VALUES
+  (1,NULL,'2026-10-01 12:00:00',25,NULL,'BAG',NULL,0,'2026-10-01 12:00:00',NULL,'CTR','2',9),
+  (2,NULL,'2026-10-01 12:00:00',3,NULL,'PEN',NULL,0,'2026-10-01 12:00:00',NULL,'CTR','1',9),
+  (3,NULL,'2026-10-01 12:00:00',-28,'PURCHASE',NULL,'CASH',0,'2026-10-01 12:00:00',1,'CTR',
+   'POS SALE',9),
+  (4,NULL,'2026-10-01 13:00:00',-5,'REFUND',NULL,'CASH',0,'2026-10-01 13:00:00',NULL,'CTR',
+   NULL,9),
+  (5,NULL,'2026-10-01 13:00:00',5,NULL,'PAYOUT','CASH',0,'2026-10-01 13:00:00',1,'CTR',NULL,9);
+CREATE TABLE `account_offsets` (`id` int, `credit_id` int, `debit_id` int, `type` varchar(16),
+  `amount` decimal(26,6), `created_on` timestamp);
+INSERT INTO `account_offsets` VALUES (1,NULL,1,'CREATE',25,'2026-10-01 12:00:00'),
+  (2,NULL,2,'CREATE',3,'2026-10-01 12:00:00'),(3,3,NULL,'CREATE',-28,'2026-10-01 12:00:00'),
+  (4,3,1,'APPLY',-25,'2026-10-01 12:00:00'),(5,3,2,'APPLY',-3,'2026-10-01 12:00:00'),
+  (6,4,1,'APPLY',-5,'2026-10-01 13:00:00'),(7,4,5,'APPLY',5,'2026-10-01 13:00:00');
+";
+
+fn bring_sales(store: &ElzevirStore, plan: &KohaPlan) -> KohaSalesMigrated {
+    bring(store, plan);
+    let mut done = KohaSalesMigrated::default();
+    for batch in plan.sales_batches() {
+        let answer = send(store, WriteCommand::BringKohaSales(Box::new(batch)));
+        let WriteOutput::KohaSalesBrought(write) = answer else {
+            panic!("{answer:?}");
+        };
+        done.add(write);
+    }
+    done
+}
+
+#[test]
+fn what_koha_sold_to_nobody_comes_as_a_sale_with_its_money_and_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let head = DUMP.split_once("CREATE TABLE `cash_registers`").unwrap().0;
+    let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+    let dump = format!("{head}{SOLD}");
+    let plan = plan(dump.as_bytes(), date(2026, 12, 1), &zone).unwrap();
+    assert_eq!(
+        bring_sales(&store, &plan),
+        KohaSalesMigrated {
+            articles: 1,
+            // The branch the pen is limited to did not come.
+            articles_left: 1,
+            sales: 1,
+            sales_existing: 0,
+            sales_left: 0,
+        }
+    );
+    let sale = store.sale(SaleId(1)).unwrap().unwrap();
+    let sold: Vec<_> = (sale.items.iter())
+        .map(|one| (one.name.as_str(), one.quantity, one.unit.0, one.refunded.0))
+        .collect();
+    assert_eq!(sold, [("Cloth bag", 2, 1250, 500), ("Pen", 1, 300, 0)]);
+    assert_eq!((sale.total(), sale.patron), (Money(2800), None));
+    // Its money is in the drawer Koha left open: what came in less what was handed back.
+    let registers = store.registers(None).unwrap();
+    let open = registers.first().unwrap().open.unwrap();
+    let open = store.session(open).unwrap().unwrap();
+    assert_eq!(
+        (open.takings[0].received, open.takings[0].given_back),
+        (Money(2800), Money(500))
+    );
+
+    let again = bring_sales(&store, &plan);
+    assert_eq!((again.articles, again.sales), (0, 0));
+    assert_eq!(again.sales_existing, 1);
+    assert_eq!(store.articles().unwrap().len(), 1);
 }

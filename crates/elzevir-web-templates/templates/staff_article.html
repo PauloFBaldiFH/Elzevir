@@ -1,0 +1,28 @@
+{# An article the library sells (docs/specs/circulation/sales.md, items 2 and 3). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/admin/artigos">{{ t.get("articles-title") }}</a>{% if row_version.is_some() %} · <a href="{{ action }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}</p>
+<h1>{{ heading }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = row_version %}<input type="hidden" name="versao" value="{{ row_version }}">{% endif %}
+  <label>{{ t.get("cash-registers-name") }} <input type="text" name="nome" value="{{ name }}" maxlength="100" required autofocus></label>
+  <label>{{ t.get("sales-unit") }} <input type="text" name="preco" value="{{ price }}" inputmode="decimal" maxlength="12" aria-describedby="article-price-hint"></label>
+  <p class="form-hint" id="article-price-hint">{{ t.get("articles-price-hint") }}</p>
+  {% if branches.len() > 1 %}<fieldset aria-describedby="article-branches-hint"><legend>{{ t.get("articles-branches") }}</legend>
+    {% for branch in branches %}<label><input type="checkbox" name="unidade" value="{{ branch.id }}"{% if branch.selected %} checked{% endif %}> {{ branch.name }}</label>
+    {% endfor %}
+    <p class="form-hint" id="article-branches-hint">{{ t.get("articles-branches-hint") }}</p>
+  </fieldset>{% endif %}
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("cash-registers-save") }}</button></div>
+</form>
+{% if let Some(row_version) = row_version %}<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  {% if archived %}<span>{{ t.get("cash-registers-archived") }}</span> <button type="submit" name="acao" value="restaurar" class="quiet">{{ t.get("cash-registers-restore") }}</button>{% else %}<button type="submit" name="acao" value="arquivar" class="quiet">{{ t.get("cash-registers-archive") }}</button>{% endif %}
+</form>{% endif %}
+</div>
+{% endblock %}

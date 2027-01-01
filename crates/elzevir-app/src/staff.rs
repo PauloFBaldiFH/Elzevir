@@ -246,6 +246,14 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_cash_registers` permission.
     CashRegisters,
+    /// May keep the articles the library sells (docs/specs/circulation/sales.md, item 4).
+    ///
+    /// Koha: the `parameters.manage_accounts` permission.
+    SaleArticles,
+    /// May give money back of a sale (item 17 there).
+    ///
+    /// Koha: the `cash_management.anonymous_refund` permission.
+    RefundSales,
     /// May keep the courses and the periods they are given in
     /// (docs/specs/circulation/course-reserves.md, item 20).
     ///
@@ -449,7 +457,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 90] = [
+    pub const ALL: [Self; 92] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -511,6 +519,8 @@ impl Permission {
         Self::CashSessions,
         Self::CloseCashOfOthers,
         Self::CashRegisters,
+        Self::SaleArticles,
+        Self::RefundSales,
         Self::CourseReserves,
         Self::CourseItemsAdd,
         Self::CourseItemsRemove,
@@ -602,6 +612,8 @@ impl Permission {
             Self::CashSessions => "cash_sessions",
             Self::CloseCashOfOthers => "close_cash_of_others",
             Self::CashRegisters => "cash_registers",
+            Self::SaleArticles => "sale_articles",
+            Self::RefundSales => "refund_sales",
             Self::CourseReserves => "course_reserves",
             Self::CourseItemsAdd => "course_items_add",
             Self::CourseItemsRemove => "course_items_remove",
@@ -699,6 +711,8 @@ impl Permission {
             "cash_sessions" => Some(Self::CashSessions),
             "close_cash_of_others" => Some(Self::CloseCashOfOthers),
             "cash_registers" => Some(Self::CashRegisters),
+            "sale_articles" => Some(Self::SaleArticles),
+            "refund_sales" => Some(Self::RefundSales),
             "course_reserves" => Some(Self::CourseReserves),
             "course_items_add" => Some(Self::CourseItemsAdd),
             "course_items_remove" => Some(Self::CourseItemsRemove),
@@ -807,6 +821,8 @@ impl Permission {
                 Self::MoneyPolicy,
                 Self::CloseCashOfOthers,
                 Self::CashRegisters,
+                Self::SaleArticles,
+                Self::RefundSales,
                 Self::PrivacyPolicy,
                 Self::NoticesPolicy,
                 Self::CatalogPolicy,
