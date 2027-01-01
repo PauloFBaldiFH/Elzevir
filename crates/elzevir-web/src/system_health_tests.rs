@@ -114,7 +114,7 @@ fn a_database_that_waits_to_be_cleaned_is_told_and_is_no_failure() {
     let waits = |uncleaned| {
         let mut server = well();
         server.disk.as_mut().unwrap().uncleaned = uncleaned;
-        let parts = parts(&t, Some(&tasks()), &server, true, &now());
+        let parts = parts(&t, Some(&tasks()), &server, (true, None), &now());
         let disk = parts.into_iter().find(|part| part.name == "Disk").unwrap();
         assert!(disk.troubles.is_empty());
         disk.now.iter().any(|line| line.contains("deleted"))
