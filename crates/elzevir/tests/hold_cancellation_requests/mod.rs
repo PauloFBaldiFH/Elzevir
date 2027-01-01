@@ -45,6 +45,7 @@ pub(super) fn waiting(data: &Path, value: Option<&str>) -> (Server, SocketAddr, 
             until: None,
             note: None,
             at: jiff::Zoned::now(),
+            send: None,
             by_patron: false,
         })),
     ) else {

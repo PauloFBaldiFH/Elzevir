@@ -361,6 +361,8 @@ pub fn renew_answer(result: Result<&Zoned, &RenewRefusal>) -> String {
         Err(RenewRefusal::ExceptionNotPermitted) => "exception not_permitted".to_owned(),
         Err(RenewRefusal::DueDateNotPermitted) => "due_date_not_permitted".to_owned(),
         Err(RenewRefusal::Changed) => "changed".to_owned(),
+        // Only a reading at the staff's desk repeats another, and the desk day sends none.
+        Err(RenewRefusal::MomentsAgo { .. }) => "moments_ago".to_owned(),
         Err(RenewRefusal::ExceptionReason(refusal)) => {
             format!("exception {}", refusal.message_key())
         }

@@ -83,6 +83,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
             by_patron: None,
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
             chosen_due: None,
         }),
@@ -99,6 +100,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
             until: None,
             note: None,
             at,
+            send: None,
             by_patron: false,
         }),
     );

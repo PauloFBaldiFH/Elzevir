@@ -29,12 +29,14 @@ fn expire(library: &Library) -> (usize, Vec<elzevir_app::holds::PassedOn>) {
     }
 }
 
-/// The Item "0001" with `status`, waiting for a first hold whose last day is 2026-11-23, and
-/// another Item of the record.
+/// The Item "0001" waiting for a first hold whose last day is 2026-11-23, and another Item of
+/// the record. The Item has `status`, written as the recording wrote it: the desk neither sets
+/// such an Item aside nor leaves the hold with it (holds.md, items 15 and 16b), but a hold that
+/// came from Koha may have one.
 fn waiting_item(dir: &tempfile::TempDir, status: ItemStatus, passes: bool) -> Library {
     let library = library(dir);
     library.rules(&[("reservesallowed", "5"), ("holds_pickup_period", "3")]);
-    library.item("0001", status);
+    library.item("0001", ItemStatus::default());
     library.item("0002", ItemStatus::default());
     for (choice, value) in [
         (ChoiceKey::ExpireWaitingHolds, true),
@@ -48,6 +50,19 @@ fn waiting_item(dir: &tempfile::TempDir, status: ItemStatus, passes: bool) -> Li
         .unwrap();
     let there = (library.central, "2026-11-20T11:00:00-03:00");
     library.set_aside(first.hold, "0001", there).unwrap();
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE items SET lost = ?1, withdrawn = ?2, damaged = ?3, not_for_loan = ?4
+             WHERE barcode = '0001'",
+            [
+                status.lost,
+                status.withdrawn,
+                status.damaged,
+                status.not_for_loan,
+            ],
+        )
+        .unwrap();
     library
 }
 

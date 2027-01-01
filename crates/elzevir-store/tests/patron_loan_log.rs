@@ -238,6 +238,7 @@ impl Library {
             by_patron,
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
             chosen_due: None,
         }));
@@ -268,6 +269,7 @@ impl Library {
                 until: None,
                 note: None,
                 at: day(on),
+                send: None,
                 by_patron: false,
             }))
         else {

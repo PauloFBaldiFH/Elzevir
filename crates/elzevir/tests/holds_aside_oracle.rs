@@ -195,6 +195,7 @@ fn set_aside_as_the_oracle_did(by_itself: bool) {
                 until: None,
                 note: None,
                 at: at.clone(),
+                send: None,
                 by_patron: false,
             })),
         ) else {
@@ -411,6 +412,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             until: None,
             note: None,
             at: at.clone(),
+            send: None,
             by_patron: false,
         })),
     ) else {

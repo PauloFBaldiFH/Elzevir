@@ -159,9 +159,9 @@ fn last_line(library: &Library) -> i64 {
     library.read("SELECT coalesce(max(id), 0) FROM account_lines")
 }
 
-/// Renews at the desk of the checkout, or in the portal by the patron.
-fn renew(library: &Library, barcode: &str, by_patron: bool) -> Renewed {
-    let request = RenewRequest {
+/// A renewal at the desk of the checkout, or in the portal by the patron.
+fn renewal(library: &Library, barcode: &str, by_patron: bool) -> RenewRequest {
+    RenewRequest {
         barcode: barcode.to_owned(),
         override_limit: false,
         exception: None,
@@ -170,17 +170,73 @@ fn renew(library: &Library, barcode: &str, by_patron: bool) -> Renewed {
         by_patron: by_patron.then_some(library.patron),
         as_shown: None,
         self_check: false,
+        at_desk: false,
         through_api: false,
         chosen_due: None,
-    };
-    let done = submit(
-        &library.store,
-        WriteCommand::Circulation(CirculationCommand::Renew(request)),
-    );
-    match done {
-        Ok(WriteOutput::Circulation(CirculationOutput::Renewed(renewed))) => renewed,
+    }
+}
+
+/// What the library answers to `request`.
+fn asked(library: &Library, request: RenewRequest) -> Result<Renewed, RenewRefusal> {
+    let command = CirculationCommand::Renew(request);
+    match submit(&library.store, WriteCommand::Circulation(command)) {
+        Ok(WriteOutput::Circulation(CirculationOutput::Renewed(renewed))) => Ok(renewed),
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Renew(
+            refusal,
+        )))) => Err(refusal),
         other => panic!("{other:?}"),
     }
+}
+
+/// Renews at the desk of the checkout, or in the portal by the patron.
+fn renew(library: &Library, barcode: &str, by_patron: bool) -> Renewed {
+    asked(library, renewal(library, barcode, by_patron)).unwrap()
+}
+
+/// The audit's probe of finding B1 with its assertions inverted: the code read twice in Renewal is
+/// one renewal and one fee (docs/specs/catalog/barcode-scan.md, item 30).
+#[test]
+fn a_code_read_twice_in_renewal_renews_and_charges_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = renting(&dir, &["1"]);
+    library.rules(&[("rental_fee", "3.00")]);
+    library.lend("1", AT, true).unwrap();
+    let paid = last_line(&library);
+    let start = renewal(&library, "1", false).at;
+    let read = |minutes: i64, at_desk: bool| {
+        let after = jiff::SignedDuration::from_mins(minutes);
+        let request = RenewRequest {
+            at_desk,
+            at: start.checked_add(after).unwrap(),
+            ..renewal(&library, "1", false)
+        };
+        asked(&library, request)
+    };
+    let first = read(0, true).unwrap();
+    for minutes in [0, 5] {
+        assert_eq!(
+            read(minutes, true),
+            Err(RenewRefusal::MomentsAgo {
+                at: start.datetime(),
+                due: Box::new(first.due.clone()),
+            })
+        );
+    }
+    assert_eq!(library.read::<i64>("SELECT renewals FROM loans"), 1);
+    assert_eq!(debits(&library, paid), "RENT_RENEW:300:desk");
+
+    // Six minutes later it is another renewal, and so is one asked for with the loan's button.
+    assert_eq!(read(6, true).unwrap().renewals, 2);
+    assert_eq!(read(7, false).unwrap().renewals, 3);
+    // The patron's own renewal is not the desk's reading made twice.
+    let own = RenewRequest {
+        at: start
+            .checked_add(jiff::SignedDuration::from_mins(8))
+            .unwrap(),
+        ..renewal(&library, "1", true)
+    };
+    assert_eq!(asked(&library, own).unwrap().renewals, 4);
+    assert_eq!(read(9, true).unwrap().renewals, 5);
 }
 
 /// Sets, or takes away, the discount of one branch.

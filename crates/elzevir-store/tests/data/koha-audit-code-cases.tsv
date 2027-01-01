@@ -1,0 +1,145 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/audit_code_cases.pl
+# held	state	changed to	found	priority	Item	asked for	return of the other copy
+held	W	withdrawn=1	W	0	first	not offered	W 0 first	WasReturned
+held	W	notforloan=1	W	0	first	not offered	W 0 first	WasReturned
+held	W	withdrawn=0	W	0	first	not offered	W 0 first	WasReturned
+held	T	withdrawn=1	T	0	first	not offered	T 0 first	WasReturned
+held	T	notforloan=1	T	0	first	not offered	T 0 first	WasReturned
+held	T	withdrawn=0	T	0	first	not offered	T 0 first	WasReturned
+# line	old line	before the return	after it (number, loan of, status, amount, outstanding, in cents)
+line	older	1 none UNRETURNED 700 700, 2 loan UNRETURNED 400 400	1 none RETURNED 700 700, 2 loan UNRETURNED 400 400
+line	newer	1 loan UNRETURNED 400 400, 2 none UNRETURNED 700 700	1 loan RETURNED 400 400, 2 none UNRETURNED 700 700
+line	none	1 loan UNRETURNED 400 400	1 loan RETURNED 400 400
+# refund	paid days ago	given back	given back days ago	lines before it is found	lines after
+refund	80	0	0	LOST - 4500 0, PAYMENT - -4500 0	LOST - 4500 0, PAYMENT - -4500 0
+refund	80	20	30	LOST REFUNDED 4500 0, PAYMENT - -4500 0, REFUND ADDED -2000 -2000	LOST FOUND 4500 0, PAYMENT - -4500 0, REFUND ADDED -2000 -2000, LOST_FOUND - -4500 -4500
+refund	80	20 paid out	30	LOST REFUNDED 4500 0, PAYMENT - -4500 0, REFUND PAID -2000 0, PAYOUT - 2000 0	LOST FOUND 4500 0, PAYMENT - -4500 0, REFUND PAID -2000 0, PAYOUT - 2000 0, LOST_FOUND - -4500 -4500
+refund	80	20	70	LOST REFUNDED 4500 0, PAYMENT - -4500 0, REFUND ADDED -2000 -2000	LOST REFUNDED 4500 0, PAYMENT - -4500 0, REFUND ADDED -2000 -2000
+refund	80	20 paid out	70	LOST REFUNDED 4500 0, PAYMENT - -4500 0, REFUND PAID -2000 0, PAYOUT - 2000 0	LOST REFUNDED 4500 0, PAYMENT - -4500 0, REFUND PAID -2000 0, PAYOUT - 2000 0
+refund	50	0	0	LOST - 4500 0, PAYMENT - -4500 0	LOST FOUND 4500 0, PAYMENT - -4500 0, LOST_FOUND - -4500 -4500
+refund	50	20	30	LOST REFUNDED 4500 0, PAYMENT - -4500 0, REFUND ADDED -2000 -2000	LOST FOUND 4500 0, PAYMENT - -4500 0, REFUND ADDED -2000 -2000, LOST_FOUND - -4500 -4500
+refund	50	20 paid out	30	LOST REFUNDED 4500 0, PAYMENT - -4500 0, REFUND PAID -2000 0, PAYOUT - 2000 0	LOST FOUND 4500 0, PAYMENT - -4500 0, REFUND PAID -2000 0, PAYOUT - 2000 0, LOST_FOUND - -4500 -4500
+# clock	time zone	useDaysMode	library hours	lent	hours	due	zone of the due date
+clock	America/Sao_Paulo	Calendar	ignore	2018-02-17 16:00:00	2	2018-02-17 18:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Calendar	ignore	2018-11-03 16:00:00	2	2018-11-03 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	ignore	2018-03-10 16:00:00	2	2018-03-10 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	close	2018-02-17 16:00:00	2	2018-02-17 17:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Calendar	close	2018-11-03 16:00:00	2	2018-11-03 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	close	2018-03-10 16:00:00	2	2018-03-10 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	open	2018-02-17 16:00:00	2	2018-02-18 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	open	2018-11-03 16:00:00	2	2018-11-04 09:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Calendar	open	2018-03-10 16:00:00	2	2018-03-11 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	ignore	2018-02-17 16:00:00	2	2018-02-17 18:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Days	ignore	2018-11-03 16:00:00	2	2018-11-03 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	ignore	2018-03-10 16:00:00	2	2018-03-10 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	close	2018-02-17 16:00:00	2	2018-02-17 17:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Days	close	2018-11-03 16:00:00	2	2018-11-03 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	close	2018-03-10 16:00:00	2	2018-03-10 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	open	2018-02-17 16:00:00	2	2018-02-18 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	open	2018-11-03 16:00:00	2	2018-11-04 09:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Days	open	2018-03-10 16:00:00	2	2018-03-11 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	ignore	2018-02-17 16:00:00	2	2018-02-17 18:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Datedue	ignore	2018-11-03 16:00:00	2	2018-11-03 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	ignore	2018-03-10 16:00:00	2	2018-03-10 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	close	2018-02-17 16:00:00	2	2018-02-17 17:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Datedue	close	2018-11-03 16:00:00	2	2018-11-03 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	close	2018-03-10 16:00:00	2	2018-03-10 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	open	2018-02-17 16:00:00	2	2018-02-18 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	open	2018-11-03 16:00:00	2	2018-11-04 09:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Datedue	open	2018-03-10 16:00:00	2	2018-03-11 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	ignore	2018-02-17 16:00:00	2	2018-02-17 18:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Dayweek	ignore	2018-11-03 16:00:00	2	2018-11-03 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	ignore	2018-03-10 16:00:00	2	2018-03-10 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	close	2018-02-17 16:00:00	2	2018-02-17 17:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Dayweek	close	2018-11-03 16:00:00	2	2018-11-03 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	close	2018-03-10 16:00:00	2	2018-03-10 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	open	2018-02-17 16:00:00	2	2018-02-18 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	open	2018-11-03 16:00:00	2	2018-11-04 09:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Dayweek	open	2018-03-10 16:00:00	2	2018-03-11 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	ignore	2018-02-17 16:00:00	2	2018-02-17 18:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Calendar	ignore	2018-11-03 16:00:00	2	2018-11-03 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	ignore	2018-03-10 16:00:00	2	2018-03-10 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	close	2018-02-17 16:00:00	2	2018-02-17 17:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Calendar	close	2018-11-03 16:00:00	2	2018-11-03 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	close	2018-03-10 16:00:00	2	2018-03-10 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	open	2018-02-17 16:00:00	2	2018-02-18 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Calendar	open	2018-11-03 16:00:00	2	2018-11-04 09:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Calendar	open	2018-03-10 16:00:00	2	2018-03-11 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	ignore	2018-02-17 16:00:00	2	2018-02-17 18:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Days	ignore	2018-11-03 16:00:00	2	2018-11-03 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	ignore	2018-03-10 16:00:00	2	2018-03-10 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	close	2018-02-17 16:00:00	2	2018-02-17 17:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Days	close	2018-11-03 16:00:00	2	2018-11-03 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	close	2018-03-10 16:00:00	2	2018-03-10 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	open	2018-02-17 16:00:00	2	2018-02-18 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Days	open	2018-11-03 16:00:00	2	2018-11-04 09:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Days	open	2018-03-10 16:00:00	2	2018-03-11 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	ignore	2018-02-17 16:00:00	2	2018-02-17 18:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Datedue	ignore	2018-11-03 16:00:00	2	2018-11-03 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	ignore	2018-03-10 16:00:00	2	2018-03-10 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	close	2018-02-17 16:00:00	2	2018-02-17 17:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Datedue	close	2018-11-03 16:00:00	2	2018-11-03 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	close	2018-03-10 16:00:00	2	2018-03-10 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	open	2018-02-17 16:00:00	2	2018-02-18 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Datedue	open	2018-11-03 16:00:00	2	2018-11-04 09:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Datedue	open	2018-03-10 16:00:00	2	2018-03-11 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	ignore	2018-02-17 16:00:00	2	2018-02-17 18:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Dayweek	ignore	2018-11-03 16:00:00	2	2018-11-03 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	ignore	2018-03-10 16:00:00	2	2018-03-10 18:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	close	2018-02-17 16:00:00	2	2018-02-17 17:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Dayweek	close	2018-11-03 16:00:00	2	2018-11-03 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	close	2018-03-10 16:00:00	2	2018-03-10 17:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	open	2018-02-17 16:00:00	2	2018-02-18 09:00	America/Sao_Paulo -0300
+clock	America/Sao_Paulo	Dayweek	open	2018-11-03 16:00:00	2	2018-11-04 09:00	America/Sao_Paulo -0200
+clock	America/Sao_Paulo	Dayweek	open	2018-03-10 16:00:00	2	2018-03-11 09:00	America/Sao_Paulo -0300
+# restriction	preference	overdue rules	other loan	days late	restriction after the return
+restriction	when_no_overdue_causing_debarment	branch restricts at 5	late	3	lifted	loans still open: 1
+restriction	when_no_overdue_causing_debarment	branch restricts at 5	late	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	branch restricts at 5	late and lost	3	lifted	loans still open: 1
+restriction	when_no_overdue_causing_debarment	branch restricts at 5	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	branch restricts at 5	none	-	lifted	loans still open: 0
+restriction	when_no_overdue_causing_debarment	default restricts at 5	late	3	lifted	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5	late	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5	late and lost	3	lifted	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5	none	-	lifted	loans still open: 0
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch only for another	late	3	lifted	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch only for another	late	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch only for another	late and lost	3	lifted	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch only for another	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch only for another	none	-	lifted	loans still open: 0
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch warns at 5	late	3	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch warns at 5	late	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch warns at 5	late and lost	3	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch warns at 5	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	default restricts at 5, branch warns at 5	none	-	lifted	loans still open: 0
+restriction	when_no_overdue_causing_debarment	none restricts	late	3	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	none restricts	late	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	none restricts	late and lost	3	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	none restricts	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue_causing_debarment	none restricts	none	-	lifted	loans still open: 0
+restriction	when_no_overdue	branch restricts at 5	late	3	stays	loans still open: 1
+restriction	when_no_overdue	branch restricts at 5	late	8	stays	loans still open: 1
+restriction	when_no_overdue	branch restricts at 5	late and lost	3	stays	loans still open: 1
+restriction	when_no_overdue	branch restricts at 5	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue	branch restricts at 5	none	-	lifted	loans still open: 0
+restriction	when_no_overdue	default restricts at 5	late	3	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5	late	8	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5	late and lost	3	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5	none	-	lifted	loans still open: 0
+restriction	when_no_overdue	default restricts at 5, branch only for another	late	3	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5, branch only for another	late	8	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5, branch only for another	late and lost	3	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5, branch only for another	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5, branch only for another	none	-	lifted	loans still open: 0
+restriction	when_no_overdue	default restricts at 5, branch warns at 5	late	3	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5, branch warns at 5	late	8	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5, branch warns at 5	late and lost	3	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5, branch warns at 5	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue	default restricts at 5, branch warns at 5	none	-	lifted	loans still open: 0
+restriction	when_no_overdue	none restricts	late	3	stays	loans still open: 1
+restriction	when_no_overdue	none restricts	late	8	stays	loans still open: 1
+restriction	when_no_overdue	none restricts	late and lost	3	stays	loans still open: 1
+restriction	when_no_overdue	none restricts	late and lost	8	stays	loans still open: 1
+restriction	when_no_overdue	none restricts	none	-	lifted	loans still open: 0

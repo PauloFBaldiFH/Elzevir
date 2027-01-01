@@ -202,6 +202,9 @@ pub(crate) fn set_status(
             )
             .map_err(storage)?;
         }
+    } else if change.kind == StatusKind::Withdrawn {
+        done.hold_back =
+            crate::holds::put_back_out_of_use(connection, change.item, policy).map_err(storage)?;
     }
     Ok(WriteOutput::Circulation(
         CirculationOutput::ItemStatusChanged(done),

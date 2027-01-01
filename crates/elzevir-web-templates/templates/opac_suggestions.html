@@ -24,8 +24,8 @@
       </div>
       <span class="suggestion-status {{ row.status_class }}">{{ row.status }}</span>
       {% match row.hold %}
-      {% when SuggestionHoldRow::Offered { pickup, branch } %}
-      {% if let Some(record) = row.record %}<form method="post" action="/conta/reservar/{{ record }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="pickup" value="{{ pickup }}"><button type="submit" class="tool-btn" aria-describedby="suggestion-{{ row.id }}">{{ t.get_with("opac-suggestion-hold", "branch", branch) }}</button></form>{% endif %}
+      {% when SuggestionHoldRow::Offered { pickup, branch, send } %}
+      {% if let Some(record) = row.record %}<form method="post" action="/conta/reservar/{{ record }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="send" value="{{ send }}"><input type="hidden" name="pickup" value="{{ pickup }}"><button type="submit" class="tool-btn" aria-describedby="suggestion-{{ row.id }}">{{ t.get_with("opac-suggestion-hold", "branch", branch) }}</button></form>{% endif %}
       {% when SuggestionHoldRow::Waiting %}<a href="/conta#holds-title">{{ t.get("opac-suggestion-waiting") }}</a>
       {% when SuggestionHoldRow::None %}
       {% endmatch %}

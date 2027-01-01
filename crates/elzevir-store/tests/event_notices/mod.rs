@@ -59,6 +59,7 @@ impl Library {
             by_patron,
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
             chosen_due: None,
         }))
@@ -73,6 +74,7 @@ impl Library {
             level: HoldLevel::Record,
             pickup: self.annex,
             at: at(DAY),
+            send: None,
             by_patron: true,
             from: None,
             until: None,

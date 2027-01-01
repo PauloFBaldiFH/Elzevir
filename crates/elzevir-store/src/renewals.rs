@@ -23,6 +23,7 @@ use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew, can_renew_by_exception};
 use elzevir_domain::rental_fee::RentalFees;
+use elzevir_domain::repeated_reading::repeats;
 use elzevir_domain::rule_branch::LoanPlaces;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -399,6 +400,33 @@ pub(crate) fn desk_renewal(
     Ok(Some(due.map(|_| ())))
 }
 
+/// Refuses a reading that repeats a renewal the staff made minutes ago, so that the loan takes
+/// neither another period nor another fee (docs/specs/catalog/barcode-scan.md, item 30). One the
+/// patron made, or the automatic run, is not the reading made twice.
+fn not_again(
+    connection: &Connection,
+    loan: &Loan,
+    now: &Zoned,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let last = connection
+        .query_row(
+            "SELECT r.renewed_at FROM loans l
+             JOIN loan_renewals r ON r.loan_id = l.id AND r.renewed_at = l.renewed_at
+             WHERE l.id = ?1 AND r.channel = ?2",
+            params![loan.id, RenewalChannel::Staff.code()],
+            |row| zoned(&row.get::<_, String>(0)?, 0),
+        )
+        .optional()
+        .map_err(storage)?;
+    match last.filter(|at| repeats(at, now)) {
+        Some(at) => Err(refused(RenewRefusal::MomentsAgo {
+            at: at.datetime(),
+            due: Box::new(loan.due.clone()),
+        })),
+        None => Ok(()),
+    }
+}
+
 /// Applies `circ.renew` inside the writer's transaction. The rules and the calendar are
 /// those of the branch that supplies them, the patron's category and the Item's policy;
 /// the new period starts at the due date or at the renewal, as the policy says
@@ -417,6 +445,9 @@ pub(crate) fn renew(
     let loan = find_loan(connection, barcode, request.at.date())
         .map_err(storage)?
         .map_err(refused)?;
+    if request.at_desk {
+        not_again(connection, &loan, &request.at)?;
+    }
     let shown = request.as_shown.as_ref();
     if shown.is_some_and(|shown| shown.loan != loan.id || shown.before != loan.due) {
         return Err(refused(RenewRefusal::Changed));

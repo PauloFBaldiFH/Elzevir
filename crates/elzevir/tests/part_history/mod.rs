@@ -59,6 +59,7 @@ fn held_and_paid(data: &Path, ana: i64) -> (i64, i64, i64) {
             until: None,
             note: None,
             at: at("2026-11-20T10:00:00"),
+            send: None,
             by_patron: false,
         })),
     )

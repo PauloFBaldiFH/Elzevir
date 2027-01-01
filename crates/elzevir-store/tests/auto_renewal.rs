@@ -313,6 +313,7 @@ impl Library {
                 until: None,
                 note: None,
                 at: at("2026-11-22"),
+                send: None,
                 by_patron: false,
             })),
         );
@@ -396,6 +397,7 @@ fn each_renewal_is_kept_with_who_made_it_after_the_loan_ends() {
         by_patron: None,
         as_shown: None,
         self_check: false,
+        at_desk: false,
         through_api: false,
         chosen_due: None,
     };
@@ -488,6 +490,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
             until: None,
             note: None,
             at: at("2026-11-22"),
+            send: None,
             by_patron: false,
         })),
     );

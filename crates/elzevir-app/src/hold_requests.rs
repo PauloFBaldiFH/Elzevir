@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 
 pub use elzevir_domain::any_edition::AnyEditionRefusal;
 
+use crate::accounts::SendId;
+use crate::holds::day;
 use crate::material::Material;
 
 /// A patron wants any edition of a Work (item 3).
@@ -40,6 +42,32 @@ pub struct AnyEditionHold {
     /// The editions the patron does not want, such as the audiobook (item 24).
     #[serde(default)]
     pub without: Vec<InstanceId>,
+    /// The form this request came from, so that one sent twice is done once (holds.md, item
+    /// 3c); none when it came from no form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send: Option<SendId>,
+}
+
+impl AnyEditionHold {
+    /// This request as asked by the sending `form` of a page, as [`HoldRequest::sent_by`].
+    ///
+    /// [`HoldRequest::sent_by`]: crate::holds::HoldRequest::sent_by
+    #[must_use]
+    pub fn sent_by(mut self, form: Option<&SendId>) -> Self {
+        self.send = form.map(|form| {
+            let without: Vec<String> = self.without.iter().map(|id| id.0.to_string()).collect();
+            form.of_part(&[
+                &self.patron.0.to_string(),
+                &self.work.0.to_string(),
+                &self.pickup.0.to_string(),
+                &day(self.from),
+                &day(self.until),
+                self.note.as_deref().unwrap_or_default(),
+                &without.join(" "),
+            ])
+        });
+        self
+    }
 }
 
 /// A request placed.

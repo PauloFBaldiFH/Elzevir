@@ -131,7 +131,10 @@ fn four_reasons(data: &Path) -> i64 {
         ],
     );
     let library = store(data);
-    let at = Zoned::now();
+    // Long enough ago for a reading not to repeat the renewal (barcode-scan.md, item 30).
+    let at = Zoned::now()
+        .checked_sub(jiff::SignedDuration::from_mins(10))
+        .unwrap();
     let desk = branch(&library);
     let mut other = library.patron(PatronId(patron)).unwrap().unwrap().fields;
     "W0002".clone_into(&mut other.cardnumber);
@@ -168,6 +171,7 @@ fn four_reasons(data: &Path) -> i64 {
             by_patron: None,
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
             chosen_due: None,
         }),
@@ -180,6 +184,7 @@ fn four_reasons(data: &Path) -> i64 {
             level: HoldLevel::Item,
             pickup: desk,
             at,
+            send: None,
             by_patron: false,
             from: None,
             until: None,

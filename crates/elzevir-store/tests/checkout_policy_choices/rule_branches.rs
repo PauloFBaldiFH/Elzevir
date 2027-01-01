@@ -206,6 +206,7 @@ impl Network {
                 by_patron: (who == "opac").then_some(self.library.patron),
                 as_shown: None,
                 self_check: false,
+                at_desk: false,
                 through_api: false,
                 chosen_due: None,
             })),
