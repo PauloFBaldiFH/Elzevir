@@ -109,6 +109,7 @@ pub mod shelf_reading;
 pub mod shelf_rule;
 pub mod situation;
 pub mod sort_bin;
+pub mod staff_password;
 pub mod staff_policy;
 pub mod starting_rules;
 pub mod statement;
