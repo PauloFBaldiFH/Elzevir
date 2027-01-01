@@ -404,13 +404,19 @@ fn space(t: &I18n, disk: DiskSpace) -> HealthPart {
     let low = disk
         .is_low()
         .then(|| t.get_with("health-disk-low", "least", &size(disk.least())));
+    let uncleaned = disk
+        .uncleaned
+        .then(|| t.get_with("health-disk-uncleaned", "least", &size(disk.least())));
     part(
         t,
         "disk",
-        vec![
+        [
             t.get_with("health-disk-free", "size", &size(disk.free)),
             t.get_with("health-disk-database", "size", &size(disk.database)),
-        ],
+        ]
+        .into_iter()
+        .chain(uncleaned)
+        .collect(),
         low.into_iter().collect(),
     )
 }
