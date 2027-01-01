@@ -6,13 +6,13 @@
       "deb": {
         "files": {
           "/usr/bin/.elzevir-no-self-update": "bundle/no-self-update",
-          "/usr/share/doc/elzevir/copyright": "binaries/LICENSE"
+          "/usr/share/doc/elzevir/copyright": "binaries/LICENSE-AND-NOTICES"
         }
       },
       "appimage": {
         "files": {
           "/usr/bin/.elzevir-no-self-update": "bundle/no-self-update",
-          "/usr/share/doc/elzevir/copyright": "binaries/LICENSE"
+          "/usr/share/doc/elzevir/copyright": "binaries/LICENSE-AND-NOTICES"
         }
       }
     }

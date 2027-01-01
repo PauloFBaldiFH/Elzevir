@@ -132,6 +132,9 @@ pub enum WriteCommand {
     BringKohaCash(Box<crate::koha_migration::KohaCashRegister>),
     /// Adds partner libraries of Koha, or requests to them (interlibrary-loan.md, section 10).
     BringKohaInterlibrary(Box<crate::koha_migration::KohaInterlibraryBatch>),
+    /// Adds agreements, platforms, or packages of Koha, or says the records of titles
+    /// (electronic-resources.md, section 11).
+    BringKohaOnline(Box<crate::koha_migration::KohaOnlineBatch>),
     /// Adds a course of Koha, with what it has (course-reserves.md, items 28 to 30).
     BringKohaCourse(Box<crate::koha_migration::KohaCourse>),
     /// In-process repository operation. Its operator must come from an authorized session.
@@ -636,6 +639,8 @@ pub enum WriteOutput {
     KohaCashBrought(crate::koha_migration::KohaCashMigrated),
     /// What bringing partners and requests of Koha did.
     KohaInterlibraryBrought(crate::koha_migration::KohaRequestsMigrated),
+    /// What bringing electronic resources of Koha did.
+    KohaOnlineBrought(crate::koha_migration::KohaOnlineMigrated),
     /// What bringing a course of Koha did.
     KohaCourseBrought(crate::koha_migration::KohaCourseMigrated),
     /// A result was kept, with this number.
@@ -753,8 +758,8 @@ pub enum WriteOutput {
     QualityRules,
     /// The default values of a content type were kept or removed.
     RecordDefaults,
-    /// A record template changed.
-    FormTemplates(FormTemplateId),
+    /// A record template changed, or was chosen for the form of a record.
+    FormTemplates(Option<FormTemplateId>),
     /// New section revision, including rollbacks.
     AuthorTable(i64),
     /// A circulation choices command succeeded.
@@ -1278,6 +1283,7 @@ impl WriteCommand {
             Self::BringKohaCash(register) => Some(register.cash_ups.len()),
             // Requests name patrons: only their count is written.
             Self::BringKohaInterlibrary(batch) => Some(batch.len()),
+            Self::BringKohaOnline(batch) => Some(batch.len()),
             Self::BringKohaCourse(course) => Some(course.entries.len() + course.items.len()),
             // Card batches name patrons: only their count is written (patron-cards.md,
             // item 44).
@@ -1453,9 +1459,10 @@ impl WriteCommand {
                 StaffCommand::Create { login, .. }
                 | StaffCommand::Profile(ProfileCommand::Open { login, .. }),
             ) => AuditPayload::Staff { target: login },
-            Self::Staff(StaffCommand::Profile(ProfileCommand::SetPassword { staff, .. })) => {
-                AuditPayload::StaffAccount { staff: *staff }
-            }
+            Self::Staff(StaffCommand::Profile(
+                ProfileCommand::SetPassword { staff, .. }
+                | ProfileCommand::ChangeOwnPassword { staff, .. },
+            )) => AuditPayload::StaffAccount { staff: *staff },
             Self::Patrons(command) if let Some(payload) = patron_audit(command) => payload,
             Self::PatronLists(command) => {
                 let (patron, list, change) = command.audited();
@@ -1511,6 +1518,7 @@ impl WriteCommand {
             Self::BringReportGroups(_) => "reports.bring_groups",
             Self::BringKohaCash(_) => "koha.bring_cash",
             Self::BringKohaInterlibrary(_) => "koha.bring_interlibrary",
+            Self::BringKohaOnline(_) => "koha.bring_online",
             Self::BringKohaCourse(_) => "koha.bring_course",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
@@ -1691,8 +1699,8 @@ impl WriteCommand {
             // Koha: `parameters.manage_oai_sets`.
             | Self::OaiSets(_)
             | Self::QualityRules(_)
-            | Self::RecordDefaults(_)
-            | Self::FormTemplates(_) => Permission::CatalogPolicy,
+            | Self::RecordDefaults(_) => Permission::CatalogPolicy,
+            Self::FormTemplates(command) => command.permission(),
             // Koha: `manage_sysprefs` for how the portal looks.
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
@@ -1727,6 +1735,7 @@ impl WriteCommand {
             | Self::RestoreLeftoversRemoved(_)
             | Self::BringKohaCash(_)
             | Self::BringKohaInterlibrary(_)
+            | Self::BringKohaOnline(_)
             | Self::BringKohaCourse(_)
             | Self::Photograph(_)
             | Self::SelectCapture(_)
@@ -1801,19 +1810,14 @@ impl WriteCommand {
             | Self::MigrateKohaList(_)
             // Only the server says what is in a set (oai-pmh.md, item 11d).
             | Self::OaiSets(OaiSetCommand::Refresh(_))
-            // Only the server records its own runs (tasks.md, items 7 and 17).
-            // and what each version had (what-changed.md, item 3).
+            // Only the server records what each version had (what-changed.md, item 3).
             | Self::Photograph(_)
-            | Self::Tasks(
-                TaskCommand::Begin { .. }
-                | TaskCommand::Finish { .. }
-                | TaskCommand::Interrupted { .. },
-            )
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
             // Nor does the staff write a note of theirs (loan-notes.md, item 2).
             | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {
                 false
             }
+            Self::Tasks(command) if command.only_the_server_sends() => false,
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(
@@ -2136,8 +2140,10 @@ const fn staff_permission(command: &StaffCommand) -> Permission {
         // Koha: any staff member changes the library of their own session
         // (`changelibrary`); the account sends it for itself.
         // An account's own navigation is its own too (personal-navigation.md, item 1),
-        // and so are its preferences (account-preferences.md, item 1).
+        // and so are its preferences (account-preferences.md, item 1) and its password
+        // (staff-profiles.md, item 15b), which the writer changes for nobody else.
         StaffCommand::ActiveBranch(_)
+        | StaffCommand::Profile(ProfileCommand::ChangeOwnPassword { .. })
         | StaffCommand::SignedIn(_)
         | StaffCommand::Navigation(_)
         | StaffCommand::Preferences(_)

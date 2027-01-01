@@ -4,6 +4,9 @@
 //! is fictional.
 use super::*;
 
+#[path = "../isis_base/mod.rs"]
+mod isis_base;
+
 const DUMP: &str = "-- MySQL dump 10.13
 CREATE TABLE `leitores` (`id` int NOT NULL, `nome` text, `senha` text);
 INSERT INTO `leitores` VALUES (1,'Lima Ficticia','hash-da-senha');
@@ -24,7 +27,7 @@ fn cli(data: &Path, step: &str, rest: &[&str]) -> String {
 }
 
 /// Stages `files` as one set of bia's and gives its batch.
-fn stage(data: &Path, files: &[(&str, &str)]) -> String {
+fn stage(data: &Path, files: &[(&str, impl AsRef<[u8]>)]) -> String {
     let paths: Vec<_> = files
         .iter()
         .map(|(name, text)| {
@@ -269,4 +272,46 @@ INSERT INTO `copias` VALUES {};
     assert_status(&chosen, 200);
     assert!(chosen.contains(&format!("{field} value=\"1:1\" checked")));
     assert!(chosen.contains(&t.get("import-propose-by-you")));
+}
+
+#[test]
+fn staff_choose_how_the_text_of_a_base_of_isis_is_read() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let (mst, xrf) = isis_base::base(&[&[(18, b"Educa\x87\xc6o"), (4, b"^aT1"), (4, b"^aT2")]]);
+    let files = [("ACERVO.MST", mst), ("ACERVO.XRF", xrf)];
+    let base = stage(dir.path(), &files);
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let t = elzevir_web_templates::I18n::english().unwrap();
+
+    // Only the file of the records is offered, not the one beside it.
+    let set = format!("{IMPORT}/{base}");
+    let page = get(address, &bia, &set);
+    assert!(page.contains("<option value=\"1\">1 · ACERVO.MST</option></select>"));
+    let token = csrf(&page);
+    let route = format!("{set}/tabelas");
+    let listing = get(address, &bia, &format!("{route}?member=1"));
+    assert_status(&listing, 200);
+    assert!(listing.contains("<label for=\"dump-text\">"));
+    assert!(listing.contains("<option value=\"cp850\" selected>"));
+    assert!(listing.contains(&t.get("import-isis-list")));
+    assert!(listing.contains("name=\"table\" value=\"ACERVO.4\"> ACERVO.4"));
+    assert!(!listing.contains("Educa"));
+
+    let post = |rest: &str| {
+        let body = format!("csrf={token}&revision=1&member=1{rest}");
+        form(address, &route, &bia, &body)
+    };
+    // A refusal keeps the choice, and an unknown way to read is refused.
+    let refused = post("&table=ACERVO&text=utf8");
+    assert_status(&refused, 422);
+    assert!(refused.contains("table ACERVO, column 18, row 1"));
+    assert!(refused.contains("<option value=\"utf8\" selected>"));
+    assert_status(&post("&table=ACERVO&text=ebcdic"), 400);
+    let made = post("&table=ACERVO&text=windows1252");
+    assert_status(&made, 303);
+    let page = get(address, &bia, header(&made, "location"));
+    assert!(page.contains("ACERVO.MST › ACERVO"));
+    assert!(page.contains("<li>ACERVO.MST</li><li>ACERVO.XRF</li>"));
 }

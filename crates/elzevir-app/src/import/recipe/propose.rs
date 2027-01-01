@@ -125,6 +125,10 @@ pub struct Declared {
     pub primary: Option<Vec<usize>>,
     /// Its foreign keys, in proposal numbering.
     pub foreign: Vec<MemberReference>,
+    /// Its columns with lists, by position.
+    pub lists: Vec<usize>,
+    /// What stands between the values of a list.
+    pub separator: Option<char>,
 }
 
 /// A foreign key of the draft that the source declares.
@@ -517,6 +521,11 @@ pub fn propose_declared(
     let mut members: Vec<_> = staged.iter().map(member).collect();
     let mut declared_primary = Vec::new();
     for (index, (member, keys)) in members.iter_mut().zip(declared).enumerate() {
+        for column in &mut member.columns {
+            if keys.lists.contains(&column.position) {
+                column.separator = keys.separator;
+            }
+        }
         member.primary_key.clone_from(&keys.primary);
         declared_primary.extend(keys.primary.clone().map(|columns| PrimaryCandidate {
             member: index + 1,

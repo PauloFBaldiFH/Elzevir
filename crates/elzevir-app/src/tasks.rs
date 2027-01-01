@@ -6,6 +6,7 @@ use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp, ToSpan as _, Zoned};
 use serde::{Deserialize, Serialize};
 
+use crate::clock_hold::{CLOCK_CAME_RIGHT, CLOCK_CONFIRMED, CLOCK_HELD, ClockHold};
 use crate::staff::StaffId;
 
 /// How many days the history of a task goes back (item 12).
@@ -333,9 +334,33 @@ pub enum TaskCommand {
         /// When it was found.
         at: Timestamp,
     },
+    /// The date of the computer is in doubt, and what depends on it waits (clock.md, item 3).
+    HoldForClock(ClockHold),
+    /// The date came right by itself before anybody worked with the wrong one (clock.md,
+    /// item 8).
+    ClockCameRight,
+    /// A staff member says that the date is right (clock.md, item 7).
+    ConfirmClock {
+        /// The date confirmed.
+        at: Timestamp,
+    },
 }
 
 impl TaskCommand {
+    /// Whether no person may send it: only the server records its own runs (tasks.md,
+    /// items 7 and 17) and doubts the date (clock.md, item 3).
+    #[must_use]
+    pub const fn only_the_server_sends(&self) -> bool {
+        matches!(
+            self,
+            Self::Begin { .. }
+                | Self::Finish { .. }
+                | Self::Interrupted { .. }
+                | Self::HoldForClock(_)
+                | Self::ClockCameRight
+        )
+    }
+
     /// Short, stable name for the audit log.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -344,6 +369,9 @@ impl TaskCommand {
             Self::Ask { .. } | Self::AskCopy { .. } => "tasks.run_now",
             Self::Finish { .. } => "tasks.finish",
             Self::Interrupted { .. } => "tasks.interrupted",
+            Self::HoldForClock(_) => CLOCK_HELD,
+            Self::ClockCameRight => CLOCK_CAME_RIGHT,
+            Self::ConfirmClock { .. } => CLOCK_CONFIRMED,
         }
     }
 }
@@ -359,6 +387,8 @@ pub enum TaskOutput {
     Finished,
     /// How many open runs were closed as interrupted.
     Interrupted(usize),
+    /// What depends on the date waits, or goes on.
+    Clock,
 }
 
 /// Why a run did not start or end.
@@ -376,6 +406,9 @@ pub enum TaskRefusal {
     /// No run was left open, the usual start of a server.
     #[error("no run was left open")]
     NothingOpen,
+    /// Nothing waits for the date of the computer: somebody else confirmed it.
+    #[error("nothing waits for the date of the computer")]
+    ClockNotHeld,
 }
 
 /// How a run ended.
@@ -536,6 +569,8 @@ pub enum AskedRun {
     DoneToday,
     /// The library turned it off.
     Off,
+    /// The date of the computer is in doubt, and the task depends on it (clock.md, item 4).
+    Held,
     /// It is running at this moment, by the server or for somebody else.
     Running,
     /// The history could not be written, so nothing ran.

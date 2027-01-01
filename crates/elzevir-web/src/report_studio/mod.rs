@@ -16,6 +16,7 @@ mod editor;
 mod fund_orders;
 mod guided;
 pub(crate) mod institution;
+pub(crate) mod kept_numbers;
 mod library_words;
 mod lines;
 #[cfg(test)]

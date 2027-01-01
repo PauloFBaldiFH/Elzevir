@@ -212,6 +212,7 @@ fn dispatch(
         WriteCommand::BringReportGroups(shelves) => reports::institution::bring_groups(tx, shelves),
         WriteCommand::BringKohaCash(register) => crate::koha_cash::apply(tx, register),
         WriteCommand::BringKohaInterlibrary(batch) => crate::interlibrary::koha::bring(tx, batch),
+        WriteCommand::BringKohaOnline(batch) => crate::online_collection::bring(tx, batch),
         WriteCommand::BringKohaCourse(course) => crate::courses::koha::bring(tx, course),
         WriteCommand::MigrateKohaLabelBatches(cmd) => crate::koha_label_batches::apply(tx, cmd),
         WriteCommand::MigrateKohaCardBatches(cmd) => crate::koha_card_batches::apply(tx, cmd),

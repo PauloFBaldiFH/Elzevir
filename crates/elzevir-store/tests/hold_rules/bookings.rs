@@ -501,7 +501,7 @@ fn a_booking_that_began_yields_to_the_exception_of_the_desk_alone() {
 }
 
 /// The state of the booking after the checkout: Koha cancels the one a confirmed checkout goes
-/// over (DEV-0102), which here stays open, without a copy when none is left.
+/// over (DEV-0104), which here stays open, without a copy when none is left.
 #[test]
 fn a_booking_ends_with_the_checkout_of_its_patron_alone() {
     for case in recorded("after") {

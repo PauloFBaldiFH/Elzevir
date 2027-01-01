@@ -888,6 +888,8 @@ fn declared_keys(sources: &SourceSet, tables: &[PatronTable]) -> Vec<Declared> {
                         })
                     })
                     .collect(),
+                lists: written.lists.clone(),
+                separator: written.text.map(|text| text.separator),
             }
         })
         .collect()

@@ -265,6 +265,7 @@
 /equipe/historico/{register}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/navegacao	yes	yes	yes	n/a	n/a	yes:crates/elzevir/tests/entries/personal.rs	n/a	yes	yes	yes
 /equipe/preferencias	yes	yes	yes	n/a	n/a	yes	n/a	yes	yes	yes
+/equipe/minha-senha	yes	yes	yes	n/a	n/a	yes	n/a	yes	yes:crates/elzevir/tests/staff_profiles.rs	yes
 /equipe/ia/minha-chave	yes	yes	yes	n/a	n/a	yes	yes	yes:crates/elzevir/tests/own_key_page.rs	yes	yes
 /equipe/mapa	yes	yes	yes	n/a	n/a:the map of the screens, always whole	n/a	n/a	n/a	n/a	yes
 /equipe/mural/{id}	yes	yes	yes	n/a	n/a	yes	n/a	yes	yes	yes

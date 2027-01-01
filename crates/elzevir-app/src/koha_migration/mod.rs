@@ -66,6 +66,7 @@ mod messages;
 mod no_renewal;
 mod notice_languages;
 mod oai_sets;
+mod online_collection;
 mod opening_hours;
 mod order_claims;
 mod order_lines;
@@ -120,6 +121,11 @@ pub use budgets::{
 pub use calendar::{
     HOLIDAYS_PER_COMMAND, HolidayLeftover, HolidayTable, KohaCalendarBatch, KohaCalendarMigrated,
     KohaHoliday, UNTITLED, holiday_name,
+};
+pub use online_collection::{
+    KohaAgreement, KohaAgreementFile, KohaCounterFile, KohaOnline, KohaOnlineBatch, KohaOnlineLeft,
+    KohaOnlineMigrated, KohaPackage, KohaPackageTitles, KohaPlatform, KohaRelation, KohaTitleTie,
+    ONLINE_ROWS_PER_COMMAND,
 };
 pub use opening_hours::{HoursLeftover, KohaHours, hours_name};
 pub use order_claims::{KohaOrderClaimRows, KohaOrderClaims, ORDER_CLAIMS_PER_COMMAND};
@@ -681,6 +687,8 @@ pub struct KohaPlan {
     pub cash: KohaCash,
     /// The interlibrary loans (interlibrary-loan.md, items 85 to 92).
     pub interlibrary: KohaInterlibrary,
+    /// The electronic resources (electronic-resources.md, section 11).
+    pub online: KohaOnline,
     /// The course reserves (course-reserves.md, items 28 to 30).
     pub courses: KohaCourses,
     /// Comments of restrictions longer than a reason may be, cut.
@@ -1186,6 +1194,7 @@ fn kept_searches(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 fn modules(tables: &BTreeMap<Table, Vec<Row>>, today: Date, plan: &mut KohaPlan) {
     courses::read(tables, today, plan);
     interlibrary::read(tables, plan);
+    online_collection::read(tables, plan);
 }
 
 /// The layouts and batches of the labels and the patron cards, and how they are printed.

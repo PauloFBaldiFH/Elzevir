@@ -430,6 +430,17 @@ pub(crate) async fn form_script() -> impl IntoResponse {
     )
 }
 
+/// Finding a field in a long record form (docs/specs/catalog/editing.md, items 64 to 68).
+pub(crate) async fn lens_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-lens.js"),
+    )
+}
+
 /// The catalog card dialog (docs/specs/catalog/catalog-card.md, items 1 to 3).
 pub(crate) async fn card_script() -> impl IntoResponse {
     (
@@ -663,6 +674,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/static/elzevir-covers.js", get(covers_script))
         .route("/static/elzevir-relations.js", get(relations_script))
         .route("/static/elzevir-form.js", get(form_script))
+        .route("/static/elzevir-lens.js", get(lens_script))
         .route("/static/elzevir-advanced.js", get(advanced_script))
         .route("/static/elzevir-pages.js", get(pages_script))
         .route("/static/elzevir-markdown.js", get(markdown_script))

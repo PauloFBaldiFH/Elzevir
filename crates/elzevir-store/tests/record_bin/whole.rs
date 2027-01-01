@@ -469,6 +469,12 @@ const FATES: &[(&str, Fate)] = &[
         "last_saves",
         Elsewhere("the last save, which a deleted block no longer has (undo.md, item 4)"),
     ),
+    (
+        "instance_form_templates",
+        Elsewhere(
+            "the form chosen for it, a reminder of the screen (record-templates.md, item 1c)",
+        ),
+    ),
 ];
 
 /// The columns that do not come back equal, and why.

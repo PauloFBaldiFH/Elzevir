@@ -822,8 +822,28 @@ pub struct DumpTablesView {
     pub typed: bool,
     /// Large objects of an archive, which are not table rows.
     pub large_objects: u64,
+    /// How the text of a base of ISIS is read.
+    pub text: Option<DumpText>,
     /// The tables, by name.
     pub tables: Vec<DumpTableRow>,
+}
+
+/// How the text of a base of ISIS is read.
+pub struct DumpText {
+    /// Every way it can be read.
+    pub codes: Vec<DumpTextChoice>,
+    /// What stands between the values of one cell.
+    pub separator: char,
+}
+
+/// One way to read text.
+pub struct DumpTextChoice {
+    /// Its value in the form.
+    pub name: &'static str,
+    /// Fluent key of its name.
+    pub label: &'static str,
+    /// Whether it is the one marked.
+    pub chosen: bool,
 }
 
 /// One table of a dump.
@@ -854,6 +874,8 @@ pub struct DumpColumnRow {
     pub left_out: bool,
     /// Whether some rows do not state it.
     pub partial: bool,
+    /// Whether some cell holds several values.
+    pub list: bool,
 }
 
 /// Displayable source metadata and aggregate counts.

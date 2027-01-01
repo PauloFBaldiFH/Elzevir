@@ -32,6 +32,7 @@ use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
+use crate::form_templates::FormTemplateCommand;
 use crate::holds::HoldId;
 use crate::oai::OaiSetCommand;
 use crate::patrons::{PatronCommand, PatronOutput};
@@ -39,7 +40,7 @@ use crate::quality_rules::QualityRulesCommand;
 use crate::record_merge::items;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::shelf_inventory::ShelfInventoryOutput;
-use crate::tasks::TaskCommand;
+use crate::tasks::{Task, TaskCommand};
 
 /// A kind of entity whose history the audit log is read for. The number is what
 /// `audit_entities.entity_kind` stores, and never changes once released.
@@ -487,6 +488,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::BringReportGroups(_)
         | WriteCommand::BringKohaCash(_)
         | WriteCommand::BringKohaInterlibrary(_)
+        | WriteCommand::BringKohaOnline(_)
         | WriteCommand::BringKohaCourse(_)
         | WriteCommand::MigrateKohaCardBatches(_)
         // The report of the switch names preferences and Koha's rules, which its own page
@@ -564,6 +566,10 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Online(command) => families::online(command, output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
+        // What a record's form shows is no change of the record (record-templates.md, item 1c).
+        WriteCommand::FormTemplates(FormTemplateCommand::Choose { .. }) => {
+            Touched::Nothing(Untouched::NoHistory)
+        }
         WriteCommand::FormTemplates(_) => one(E::Settings, FORM_TEMPLATES),
         WriteCommand::CirculationSettings(command) => choices(command),
         WriteCommand::Cover(command) => families::cover(command),
@@ -586,6 +592,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The run is in the history of its task (tasks.md, item 5).
         // What a person asked for, and not what the server does every hour.
         WriteCommand::Tasks(TaskCommand::Ask { task, .. }) => one(E::Task, task.number()),
+        // The fines are what a wrong date does most harm to (clock.md, item 10).
+        WriteCommand::Tasks(TaskCommand::ConfirmClock { .. }) => one(E::Task, Task::Fines.number()),
         WriteCommand::Tasks(_) | WriteCommand::Photograph(_) | WriteCommand::MissedSearches(_) => Touched::Nothing(Untouched::Run),
     }
 }

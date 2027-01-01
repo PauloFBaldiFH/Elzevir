@@ -419,6 +419,82 @@ fn an_account_is_created_disabled_and_given_a_password_on_the_page() {
     );
     assert!(!attempt.starts_with("HTTP/1.0 303 "), "{attempt}");
 }
+
+/// Item 15b: an account without the permission of the accounts changes its own password; its
+/// other sessions end, and guesses at the current one wait as sign-ins do.
+#[test]
+fn an_account_changes_its_own_password_and_its_other_sessions_end() {
+    let dir = tempfile::tempdir().unwrap();
+    accounts(dir.path());
+    let (_server, address) = start(dir.path());
+    let own = "/equipe/minha-senha";
+    let (here, elsewhere) = (sign_in(address, "cir"), sign_in(address, "cir"));
+    let page = request(address, "GET", own, &here, "");
+    assert_status(&page, 200);
+    assert!(page.contains("href=\"/equipe/minha-senha\""), "{page}");
+    let change = |now: &str, new: &str, again: &str| {
+        let headers = format!("{here}Content-Type: application/x-www-form-urlencoded\r\n");
+        let token = csrf(&page);
+        let body = format!("csrf={token}&atual={now}&senha={new}&repetir={again}");
+        request(address, "POST", own, &headers, &body)
+    };
+    let current = "synthetic-password";
+    for (now, new, again, said) in [
+        (
+            current,
+            "one-new-secret",
+            "other-new-secret",
+            "not the same",
+        ),
+        (current, current, current, "is the current one"),
+        (current, "short", "short", "at least 8"),
+        (
+            "mistaken-guess",
+            "one-new-secret",
+            "one-new-secret",
+            "is not right",
+        ),
+    ] {
+        let refused = change(now, new, again);
+        assert_status(&refused, 422);
+        assert!(refused.contains(said), "{said}: {refused}");
+    }
+    let forged = request(
+        address,
+        "POST",
+        own,
+        &format!("{here}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf=forged&atual={current}&senha=one-new-secret&repetir=one-new-secret"),
+    );
+    assert_status(&forged, 403);
+    assert_status(&request(address, "GET", own, &elsewhere, ""), 200);
+
+    let changed = change(current, "one-new-secret", "one-new-secret");
+    assert_status(&changed, 303);
+    let shown = request(address, "GET", &format!("{own}?feito=1"), &here, "");
+    assert_status(&shown, 200);
+    assert!(shown.contains("Password changed"), "{shown}");
+    // The other session is over, and the old password opens nothing.
+    assert_status(&request(address, "GET", own, &elsewhere, ""), 303);
+    // Who manages the accounts sees it in the history of the account.
+    let admin = sign_in(address, "admin");
+    let list = request(address, "GET", "/equipe/admin/perfis", &admin, "");
+    let history = format!(
+        "/equipe/admin/perfis/contas/{}/historico",
+        staff_id(&list, "cir")
+    );
+    let history = request(address, "GET", &history, &admin, "");
+    assert!(history.contains("Own password changed"), "{history}");
+    for guess in 0..4 {
+        let refused = change(current, "another-new-secret", "another-new-secret");
+        assert_status(&refused, 422);
+        assert!(refused.contains("is not right"), "{guess}: {refused}");
+    }
+    change(current, "another-new-secret", "another-new-secret");
+    let waiting = change("one-new-secret", "another-new-secret", "another-new-secret");
+    assert_status(&waiting, 429);
+    assert!(waiting.contains("was not checked"), "{waiting}");
+}
 mod report_branches;
 
 /// Items 44 and 45: each box says what it allows, and the page points out what the update

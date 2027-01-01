@@ -112,6 +112,25 @@ fn initializes_a_private_config_and_a_usable_admin_without_plaintext_password() 
     }
 }
 
+/// The day and the first backup of a library both follow the time zone chosen for it.
+#[test]
+fn the_first_backup_follows_the_time_zone_chosen_for_the_library() {
+    let root = tempfile::tempdir().unwrap();
+    let result = init(root.path(), &["--time-zone", "america/manaus"], PASSWORD);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let zone = |file: &str, table: &str| {
+        let text = std::fs::read_to_string(root.path().join("data-local").join(file)).unwrap();
+        let read: toml::Value = toml::from_str(&text).unwrap();
+        read[table]["time_zone"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(zone("elzevir.toml", "library"), "America/Manaus");
+    assert_eq!(zone("operations.toml", "daily"), "America/Manaus");
+}
+
 #[test]
 fn rerunning_init_never_resets_credentials_or_rewrites_config() {
     let root = tempfile::tempdir().unwrap();

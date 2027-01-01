@@ -62,7 +62,7 @@ pub(super) async fn open(port: u16, via: Via) -> io::Result<Vec<TcpListener>> {
 }
 
 /// Who counts as one address: a home or a school has a whole `/64` in IPv6.
-fn origin(address: IpAddr) -> IpAddr {
+pub(crate) fn origin(address: IpAddr) -> IpAddr {
     match address.to_canonical() {
         IpAddr::V6(address) => {
             let [a, b, c, d, ..] = address.segments();
@@ -72,17 +72,19 @@ fn origin(address: IpAddr) -> IpAddr {
     }
 }
 
-type Counts = Arc<Mutex<HashMap<IpAddr, usize>>>;
+/// How many connections each address has open.
+pub(crate) type Counts = Arc<Mutex<HashMap<IpAddr, usize>>>;
 
 /// One place taken by a connection, given back when it closes.
-struct Place {
+pub(crate) struct Place {
     counts: Counts,
     origin: IpAddr,
     _permit: OwnedSemaphorePermit,
 }
 
 impl Place {
-    fn take(
+    /// A place for `origin`, unless it already has `limit` of them.
+    pub(crate) fn take(
         counts: &Counts,
         origin: IpAddr,
         limit: usize,
@@ -115,15 +117,25 @@ impl Drop for Place {
     }
 }
 
-/// An encrypted connection that closes after a while without traffic.
-pub(super) struct Connection {
-    stream: TlsStream<TcpStream>,
+/// A connection that closes after a while without traffic.
+pub(crate) struct Connection<S> {
+    stream: S,
     silence: Duration,
     deadline: Pin<Box<Sleep>>,
     _place: Place,
 }
 
-impl Connection {
+impl<S> Connection<S> {
+    /// `first` is how long the first step may take, and `silence` each one after it.
+    pub(crate) fn new(stream: S, first: Duration, silence: Duration, place: Place) -> Self {
+        Self {
+            stream,
+            silence,
+            deadline: Box::pin(tokio::time::sleep(first)),
+            _place: place,
+        }
+    }
+
     /// A finished step puts the deadline off; an unfinished one is where it applies.
     fn watch<T>(
         &mut self,
@@ -142,7 +154,7 @@ impl Connection {
     }
 }
 
-impl AsyncRead for Connection {
+impl<S: AsyncRead + Unpin> AsyncRead for Connection<S> {
     fn poll_read(
         mut self: Pin<&mut Self>,
         context: &mut Context<'_>,
@@ -153,7 +165,7 @@ impl AsyncRead for Connection {
     }
 }
 
-impl AsyncWrite for Connection {
+impl<S: AsyncWrite + Unpin> AsyncWrite for Connection<S> {
     fn poll_write(
         mut self: Pin<&mut Self>,
         context: &mut Context<'_>,
@@ -173,9 +185,11 @@ impl AsyncWrite for Connection {
     }
 }
 
+type Encrypted = Connection<TlsStream<TcpStream>>;
+
 /// Encrypted connections, ready for the application.
 pub(super) struct Incoming {
-    ready: mpsc::Receiver<(Connection, SocketAddr)>,
+    ready: mpsc::Receiver<(Encrypted, SocketAddr)>,
     local: SocketAddr,
     // Dropping the set ends the accept loops and the handshakes in progress.
     _tasks: JoinSet<()>,
@@ -217,7 +231,7 @@ async fn accept(
     acceptor: TlsAcceptor,
     limits: Limits,
     (room, counts): (Arc<Semaphore>, Counts),
-    sender: mpsc::Sender<(Connection, SocketAddr)>,
+    sender: mpsc::Sender<(Encrypted, SocketAddr)>,
 ) {
     let mut handshakes = JoinSet::new();
     loop {
@@ -251,12 +265,7 @@ async fn accept(
                 // The authority only needed the certificate.
                 return;
             }
-            let connection = Connection {
-                stream,
-                silence: limits.silence,
-                deadline: Box::pin(tokio::time::sleep(limits.silence)),
-                _place: place,
-            };
+            let connection = Connection::new(stream, limits.silence, limits.silence, place);
             // The application stopped listening when this fails.
             drop(sender.send((connection, peer)).await);
         });
@@ -264,7 +273,7 @@ async fn accept(
 }
 
 impl axum::serve::Listener for Incoming {
-    type Io = Connection;
+    type Io = Encrypted;
     type Addr = SocketAddr;
 
     async fn accept(&mut self) -> (Self::Io, Self::Addr) {

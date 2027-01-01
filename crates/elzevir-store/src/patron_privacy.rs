@@ -47,6 +47,30 @@ pub(crate) fn anonymize(
     connection: &Connection,
     patron: PatronId,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    anonymize_all(connection, &[patron])?;
+    Ok(PatronOutput::Anonymized(patron))
+}
+
+/// [`anonymize`] for several patrons, whose data leaves the audit log in one reading of it.
+pub(crate) fn anonymize_all(
+    connection: &Connection,
+    patrons: &[PatronId],
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    for patron in patrons {
+        check_free(connection, *patron)?;
+    }
+    forget_identities(connection, patrons)?;
+    for patron in patrons {
+        forget_record(connection, *patron)?;
+    }
+    Ok(())
+}
+
+/// Item 2: whether the patron can be anonymized.
+fn check_free(
+    connection: &Connection,
+    patron: PatronId,
+) -> Result<(), CommandFailed<WriteRefusal>> {
     let has = |sql: &str| -> Result<bool, StoreError> {
         Ok(connection
             .query_row(sql, [patron.0], |_| Ok(()))
@@ -64,7 +88,14 @@ pub(crate) fn anonymize(
     {
         return Err(refused(PatronRefusal::HasHolds));
     }
-    forget_identity(connection, patron)?;
+    Ok(())
+}
+
+/// Items 2 to 4: everything about the patron outside the commands that name them.
+fn forget_record(
+    connection: &Connection,
+    patron: PatronId,
+) -> Result<(), CommandFailed<WriteRefusal>> {
     // A kept result that shows them is a copy of their data (reports.md, "Kept results").
     crate::reports::library::kept::forget_patron(connection, patron).map_err(StoreError::from)?;
     crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
@@ -109,12 +140,24 @@ pub(crate) fn anonymize(
     // Their places on routing lists, with each list numbered again
     // (docs/specs/serials/routing-lists.md, item 19).
     crate::routing_list_privacy::anonymize(connection, patron).map_err(StoreError::from)?;
-    Ok(PatronOutput::Anonymized(patron))
+    Ok(())
 }
 
-/// Item 5: the audit log loses the personal fields of the patron, found by the card numbers
+/// Item 5: the audit log loses the personal fields of the patrons, found by the card numbers
 /// and CPFs they have and had.
-pub(crate) fn forget_identity(connection: &Connection, patron: PatronId) -> Result<(), StoreError> {
+pub(crate) fn forget_identities(
+    connection: &Connection,
+    patrons: &[PatronId],
+) -> Result<(), StoreError> {
+    let mut identifiers = BTreeSet::new();
+    for patron in patrons {
+        identifiers.extend(identity(connection, *patron)?);
+    }
+    scrub_audit_log(connection, identifiers)
+}
+
+/// The card numbers and CPFs of the patron, which leave the terminals' offline files.
+fn identity(connection: &Connection, patron: PatronId) -> Result<BTreeSet<String>, StoreError> {
     let (cardnumber, cpf): (String, Option<String>) = connection.query_row(
         "SELECT cardnumber, cpf FROM patrons WHERE id = ?1",
         [patron.0],
@@ -126,7 +169,7 @@ pub(crate) fn forget_identity(connection: &Connection, patron: PatronId) -> Resu
     let cards = former_cards(connection, patron)?;
     crate::offline::forget_cards(connection, cards.iter().chain([&cardnumber]))?;
     identifiers.extend(cards);
-    scrub_audit_log(connection, identifiers)
+    Ok(identifiers)
 }
 
 /// The card numbers and CPFs the patron had before: the logged updates of the record name
@@ -166,37 +209,43 @@ fn former_cards(connection: &Connection, patron: PatronId) -> Result<Vec<String>
 /// fields of the patron it describes; the rest of the command stays. An object that is the
 /// patron may carry another identifier of theirs (an old card number beside the CPF), which
 /// is searched in turn.
+///
+/// The log is read once for all the identifiers, and again only for those found in it: it
+/// has a line for each loan, and one reading per identifier would hold the desk.
 fn scrub_audit_log(
     connection: &Connection,
     identifiers: BTreeSet<String>,
 ) -> Result<(), StoreError> {
     let mut known = identifiers.clone();
-    let mut pending: Vec<String> = identifiers.into_iter().collect();
-    while let Some(identifier) = pending.pop() {
+    let mut searched = identifiers;
+    while !searched.is_empty() {
         let mut changed = Vec::new();
+        let mut others = BTreeSet::new();
         {
             let mut statement = connection.prepare_cached(
-                "SELECT seq, command FROM audit_log WHERE instr(command, ?1) > 0",
+                "SELECT seq, command FROM audit_log
+                 WHERE instr(command, '\"cardnumber\"') > 0 OR instr(command, '\"cpf\"') > 0",
             )?;
-            let rows = statement.query_map([&identifier], |row| {
-                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-            })?;
-            for row in rows {
-                let (seq, command) = row?;
+            let mut rows = statement.query([])?;
+            while let Some(row) = rows.next()? {
+                let command = row.get_ref(1)?.as_str().map_err(rusqlite::Error::from)?;
+                if !names_one(command, &searched) {
+                    continue;
+                }
                 // A command the log cannot parse back was not written by the store; it is
                 // left as it is.
-                let Ok(mut json) = serde_json::from_str::<Value>(&command) else {
+                let Ok(mut json) = serde_json::from_str::<Value>(command) else {
                     continue;
                 };
                 let mut found = BTreeSet::new();
                 if scrub(&mut json, &known, &mut found) {
-                    changed.push((seq, json.to_string()));
+                    changed.push((row.get::<_, i64>(0)?, json.to_string()));
                 }
-                for other in found {
-                    if known.insert(other.clone()) {
-                        pending.push(other);
-                    }
-                }
+                others.extend(
+                    found
+                        .into_iter()
+                        .filter(|other| known.insert(other.clone())),
+                );
             }
         }
         for (seq, command) in changed {
@@ -205,8 +254,24 @@ fn scrub_audit_log(
                 params![command, seq],
             )?;
         }
+        searched = others;
     }
     Ok(())
+}
+
+/// Whether a card number or a CPF written in `command` is one of `identifiers`, without
+/// reading the whole of it. One written with an escape may be any of them.
+fn names_one(command: &str, identifiers: &BTreeSet<String>) -> bool {
+    ["\"cardnumber\"", "\"cpf\""].iter().any(|key| {
+        command.split(key).skip(1).any(|after| {
+            let value = after.trim_start().strip_prefix(':').map(str::trim_start);
+            let Some(value) = value.and_then(|value| value.strip_prefix('"')) else {
+                return false;
+            };
+            let value = value.split('"').next().unwrap_or_default();
+            value.contains('\\') || identifiers.contains(value)
+        })
+    })
 }
 
 /// Empties the personal fields of each object that is the patron (its card number or CPF
@@ -257,6 +322,21 @@ fn scrub(value: &mut Value, identifiers: &BTreeSet<String>, found: &mut BTreeSet
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_command_is_read_only_when_it_names_an_identifier() {
+        let ana = BTreeSet::from(["A1".to_owned(), "529".to_owned()]);
+        for (command, named) in [
+            (r#"{"cardnumber":"A1"}"#, true),
+            (r#"{"x":[{"cardnumber":"B2"},{"cardnumber" : "A1"}]}"#, true),
+            (r#"{"cardnumber":"B2","cpf":"529"}"#, true),
+            (r#"{"cardnumber":"a\"b"}"#, true),
+            (r#"{"cardnumber":"A12","cpf":null}"#, false),
+            (r#"{"title":"A1","cardnumber":"B2"}"#, false),
+        ] {
+            assert_eq!(names_one(command, &ana), named, "{command}");
+        }
+    }
 
     #[test]
     fn only_the_patron_loses_the_personal_fields() {

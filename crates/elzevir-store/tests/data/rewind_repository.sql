@@ -1,8 +1,10 @@
--- Undo migration 506 (the bookings).
+-- Undo migration 507 (the bookings).
 DROP TABLE ended_bookings;
 DROP TABLE bookings;
 DROP TABLE booking_items;
 DROP TABLE booking_policies;
+-- Undo migration 506 (what was chosen for the form of a record).
+DROP TABLE instance_form_templates;
 -- Undo migration 505 (what was paid for the packages).
 DROP TABLE online_package_payments;
 -- Undo migration 504 (the usage of the online collection).

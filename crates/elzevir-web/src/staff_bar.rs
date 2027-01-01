@@ -509,6 +509,7 @@ fn header_of<'a>(
     let (new_here, new_entries) = new_entries(hub, state, session);
     StaffBar {
         code_limit: elzevir_app::code_list::LIMIT,
+        clock: crate::system_health::warning(state, session),
         t: &state.inner.i18n,
         login: &session.identity.login,
         csrf: &session.csrf,
@@ -518,10 +519,7 @@ fn header_of<'a>(
         new_entries,
         modules: modules(state, session, &personal),
         pins: personal.pins,
-        customize: crate::personal_nav::offered(state, session).then_some([
-            (crate::personal_nav::PATH, "nav-title"),
-            (crate::staff_preferences::PATH, "prefs-title"),
-        ]),
+        customize: own_pages(state, session),
         search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
             catalog_search(pairs, state)
         } else {
@@ -544,6 +542,19 @@ fn header_of<'a>(
         returns: returns
             .map(|(now, day)| ReturnChoice::of(pairs).shown(&state.inner.i18n, &now, day.as_ref())),
     }
+}
+
+/// The pages of the account itself, with the keys of their names.
+fn own_pages(state: &AppState, session: &ActiveSession) -> Vec<(&'static str, &'static str)> {
+    let mut pages = Vec::new();
+    if crate::personal_nav::offered(state, session) {
+        pages.push((crate::personal_nav::PATH, "nav-title"));
+        pages.push((crate::staff_preferences::PATH, "prefs-title"));
+    }
+    if crate::staff_own_password::offered(state, session) {
+        pages.push((crate::staff_own_password::PATH, "own-password-title"));
+    }
+    pages
 }
 
 /// What the header reads for the session beside the registry.

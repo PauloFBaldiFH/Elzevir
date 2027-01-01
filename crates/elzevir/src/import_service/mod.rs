@@ -533,9 +533,9 @@ fn dump_command(
                 .map(BatchReply::DumpTables)
                 .map_err(BatchError::Invalid)
         }
-        BatchCommand::TableSet(id, revision, member, choices) => {
+        BatchCommand::TableSet(id, revision, member, choices, text) => {
             let child = batches
-                .stage_table_set(&load(&id, revision)?, member, &choices)
+                .stage_table_set(&load(&id, revision)?, member, &choices, text)
                 .map_err(BatchError::Invalid)?;
             Ok(view(&batches, child, None))
         }

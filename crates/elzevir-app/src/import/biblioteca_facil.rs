@@ -391,6 +391,7 @@ fn read_table<R: Read>(
         deleted,
         partial: BTreeSet::new(),
         unnamed: false,
+        lists: BTreeSet::new(),
         keys: DeclaredKeys {
             primary: counter.clone().map(|name| vec![name]),
             foreign: Vec::new(),
