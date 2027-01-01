@@ -16,6 +16,7 @@ use elzevir_app::field_search::{FieldQuery, FieldSearch};
 use elzevir_app::oai::{OaiCatalog, marcxml_element, visible_marc};
 use elzevir_app::search::SearchScope;
 use elzevir_domain::catalog::InstanceId;
+use elzevir_marc::NoteBlock;
 
 use crate::ber;
 use crate::z3950::{Diagnostic, USMARC};
@@ -379,7 +380,7 @@ impl Session<'_> {
 
     /// The record in ISO 2709 or MARCXML when the OPAC shows it now; `None` otherwise.
     fn record(&self, instance: InstanceId, xml: bool) -> Result<Option<RecordOut>, String> {
-        let Some(marc) = visible_marc(self.server.catalog.as_ref(), instance)
+        let Some(mut marc) = visible_marc(self.server.catalog.as_ref(), instance)
             .map_err(|error| error.to_string())?
         else {
             return Ok(None);
@@ -388,6 +389,7 @@ impl Session<'_> {
             marcxml_element(&marc).map(|element| (MARCXML.to_vec(), element.into_bytes()))
         } else {
             let mut bytes = Vec::new();
+            marc.split_long_notes(NoteBlock::Marc21);
             marc.write_iso2709(&mut bytes)
                 .ok()
                 .map(|()| (USMARC.to_vec(), bytes))

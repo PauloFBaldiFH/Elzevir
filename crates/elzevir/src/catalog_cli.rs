@@ -3,9 +3,10 @@
 
 use elzevir_app::codes::{CodeTable, NamedCode};
 use std::fs::File;
-use std::io::{BufRead, BufReader, BufWriter, Write};
+use std::io::{BufRead, BufReader};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::sync::mpsc;
 
 use clap::{Args, ValueEnum};
@@ -26,6 +27,7 @@ use elzevir_marc::Limits;
 use elzevir_store::ElzevirStore;
 use elzevir_web::import_left::left_text;
 
+use crate::export_output::{ending, write_to};
 use crate::open_store;
 
 /// `elzevir import`.
@@ -510,7 +512,8 @@ pub(crate) fn left_lines(left: &LeftInSource) -> Vec<String> {
     )
 }
 
-pub(crate) fn export(args: &ExportArgs) -> Result<(), String> {
+/// Returns how it ended: records left out have an exit code of their own (item 9e).
+pub(crate) fn export(args: &ExportArgs) -> Result<ExitCode, String> {
     let rdf = match args.format {
         ExportFormat::Marc21 => None,
         ExportFormat::Turtle => Some(RdfFormat::Turtle),
@@ -530,23 +533,21 @@ pub(crate) fn export(args: &ExportArgs) -> Result<(), String> {
         );
     }
     let data = open_store(&args.data_dir)?;
-    let mut out: BufWriter<Box<dyn Write>> = BufWriter::new(match &args.output {
-        Some(path) => Box::new(
-            File::create(path).map_err(|e| format!("cannot create {}: {e}", path.display()))?,
-        ),
-        None => Box::new(std::io::stdout().lock()),
-    });
+    let output = args.output.as_deref();
     // Both exports flush what they wrote, so nothing is left in the buffers.
     if let (Some(format), Some(base)) = (rdf, base) {
         let options = ExportOptions::default();
-        let written = export_rdf_catalog(&data.store, &mut out, format, &base, options.batch)
-            .map_err(|e| e.to_string())?;
+        let written = write_to(output, |mut out| {
+            export_rdf_catalog(&data.store, &mut out, format, &base, options.batch)
+                .map_err(|e| e.to_string())
+        })?;
         eprintln!("elzevir: {written} records exported");
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     let records = Addressed::new(&data.store, args.public_address.clone());
-    let report =
-        export_marc21(&records, &mut out, &ExportOptions::default()).map_err(|e| e.to_string())?;
+    let report = write_to(output, |mut out| {
+        export_marc21(&records, &mut out, &ExportOptions::default()).map_err(|e| e.to_string())
+    })?;
     for failed in &report.failures {
         eprintln!(
             "elzevir: record {} not exported: {}",
@@ -565,5 +566,5 @@ pub(crate) fn export(args: &ExportArgs) -> Result<(), String> {
             report.poorer
         );
     }
-    Ok(())
+    Ok(ending(report.failures.len()))
 }

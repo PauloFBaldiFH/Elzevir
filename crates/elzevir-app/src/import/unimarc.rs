@@ -4,7 +4,7 @@
 use super::RecordFailure;
 use crate::catalog::{NewRecord, OriginalRecord};
 use crate::marc_mapping::{WarningField, marc_to_bibframe};
-use elzevir_marc::Record;
+use elzevir_marc::{NoteBlock, Record};
 
 pub(super) fn recognizes(record: &Record) -> bool {
     crate::unimarc::recognizes(record)
@@ -20,6 +20,7 @@ pub(super) fn map(
     if let Some(field) = warning_field {
         field.follow(&record, &mut mapped);
     }
+    mapped.split_long_notes(NoteBlock::Marc21);
     let mut normalized = Vec::new();
     mapped
         .write_iso2709(&mut normalized)

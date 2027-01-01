@@ -6,10 +6,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use elzevir_app::oai::{self, OaiCatalog as _};
 use elzevir_app::system_health::{
     ChannelSetUp, DiskSpace, FiledName, HealthReader, IndexCount, IndexName, IndexedDocuments,
     NOTICE_DAYS, REFUSAL_DAYS, SearchHealth, ServerHealth, ServerZone, StoredHealth,
 };
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::notice::Transport;
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
@@ -117,6 +119,17 @@ impl Reader {
         }
     }
 
+    /// Whether the harvest still has to leave `record` out. One the database cannot give
+    /// now stays told.
+    fn unwritable(&self, record: InstanceId) -> bool {
+        let store = self.store.as_ref();
+        match store.header(record) {
+            Ok(Some(header)) if !header.deleted => oai::marc(store, record, false).is_err(),
+            Ok(_) => false,
+            Err(_) => true,
+        }
+    }
+
     fn disk(&self) -> Option<DiskSpace> {
         Some(DiskSpace {
             free: fs4::available_space(&self.directory).ok()?,
@@ -155,6 +168,7 @@ impl HealthReader for Reader {
                 .iter()
                 .flat_map(|(_, index)| index.unread())
                 .collect(),
+            unharvested: self.server.1.unharvested(|record| self.unwritable(record)),
             search: self.search(),
             notices,
             queue: self

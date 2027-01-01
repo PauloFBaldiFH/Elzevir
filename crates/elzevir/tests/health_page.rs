@@ -12,8 +12,10 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use elzevir_app::catalog::{CatalogCommand, NewInstance, NewNote, NewRecord};
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::catalog::NoteKind;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use running_server::{first_round, request, sign_in, start};
 
@@ -261,4 +263,108 @@ fn a_library_restored_without_its_passwords_starts_and_tells_which_channels_stop
     let notices = row(&page_now, NOTICES);
     assert!(notices.contains("E-mail: in the last"), "{notices}");
     assert!(!notices.contains("stopped"), "{notices}");
+}
+
+/// Writes a record whose title is `title` and whose contents are
+/// `notes` notes of 9,000 letters.
+fn add_record(store: &ElzevirStore, title: &str, notes: usize) {
+    let record = NewRecord {
+        work_title: title.to_owned(),
+        instance: NewInstance {
+            title: title.to_owned(),
+            notes: vec![
+                NewNote {
+                    visibility: None,
+                    kind: NoteKind::Contents,
+                    text: "palavra ".repeat(1_125).trim_end().to_owned(),
+                };
+                notes
+            ],
+            ..NewInstance::default()
+        },
+        ..NewRecord::default()
+    };
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(
+            record,
+        ))))
+        .unwrap()
+        .wait()
+        .unwrap();
+}
+
+/// A record a harvest had to leave out is told (item 8b), with its number, until it can be
+/// written again. The export of one record says why it has no file and which format has one.
+#[test]
+fn a_record_the_harvest_leaves_out_is_told_until_it_goes_out_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    std::fs::write(
+        data.join("elzevir.toml"),
+        "[covers]\nsources = []\n[oai]\nenabled = true\nrepository_identifier = \"ELZ-TEST\"\n\
+         base_url = \"https://opac.example.org/oai\"\nrepository_name = \"Biblioteca\"\n\
+         admin_email = [\"admin@example.org\"]\n",
+    )
+    .unwrap();
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    add_record(&store, "Obra inventada", 0);
+    add_record(&store, "Obra de doze sumários", 12);
+    store.shutdown().unwrap();
+    let source = |change: &str| {
+        rusqlite::Connection::open(data.join("elzevir.db"))
+            .unwrap()
+            .execute_batch(change)
+            .unwrap();
+    };
+    source(
+        "INSERT INTO source_records (instance_id, format, record) VALUES (1, 1, CAST('damaged' AS BLOB));",
+    );
+
+    let (_server, address) = start(data);
+    let harvest = || {
+        request(
+            address,
+            "GET",
+            "/oai?verb=ListRecords&metadataPrefix=marc21",
+            "",
+            "",
+        )
+    };
+    assert!(!page(address, "ana").contains("Harvest by other systems"));
+    let harvested = harvest();
+    assert!(harvested.contains("ELZ-TEST:2<"), "{harvested}");
+    assert!(!harvested.contains("ELZ-TEST:1<"), "{harvested}");
+    let told = page(address, "ana");
+    let told = row(&told, "Harvest by other systems");
+    assert!(told.contains(": 1. Numbers: 1."), "{told}");
+
+    let (session, _) = sign_in(address, "ana", PASSWORD);
+    let export = |instance: i64, format: &str| {
+        let path = format!("/equipe/acervo/instancia/{instance}/marc?format={format}");
+        request(address, "GET", &path, &session, "")
+    };
+    let damaged = export(1, "marcxml");
+    assert!(
+        damaged.contains(" 422 ") && damaged.contains("is damaged"),
+        "{damaged}"
+    );
+    for format in ["marc21", "unimarc"] {
+        let refused = export(2, format);
+        assert!(
+            refused.contains(" 422 ") && refused.contains("at most 99,999"),
+            "{refused}"
+        );
+        assert!(refused.contains("Choose MARCXML"), "{refused}");
+    }
+    assert!(export(2, "marcxml").contains("<record"));
+
+    source("DELETE FROM source_records;");
+    assert!(!page(address, "ana").contains("Harvest by other systems"));
+    assert!(harvest().contains("ELZ-TEST:1<"));
 }

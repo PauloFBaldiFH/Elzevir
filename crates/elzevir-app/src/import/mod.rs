@@ -50,7 +50,7 @@ use std::io::BufRead;
 use std::num::NonZeroUsize;
 
 use elzevir_domain::catalog::InstanceId;
-use elzevir_marc::{DetectedEncoding, Limits, MarcReader, ReadError, Record, RecordRef};
+use elzevir_marc::{DetectedEncoding, Limits, MarcReader, NoteBlock, ReadError, Record, RecordRef};
 
 use crate::catalog::{
     CatalogOutput, CatalogRefusal, ImportOutcome, ImportedItems, NewRecord, RefusedItem,
@@ -468,15 +468,16 @@ fn encode_source(
     place: RawPlace,
     text: TextOriginal,
 ) -> Result<RawRecord, FailedRecord> {
-    let mut converted;
-    let record = if unimarc::recognizes(record) {
+    let mut record = record.clone();
+    // A note may be longer there than a field of ISO 2709 (docs/specs/marc/writing.md,
+    // item 8).
+    if unimarc::recognizes(&record) {
         // XML and mnemonic readers already validated and decoded their UTF-8 text.
-        converted = record.clone();
-        unimarc::declare_utf8(&mut converted);
-        &converted
+        unimarc::declare_utf8(&mut record);
+        record.split_long_notes(NoteBlock::Unimarc);
     } else {
-        record
-    };
+        record.split_long_notes(NoteBlock::Marc21);
+    }
     let mut bytes = Vec::new();
     record
         .write_iso2709(&mut bytes)
@@ -669,6 +670,8 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFai
     let source = if already_utf8 && detected == DetectedEncoding::Utf8 {
         bytes
     } else {
+        // The text may have grown past a field of ISO 2709.
+        record.split_long_notes(NoteBlock::Marc21);
         let mut converted = Vec::with_capacity(bytes.len());
         record
             .write_iso2709(&mut converted)
