@@ -161,6 +161,28 @@ fn a_staff_profile() {
     );
 }
 
+/// A form of one field that holds a whole list: who saves from an older page puts the whole
+/// older list back.
+#[test]
+fn the_list_of_relationships() {
+    let library = library();
+    let list = |names: &[&str], read| {
+        WriteCommand::Patrons(PatronCommand::SetRelationships {
+            names: names.iter().map(|name| (*name).to_owned()).collect(),
+            read,
+        })
+    };
+    library.send(list(&["mãe"], None)).unwrap();
+    library.keeps_the_first(
+        |store| ReadMark::of(&store.relationships().unwrap()),
+        [&|read| list(&["mãe", "pai"], read), &|read| {
+            list(&["mãe", "tutora"], read)
+        }],
+        PatronRefusal::FormStale,
+    );
+    assert_eq!(library.store.relationships().unwrap(), ["mãe", "pai"]);
+}
+
 #[test]
 fn a_patron_category_its_ages_and_its_renewal() {
     let library = library();

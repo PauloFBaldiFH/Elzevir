@@ -1190,7 +1190,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::SetAutoRenew { .. } => "patrons.set_auto_renew",
         PatronCommand::SetNoticeLanguage { .. } => "patrons.set_notice_language",
         PatronCommand::SetGuarantors { .. } => "patrons.set_guarantors",
-        PatronCommand::SetRelationships(_) => "patrons.set_relationships",
+        PatronCommand::SetRelationships { .. } => "patrons.set_relationships",
         PatronCommand::SetGuarantorView { .. } => "patrons.set_guarantor_view",
         PatronCommand::Anonymize(_) => "patrons.anonymize",
         PatronCommand::Delete(_) => "patrons.delete",

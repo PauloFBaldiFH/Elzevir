@@ -198,7 +198,13 @@ pub enum PatronCommand {
         read: Option<ReadMark>,
     },
     /// Replaces the library's list of relationships (guarantors.md, item 1).
-    SetRelationships(Vec<String>),
+    SetRelationships {
+        /// The whole list, in order.
+        names: Vec<String>,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
+    },
     /// What a guarantee lets their guarantors see on the OPAC, chosen by the patron there
     /// or by the staff (guarantors.md, item 13).
     SetGuarantorView {

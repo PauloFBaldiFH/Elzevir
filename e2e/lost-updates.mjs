@@ -12,7 +12,8 @@
 const LEFT_OUT = "sair|senha|modulos|/unidade$|admin/perfis/contas|restaurar|backup|/preferencias";
 
 /**
- * Runs in a page of the staff: asks each form of `address` with two fields or more, and gives
+ * Runs in a page of the staff: asks each form of `address` with two fields or more, or whose one
+ * field is a text of many lines, which may hold a whole list, and gives
  * for each `{ form, said, first, second }`. `said` is "lost" when the first's change is gone,
  * "refused" when the second is told, "merged" when both stand, and "untold" when no change of
  * the first shows on the page opened again: the form makes something new or only acts, or the
@@ -30,6 +31,7 @@ async function ask([address, filling, leftOut]) {
   /** What the form is about, where the page has one for each thing: `kind=HOLD`, `id=3`. */
   const about = (form) => new Set([...form.elements].filter((field) => field.type === "hidden" && !/^csrf$|send|vers|revision|^read$|^lido/.test(field.name)).map((field) => `${field.name}=${field.value}`));
   const fields = (form) => [...form.elements].filter((field) => field.name && WRITTEN.includes(field.type) && !field.disabled && !field.readOnly);
+  const whole = (form) => fields(form).length === 1 && fields(form)[0].type === "textarea";
   const overlap = (one, other) => [...one].filter((name) => other.has(name)).length / Math.max(1, new Set([...one, ...other]).size);
   /** The same form in a page opened again: what it names may have moved, or be one field more. */
   const again = (forms, form) => {
@@ -82,7 +84,7 @@ async function ask([address, filling, leftOut]) {
   const seen = new Set();
   for (const form of await open()) {
     const shape = `${where(form).pathname.replace(/\d+/g, "#")} ${[...names(form)].sort().join(" ")}`.replace(/\.\d+/g, ".#");
-    if (seen.has(shape) || fields(form).length < 2 || form.enctype === "multipart/form-data" || form.querySelector("[type=password]")) continue;
+    if (seen.has(shape) || (fields(form).length < 2 && !whole(form)) || form.enctype === "multipart/form-data" || form.querySelector("[type=password]")) continue;
     if (new RegExp(leftOut).test(where(form).pathname)) continue;
     seen.add(shape);
     const result = { form: where(form).pathname, said: "untold" };
@@ -107,7 +109,7 @@ async function ask([address, filling, leftOut]) {
     }
     if (!result.one) continue;
     result.said = "unsaved";
-    for (const other of order(second).filter(({ name, number }) => name !== result.one.name || number !== result.one.number)) {
+    for (const other of order(second).filter(({ name, number }) => whole(form) || name !== result.one.name || number !== result.one.number)) {
       const older = second.cloneNode(true);
       for (const [index, field] of [...second.elements].entries()) {
         if (field.type === "checkbox" || field.type === "radio") older.elements[index].checked = field.checked;
@@ -124,9 +126,10 @@ async function ask([address, filling, leftOut]) {
         continue;
       }
       const now = again(await open(), form);
-      if (!now || value(at(now, other)) !== wrote) continue;
+      if (!now || (!whole(form) && value(at(now, other)) !== wrote)) continue;
       result.second = other.name;
-      result.said = value(at(now, result.one)) === result.before ? "lost" : "merged";
+      const kept = whole(form) ? value(at(now, result.one)).includes("First") : value(at(now, result.one)) !== result.before;
+      result.said = kept ? "merged" : "lost";
       break;
     }
     delete result.one;

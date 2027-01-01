@@ -81,7 +81,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::AddDependent(new) => add_dependent(tx, new)?,
         PatronCommand::AddAlike(new) => PatronOutput::Added(enrol(tx, &new.fields)?),
         PatronCommand::Update(update) => edit(tx, update)?,
-        PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
+        PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships { .. } => {
             crate::guarantors::apply(connection, command)?
         }
         PatronCommand::View(patron)
