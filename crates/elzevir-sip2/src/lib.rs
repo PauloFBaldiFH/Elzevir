@@ -30,4 +30,4 @@ pub use response::{
     PatronStatusResponse, RenewAllResponse, RenewRefused, RenewResponse, Renewed, RenewedAll,
     Response, SUPPORTED_MESSAGES, Summary,
 };
-pub use server::{Desk, SipEvent, serve};
+pub use server::{Desk, SipEvent, serve, serve_telling};
