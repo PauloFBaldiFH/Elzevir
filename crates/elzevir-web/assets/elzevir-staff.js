@@ -2506,3 +2506,21 @@ document.addEventListener("invalid", (event) => {
   document.addEventListener("elzevir:navigate", start);
   start();
 })();
+
+// The form of a new patron follows the category (docs/specs/circulation/patron-form.md, item
+// 27). With the mouse it changes at once; with the keyboard, on leaving the field, because
+// each arrow already chooses.
+(() => {
+  const select = document.querySelector("select[data-category-form]");
+  if (!(select instanceof HTMLSelectElement)) return;
+  const drawn = select.value;
+  let typing = false;
+  const redraw = () => {
+    if (select.value === drawn) return;
+    select.form.requestSubmit(select.form.querySelector('button[value="choose-category"]'));
+  };
+  select.addEventListener("keydown", () => { typing = true; });
+  select.addEventListener("pointerdown", () => { typing = false; });
+  select.addEventListener("change", () => { if (!typing) redraw(); });
+  select.addEventListener("focusout", redraw);
+})();

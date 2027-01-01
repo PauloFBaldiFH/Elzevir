@@ -1,6 +1,6 @@
-# The library's patron form (v1)
+# The library's patron form (v2)
 
-> Status: v1, with the Standard template (items 15 to 24, [ADR 0050](../../adr/0050-record-templates.md), findings LEIT-3 and LEIT-6 of the cataloging study, approved by Paulo on 2027-01-01). v0: item `W2-24`, PR 4 of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Based on: [patrons](patrons.md), [patron account](../opac/patron-account.md), [the patron spreadsheet](patron-sheet.md) and [policy choices](../operations/policy-choices.md). Based on Koha 26.05.06.
+> Status: v2, with a template for each category (items 25 to 30, finding LEIT-2 of the same study, approved by Paulo on 2027-01-01). v1: with the Standard template (items 15 to 24, [ADR 0050](../../adr/0050-record-templates.md), findings LEIT-3 and LEIT-6 of the cataloging study, approved by Paulo on 2027-01-01). v0: item `W2-24`, PR 4 of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Based on: [patrons](patrons.md), [patron account](../opac/patron-account.md), [the patron spreadsheet](patron-sheet.md) and [policy choices](../operations/policy-choices.md). Based on Koha 26.05.06.
 
 Each library decides what it asks a patron. A school may need the date of birth, a small town library may want no e-mail at all. The library says once which fields it requires and which ones it leaves out, and the desk form, the portal and the spreadsheet all follow. It may also shorten the desk form by folding the fields it seldom fills in.
 
@@ -86,6 +86,20 @@ Each library decides what it asks a patron. A school may need the date of birth,
 
 24. **Two people on the page:** the second is told and nothing is overwritten. Limits: 40 sections; names of 80 characters; helps of 500; a starting value within the limit of its field. The History of the page has each save.
 
+### A template for a category
+
+25. **A category may have a template of its own**, on the page "Patron form" of that category, which opens from the foot of the Standard one and from the page of the categories. It starts as a copy of the Standard, and once saved it holds for the patrons of that category. Every other category keeps the Standard. "Use the Standard form" deletes it, after asking; no patron changes.
+
+26. **Its demand** is its own for each of the ten fields: required, optional, under "More fields", left out, or **as in the Standard**, which every field starts with and which follows the choices when they change. Changing it needs the same permission as the choices. A preferred name is never required. An additional field that is for other categories is not on the page, and its "required" stays in its registry.
+
+27. **The category comes first.** Once any category has its own template, the form of a new patron starts with the category, and choosing another draws the form of that one, with the focus in the field after it. With the keyboard it redraws on leaving the category, because each arrow already chooses. Without the script, a button beside the category does it. An additional field for other categories is then not on the form of a new patron. While no category has a template the form is as item 15 says.
+
+28. **Nothing typed is lost by choosing again.** What was typed in a field that the other category leaves out goes along, unseen, and comes back with the category; saving does not write it. A starting value that nobody changed leaves with its category. Saving over the form of another category shows the form of the one chosen first, and keeps nothing until it is saved from there.
+
+29. **When the category of a patron on file changes**, the question of [patrons](patrons.md), item 59, also names the fields that hold something, that the form of the old category has and that of the new one does not, program's and additional. Between two categories that use the Standard no field leaves, because that form has every additional one. "Keep it on the record" is marked, and the values stay as they are, the program's out of sight; "Erase it" empties them when the form is saved. It asks this even when the library fixed the answers about the expiry and the notices. A field that the new form has and the old one did not shows what is on the record. An additional field that was kept stays on the form of who holds it, marked as of another category, where it may still be erased ([additional fields](patron-attributes.md), item 11a).
+
+30. **The same check everywhere.** The server reads the template of the patron's category for the desk, the portal registration, the change of details and the spreadsheet, in the same transaction as the record. A category that is deleted takes its template along.
+
 ## 2. Origin in Koha
 
 - `members/memberentry.pl`: `BorrowerMandatoryField` and `BorrowerUnwantedField`, split at `|`; `memberentrygen.tt` marks the required inputs and does not draw the unwanted ones. Only the browser checks a required field there.
@@ -103,6 +117,7 @@ Each library decides what it asks a patron. A school may need the date of birth,
 - A mandatory field is never folded. Koha collapses a section with its mandatory fields inside.
 
 - The order, the sections, the names, the helps and the starting values are the library's. Koha groups only the additional attributes, by `class`; the rest of its form is fixed.
+- A category may have its own form. Koha has one form for all, and only hides an additional attribute by category.
 
 ## 4. Edge cases
 
@@ -114,8 +129,10 @@ Each library decides what it asks a patron. A school may need the date of birth,
 5. The template changes while a form is open: the save goes by the names of the fields, so nothing typed is lost.
 6. The template cannot be read: the form is the one of today.
 7. The choices are saved and the template is refused, or the other way around: the page says which one was not saved, and keeps what was typed.
+8. The form of a category is deleted while a form is open: the save goes by the Standard.
+9. A category that went back to the Standard keeps the count of its versions, so a page opened before never overwrites a later one.
 
 ## 5. Out of scope
 
-- A template for each category of patron, which is the next item of the plan (LEIT-2).
+- A change of category in a batch, which does not check the form and keeps every value.
 - The order and the sections on the portal, whose form is short and keeps its own.

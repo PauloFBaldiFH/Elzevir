@@ -119,6 +119,7 @@ pub(crate) async fn set_password(
             title: "patron-edit",
             row_version: stored.row_version,
             values: stored_values(&stored),
+            typed: Vec::new(),
             saved: false,
             refused: None,
             status: StatusCode::UNPROCESSABLE_ENTITY,

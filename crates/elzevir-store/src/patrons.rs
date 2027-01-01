@@ -227,7 +227,7 @@ pub(crate) fn check_form(
     fields: &PatronFields,
     asked: &[FormField],
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    let form = crate::policy::patron_form(connection)?;
+    let form = crate::patron_template::form_of(connection, fields.category)?;
     elzevir_app::patrons::check_form(fields, form, asked).map_err(refused)
 }
 

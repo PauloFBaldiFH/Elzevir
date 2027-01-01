@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The library's template of the patron form by keyboard
-// (docs/specs/circulation/patron-form.md, items 15 to 24): a field moves and keeps the focus,
+// (docs/specs/circulation/patron-form.md, items 15 to 28): a field moves and keeps the focus,
 // Enter in a field writes nothing, leaving with changes asks first, and the form of a new
-// patron opens as the template says, with the focus in its first field.
+// patron opens as the template says, with the focus in its first field. With a template for a
+// category, the form starts with the category and is drawn again on leaving it.
 //
 // Usage: node patron-form-template.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -29,7 +30,7 @@ execFileSync(
 const db = new DatabaseSync(join(dir, "elzevir.db"));
 db.exec(`
   INSERT INTO branches (id, name) VALUES (1, 'Central');
-  INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12);
+  INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12), (2, 'Visitante', 1);
   INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required, opac_shown, searchable)
     VALUES (1, 'Turma', 3, 0, 0, 0, 0, 0), (2, 'Entrada', 2, 0, 0, 0, 0, 0);
   INSERT INTO patron_field_options (id, field_id, label, position) VALUES (1, 1, '7A', 1), (2, 1, '8A', 2);
@@ -126,6 +127,32 @@ async function walk(name) {
     assert.ok(wider <= 0, `${name}: ${path} is ${wider}px wider than the screen`);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
+
+  // A category with its own form, which has no phone.
+  const visitor = `${address}?categoria=2`;
+  await page.goto(visitor);
+  await line("phone").locator('[name="exigencia"]').selectOption("hidden");
+  await press(button("salvar"));
+  assert.match(page.url(), /categoria=2&feito=salvo$/, name);
+  await page.goto(`${base}/equipe/leitores/novo`);
+  const focused = () => page.evaluate(() => document.activeElement.name);
+  assert.equal(await focused(), "category", name);
+  await page.getByLabel("WhatsApp").fill("(77) 3333");
+  await page.fill('[name="surname"]', "Lima");
+  // An arrow chooses and draws nothing yet; leaving the category draws its form.
+  await page.locator('[name="category"]').focus();
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.locator('[name="phone"]').count(), 1, name);
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Tab")]);
+  assert.equal(await page.locator('[name="phone"]').count(), 0, name);
+  assert.equal(await page.inputValue('[name="surname"]'), "Lima", name);
+  assert.equal(await focused(), "surname", name);
+  // With the mouse it is drawn on choosing, and what was typed comes back.
+  await Promise.all([page.waitForEvent("load"), page.selectOption('[name="category"]', "1")]);
+  assert.equal(await page.getByLabel("WhatsApp").inputValue(), "(77) 3333", name);
+  await page.goto(visitor);
+  await page.locator(".content-remove summary").click();
+  await press(button("original"));
 
   // Back to the original form, for the next browser.
   await page.goto(address);

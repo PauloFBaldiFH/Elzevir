@@ -14,7 +14,7 @@ use elzevir_app::patron_details::{
     shown,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronField, PatronFields};
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::patron_form::FormField;
 use elzevir_web_templates::{
     DetailInput, DetailRequestView, I18n, Notice, OpacDetails, StaffDetailRequests,
@@ -116,6 +116,7 @@ pub(crate) async fn own_details(
     };
     let typed = typed_of(&own.fields);
     let page = DetailsPage {
+        category: own.fields.category,
         inputs: &typed,
         waiting: own.waiting.as_ref(),
         notice,
@@ -125,6 +126,8 @@ pub(crate) async fn own_details(
 
 /// What the OPAC page shows besides the token.
 struct DetailsPage<'a> {
+    /// The patron's category, whose form it is (patron-form.md, item 30).
+    category: PatronCategoryId,
     inputs: &'a [(String, String)],
     waiting: Option<&'a DetailRequest>,
     notice: Option<Notice>,
@@ -137,13 +140,12 @@ async fn details_page(
     status: StatusCode,
 ) -> Response {
     let t = &state.inner.i18n;
-    let form = crate::patron_form_rules::in_force(state).await;
+    let (form, texts) = crate::patron_template::of_category(state, page.category).await;
     let ruled = |field| {
         FormField::ALL
             .into_iter()
             .find(|known| PatronField::of_form(*known) == field)
     };
-    let texts = crate::patron_template::texts(state).await;
     let label = |field: PatronField| {
         let name = field_name(field).unwrap_or_default();
         texts.label(t, name, input_of(field).0)
@@ -249,6 +251,7 @@ pub(crate) async fn ask_details(
         })
         .collect();
     let page = DetailsPage {
+        category: own.fields.category,
         inputs: &typed,
         waiting: own.waiting.as_ref(),
         notice: Some(refused(state.inner.i18n.get(refusal.message_key()))),

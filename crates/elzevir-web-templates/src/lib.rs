@@ -355,8 +355,8 @@ pub use patron_messages::{
 };
 pub use patron_sections::PatronSection;
 pub use patron_template::{
-    DeskField, DeskHint, DeskSection, PatronFieldText, PatronFieldTexts, PatronRowStart,
-    PatronTemplatePage, PatronTemplateRow, PatronTemplateSection,
+    CategoryTemplateRow, DeskField, DeskHint, DeskSection, PatronFieldText, PatronFieldTexts,
+    PatronRowStart, PatronTemplatePage, PatronTemplateRow, PatronTemplateSection,
 };
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OpacTitlesAsked, OwnSuggestionRow,
