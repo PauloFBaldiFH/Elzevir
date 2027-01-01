@@ -32,6 +32,7 @@ use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
+use crate::form_templates::FormTemplateCommand;
 use crate::holds::HoldId;
 use crate::oai::OaiSetCommand;
 use crate::patrons::{PatronCommand, PatronOutput};
@@ -565,6 +566,10 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Online(command) => families::online(command, output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
+        // What a record's form shows is no change of the record (record-templates.md, item 1c).
+        WriteCommand::FormTemplates(FormTemplateCommand::Choose { .. }) => {
+            Touched::Nothing(Untouched::NoHistory)
+        }
         WriteCommand::FormTemplates(_) => one(E::Settings, FORM_TEMPLATES),
         WriteCommand::CirculationSettings(command) => choices(command),
         WriteCommand::Cover(command) => families::cover(command),

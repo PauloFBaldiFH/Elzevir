@@ -1387,3 +1387,16 @@ date: 2026-12-31
 ```
 
 Koha's cron jobs and its check-in follow the server's clock, whatever it says: a server in the wrong year charges years of fines, suspends and cancels holds. In Elzevir, when the clock went back more than 24 hours or is more than 90 days ahead of the last moment the server worked, the desk works, and what charges, suspends, tells, ends or deletes by the date waits until somebody confirms it ([the date of the computer](specs/operations/clock.md)). With the date trusted nothing differs from Koha. Setting the clock right does not undo what a wrong date charged and erased. Paulo approved it on 2026-12-31, with the plan of the operation audit.
+
+## DEV-0103: A value that the record template does not show is kept and told
+
+```deviation
+id: DEV-0103
+area: marc
+koha: cataloguing/addbiblio.pl build_tabs, C4::Biblio::TransformHtmlToMarc
+scenarios: crates/elzevir/tests/data/koha-frameworks-oracle.tsv, crates/elzevir/tests/form_templates_page.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+In Koha, a field that the record has and its framework does not is out of the form, and the next save erases it with no warning; changing the framework of a record does the same. Only a field the framework has and hides is shown again when it has a value. In Elzevir, every field out of the template keeps its value through any save and any change of template, and the form names it above its buttons ([record templates](specs/catalog/record-templates.md), items 1e, 6 and 7).

@@ -23,14 +23,11 @@
   </nav>
   {% endif %}
   <div class="form-parts">
+  {% include "staff_form_lens.html" %}
   {% for section in sections %}
-  <section class="form-section">
-    {% if let Some(heading_key) = section.heading_key %}<h3 class="form-section-heading">{{ t.get(heading_key) }}</h3>{% endif %}
-    <div class="form-fields">
-      {% for field in section.fields %}{% include "staff_form_field.html" %}{% endfor %}
-    </div>
-  </section>
+  {% let level = "h3" %}{% include "staff_form_section.html" %}
   {% endfor %}
+  {% include "staff_form_outside.html" %}
   <div class="form-discard" role="alertdialog" hidden>
     <span>{{ t.get("edit-discard-question") }}</span>
     <button type="button" data-action="discard">{{ t.get("edit-discard") }}</button>

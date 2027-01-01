@@ -20,7 +20,8 @@ use serde::Deserialize;
 use crate::creating::from_draft;
 use crate::editing::{FormChange, apply, authorize, instance_changes, invalid, work_changes};
 use crate::form_sections::{instance_sections, work_sections};
-use crate::new_record::{FromDraft, blank, drafted, mark, read, refused};
+use crate::form_templates::lens::Lenses;
+use crate::new_record::{FromDraft, blank, drafted, draw, mark, read, refused};
 use crate::{AppState, render};
 
 /// The parts of the stored Work the new one starts with, marked "inherited" until the
@@ -51,7 +52,9 @@ pub(crate) async fn new_work(
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
+    let lenses = Lenses::load(&state, None, params.modelo).await;
     let mut form = work_form(t, view.work, &source);
+    let mut start = started_from(&source);
     if let Some(key) = &params.rascunho {
         let drafted = match drafted(&state, key) {
             Ok(drafted) => drafted,
@@ -66,7 +69,9 @@ pub(crate) async fn new_work(
             };
         }
         form.draft = Some(drafted.note);
+        start = drafted.start;
     }
+    draw(&mut form, &lenses, &start);
     render(&form)
 }
 
@@ -104,6 +109,7 @@ fn work_form<'a>(t: &'a I18n, of: WorkId, source: &NewRecord) -> NewRecordForm<'
             options: NewWorkKind::ALL.into_iter().map(option).collect(),
         }),
         starts: Vec::new(),
+        lens: None,
         keeps_defaults: false,
     }
 }

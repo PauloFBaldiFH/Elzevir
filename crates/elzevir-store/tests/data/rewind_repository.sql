@@ -1,3 +1,5 @@
+-- Undo migration 506 (what was chosen for the form of a record).
+DROP TABLE instance_form_templates;
 -- Undo migration 505 (what was paid for the packages).
 DROP TABLE online_package_payments;
 -- Undo migration 504 (the usage of the online collection).

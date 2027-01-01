@@ -758,8 +758,8 @@ pub enum WriteOutput {
     QualityRules,
     /// The default values of a content type were kept or removed.
     RecordDefaults,
-    /// A record template changed.
-    FormTemplates(FormTemplateId),
+    /// A record template changed, or was chosen for the form of a record.
+    FormTemplates(Option<FormTemplateId>),
     /// New section revision, including rollbacks.
     AuthorTable(i64),
     /// A circulation choices command succeeded.
@@ -1699,8 +1699,8 @@ impl WriteCommand {
             // Koha: `parameters.manage_oai_sets`.
             | Self::OaiSets(_)
             | Self::QualityRules(_)
-            | Self::RecordDefaults(_)
-            | Self::FormTemplates(_) => Permission::CatalogPolicy,
+            | Self::RecordDefaults(_) => Permission::CatalogPolicy,
+            Self::FormTemplates(command) => command.permission(),
             // Koha: `manage_sysprefs` for how the portal looks.
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),

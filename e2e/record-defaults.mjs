@@ -4,7 +4,8 @@
 // marked in the next one until the cataloger passes by them, and replaced at the second
 // press of the button. Then the record templates (docs/specs/catalog/record-templates.md,
 // items 13 to 15), by keyboard too: made from the Administration page, its fields moved with
-// the focus staying on the button, counted, saved and turned on.
+// the focus staying on the button, counted, saved and turned on. Last, the form of a record
+// drawn by the template (items 1b to 1e, 4 and 6): what it hides is named, found and kept.
 //
 // Usage: node record-defaults.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -92,7 +93,101 @@ async function check(name, browser, base) {
   await page.waitForURL(/valores-padrao/);
   await page.locator(".record-defaults-values", { hasText: `Olinda ${name}` }).waitFor();
   await templates(page, name, base);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await drawn(page, name, base);
   await context.close();
+}
+
+/** The form of a new record, and then of the stored one, by the template. */
+async function drawn(page, name, base) {
+  const form = page.locator("form.new-record");
+  const field = (within, change) => within.locator(`.form-field[data-change="${change}"]`).first();
+  const choice = form.locator(".form-lens-choice");
+  const all = form.locator(".form-show-all");
+  const told = () => page.locator(".form-outside:not([hidden]) .form-outside-list button").allTextContents();
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator('[data-action="new-family"]').press("Enter");
+  await form.waitFor();
+  assert.equal(await choice.locator("option:checked").textContent(), `Pelo tipo de registro: Tese ${name}`);
+  const title = field(form.locator('[data-part="work"]'), "Title").locator("input");
+  const summary = field(form, "Summary");
+  const place = field(form, "Place");
+  assert.ok(!(await summary.isVisible()), `${name}: the summary is out of sight`);
+  // The default place is out of the template, and the form says so.
+  const before = await told();
+  assert.ok(before.includes(await place.getAttribute("data-name")), `${name}: ${before}`);
+  await title.fill(`O farol de sal ${name}`);
+
+  // Found by its name, it shows with the others; a second press puts them away.
+  await page.keyboard.press("Control+/");
+  await page.keyboard.type("resumo");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement.closest(".form-field")?.dataset.change === "Summary");
+  assert.equal(await all.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await told(), []);
+  await page.keyboard.type("Um farol que ninguém vê.");
+  await all.press("Enter");
+  assert.ok(!(await summary.isVisible()));
+  assert.deepEqual(new Set(await told()), new Set([...before, await summary.getAttribute("data-name")]));
+  // The keys between groups pass over what does not show.
+  await title.focus();
+  for (let at = 0; at < 6; at++) await page.keyboard.press("Alt+PageDown");
+  assert.ok(await page.evaluate(() => !document.activeElement.closest(".form-section-out")), `${name}: the keys stay in the template`);
+
+  // Another choice, by keyboard: the form changes and what was typed does not.
+  const choose = async (label) => {
+    await choice.focus();
+    const drawn = page.waitForResponse((answer) => answer.url().includes("modelo="));
+    await choice.selectOption({ label });
+    await drawn;
+    await page.waitForFunction(() => {
+      const select = document.querySelector("form.new-record .form-lens-choice");
+      return select.value === select.dataset.drawn && document.activeElement === select;
+    });
+  };
+  await choose("Completo");
+  assert.ok(await summary.isVisible());
+  assert.equal(await all.count(), 0);
+  assert.equal(await summary.locator("textarea, input").inputValue(), "Um farol que ninguém vê.");
+  await choose(`Tese ${name}`);
+  assert.ok(!(await summary.isVisible()));
+  assert.equal(await title.inputValue(), `O farol de sal ${name}`);
+
+  // Created with what is out of sight, and the choice goes with it.
+  const kept = page.waitForResponse((answer) => /instancia\/\d+\/modelo$/.test(answer.url()));
+  await title.press("Control+Enter");
+  const instance = (await kept).url().match(/instancia\/(\d+)/)[1];
+  assert.equal((await kept).status(), 204);
+  await form.waitFor({ state: "detached" });
+  const card = page.locator('.family-focus[open] .card[data-level="work"]').first();
+  await card.waitFor();
+  const edit = card.locator("form.record-form");
+  await card.focus();
+  await page.keyboard.press("F2");
+  await edit.waitFor();
+  assert.equal(await edit.locator(".form-lens-choice option:checked").textContent(), `Tese ${name}`);
+  assert.ok(!(await field(edit, "Summary").isVisible()));
+  const named = await page.locator(".card .form-outside:not([hidden]) button").allTextContents();
+  assert.ok(named.includes(await field(edit, "Summary").getAttribute("data-name")), `${name}: ${named}`);
+
+  // Saving another field sends that field alone.
+  await field(edit, "Title").locator("input").fill(`O farol de vidro ${name}`);
+  const sent = page.waitForRequest((request) => request.method() === "POST" && /\/obra\/\d+$/.test(request.url()));
+  await field(edit, "Title").locator("input").press("Control+Enter");
+  const body = (await sent).postDataJSON();
+  assert.deepEqual(body.changes, [{ Title: `O farol de vidro ${name}` }]);
+  await page.waitForFunction((title) => document.querySelector('.card form.record-form [data-change="Title"] input')?.defaultValue === title, `O farol de vidro ${name}`);
+  const stored = await page.request.get(`${base}/equipe/acervo/instancia/${instance}/campos?level=work`);
+  assert.match(await stored.text(), /Um farol que ninguém vê\./);
+  // The button of the notice goes to the field.
+  await edit.locator(".form-outside button", { hasText: await field(edit, "Summary").getAttribute("data-name") }).press("Enter");
+  await page.waitForFunction(() => document.activeElement.closest(".form-field")?.dataset.change === "Summary");
+
+  // Off, so that the next browser starts with no template on.
+  await page.goto(`${base}/equipe/admin/modelos-de-cadastro`);
+  const row = page.locator(".form-template-list > li", { hasText: `Tese ${name}` });
+  await row.locator('button[value="desliga"]').press("Enter");
+  await page.waitForFunction(() => document.activeElement?.textContent.includes("desligado"));
 }
 
 async function templates(page, name, base) {
@@ -145,7 +240,8 @@ async function templates(page, name, base) {
   await page.locator("details.rule-group", { has: text }).locator("summary").press("Enter");
   await text.press("Space");
   await page.locator('input[name="nome"]').press("Enter");
-  await said("Prévia, ainda sem salvar: hoje nenhum registro é dos tipos marcados.");
+  // The browsers before this one left their texts in the catalog.
+  await said(name === browsers[0] ? "Prévia, ainda sem salvar: hoje nenhum registro é dos tipos marcados." : "Prévia, ainda sem salvar: este modelo se destina a");
   assert.ok(await page.locator("#form-template-unsaved").isVisible());
   await press("salvar");
   await said("Modelo salvo.");

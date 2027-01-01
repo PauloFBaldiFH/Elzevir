@@ -4,14 +4,14 @@
 //! when it is used. A template is a lens over the form: nothing here changes what a
 //! record keeps.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use elzevir_data::{bibframe, vocabulary};
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::quality::PUBLICATION_PARTS;
-use crate::statement::EntityKind;
+use crate::statement::{Description, EntityKind, Value};
 
 /// The most sections a template has.
 pub const MAX_SECTIONS: usize = 40;
@@ -250,6 +250,39 @@ fn in_list(scheme: &str, code: &str) -> bool {
     vocabulary::scheme(scheme).is_some_and(|list| list.concept(code).is_some())
 }
 
+/// The kinds one record is of, which say the template its form opens with
+/// (docs/specs/catalog/record-templates.md, item 1a).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RecordKinds(BTreeSet<TemplateUse>);
+
+impl RecordKinds {
+    /// Those of a Work and its Instance: the classes, the content types and the modes of
+    /// issuance.
+    #[must_use]
+    pub fn of(work: &Description, instance: &Description) -> Self {
+        let coded = |description: &Description, property: &str, list: &str| -> Vec<String> {
+            let code = |value: &Value| match value {
+                Value::Concept { scheme, code } if scheme == list => Some(code.clone()),
+                _ => None,
+            };
+            let statements = description.statements.iter();
+            statements
+                .filter(|statement| statement.property == property)
+                .filter_map(|statement| code(&statement.value))
+                .collect()
+        };
+        let classes = work.classes.iter().cloned().map(TemplateUse::Class);
+        let contents = coded(work, "content", CONTENT_TYPES);
+        let issuances = coded(instance, "issuance", ISSUANCE);
+        Self(
+            classes
+                .chain(contents.into_iter().map(TemplateUse::Content))
+                .chain(issuances.into_iter().map(TemplateUse::Issuance))
+                .collect(),
+        )
+    }
+}
+
 /// What a library writes of a template.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct FormTemplate {
@@ -301,6 +334,18 @@ impl FormTemplate {
     /// Every field of it, in order.
     pub fn fields(&self) -> impl Iterator<Item = &TemplateField> {
         self.sections.iter().flat_map(|section| &section.fields)
+    }
+
+    /// By how many of the three kinds it is for `record`: none when it is for other records.
+    #[must_use]
+    pub fn fits(&self, record: &RecordKinds) -> usize {
+        let axes: HashSet<_> = self
+            .uses
+            .iter()
+            .filter(|kind| record.0.contains(kind))
+            .map(std::mem::discriminant)
+            .collect();
+        axes.len()
     }
 
     /// The template as it is kept: texts without spaces around, an empty one of a field as
