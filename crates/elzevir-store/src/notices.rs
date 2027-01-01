@@ -508,8 +508,9 @@ pub(crate) fn queue_overdue_notices(
 
 /// Ends the restriction an overdue notice made when the library's choice says that the end
 /// of a loan of `patron`, of `category`, ends it (docs/specs/circulation/notices.md, item 17a).
-/// Each loan left counts by the rule of its own branch, or the general one, and by that
-/// branch's calendar.
+/// Each loan left counts by the rule that restricts at its own branch and by that branch's
+/// calendar. Where only what would restrict keeps the restriction, a lost Item does not, one the
+/// patron says was returned included: the notices leave it alone.
 ///
 /// Koha: `C4::Circulation::MarkIssueReturned` with `AutoRemoveOverduesRestrictions`.
 pub(crate) fn end_overdue_restriction(
@@ -529,8 +530,14 @@ pub(crate) fn end_overdue_restriction(
         return Ok(());
     }
     let others = connection
-        .prepare_cached("SELECT due, branch_id FROM loans WHERE patron_id = ?1")?
-        .query_map([patron], |row| Ok((moment(row, 0)?, row.get::<_, i64>(1)?)))?
+        .prepare_cached(
+            "SELECT l.due, l.branch_id FROM loans l JOIN items i ON i.id = l.item_id
+             WHERE l.patron_id = ?1 AND (i.lost = 0 OR NOT ?2)",
+        )?
+        .query_map(
+            params![patron, choice == OverdueRestrictionEnd::NothingRestricting],
+            |row| Ok((moment(row, 0)?, row.get::<_, i64>(1)?)),
+        )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let rules = read_rules(connection)?;
     let mut calendars: HashMap<i64, Calendar> = HashMap::new();
@@ -542,12 +549,9 @@ pub(crate) fn end_overdue_restriction(
     let others: Vec<OtherLoan<'_>> = others
         .iter()
         .filter_map(|(due, branch)| {
-            let levels = rules
-                .get(&(Some(*branch), category))
-                .or_else(|| rules.get(&(None, category)));
             Some(OtherLoan {
                 due,
-                levels: levels.map(Vec::as_slice),
+                levels: levels_for(&rules, *branch, category).map(Vec::as_slice),
                 calendar: calendars.get(branch)?,
             })
         })

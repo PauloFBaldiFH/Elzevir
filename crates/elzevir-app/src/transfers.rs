@@ -143,6 +143,10 @@ pub enum TransferRefusal {
     /// returned.
     #[error("the item is withdrawn")]
     Withdrawn,
+    /// The loan the transfer would end goes on: the Item is lost, and the library keeps a lost
+    /// Item on loan when it is read (`circulation.desk_blocks.block_lost_returns`).
+    #[error("the item is lost and stays on loan")]
+    KeptLost,
     /// No open transfer has this number.
     #[error("no such transfer")]
     NoTransfer,
@@ -165,6 +169,7 @@ impl TransferRefusal {
             Self::UnknownBranch => "transfer-error-branch",
             Self::SameBranch => "transfer-error-same-branch",
             Self::Withdrawn => "transfer-error-withdrawn",
+            Self::KeptLost => "transfer-error-kept-lost",
             Self::NoTransfer => "transfer-error-none",
             Self::NotAllowed => "transfer-error-not-allowed",
             Self::OnlyEveryBranch => "transfer-error-only-every-branch",

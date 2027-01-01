@@ -6,6 +6,8 @@
 
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::desk_exceptions::{DeskException, DeskExceptionRefusal, ExceptionReasonChange};
+use elzevir_app::loans::LoanId;
+use elzevir_app::return_claims::{MakeClaim, ReturnClaimCommand};
 use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::{CheckoutUndone, HappenedSince, UndoCheckout, UndoRefusal};
 
@@ -251,6 +253,120 @@ fn undoing_leaves_everything_as_before_the_checkout() {
     let lent = lend_as(&library, None, (library.patron, "0001"));
     let undone = undo(&library, (library.patron, "0001"), &lent).unwrap();
     assert_eq!(undone.hold, None);
+    assert_eq!(differences(&before, &everything(&dir)), NOTHING);
+}
+
+/// The patron claimed that `0009` was returned, the staff gave it up or the patron paid for it,
+/// which leaves the claim open, and another patron lent it by mistake. Where the library gives nothing back, the checkout only closes the charges and
+/// dates the claim; undoing it leaves both as they were, for a later finding.
+#[test]
+fn undoing_the_checkout_of_a_lost_item_leaves_its_charges_and_its_claim_as_they_were() {
+    for given_up in [true, false] {
+        let dir = tempfile::tempdir().unwrap();
+        let library = lending(&dir);
+        library.rules(&[
+            ("maxissueqty", "5"),
+            ("issuelength", "7"),
+            ("lostreturn", "0"),
+            ("processingreturn", "0"),
+            ("lost_item_processing_fee", "3.00"),
+        ]);
+        library.priced_item("0009", ItemStatus::default(), Some(Money(4500)));
+        library
+            .lend("0009", "2026-11-10T10:00:00-03:00", false)
+            .unwrap();
+        let item = "SELECT id FROM items WHERE barcode = '0009'";
+        let claim = ReturnClaimCommand::Make(MakeClaim {
+            patron: library.patron,
+            loan: LoanId(library.read("SELECT id FROM loans")),
+            item: ItemId(library.read(item)),
+            note: None,
+            charge: true,
+            give_back: false,
+            desk: library.annex,
+            at: "2026-11-11T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+        });
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::ReturnClaim(claim)),
+        )
+        .unwrap();
+        if given_up {
+            let lost = library.read("SELECT lost FROM items WHERE barcode = '0009'");
+            let at = "2026-11-12T10:00:00-03:00";
+            set_status(&library, "0009", (StatusKind::Lost, lost, lost + 1), at).unwrap();
+        } else {
+            let line = library.read("SELECT id FROM account_lines WHERE debit_type = 'LOST'");
+            pay(&library, PaymentKind::Payment, 4500, &[line]).unwrap();
+        }
+        assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);
+        let other = library.another_patron("000130", library.central);
+        let before = everything(&dir);
+        let lent = lend_as(&library, None, (other, "0009"));
+        let closed = "SELECT count(*) FROM account_lines WHERE status = 'FOUND'";
+        assert_eq!(library.read::<i64>(closed), 2);
+        let found = "SELECT count(*) FROM return_claims WHERE found_at IS NOT NULL";
+        assert_eq!(library.read::<i64>(found), 1);
+        undo(&library, (other, "0009"), &lent).unwrap();
+        assert_eq!(differences(&before, &everything(&dir)), NOTHING);
+    }
+}
+
+/// A loan for the room that became a regular one by mistake is a loan for the room again.
+#[test]
+fn undoing_a_switch_brings_the_on_site_loan_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lending(&dir);
+    hold_end::choose(
+        &library,
+        ChoiceKey::SwitchOnSite,
+        ChoiceValue::Boolean(true),
+    );
+    hold_end::choose(
+        &library,
+        ChoiceKey::LastBorrowers,
+        ChoiceValue::WholeNumber(2),
+    );
+    wants_notices(&library, library.patron);
+    on_site::lend(&library, "0001", "2026-11-20T09:00:00-03:00", true).unwrap();
+    let before = everything(&dir);
+    let lent = lend_as(&library, None, (library.patron, "0001"));
+    assert_ne!(everything(&dir), before);
+    let undone = undo(&library, (library.patron, "0001"), &lent).unwrap();
+    assert!(undone.on_site_again);
+    assert_eq!(differences(&before, &everything(&dir)), NOTHING);
+}
+
+/// One that was late had its fine charged as it ended: the return is the way back.
+#[test]
+fn a_switch_that_charged_the_late_on_site_loan_is_not_undone() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lending(&dir);
+    library.rules(&[
+        ("maxissueqty", "5"),
+        ("issuelength", "7"),
+        ("fine", "1"),
+        ("chargeperiod", "1"),
+    ]);
+    hold_end::choose(
+        &library,
+        ChoiceKey::SwitchOnSite,
+        ChoiceValue::Boolean(true),
+    );
+    on_site::lend(&library, "0001", "2026-11-16T09:00:00-03:00", true).unwrap();
+    let lent = lend_by(
+        &library,
+        None,
+        (library.patron, "0001"),
+        Some(written("back tomorrow")),
+    );
+    let before = everything(&dir);
+    assert_eq!(
+        undo(&library, (library.patron, "0001"), &lent),
+        Err(UndoRefusal::OnSiteLate)
+    );
     assert_eq!(differences(&before, &everything(&dir)), NOTHING);
 }
 

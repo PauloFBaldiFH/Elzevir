@@ -1043,12 +1043,14 @@ Koha sends and prints every pending message, whatever happened since it was writ
 id: DEV-0076
 area: circulacao
 koha: Koha::Patron::has_restricting_overdues
-scenarios: crates/elzevir-store/tests/notices_missed_days/mod.rs
+scenarios: crates/elzevir-store/tests/notices_missed_days/mod.rs, crates/elzevir-store/tests/data/koha-audit-code-cases.tsv, crates/elzevir-store/tests/checkout_policy_choices/overdue_ends.rs
 decided_by: Paulo
 date: 2026-12-29
 ```
 
 When a library lets a return end the restriction of an overdue notice, Koha compares the patron's other loans with the notice rules of the branch of the loan that just ended. In a network whose branches have rules of their own, a book returned where the restriction comes at 30 days frees a patron who still has, from another branch, one that restricts at 10. Elzevir looks at each loan with the rules and the calendar of the branch it was made at, which are those that put the restriction ([notices](specs/circulation/notices.md), item 17a). A library of one branch sees no difference.
+
+For the same reason two loans that no notice restricts do not hold the patron (recorded cases `restriction`). Koha counts a lost Item that is still on loan, which its notices pass over, so a patron who brings everything else back stays blocked by a book already declared lost. And for a branch with rules only for another category it applies the general rule, where its notices, and ours, apply none.
 
 ## DEV-0077: Messages to the phone go out only from 8:00 to 20:00
 
@@ -1492,10 +1494,23 @@ date: 2027-01-01
 
 In Koha, a record that is not in UTF-8 is read as MARC-8 whenever each byte has a place in its tables, and an accent with no letter after it is dropped: `Paraná` in Latin-1 becomes `Paran`. A record of ASCII bytes alone counts as UTF-8, so the escape sequences of MARC-8 stay in the text. In Elzevir, an accent at the end of a value, or before a space or a punctuation sign, says that the record is Latin-1, and the whole record is read so; and a record of ASCII bytes with a MARC-8 escape sequence is converted ([character conversion](specs/marc/character-conversion.md), items 1 and 2a). Records that are right in MARC-8 or in UTF-8 are read as before.
 
-## DEV-0111: A note too long for ISO 2709 goes as several notes
+## DEV-0111: What ends a loan closes the fine of that loan
 
 ```deviation
 id: DEV-0111
+area: multas
+koha: C4::Circulation::_FixOverduesOnReturn
+scenarios: crates/elzevir-store/tests/data/koha-audit-code-cases.tsv, crates/elzevir-store/tests/checkout_policy_choices/fine_of_the_loan.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+A patron may have two fines still growing for the same Item: the one of the loan they have, and an older one that an import or an earlier mistake left open. At the return Koha closes the line with the lowest number, whatever its loan, and leaves the other with the state of a fine that grows, though the Item is back (recorded cases `line`). Elzevir closes the fine of the loan that ended, and the older one stops growing too, as returned. No amount changes: the patron owes the same in both systems ([account](specs/circulation/account.md), item 7a).
+
+## DEV-0112: A note too long for ISO 2709 goes as several notes
+
+```deviation
+id: DEV-0112
 area: marc
 koha: MARC::File::USMARC::encode, Koha::Exporter::Record::export
 scenarios: crates/elzevir-marc/src/long_notes.rs, crates/elzevir/tests/long_notes.rs

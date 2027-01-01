@@ -18,7 +18,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::account_reductions::reducible;
-use crate::accounts::{close_overdue, reconcile};
+use crate::accounts::{LoanOfFine, close_overdue, reconcile};
 use crate::course_rules::current_policy;
 use crate::lost_credits::{CreditOn, credit_debit, take_back_forgiven, tie};
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
@@ -81,14 +81,11 @@ fn day_of(text: &str, at: &Zoned) -> rusqlite::Result<Date> {
 }
 
 /// How many days there are from `day` to the day of `at`, as Koha counts them: whole days
-/// of the calendar, never below zero.
+/// of the calendar, and none when `at` comes before `day`, as a return kept by a desk without a
+/// server may.
 fn days_since(day: Date, at: &Zoned) -> u32 {
-    day.duration_until(at.date())
-        .as_hours()
-        .unsigned_abs()
-        .checked_div(24)
-        .and_then(|days| u32::try_from(days).ok())
-        .unwrap_or(u32::MAX)
+    let days = day.duration_until(at.date()).as_hours().max(0) / 24;
+    u32::try_from(days).unwrap_or(u32::MAX)
 }
 
 /// A charge of the loss, as the refund needs it.
@@ -544,8 +541,7 @@ fn charge_last_loan(
     let fine = update_overdue_fine(connection, rules, &late, at, (FineMoment::Return, policy))?;
     close_overdue(
         connection,
-        patron,
-        item,
+        LoanOfFine { loan, patron, item },
         OverdueStatus::Returned,
         &at.to_string(),
     )?;
