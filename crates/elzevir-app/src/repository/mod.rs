@@ -8,6 +8,8 @@ mod desk;
 pub use desk::{DeskEdit, DeskInstance, DeskVersion, DeskView, RepositoryDesk};
 mod discovery;
 pub use discovery::{DiscoveryReader, PublishedDeposit};
+mod embargo;
+pub use embargo::{Embargo, EmbargoReason, EmbargoWords, Licence, MAX_WORDS, TermsMark};
 mod playing;
 pub use playing::{Playing, Seekable, Showing, TextKind, TextOf, plays_by_name, shown_inline};
 mod public;
@@ -16,6 +18,7 @@ mod types;
 
 pub use deposit::*;
 pub use elzevir_domain::catalog::InstanceId;
+use jiff::civil::Date;
 use std::collections::BTreeMap;
 use std::io::Read;
 pub use types::*;
@@ -124,6 +127,8 @@ pub struct DepositPage {
     pub instance: InstanceId,
     /// Editorial state.
     pub state: DepositState,
+    /// What the author lets others do with it.
+    pub licence: Option<Licence>,
     /// Digital collection links.
     pub collections: Vec<DigitalCollectionId>,
     /// Authorized file descriptions with current version, when present: the primary file
@@ -240,6 +245,9 @@ impl<M: RepositoryRead + RepositoryWrite, O: ObjectStore, C: Clock> Repository<M
     /// Hidden instance, missing principal, unhealthy object or changed principal revision.
     pub fn publish(&self, actor: Operator, id: DepositId) -> Result<()> {
         let (deposit, visible) = self.metadata.snapshot(id)?;
+        if deposit.embargo.is_some() {
+            return Err(RepositoryError::Embargoed);
+        }
         if !visible {
             return Err(RepositoryError::InvalidState);
         }
@@ -247,6 +255,61 @@ impl<M: RepositoryRead + RepositoryWrite, O: ObjectStore, C: Clock> Repository<M
         let _guard = self.objects.open(primary.object)?;
         self.metadata
             .edit(actor, self.clock.now(), id, Edit::Publish(primary.version))
+    }
+    /// Sets or changes the embargo of a deposit (academic-output.md, items 1 and 6); `today` is
+    /// the day in the time zone of the library.
+    ///
+    /// # Errors
+    /// A last day that is past, a published deposit, or an embargo that is not the one `read`.
+    pub fn set_embargo(
+        &self,
+        actor: Operator,
+        id: DepositId,
+        (embargo, today): (Embargo, Date),
+        read: TermsMark,
+    ) -> Result<()> {
+        if embargo.is_over(today) {
+            return Err(RepositoryError::EmbargoPast);
+        }
+        self.metadata.edit(
+            actor,
+            self.clock.now(),
+            id,
+            Edit::SetEmbargo(embargo, Some(read)),
+        )
+    }
+    /// Lifts the embargo of a deposit before its day, saying why. The deposit stays a draft.
+    ///
+    /// # Errors
+    /// A deposit with no embargo, or with one that is not the one `read`.
+    pub fn lift_embargo(
+        &self,
+        actor: Operator,
+        id: DepositId,
+        why: EmbargoWords,
+        read: TermsMark,
+    ) -> Result<()> {
+        self.metadata
+            .edit(actor, self.clock.now(), id, Edit::LiftEmbargo(why, read))
+    }
+    /// Sets the licence of a deposit, or takes it away (item 12).
+    ///
+    /// # Errors
+    /// A published deposit without `confirmed`, a licence that is not the one `read`, unknown
+    /// deposit or writer failure.
+    pub fn set_licence(
+        &self,
+        actor: Operator,
+        id: DepositId,
+        (licence, confirmed): (Option<Licence>, bool),
+        read: TermsMark,
+    ) -> Result<()> {
+        let (deposit, _) = self.metadata.snapshot(id)?;
+        if deposit.state == DepositState::Published && !confirmed {
+            return Err(RepositoryError::LicenceToConfirm);
+        }
+        self.metadata
+            .edit(actor, self.clock.now(), id, Edit::Licence(licence, read))
     }
     /// # Errors
     /// Deposit is not published.
@@ -341,6 +404,36 @@ impl<M: RepositoryRead + RepositoryWrite, O: ObjectStore, C: Clock> Repository<M
             self.metadata.references(object.hash)?,
         ))
     }
+}
+
+/// Ends an embargo whose last day is before `today`, and publishes the deposit when its main
+/// file is sound and its record is not hidden for another reason (academic-output.md, items 4
+/// and 5). `open` gives the bytes of a sound object, held until the writer answered. Whether
+/// the deposit was published.
+///
+/// # Errors
+/// An embargo that goes on or that is no longer there, or a writer failure.
+pub fn end_embargo<M: RepositoryRead + RepositoryWrite, G>(
+    metadata: &M,
+    open: impl FnOnce(ObjectInfo) -> Option<G>,
+    (actor, at): (Operator, i64),
+    id: DepositId,
+    today: Date,
+) -> Result<bool> {
+    let (deposit, _) = metadata.snapshot(id)?;
+    let embargo = deposit
+        .embargo
+        .as_ref()
+        .ok_or(RepositoryError::InvalidState)?;
+    if !embargo.is_over(today) {
+        return Err(RepositoryError::Embargoed);
+    }
+    let last_day = embargo.last_day;
+    let file = deposit.primary().ok();
+    let held = file.and_then(|file| open(file.object));
+    let primary = file.filter(|_| held.is_some()).map(|file| file.version);
+    metadata.edit(actor, at, id, Edit::EndEmbargo { last_day, primary })?;
+    Ok(metadata.snapshot(id)?.0.state == DepositState::Published)
 }
 
 #[cfg(test)]

@@ -485,6 +485,8 @@ fn a_started_server_records_each_task_and_a_restart_repeats_none_of_the_day() {
                 "any_edition_requests",
                 "auto_renewals",
                 "due_notices",
+                // A work whose embargo ended comes out whatever the library chose.
+                "embargoes",
                 // Holds past their day in the queue end whatever the library chose.
                 "expired_holds",
                 "fines",

@@ -12,7 +12,7 @@ use elzevir_app::export::{
     ExportedDeposit, ExportedFile, HoldingsSummary, InstanceLinks, RecordSource, StoredRecord,
 };
 use elzevir_app::rdf::HeldItem;
-use elzevir_app::repository::{DepositId, DigitalCollectionId, FileId};
+use elzevir_app::repository::{DepositId, DigitalCollectionId, FileId, Licence};
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_data::module::Module;
 use elzevir_domain::catalog::{
@@ -20,6 +20,7 @@ use elzevir_domain::catalog::{
     Money, NoteKind, SubjectId, SubjectKind, WorkId,
 };
 use elzevir_domain::pieces::{pieces_of, told};
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::ElzevirStore;
@@ -61,6 +62,15 @@ impl RecordSource for ElzevirStore {
         }
         self.readers()
             .read(|c| exported_deposit(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn opens_on(&self, instance: InstanceId) -> Result<Option<Date>, CatalogReadError> {
+        if !self.module_switches().is_on(Module::Repository) {
+            return Ok(None);
+        }
+        self.readers()
+            .embargoed_until(instance)
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
@@ -140,6 +150,10 @@ impl RecordSource for Within<'_> {
 
     fn deposit(&self, instance: InstanceId) -> Result<Option<ExportedDeposit>, CatalogReadError> {
         exported_deposit(self.0, instance).map_err(read_error)
+    }
+
+    fn opens_on(&self, instance: InstanceId) -> Result<Option<Date>, CatalogReadError> {
+        crate::repository::opens_on(self.0, instance).map_err(|e| CatalogReadError(e.to_string()))
     }
 
     fn instance_links(&self, instance: InstanceId) -> Result<InstanceLinks, CatalogReadError> {
@@ -230,12 +244,12 @@ fn exported_deposit(
     c: &Connection,
     instance: InstanceId,
 ) -> rusqlite::Result<Option<ExportedDeposit>> {
-    let Some(key) = c
+    let Some((key, licence)) = c
         .query_row(
-            "SELECT d.id FROM repo_deposits d JOIN instances i ON i.id=d.instance_id
+            "SELECT d.id, d.licence FROM repo_deposits d JOIN instances i ON i.id=d.instance_id
              WHERE d.instance_id=?1 AND d.state='published' AND i.opac_hidden=0",
             [instance.0],
-            |row| row.get::<_, [u8; 16]>(0),
+            |row| Ok((row.get::<_, [u8; 16]>(0)?, row.get::<_, Option<String>>(1)?)),
         )
         .optional()?
     else {
@@ -243,6 +257,7 @@ fn exported_deposit(
     };
     let mut deposit = ExportedDeposit {
         id: DepositId(u128::from_be_bytes(key)),
+        licence: licence.as_deref().and_then(Licence::read),
         primary: None,
         supplements: Vec::new(),
         collections: Vec::new(),

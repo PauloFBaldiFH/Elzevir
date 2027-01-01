@@ -34,8 +34,9 @@ use crate::import_config::ImportRetention;
 use crate::task_copies::Copies;
 use crate::task_runs::{Tasks, Tried};
 use crate::{
-    age_run, cover_run, database_check, harvest_run, import_expiry_run, late_issues_run,
-    online_access_run, overdue_run, report_schedule_run, restore_rehearsal, subscription_batch_run,
+    age_run, cover_run, database_check, embargo_run, harvest_run, import_expiry_run,
+    late_issues_run, online_access_run, overdue_run, report_schedule_run, restore_rehearsal,
+    subscription_batch_run,
 };
 
 /// How long between the tries of a task.
@@ -57,7 +58,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 /// that ended today stops no renewal.
 ///
 /// Koha: `debian/koha-common.cron.daily`.
-const ROUND: [Task; 17] = [
+const ROUND: [Task; 18] = [
     Task::ExpiredHolds,
     Task::SuspendedHolds,
     Task::AnyEditionRequests,
@@ -69,6 +70,7 @@ const ROUND: [Task; 17] = [
     Task::ExpiryNotices,
     Task::HoldReminders,
     Task::UnusedImages,
+    Task::Embargoes,
     Task::ReturnClaims,
     Task::AccountClosing,
     Task::AgeMoves,
@@ -314,6 +316,7 @@ impl Works {
             Task::SubscriptionBatches => subscription_batch_run::run(store, at, instance).await,
             Task::UnusedImages => overdue_run::forget_images(store, instance).await,
             Task::OnlineAccess => online_access_run::follow(store, at.date()).await,
+            Task::Embargoes => embargo_run::run(store, &settings.data_dir, at).await,
             Task::BinPurge => {
                 let closing = self.closing.clone();
                 bin_purge_run::purge_day(store, at.timestamp(), closing, instance).await

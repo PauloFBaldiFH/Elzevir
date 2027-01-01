@@ -88,6 +88,7 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
     - `dc:relation`: `530 $a $b $c $d $u`, and `$o $t` from linking fields `760` to `787`;
     - `dc:identifier`: first `$u` from each `856`, and `URN:ISBN:` with the first `$a` from each `020`;
     - `dc:rights`: first `$a` from each `506` and each `540`.
+    - Beyond the crosswalk, for the works of the repository ([academic output](../repository/academic-output.md), items 3 and 11): `dc:rights` also gives `540` `$u`, the address of a licence, and `dc:date` gives `info:eu-repo/date/embargoEnd/` and the day from `506` `$g` when it is a whole date.
     Join subfields with one space. Fields repeat in record order within each tag. Omit elements that would be empty.
 
 16a. `bibframe` is the record **as the catalog holds it** (`W4-17`), in RDF/XML: one `rdf:RDF` with the Work and the Instance the [export](../catalog/complete-bibframe.md) writes (item 28), never made from the MARC. It carries `xsi:schemaLocation`, so that a response with it validates. What the public does not see stays out:

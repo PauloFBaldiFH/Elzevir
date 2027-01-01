@@ -1162,6 +1162,7 @@ pub(crate) async fn record_page(
             return Ok(None);
         };
         let deposit = deposit.or_else(|| published_page(&worker_state, id));
+        let opens_on = opens_on(&worker_state, id);
         let covers = record_covers(&worker_state, id);
         let hosts = crate::opac_hosts::record_hosts(&worker_state, id);
         let links =
@@ -1179,7 +1180,7 @@ pub(crate) async fn record_page(
             record,
             items,
             family,
-            deposit,
+            (deposit, opens_on),
             (
                 covers,
                 hosts,
@@ -1194,7 +1195,7 @@ pub(crate) async fn record_page(
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, family, deposit, blocks, report_url, sight)))) => {
+        Ok(Ok(Some((record, items, family, (deposit, opens_on), blocks, report_url, sight)))) => {
             let (covers, hosts, links, subscriptions, on_the_way, (reading_lists, authors, access)) =
                 blocks;
             let online = record.online || !access.block.subscribed.is_empty();
@@ -1214,6 +1215,8 @@ pub(crate) async fn record_page(
                 deposit_url: deposit
                     .as_ref()
                     .map(|page| format!("/repository/{:032x}", page.id.0)),
+                opens_on: opens_on.map(|day| shown(t, day)),
+                licence: deposit.as_ref().and_then(|page| licence_shown(t, page)),
                 files: deposit
                     .map(|page| digital_files(t, &page))
                     .unwrap_or_default(),
@@ -1263,6 +1266,13 @@ fn with_its_family(id: InstanceId, family: Option<&FamilyLine>) -> Vec<InstanceI
         .collect()
 }
 
+/// The name and the address of the licence of a deposit.
+fn licence_shown(t: &I18n, page: &DepositPage) -> Option<(String, Option<&'static str>)> {
+    let licence = page.licence?;
+    let name = crate::repository_staff::terms::name(t, licence);
+    Some((name, licence.address()))
+}
+
 /// The covers of `id`, main cover first, or else its outside address; covers that cannot
 /// be read leave the record without them, as the record stays readable (covers.md,
 /// items 10 and 27).
@@ -1305,6 +1315,13 @@ fn published_page(state: &AppState, id: InstanceId) -> Option<DepositPage> {
     let port = &state.modules.repository()?.port;
     let deposit = port.for_instance(id).ok().flatten()?;
     port.page(deposit).ok()
+}
+
+/// The day the full text of `id` opens, while its record shows without it
+/// (docs/specs/repository/academic-output.md, item 3).
+fn opens_on(state: &AppState, id: InstanceId) -> Option<jiff::civil::Date> {
+    let port = &state.modules.repository()?.port;
+    port.opens_on(id).ok().flatten()
 }
 
 /// The rows of the "Digital files" block: the current public files of `page`, already in
