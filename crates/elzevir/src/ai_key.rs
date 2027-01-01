@@ -26,6 +26,9 @@ pub const SERVER_PASSWORDS: &str = "server-passwords";
 /// Name of the folder with the security codes of the systems of partner libraries
 /// (docs/specs/circulation/interlibrary-loan.md, item 115).
 pub const PARTNER_CODES: &str = "partner-codes";
+/// Name of the folder with the secrets of the institution's sign-in
+/// (docs/specs/operations/institutional-login.md, item 6).
+pub const SIGN_IN_SECRETS: &str = "sign-in-secrets";
 const MAX_FILE: u64 = 8 * 1024;
 const MAX_KEY: usize = 4096;
 /// A shorter key would give away too much of itself.
@@ -103,6 +106,8 @@ pub enum Secrets {
     ServerPasswords,
     /// The security codes of the systems of partner libraries.
     PartnerCodes,
+    /// The secrets of the providers of the institution's sign-in.
+    SignInSecrets,
 }
 
 impl Secrets {
@@ -111,6 +116,7 @@ impl Secrets {
             Self::OwnKeys => OWN_KEYS,
             Self::ServerPasswords => SERVER_PASSWORDS,
             Self::PartnerCodes => PARTNER_CODES,
+            Self::SignInSecrets => SIGN_IN_SECRETS,
         }
     }
 }
@@ -151,6 +157,7 @@ impl KeyFile {
                 Secrets::OwnKeys => key_of,
                 Secrets::ServerPasswords => password_of,
                 Secrets::PartnerCodes => code_of,
+                Secrets::SignInSecrets => sign_in_secret_of,
             },
         }
     }
@@ -323,6 +330,11 @@ fn code_of(typed: &str) -> Option<&str> {
     elzevir_app::interlibrary::partner_system::SecurityCode::new(typed)
         .ok()
         .map(|_| typed.trim())
+}
+
+/// The rule of [`elzevir_app::sign_in_providers::ClientSecret`].
+fn sign_in_secret_of(typed: &str) -> Option<&str> {
+    elzevir_app::sign_in_providers::ClientSecret::new(typed).map(|_| typed.trim())
 }
 
 fn key_of(typed: &str) -> Option<&str> {

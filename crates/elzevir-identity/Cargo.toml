@@ -1,0 +1,23 @@
+[package]
+name = "elzevir-identity"
+description = "The conversation with the institution's sign-in (OpenID Connect)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+elzevir-app.workspace = true
+# Signatures, digests and chance: the implementation that already serves TLS here (ADR 0049).
+ring = "0.17"
+base64 = "0.23"
+jiff.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+url.workspace = true
+zeroize = "1"
+
+[lints]
+workspace = true
