@@ -178,11 +178,11 @@ fn a_template_fits_by_class_content_and_issuance_each_once() {
 
 #[test]
 fn a_field_takes_only_the_authorities_it_names() {
+    use SubjectKind::{Family, Meeting, Organization, Person, Topic};
     let limited = |property: &str, kinds: &[SubjectKind]| {
         let name = FieldName::new(EntityKind::Work, property).unwrap();
         authorities(name, kinds.to_vec())
     };
-    use SubjectKind::{Family, Meeting, Organization, Person, Topic};
     assert_eq!(
         limited("contribution", &[Organization, Person, Person]),
         limited("contribution", &[Person, Organization]),
