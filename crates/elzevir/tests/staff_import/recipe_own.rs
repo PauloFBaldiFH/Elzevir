@@ -68,6 +68,15 @@ fn staff_link_the_authors_and_subjects_of_one_table_without_writing_a_recipe() {
     let recipe = recipe_in(&draft);
     let ready = post("", &format!("&recipe={recipe}{chosen}"));
     assert_status(&ready, 200);
+
+    // This library has no branch and no policy yet, and the page says where
+    // they are created.
+    let copies = chosen.replace("link.main.person", "Item.catalog.inventory_number");
+    let bare = post("", &format!("&recipe={recipe}{copies}"));
+    assert_status(&bare, 200);
+    assert!(bare.contains(&t.get("import-recipe-copies-none")));
+    assert!(bare.contains("<a href=\"/equipe/admin/cadastros\" target=\"_blank\""));
+
     assert!(ready.contains(&t.get("import-recipe-offerable")), "{ready}");
     assert!(ready.contains("value=\"link.main.person\" required>"));
     assert!(ready.contains("<option value=\"1\" selected>mfn</option>"));
@@ -114,6 +123,92 @@ fn staff_link_the_authors_and_subjects_of_one_table_without_writing_a_recipe() {
             "Dom Casmurro: casamento",
             "Iracema: romance",
             "Iracema: indigenas"
+        ]
+    );
+}
+
+/// One branch and one policy for the copies of a catalog whose only table has
+/// no column for them (spec `import-recipe.md`, "Values for every copy and
+/// rows left out", point 1).
+#[test]
+fn staff_choose_the_branch_and_the_policy_of_the_copies_of_one_table() {
+    use elzevir_app::catalog::CatalogCommand;
+    use elzevir_app::commands::WriteCommand;
+    use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let path = dir.path().join("elzevir.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    for command in [
+        CatalogCommand::CreateBranch {
+            name: "Central".to_owned(),
+        },
+        CatalogCommand::CreateBranch {
+            name: "Norte".to_owned(),
+        },
+        CatalogCommand::CreatePolicy {
+            name: "Normal".to_owned(),
+        },
+    ] {
+        let written = store.submit(WriteCommand::Catalog(command)).unwrap();
+        written.wait().unwrap();
+    }
+    store.shutdown().unwrap();
+    let rows = "id,titulo,tombo\n1,Dom Casmurro,T-1\n2,Iracema,T-2\n3,Sem exemplar,\n";
+    let (id, _) = writable_rows(dir.path(), rows).unwrap();
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let url = format!("{IMPORT}/{id}");
+    let page = request(address, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+    let token = csrf(&page).to_owned();
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    let post = |route: &str, extra: &str| {
+        let fields = format!("csrf={token}&revision=1{extra}");
+        form(address, &format!("{url}/receita{route}"), &bia, &fields)
+    };
+    let draft = post("", &format!("&recipe={}", recipe_in(&post("/propor", ""))));
+    assert!(draft.contains("<option value=\"Item.catalog.inventory_number\">"));
+    assert!(!draft.contains("id=\"recipe-branch\""), "no copy yet");
+
+    // A column that describes the copy brings the two lists, undecided.
+    let columns = "&key=1&target-1=preserve&target-2=Work.title\
+                   &target-3=Item.catalog.inventory_number";
+    let open = post("", &format!("&recipe={}{columns}", recipe_in(&draft)));
+    assert_status(&open, 200);
+    assert!(open.contains(&t.get("import-recipe-copies-lack")));
+    assert!(open.contains("<select id=\"recipe-branch\" name=\"branch\""));
+    assert!(open.contains("<option value=\"Norte\">Norte</option>"));
+    assert!(open.contains("<option value=\"Normal\">Normal</option>"));
+
+    let chosen = "&branch=Norte&policy=Normal";
+    let ready = post(
+        "",
+        &format!("&recipe={}{columns}{chosen}", recipe_in(&open)),
+    );
+    assert_status(&ready, 200);
+    assert!(ready.contains("<option value=\"Norte\" selected>Norte</option>"));
+    assert!(ready.contains("<option value=\"Normal\" selected>Normal</option>"));
+    assert!(!ready.contains(&t.get("import-recipe-copies-lack")));
+
+    let write = format!("&recipe={}&without_barcode=on", recipe_in(&ready));
+    let review = post("/gravar", &write);
+    let stamp = approval(&review).unwrap();
+    let written = post("/gravar", &format!("{write}&approval={stamp}"));
+    assert!(written.contains(&t.get("import-recipe-written")));
+    assert_eq!(
+        linked(
+            dir.path(),
+            "SELECT w.title || ': ' || i.inventory_number || ', ' || h.name || ', ' || o.name
+                 || ', ' || p.name
+             FROM items i JOIN instances n ON n.id = i.instance_id
+             JOIN works w ON w.id = n.work_id JOIN branches h ON h.id = i.home_branch
+             JOIN branches o ON o.id = i.holding_branch
+             JOIN circulation_policies p ON p.id = i.policy_id ORDER BY w.title",
+        ),
+        [
+            "Dom Casmurro: T-1, Norte, Norte, Normal",
+            "Iracema: T-2, Norte, Norte, Normal"
         ]
     );
 }
