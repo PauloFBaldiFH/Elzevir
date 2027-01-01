@@ -2645,6 +2645,9 @@ function showSuggestions(input, found) {
   closeSuggestions(row);
   const typed = input.value.trim();
   markNew(input, typed.length > 0 && !found.some((entry) => !entry.create && entry.heading === typed));
+  // A record template may leave only some kinds of authority (record-templates.md, item 21).
+  const kinds = [...(row?.querySelector('select[data-name="kind"]')?.options ?? [])].map((option) => option.value);
+  found = found.filter((entry) => entry.sources || kinds.length === 0 || kinds.includes(entry.kind));
   if (!row || found.length === 0) return;
   const list = document.createElement("ul");
   list.className = "suggestions";

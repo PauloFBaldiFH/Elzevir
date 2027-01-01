@@ -175,3 +175,27 @@ fn a_template_fits_by_class_content_and_issuance_each_once() {
     assert_eq!(fits(&[class("Serial"), issuance("serl")]), 2);
     assert_eq!(fits(&[class("Text"), content("txt"), issuance("serl")]), 3);
 }
+
+#[test]
+fn a_field_takes_only_the_authorities_it_names() {
+    let limited = |property: &str, kinds: &[SubjectKind]| {
+        let name = FieldName::new(EntityKind::Work, property).unwrap();
+        authorities(name, kinds.to_vec())
+    };
+    use SubjectKind::{Family, Meeting, Organization, Person, Topic};
+    assert_eq!(
+        limited("contribution", &[Organization, Person, Person]),
+        limited("contribution", &[Person, Organization]),
+    );
+    assert!(limited("subject", &[Topic]).unwrap().is_some());
+    // None marked, or all of them, limits nothing.
+    assert_eq!(limited("contribution", &[]), Ok(None));
+    let every = [Person, Organization, Meeting, Family];
+    assert_eq!(limited("contribution", &every), Ok(None));
+    for (property, kind) in [("contribution", Topic), ("summary", Person)] {
+        assert!(matches!(
+            limited(property, &[kind]),
+            Err(TemplateProblem::WrongAuthorities(_))
+        ));
+    }
+}

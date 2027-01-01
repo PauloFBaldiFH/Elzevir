@@ -207,6 +207,8 @@ INSERT INTO form_template_uses (template_id, kind, code) VALUES (1, 2, 'txt');
 INSERT INTO form_template_sections (template_id, position, name) VALUES (1, 1, 'Fictional section');
 INSERT INTO form_template_fields (template_id, section, position, entity, property, demand)
   VALUES (1, 1, 1, 2, 'title', 'required'), (1, 1, 2, 3, 'title', 'required'), (1, 1, 3, 2, 'subject', 'optional');
+INSERT INTO value_lists (id, name) VALUES (1, 'Fictional publishers');
+INSERT INTO value_list_values (list_id, position, value) VALUES (1, 1, 'Fictional publisher');
 INSERT INTO harvest_sources (id, name, address, format, own_network, paused) VALUES (1, 'Fictional repository', 'https://repository.invalid/oai', 'marcxml', 0, 0);
 INSERT INTO harvest_runs (source_id, operator, asked_at, again, state, ended_at, counts, refused)
   VALUES (1, 1, '2030-01-02T10:00:00Z', 0, 'done', '2030-01-02T10:01:00Z', '{"pages":1,"brought":2,"unchanged":0,"deleted":0,"refused":1,"repeated":0}', '[["oai:fictional:3","no_title"]]');

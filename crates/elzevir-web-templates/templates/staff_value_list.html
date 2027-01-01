@@ -1,0 +1,31 @@
+{# One list of values (docs/specs/catalog/record-templates.md, items 22 and 23). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ kept_name }}{% endblock %}
+{% block content %}
+<div class="content-form form-templates">
+<p><a href="/equipe/admin/modelos-de-cadastro/listas">{{ t.get("value-lists-back") }}</a></p>
+<h1>{{ kept_name }}</h1>
+<p class="muted">{{ users }}</p>
+{% if let Some((text, refused)) = notice %}<p class="codes-alert rules-answer{% if refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" id="value-list-said" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+<form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <label>{{ t.get("value-lists-name") }} <input type="text" name="nome" value="{{ form.name }}" maxlength="80" required autocomplete="off"></label>
+  <label>{{ t.get("value-lists-values") }} <textarea name="valores" rows="14" required>{{ form.values }}</textarea></label>
+  <p class="form-hint">{{ t.get("value-lists-change-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button></div>
+</form>
+{% if deletable %}
+<details class="content-remove">
+  <summary>{{ t.get("value-lists-delete") }}</summary>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("value-lists-delete-warning") }}</p>
+    <button type="submit" class="danger" name="acao" value="apagar">{{ t.get("form-templates-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

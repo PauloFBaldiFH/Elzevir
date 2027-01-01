@@ -12,8 +12,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::form_demands::in_force;
 use elzevir_app::form_templates::{
-    FormChoice, FormLens, FormTemplateCommand, FormTemplateError, FormTemplateId, KeptTemplate,
-    lens, lens_by_kind,
+    FormChoice, FormLens, FormTemplateCommand, FormTemplateError, FormTemplateId, KeptList,
+    KeptTemplate, lens, lens_by_kind,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::InstanceId;
@@ -23,7 +23,7 @@ use elzevir_web_templates::{FormField, FormLensBar, FormPart, FormSection, I18n,
 use jiff::civil::Date;
 use serde::Deserialize;
 
-use super::{numbered, send, starting};
+use super::{numbered, send, sources, starting};
 use crate::AppState;
 use crate::editing::CSRF_HEADER;
 use crate::security::tokens_match;
@@ -65,6 +65,8 @@ fn written(choice: Option<FormChoice>) -> String {
 pub(crate) struct Lenses {
     templates: Vec<KeptTemplate>,
     choice: Option<FormChoice>,
+    /// The lists of values that their fields take (item 22).
+    lists: Vec<KeptList>,
     /// The library's day, for a new record that gets the starting values (item 18).
     fresh: Option<Date>,
 }
@@ -88,11 +90,19 @@ impl Lenses {
         }
         let remembered = || instance.and_then(|id| store.form_choice(id).ok().flatten());
         let choice = asked.and_then(read_choice).unwrap_or_else(remembered);
+        // Without its list a field is free, and nothing is refused.
+        let lists = store.value_lists().unwrap_or_default();
         Self {
             templates,
             choice,
+            lists,
             fresh: None,
         }
+    }
+
+    /// The lists of values of the library.
+    pub(super) fn lists(&self) -> &[KeptList] {
+        &self.lists
     }
 
     /// The same for a new record that comes from no draft, no copy and no import: its empty
@@ -130,6 +140,7 @@ impl Lenses {
     /// `work` and `instance`.
     pub(crate) fn arrange(
         &self,
+        t: &I18n,
         entity: EntityKind,
         sections: Vec<FormSection>,
         kinds: &RecordKinds,
@@ -141,6 +152,7 @@ impl Lenses {
         // "Complete" shows every field and asks for the same ones (item 8a).
         if let Some(kept) = self.in_force(kinds) {
             mark_demands(entity, &mut drawn, &kept.template);
+            sources::draw(t, entity, &mut drawn, &kept.template, &self.lists);
         }
         drawn
     }
@@ -223,7 +235,7 @@ impl Lenses {
             } else {
                 EntityKind::Instance
             };
-            part.sections = self.arrange(entity, std::mem::take(&mut part.sections), &kinds);
+            part.sections = self.arrange(t, entity, std::mem::take(&mut part.sections), &kinds);
             if let (Some(today), FormLens::Template(kept)) =
                 (self.fresh, lens(&self.templates, self.choice, &kinds))
             {

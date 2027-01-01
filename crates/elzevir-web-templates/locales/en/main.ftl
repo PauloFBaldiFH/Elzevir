@@ -1881,6 +1881,11 @@ form-demand-required = required
 form-demand-recommended = recommended
 form-demand-missing = The record template “{ $template }” requires “{ $field }”. Fill it in and create the record again.
 form-demand-emptied = The record template “{ $template }” requires “{ $field }”, and it had a value. Write the new value and save again.
+form-source-outside = not on the list
+form-source-not-listed = “{ $value }” is not on the list that the record template “{ $template }” has for “{ $field }”. Choose a value of the list. To have this one on it, ask whoever keeps the record templates.
+form-source-not-official = The record template “{ $template }” takes for “{ $field }” only values of the official list. Choose one of them, and take out the text or the address.
+form-source-wrong-kind = “{ $value }” is not of a kind that the record template “{ $template }” takes for “{ $field }”. Choose another kind, or another name from the suggestions.
+form-source-several = The record template “{ $template }” takes one value for “{ $field }”. Keep one of them and remove the others.
 edit-remove-row = Remove
 edit-discard-question = Discard your changes?
 edit-discard = Discard
@@ -18397,7 +18402,7 @@ edit-default = default value
 ## Record templates (docs/specs/catalog/record-templates.md).
 form-templates-title = Record templates
 form-templates-intro = A record template says what the cataloging form shows for a thesis, a book or a record: which fields, in which sections and order, and which are required. It changes what the form shows, never what a record keeps.
-form-templates-not-yet = The cataloging form follows the templates that are on. “One value only” is kept, and the form does not use it yet.
+form-templates-not-yet = The cataloging form follows the templates that are on. What is chosen for the fields of an Item is kept, and the form of Items does not use it yet.
 form-templates-back = Back to the record templates
 form-templates-item = Item
 form-templates-total = { $count ->
@@ -18458,9 +18463,16 @@ form-templates-required = Required
 form-templates-recommended = Recommended
 form-templates-optional = Optional
 form-templates-folded = Under “More fields”
-form-templates-more = Name, help and repetition
-form-templates-more-of = Name, help and repetition of “{ $name }”
+form-templates-more = Name, help and values
+form-templates-more-of = Name, help and values of “{ $name }”
 form-templates-single = One value only
+form-templates-source = Where its value comes from
+form-templates-source-free = Anything the field takes
+form-templates-source-official = The official list only
+form-templates-source-list = List of the library: { $name }
+form-templates-source-refused = Nothing was saved: the value of “{ $name }” cannot come from there. Open the page again and choose another source.
+form-templates-kinds = Kinds of authority it takes
+form-templates-kinds-hint = With none marked, it takes every kind.
 form-templates-label = Name in this library (empty keeps the official one)
 form-templates-help = Help under the field
 form-templates-starting = Starting value in a new record
@@ -18502,6 +18514,38 @@ form-templates-title-missing = Nothing was saved: the field “{ $name }” must
 form-templates-too-long = Nothing was saved: the text that starts with “{ $text }” is longer than { $limit } characters. Shorten it.
 form-templates-too-many = Nothing was saved: a template has at most { $limit } sections and is for at most { $limit } kinds of record. Remove some.
 form-templates-unknown-use = Nothing was saved: “{ $name }” is not a kind of record. Open the page again and mark another.
+value-lists-title = Lists of values
+value-lists-hint = the values that a field of a template may be chosen from, such as the publishers the library uses.
+value-lists-intro = A list keeps the values that the cataloging form offers for a field: the publishers of the region, the courses of the theses. Choose the list in the field of a record template. A record keeps the text chosen, whatever happens to the list later.
+value-lists-back = Back to the lists of values
+value-lists-total = { $count ->
+    [0] The library has no list yet.
+    [one] { $count } list
+   *[other] { $count } lists
+}
+value-lists-count = { $count ->
+    [one] { $count } value
+   *[other] { $count } values
+}
+value-lists-used = Used by: { $names }
+value-lists-unused = No record template uses it yet.
+value-lists-new = New list
+value-lists-name = Name of the list
+value-lists-values = Values, one on each line
+value-lists-create = Create list
+value-lists-created = List created. To use it, choose it in a field of a record template.
+value-lists-saved = List saved. No record changed.
+value-lists-change-hint = Changing or taking out a value changes no record. A record that has the old one keeps it, and the form shows it as “not on the list”.
+value-lists-delete = Delete this list
+value-lists-delete-warning = No record changes, but the list cannot be brought back.
+value-lists-deleted = List deleted. No record changed.
+value-lists-stale = Nothing was saved: somebody changed or deleted this list meanwhile. Open the lists again to see how it is now, and make your change over it.
+value-lists-taken = Nothing was saved: there is another list called “{ $name }”. Choose another name.
+value-lists-full = Nothing was saved: the library already has { $limit } lists, the most it may have. Delete one that is not used.
+value-lists-in-use = The list was not deleted: these record templates use it: { $names }. Choose another source in them first.
+value-lists-unnamed = Nothing was saved: the list has no name. Write one.
+value-lists-empty = Nothing was saved: the list has no value, and a field that uses it could not be filled. Write at least one.
+value-lists-too-many = Nothing was saved: a list has at most { $limit } values. Take some out, or make two lists.
 trail-form-template-add = Template “{ $name }” created
 trail-form-template-save = Template “{ $name }” changed
 trail-form-template-move-up = Template “{ $name }” moved up
@@ -18509,6 +18553,9 @@ trail-form-template-move-down = Template “{ $name }” moved down
 trail-form-template-turn-on = Template “{ $name }” turned on
 trail-form-template-turn-off = Template “{ $name }” turned off
 trail-form-template-delete = Template “{ $name }” deleted
+trail-form-template-add-list = List of values “{ $name }” created
+trail-form-template-save-list = List of values “{ $name }” changed
+trail-form-template-delete-list = List of values “{ $name }” deleted
 
 ## What the library expects of a record (docs/specs/catalog/quality-rules.md).
 quality-rules-title = What the library expects of a record

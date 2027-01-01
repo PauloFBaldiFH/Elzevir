@@ -547,7 +547,7 @@ async fn form(
     form.borrowed = crate::interlibrary::lender(state, instance).await;
     let kinds = RecordKinds::of(&record.work_description, &record.instance.description);
     form.lens = lenses.bar(t, &kinds, count(&form.sections), Some(instance));
-    form.sections = lenses.arrange(entity, form.sections, &kinds);
+    form.sections = lenses.arrange(t, entity, form.sections, &kinds);
     render(&form)
 }
 

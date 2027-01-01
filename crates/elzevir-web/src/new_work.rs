@@ -239,7 +239,9 @@ pub(crate) async fn create_work(
                 work: WorkId(id),
             }));
             let left = Left::stored(&whole);
-            if let Some(refused) = refused_new(&state, body.template, &kinds, &BOTH, left).await {
+            let draft = body.draft.as_deref();
+            let refused = refused_new(&state, body.template, &kinds, &BOTH, left, draft);
+            if let Some(refused) = refused.await {
                 return refused;
             }
             if let Some(key) = &body.draft {

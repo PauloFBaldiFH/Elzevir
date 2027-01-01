@@ -8,6 +8,7 @@
 <p class="entity-history-link"><a href="/equipe/admin/modelos-de-cadastro/historico">{{ t.get("trail-item-link") }}</a></p>
 <p class="muted">{{ t.get("form-templates-intro") }}</p>
 <p class="codes-alert">{{ t.get("form-templates-not-yet") }}</p>
+<p><a href="/equipe/admin/modelos-de-cadastro/listas">{{ t.get("value-lists-title") }}</a>: {{ t.get("value-lists-hint") }}</p>
 {% if let Some((text, refused)) = notice %}<p class="codes-alert rules-answer{% if refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" id="form-templates-said" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
 <p id="form-templates-total">{{ total }}</p>
 {% for text in clashes %}<p class="codes-alert">{{ text }}</p>{% endfor %}

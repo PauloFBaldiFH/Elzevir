@@ -16,13 +16,14 @@ use elzevir_app::form_templates::{
 };
 use elzevir_app::quality_rules::QualityRulesStore;
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, SubjectKind};
 use elzevir_domain::form_template::{
     Demand, FieldName, FormTemplate, RecordKinds, StartingValue, TemplateField, TemplateProblem,
-    TemplateSection, TemplateUse,
+    TemplateSection, TemplateUse, ValueSource,
 };
 use elzevir_domain::quality::QualityRule;
 use elzevir_domain::statement::{Description, EntityKind, Statement, Value};
+use elzevir_domain::value_list::ValueList;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 struct Library {
@@ -570,4 +571,86 @@ fn the_marks_and_the_form_agree_on_the_template() {
             assert_eq!(marked, by_form, "{number} {id}");
         }
     }
+}
+
+fn list(name: &str, values: &[&str]) -> ValueList {
+    ValueList {
+        name: name.to_owned(),
+        values: values.iter().map(|value| (*value).to_owned()).collect(),
+    }
+}
+
+#[test]
+fn a_list_is_kept_changed_and_deleted_only_when_no_template_uses_it() {
+    let library = Library::new();
+    let publishers = list("Editoras", &["Cais", "Aurora"]);
+    let add = |list: &ValueList| library.change(FormTemplateCommand::AddList(list.clone()));
+    add(&publishers).unwrap();
+    add(&list("Ágata", &["A"])).unwrap();
+    let lists = library.store.value_lists().unwrap();
+    let names: Vec<_> = lists.iter().map(|kept| kept.list.name.as_str()).collect();
+    assert_eq!(names, ["Ágata", "Editoras"]);
+    let kept = lists.last().unwrap().clone();
+    assert_eq!((&kept.list, kept.row_version), (&publishers, 1));
+    assert_eq!(
+        library.refusal(FormTemplateCommand::AddList(list("EDITORAS", &["B"]))),
+        FormTemplateRefusal::ListNameTaken("EDITORAS".to_owned())
+    );
+
+    // The source of each field is read back as it was written.
+    let from = |entity, property, source, single| TemplateField {
+        source: Some(source),
+        single,
+        ..field(entity, property)
+    };
+    let people = ValueSource::Authorities(vec![SubjectKind::Person, SubjectKind::Family]);
+    let written = template(
+        "Tese",
+        &[text()],
+        vec![
+            from(EntityKind::Work, "contribution", people, true),
+            from(EntityKind::Work, "content", ValueSource::Official, false),
+            from(
+                EntityKind::Instance,
+                "provisionActivity.agent",
+                ValueSource::List(kept.id),
+                false,
+            ),
+        ],
+    );
+    let id = library.add(&written);
+    let stored = library.store.form_templates().unwrap();
+    assert_eq!(stored.first().unwrap().template, written);
+    assert!(stored.first().unwrap().uses_list(kept.id));
+
+    let delete = |row_version| FormTemplateCommand::DeleteList {
+        id: kept.id,
+        name: "Editoras".to_owned(),
+        row_version,
+    };
+    assert_eq!(
+        library.refusal(delete(1)),
+        FormTemplateRefusal::ListInUse(vec!["Tese".to_owned()])
+    );
+    let save = |row_version| FormTemplateCommand::SaveList {
+        id: kept.id,
+        list: list("Editoras", &["Aurora", "Farol"]),
+        row_version,
+    };
+    library.change(save(1)).unwrap();
+    assert_eq!(library.refusal(save(1)), FormTemplateRefusal::StaleList);
+    library
+        .change(FormTemplateCommand::Delete {
+            id,
+            name: "Tese".to_owned(),
+            row_version: 1,
+        })
+        .unwrap();
+    library.change(delete(2)).unwrap();
+    assert_eq!(library.store.value_lists().unwrap().len(), 1);
+    // A template whose page offered the list before it was deleted.
+    assert_eq!(
+        library.refusal(FormTemplateCommand::Add(written)),
+        FormTemplateRefusal::StaleList
+    );
 }

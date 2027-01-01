@@ -1,0 +1,27 @@
+{# The lists of values (docs/specs/catalog/record-templates.md, items 22 and 23). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("value-lists-title") }}{% endblock %}
+{% block content %}
+<div class="content-form form-templates">
+<p><a href="/equipe/admin/modelos-de-cadastro">{{ t.get("form-templates-back") }}</a></p>
+<h1>{{ t.get("value-lists-title") }}</h1>
+<p class="muted">{{ t.get("value-lists-intro") }}</p>
+{% if let Some((text, refused)) = notice %}<p class="codes-alert rules-answer{% if refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" id="value-lists-said" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+<p id="value-lists-total">{{ total }}</p>
+{% if !rows.is_empty() %}
+<ul class="form-template-list">
+  {% for row in rows %}<li><a class="form-template-name" href="{{ row.url }}">{{ row.name }}</a> <span class="form-template-state">{{ row.values }}</span><p class="muted">{{ row.users }}</p></li>{% endfor %}
+</ul>
+{% endif %}
+<section aria-labelledby="value-lists-new">
+  <h2 id="value-lists-new">{{ t.get("value-lists-new") }}</h2>
+  <form method="post" action="/equipe/admin/modelos-de-cadastro/listas">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t.get("value-lists-name") }} <input type="text" name="nome" value="{{ typed.name }}" maxlength="80" required autocomplete="off"></label>
+    <label>{{ t.get("value-lists-values") }} <textarea name="valores" rows="8" required>{{ typed.values }}</textarea></label>
+    <div class="form-actions"><button type="submit">{{ t.get("value-lists-create") }}</button></div>
+  </form>
+</section>
+</div>
+{% endblock %}

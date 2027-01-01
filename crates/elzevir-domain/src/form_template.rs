@@ -10,8 +10,10 @@ use elzevir_data::{bibframe, vocabulary};
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::catalog::SubjectKind;
 use crate::quality::PUBLICATION_PARTS;
 use crate::statement::{Description, EntityKind, Value};
+use crate::value_list::ValueListId;
 
 /// The most sections a template has.
 pub const MAX_SECTIONS: usize = 40;
@@ -201,6 +203,37 @@ impl StartingValue {
     }
 }
 
+/// The kinds of authority a contribution may be of.
+const AGENTS: &[SubjectKind] = &[
+    SubjectKind::Person,
+    SubjectKind::Organization,
+    SubjectKind::Meeting,
+    SubjectKind::Family,
+];
+
+/// Where the value of a field comes from, when the form takes less than BIBFRAME allows
+/// (item 21).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ValueSource {
+    /// The official list of the property alone, without a text or an address in its place.
+    Official,
+    /// A list of the library.
+    List(ValueListId),
+    /// Authorities of these kinds, for the contributions and the subjects of a Work.
+    Authorities(Vec<SubjectKind>),
+}
+
+/// The kinds of authority `field` may be limited to; none for a field that names no
+/// authority.
+#[must_use]
+pub fn authority_kinds(field: FieldName) -> &'static [SubjectKind] {
+    match (field.entity(), field.property()) {
+        (EntityKind::Work, "contribution") => AGENTS,
+        (EntityKind::Work, "subject") => SubjectKind::ALL,
+        _ => &[],
+    }
+}
+
 /// A field as a template shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TemplateField {
@@ -217,6 +250,9 @@ pub struct TemplateField {
     /// What it starts with in a new record.
     #[serde(default)]
     pub starting: Option<StartingValue>,
+    /// Where its value comes from; all that BIBFRAME allows without it.
+    #[serde(default)]
+    pub source: Option<ValueSource>,
 }
 
 impl TemplateField {
@@ -234,6 +270,7 @@ impl TemplateField {
             label: None,
             help: None,
             starting: None,
+            source: None,
         }
     }
 }
@@ -352,6 +389,9 @@ pub enum TemplateProblem {
     /// It has more sections or uses than the limit.
     #[error("the template has more than {0} sections or uses")]
     TooMany(usize),
+    /// A field takes authorities of a kind it does not name.
+    #[error("{0:?} does not take these authorities")]
+    WrongAuthorities(FieldName),
     /// It is for a kind of record that the ontology or the official list does not have.
     #[error("no record is {0:?}")]
     UnknownUse(TemplateUse),
@@ -407,6 +447,10 @@ impl FormTemplate {
                 if let Some(StartingValue::Text(text)) = &field.starting {
                     field.starting = own(Some(text), MAX_TEXT)?.map(StartingValue::Text);
                 }
+                field.source = match field.source.take() {
+                    Some(ValueSource::Authorities(kinds)) => authorities(field.field, kinds)?,
+                    source => source,
+                };
                 if !fields.insert(field.field) {
                     return Err(TemplateProblem::FieldTwice(field.field));
                 }
@@ -448,6 +492,22 @@ fn short(text: &str, limit: usize) -> Result<String, TemplateProblem> {
         });
     }
     Ok(text.to_owned())
+}
+
+/// The source that limits `field` to `kinds`, each once; none when they are every kind it
+/// takes, or none was chosen.
+fn authorities(
+    field: FieldName,
+    mut kinds: Vec<SubjectKind>,
+) -> Result<Option<ValueSource>, TemplateProblem> {
+    let allowed = authority_kinds(field);
+    if kinds.iter().any(|kind| !allowed.contains(kind)) {
+        return Err(TemplateProblem::WrongAuthorities(field));
+    }
+    kinds.sort_by_key(|kind| kind.code());
+    kinds.dedup();
+    let limits = !kinds.is_empty() && kinds.len() < allowed.len();
+    Ok(limits.then_some(ValueSource::Authorities(kinds)))
 }
 
 /// The library's own text of a field; none when it is empty.
