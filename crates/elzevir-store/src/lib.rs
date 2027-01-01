@@ -423,6 +423,7 @@ mod staff_profiles;
 mod staff_set_passwords;
 mod starting_rules;
 mod statements;
+mod submissions;
 mod subscription_batches;
 mod subscription_history;
 mod subscription_plans;

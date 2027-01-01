@@ -4954,6 +4954,18 @@ choice-preview-inventory-numbers = { $items ->
 }
 choice-preview-new-headings = Who changes the catalog’s policy choices still creates authorities, and an authority approved from an outside source still enters. Imported records bring their own.
 choice-group-purchase-suggestions = Purchase suggestions
+choice-group-academic-deposits = Works sent to the repository
+choice-academic-deposits-no-origin = Koha has no repository, so it has no such choice.
+choice-sent-work-kinds = Which kinds of work can an author choose, one on each line? Empty offers doctoral thesis, master's dissertation, final paper, article, and report.
+choice-sent-work-kinds-search = repository, deposit, thesis, dissertation, kinds, types, article, report
+choice-sent-embargo-months = For how many months, at most, can an author ask that a work wait before it opens to the public? Zero does not let them ask.
+choice-sent-embargo-months-search = repository, deposit, embargo, wait, months, thesis, publisher, patent
+choice-sent-file-megabytes = How large can each file of a work be, in megabytes?
+choice-sent-file-megabytes-search = repository, deposit, file, size, limit, megabytes, upload
+choice-sent-only-pdf = Must the main file of a work be a PDF?
+choice-sent-only-pdf-search = repository, deposit, file, pdf, type, format, thesis
+choice-sent-declaration = What does the author declare before sending a work? Empty uses the text of Elzevir.
+choice-sent-declaration-search = repository, deposit, declaration, author, rights, terms, authorization, publish
 choice-group-interlibrary = Books from other libraries
 choice-approved-at-once = Is what a patron asks of another library on the OPAC approved at once, without the library deciding first?
 choice-approved-at-once-search = interlibrary, loan, request, approve, decide, unmediated, opac, ILLModuleUnmediated
@@ -6101,6 +6113,11 @@ notices-text-suggestion-accepted = Purchase suggestion accepted
 notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
 notices-text-suggestion-available = Purchase suggestion available
+notices-text-work-received = Work for the repository received
+notices-text-work-to-correct = Work for the repository to correct
+notices-text-work-approved = Work for the repository approved
+notices-text-work-refused = Work for the repository refused
+notices-text-work-opened = Work open to the public after its embargo
 notices-text-claim = Claim of serial issues to a vendor
 notices-text-order = Order sent to a vendor
 notices-text-order-claim = Claim of late orders to a vendor
@@ -6135,6 +6152,7 @@ notices-sample-title-1 = The Lighthouse Letters
 notices-sample-title-2 = Rivers of the Interior
 notices-sample-note = Page 32 is torn.
 notices-sample-news = The partner library says it will arrive next week.
+notices-sample-work = The table of contents does not match the pages of the file.
 notices-sample-request-note = Any edition will do.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Out of print
@@ -10058,6 +10076,10 @@ trail-patrons-reveal-cpf = ID number shown
 trail-patrons-reveal-contacts = Contacts shown
 trail-patrons-reveal-sensitive = Sensitive data shown
 trail-patrons-view-reading-history = Reading history opened
+trail-submissions-open = Work sent to the repository opened
+trail-submissions-approve = Work sent by its author approved
+trail-submissions-correct = Correction asked of a work sent to the repository
+trail-submissions-refuse = Work sent to the repository refused
 trail-patrons-anonymize = Anonymized
 trail-patrons-delete = Record deleted
 trail-patrons-export = Data exported
@@ -11196,6 +11218,55 @@ notice-serial-alert-body =
 
     { $library }
 notice-serial-alert-no-date = not given
+notice-work-no-message = (no message)
+notice-work-open-now = now
+notice-work-received-subject = We received your work: { $title }
+notice-work-received-body =
+    Dear { $name },
+
+    We received the work { $title } for the repository of the library.
+
+    The library will check it. You can follow it in your account, and we write again when there is an answer.
+
+    { $library }
+notice-work-correct-subject = Your work needs a correction: { $title }
+notice-work-correct-body =
+    Dear { $name },
+
+    The library read the work { $title } and asks for a correction:
+
+    { $message }
+
+    Correct it in your account and send it again.
+
+    { $library }
+notice-work-approved-subject = Your work was approved: { $title }
+notice-work-approved-body =
+    Dear { $name },
+
+    The library approved the work { $title }. It is in the catalog.
+
+    The file is open to the public from: { $date }
+
+    Message from the library: { $message }
+
+    { $library }
+notice-work-refused-subject = Your work was not accepted: { $title }
+notice-work-refused-body =
+    Dear { $name },
+
+    The library did not accept the work { $title } for the repository.
+
+    Message from the library: { $message }
+
+    { $library }
+notice-work-opened-subject = Your work is open to the public: { $title }
+notice-work-opened-body =
+    Dear { $name },
+
+    The embargo of the work { $title } ended. Anyone can open the file in the repository now.
+
+    { $library }
 notice-request-no-note = (nothing now)
 notice-request-arrived-subject = The book you asked for has arrived
 notice-request-arrived-body =
@@ -11438,6 +11509,7 @@ opac-privacy-kept-notices = Notices sent to you
 opac-privacy-kept-notice-items = Items named in your notices
 opac-privacy-kept-notice-suggestions = Decisions on purchase suggestions in your notices
 opac-privacy-kept-notice-serial-issues = New issues named in your alerts
+opac-privacy-kept-notice-works = Works you sent, named in your notices
 opac-privacy-kept-notice-cancelled-holds = Cancelled holds named in your notices
 opac-privacy-kept-notice-placed-holds = New holds named in your notices
 opac-privacy-kept-notice-requests = Your requests to other libraries in the messages about them
@@ -11449,6 +11521,7 @@ opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
 opac-privacy-kept-system-access = Which other systems of the institution opened your record, and when
 opac-privacy-kept-system-requests = Requests another system of the institution made for you
+opac-privacy-kept-sent-works = The works you sent to the repository or are writing
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-sign-in-links = Your sign-in with the institution's login
 opac-privacy-kept-suggestions = Your purchase suggestions
@@ -15578,6 +15651,7 @@ staff-permission-course_items_remove = Course reserves: take Items out
 staff-permission-interlibrary_partners = Interlibrary loan: keep the partner libraries
 staff-permission-interlibrary_view = Interlibrary loan: see the requests
 staff-permission-interlibrary_requests = Interlibrary loan: handle the requests
+staff-permission-repository_review = Repository: decide about the works authors send
 staff-permission-online_collection_view = Online collection: see the packages and platforms
 staff-permission-online_agreements = Online collection: keep the agreements
 staff-permission-online_packages = Online collection: keep the packages and platforms
@@ -15668,6 +15742,7 @@ staff-permission-about-course_items_remove = Takes Items out of a course before 
 staff-permission-about-interlibrary_partners = Adds, changes and deletes the libraries outside this one that books are exchanged with.
 staff-permission-about-interlibrary_view = Shows the requests for books and copies between libraries, without changing any. The name of the patron who asked needs a permission of the desk.
 staff-permission-about-interlibrary_requests = Writes, approves, refuses and cancels requests between libraries, and writes down what the partners answer. It includes seeing them.
+staff-permission-about-repository_review = Opens Works received: reads what an author sent, with who sent it, corrects it, and approves, sends back or refuses it. An approval makes the record in the catalog.
 staff-permission-about-online_collection_view = Shows what the library subscribes to, without changing any of it. The agreements, whose terms may be confidential, need their own permission.
 staff-permission-about-online_agreements = Shows and changes the agreements with the vendors of electronic resources: periods, terms of use, and the dates that warn.
 staff-permission-about-online_packages = Adds, changes and deletes the packages and the platforms where they are read. It includes seeing them.
@@ -16107,6 +16182,7 @@ patron-category-long-overdue = Never declare these patrons' overdue Items lost b
 patron-category-shelf-pickup = May always pick a hold up at a library that has the title on the shelf
 patron-category-registration-waits = Who enrols on the OPAC waits here until the staff confirm (one category only)
 patron-category-may-suggest = Suggest purchases on the OPAC
+patron-category-sends-works = Send works to the repository on the OPAC
 patron-category-in-the-file = The file elzevir.toml names this category. When you change the name here, ask whoever looks after the server to change it there too.
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
@@ -18509,6 +18585,11 @@ module-electronic-resources = Electronic resources
 module-electronic-resources-about = Keeps what the library subscribes to on the internet: the agreements with their dates, the platforms, and the packages of journals and books.
 module-electronic-resources-on = Acquisitions gains the page of the online collection, with three permissions. Nothing changes for patrons or in the catalog.
 module-electronic-resources-off = The pages of the online collection leave Acquisitions. Agreements kept there: { $agreements }. Packages kept there: { $packages }. Nothing is deleted, and all of it comes back with the module.
+module-academic-deposits = Works sent by authors
+module-academic-deposits-about = Lets students and teachers send their theses, papers and articles to the repository from their account on the OPAC. Nothing they send is public before the library decides.
+module-academic-deposits-on = The account on the OPAC gains the page of the works, for the patrons whose category the library ticks. No category is ticked at first.
+module-academic-deposits-repository = The digital repository is off. The page of the works opens only when the repository is on too.
+module-academic-deposits-off = Nobody sends works anymore. Works that wait: { $waiting }. Works still being written: { $drafts }. Nothing is deleted, and everything comes back with the module.
 module-staff-api = API for other systems
 module-staff-api-about = Lets another system of the institution, such as the academic one, read and write in Elzevir with an account and a key of its own, within what its profile allows.
 module-staff-api-on = Administration gains the page of the accounts of other systems. Enabled accounts already there: { $accounts }. Keys that open again: { $keys }.
@@ -20922,6 +21003,150 @@ opac-ill-limit-branch-year = This branch already had { $limit ->
 opac-ill-limit-waits = You may ask all the same: the library decides whether to make an exception.
 opac-ill-limit-refused = The request cannot be sent now. Source: the rules of the library. Next: wait for a request to end or talk to the desk.
 opac-ill-refused-now = Not done: this request has changed. It is now: { $state }. Talk to the desk if you need to.
+works-title = My works
+works-new = Send a work
+works-none = You have not sent any work.
+works-no-title = Without a title yet
+works-changed-on = Changed on { $day }
+works-sent-on = Sent on { $day }
+works-sent-day = Sent on
+works-state-draft = Being written
+works-state-waiting = Waiting for the library
+works-state-withdrawn = Taken back
+works-hint = Save whenever you want and go on later. Nothing goes to the library before you send it. A work nobody changes for 90 days is deleted.
+works-kind = Kind of work
+works-kind-doctoral-thesis = Doctoral thesis
+works-kind-masters-dissertation = Master's dissertation
+works-kind-final-paper = Final paper
+works-kind-article = Article
+works-kind-report = Report
+works-work-title = Title
+works-authors = Authors
+works-advisors = Advisors
+works-names-hint = One name on each line, in the order they appear in the work.
+works-degree = Degree
+works-institution = Institution that grants it
+works-degree-hint = Only for a thesis, a dissertation or a final paper. For example: Doctorate in Ecology, and the school, the university and the city.
+works-summary = Abstract
+works-keywords = Keywords
+works-keywords-hint = One on each line, up to 20.
+works-language = Language
+works-year = Year
+works-licence = Licence
+works-licence-hint = What others may do with the work. A Creative Commons licence cannot be taken back from who already has a copy.
+works-embargo = Wait before opening to the public
+works-embargo-hint = Leave empty for a work that opens once the library approves it. You may ask for up to { $months } months.
+works-embargo-until = Wait until the end of
+works-embargo-reason = Reason
+works-embargo-words = About the reason
+works-save = Save
+works-save-and-send = Save and send
+works-saved = Saved. The library does not see it yet.
+works-files = Files
+works-files-save-first = Save what you wrote above before you send a file.
+works-file-hint = Each file has up to { $most } MB.
+works-file-hint-pdf = The main file is a PDF. Each file has up to { $most } MB.
+works-file-main = Main file
+works-file-main-another = Another main file, in place of this one
+works-file-supplement = Supplement
+works-file-supplement-new = A supplement, such as data or pictures
+works-file-send = Send the file
+works-file-kept = The file is kept.
+works-file-gone = The file was taken off.
+works-file-remove = Take off
+works-file-remove-one = Take off { $name }
+works-discard = Delete this work
+works-discard-this = Delete what you wrote and the files
+works-discard-warning = This cannot be undone. The library never saw this work.
+works-discard-confirm = Delete the work
+works-discarded = The work was deleted.
+works-send = Send to the library
+works-send-hint = After you send it, you cannot change it unless the library asks. It is not public before the library approves it.
+works-still-missing = Before you send it:
+works-back = Go back to the work
+works-declaration = I declare that I am the author of this work or have the permission of all its authors to send it, and that it does not use the work of others without saying whose it is. I authorize the library to keep it and to publish it on the internet, for free, under the licence and from the day chosen here.
+works-declaration-title = What you declared
+works-declaration-accept = I read and accept
+works-declaration-missing = Not sent: the declaration was not accepted, or the library changed it meanwhile. Source: the choices of the library. Next: read it again and tick the box.
+works-send-now = Send
+works-sent = The work was sent. The library answers here.
+works-withdraw = Take this work back
+works-withdraw-warning = The library stops looking at it, and it does not go to the repository. To send it again, begin another one.
+works-withdraw-confirm = Take it back
+works-withdrawn = The work was taken back.
+works-bar-category = You do not send works to the repository here. Source: the rules of the library for your category. Next: talk to the library.
+works-bar-expired = You cannot send a work now: your enrolment ended on { $day }. Next: renew it at the library.
+works-bar-restricted = You cannot send a work now: there is a restriction on your account. Next: talk to the library.
+works-gone = This work is not here anymore.
+works-not-now = Not done: this work has changed. It is now: { $state }.
+works-changed = Not saved: this work was changed in another window after you opened this one. Next: copy what you wrote here, open the work again from the list, and put it there.
+works-too-many-drafts = You already have { $most } works being written, the most Elzevir keeps. Next: send or delete one of them.
+works-no-main-file = The main file is missing.
+works-too-many-supplements = There are { $most } supplements already, the most a work has. Next: put several files in a ZIP.
+works-missing = Fill in: { $field }.
+works-too-long = { $field } has more than { $most } characters.
+works-too-many = { $field } has more than { $most } lines.
+works-wrong-year = The year is a number, such as 2026.
+works-wrong-language = Choose the language in the list.
+works-wrong-kind = The library no longer has this kind of work. Choose another one in the list.
+works-wrong-licence = Choose the licence in the list.
+works-wrong-day = The day the wait ends is not a day.
+works-embargo-past = The day the wait ends has passed. Choose a later one, or leave it empty.
+works-embargo-too-long = The wait is too long: the library lets authors ask for up to { $months } months, which is { $day }. Next: choose a day until then, or talk to the library.
+works-embargo-not-asked = The library does not let authors ask that a work wait. Next: leave the day empty, or talk to the library.
+works-embargo-reason-missing = Say why the work waits. For another reason, write which one.
+works-file-empty = No file was chosen, or it is empty.
+works-file-too-large = The file has more than { $most } MB, the limit of the library. Next: make it smaller, or talk to the library.
+works-file-only-pdf = The main file must be a PDF. Source: the choices of the library. Next: save the work as PDF in your text editor.
+works-file-type = This type of file is not taken. Next: send a PDF, a picture, a table, a text, or a ZIP with the files.
+works-file-content = The file is not what its name says. Next: open it on your computer to check, and send it again.
+works-file-no-room = The file was not kept: there is no room on the server of the library. Next: tell the library.
+works-file-damaged = The file is missing or damaged. Next: send it again, or tell the library.
+works-file-stopped = The file was not kept. Next: wait a moment and send it again.
+works-state-to-correct = To correct
+works-state-approved = Approved
+works-state-refused = Refused
+works-answer-approved = The library approved the work
+works-answer-correct = The library asks for a correction
+works-answer-refused = The library refused the work
+works-library-changed = What the library changed:
+works-see-record = See it in the catalog
+received-works-title = Works received
+received-work-title = Work received
+received-works-back = Back to the works received
+received-works-waiting = Only the ones that wait
+received-works-all = Also the ones already decided
+received-works-total = Works: { $count }
+received-works-total-waiting = Works that wait: { $count }
+received-works-standing = Situation
+received-works-again = Sent again after a correction
+received-works-pages = Pages of the works
+received-work-sender = Who sent it
+received-work-declaration = What they declared
+received-work-fields = The work
+received-work-shows = Show the record to the public while the work waits, without the files
+received-work-embargo-hint = The work opens to the public by itself the day after this one. Leave empty to open it now.
+received-work-where = Where it goes
+received-work-new-record = A new record
+received-work-alike = The catalog already has records like it. Choose one to put the files there.
+received-work-see = See the record
+received-work-decide = Your decision
+received-work-words = What the author reads
+received-work-words-hint = Needed to ask for a correction and to refuse. The author reads it in their account.
+received-work-approve = Approve
+received-work-correct = Ask for a correction
+received-work-refuse = Refuse
+received-work-approved = The work is in the catalog and open to the public.
+received-work-approved-embargo = The work is in the catalog and opens to the public after the day chosen.
+received-work-sent-back = The author was asked for a correction.
+received-work-refused = The work was refused.
+received-work-own = You sent this work, so another person decides about it. Source: the rule that nobody approves their own work. Next: ask a colleague.
+received-work-no-words = Not done: the author has to be told why. Next: write it in “What the author reads”.
+received-work-long-words = What the author reads has more than { $most } characters.
+received-work-changed = Not done: the author changed this work after you opened it. Next: read it again below.
+received-work-decided-by = Not done: { $by } decided before you. The work is now: { $state }.
+received-work-has-deposit = Not done: this record has files of another deposit. Next: choose another record, or a new one.
+received-work-no-record = Not done: the record chosen is not in the catalog anymore. Next: choose another one, or a new one.
 suggestion-field-title = Title
 suggestion-field-author = Author
 suggestion-field-publisher = Publisher

@@ -345,6 +345,13 @@ pub(crate) struct CategoryForm {
     /// `1` when its patrons suggest purchases on the OPAC.
     #[serde(default)]
     may_suggest: Option<String>,
+    /// Sent by the form that has the mark, so that one without it changes nothing.
+    #[serde(default)]
+    sends_shown: String,
+    /// Ticked when its patrons send works to the repository
+    /// (docs/specs/repository/academic-output.md, item 14).
+    #[serde(default)]
+    sends_works: Option<String>,
     /// The list of relationships, one per line (item 1).
     #[serde(default)]
     relationships: String,
@@ -471,6 +478,12 @@ fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRe
             category: PatronCategoryId(id),
             allowed: form.may_suggest.is_some(),
         }));
+        if form.sends_shown == "1" {
+            commands.push(PatronCommand::ChangeCategory(CategoryChange::SetSends {
+                category: PatronCategoryId(id),
+                allowed: form.sends_works.is_some(),
+            }));
+        }
     }
     Ok(commands)
 }
@@ -621,6 +634,7 @@ async fn categories_page(
                     may_suggest: category
                         .may_suggest
                         .unwrap_or_else(|| !state.suggestions_left_out.contains(&category.id)),
+                    sends_works: state.modules.works().map(|_| category.sends_works),
                     guarantees_limit: shown_limit(category.limits.guarantees),
                     family_limit: shown_limit(category.limits.family),
                     fee: category.fee.map(|fee| {

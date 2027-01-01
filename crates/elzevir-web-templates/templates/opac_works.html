@@ -1,0 +1,31 @@
+{# The works an author sent (docs/specs/repository/academic-output.md, item 20). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("works-title") }}{% endblock %}
+{% block content %}
+<div class="opac-suggestions">
+<section class="panel" aria-labelledby="works-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a></p>
+  <div class="suggestions-head">
+    <h1 id="works-title"{% if notice.is_some() %} tabindex="-1" autofocus{% endif %}>{{ t.get("works-title") }}</h1>
+    {% if bar.is_none() %}<a class="tool-btn suggestion-new" href="{{ url }}/novo">{{ t.get("works-new") }}</a>{% endif %}
+  </div>
+  {% if let Some(notice) = notice %}<p class="codes-alert codes-saved" role="status">{{ notice.text }}</p>{% endif %}
+  {% if let Some(bar) = bar %}<p>{{ bar }}</p>{% endif %}
+  {% if rows.is_empty() %}
+  <p class="muted">{{ t.get("works-none") }}</p>
+  {% else %}
+  <ul class="own-suggestions">
+  {% for row in rows %}
+    <li>
+      <div class="own-suggestion-text">
+        <a class="own-suggestion-title" href="{{ row.href }}">{{ row.title }}</a>
+        <span class="muted">{% if !row.kind.is_empty() %}{{ row.kind }} · {% endif %}{{ row.when }}</span>
+      </div>
+      <span class="suggestion-status {{ row.status_class }}">{{ row.status }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

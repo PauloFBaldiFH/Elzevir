@@ -330,6 +330,34 @@
         "sale_articles",
         "refund_sales"
       ]
+    },
+    {
+      "key": "academic_deposits",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "academic_deposits/"
+      ],
+      "routes": [
+        "/equipe/repositorio/recebidos",
+        "/equipe/repositorio/recebidos/{work}",
+        "/equipe/repositorio/recebidos/{work}/arquivos/{file}",
+        "/conta/trabalhos",
+        "/conta/trabalhos/novo",
+        "/conta/trabalhos/{work}",
+        "/conta/trabalhos/{work}/arquivos",
+        "/conta/trabalhos/{work}/arquivos/{file}",
+        "/conta/trabalhos/{work}/enviar",
+        "/conta/trabalhos/{work}/retirar",
+        "/conta/trabalhos/{work}/apagar"
+      ],
+      "commands": [
+        "submissions."
+      ],
+      "choices": [
+        "opac.academic_deposits."
+      ],
+      "permissions": ["repository_review"]
     }
   ]
 }

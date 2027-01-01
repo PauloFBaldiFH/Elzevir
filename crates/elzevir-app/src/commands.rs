@@ -328,6 +328,13 @@ pub enum WriteCommand {
     /// Attaches a document to a basket or an invoice, or takes it out
     /// (docs/specs/acquisitions/purchase-documents.md).
     PurchaseFiles(crate::purchase_files::PurchaseFileCommand),
+    /// Changes what an author sends to the repository
+    /// (docs/specs/repository/academic-output.md, section 5).
+    #[serde(skip)]
+    Submissions(Box<crate::submissions::SubmissionCommand>),
+    /// Opens and decides about what an author sent (the same, section 6).
+    #[serde(skip)]
+    ReviewSubmission(Box<crate::submissions::review::ReviewCommand>),
     /// Changes the library's own fields on purchases, or fills them
     /// (docs/specs/acquisitions/purchase-fields.md).
     PurchaseFields(crate::purchase_fields::PurchaseFieldCommand),
@@ -838,6 +845,10 @@ pub enum WriteOutput {
     Gifts(crate::gifts::GiftOutput),
     /// A document of a purchase was attached or taken out.
     PurchaseFiles,
+    /// The work an author sends changed.
+    Submission(crate::submissions::SubmissionId),
+    /// A work sent was opened or decided about, and the record of an approval.
+    Reviewed(Option<elzevir_domain::catalog::InstanceId>),
     /// The library's own fields on purchases changed.
     PurchaseFields(crate::purchase_fields::PurchaseFieldOutput),
     /// A basket command succeeded.
@@ -1078,6 +1089,12 @@ pub enum WriteRefusal {
     /// A change to the documents of a purchase was refused.
     #[error(transparent)]
     PurchaseFiles(#[from] crate::purchase_files::PurchaseFileRefusal),
+    /// The work an author sends was not changed.
+    #[error(transparent)]
+    Submissions(#[from] crate::submissions::SubmissionRefusal),
+    /// The decision about a work sent was refused.
+    #[error(transparent)]
+    ReviewSubmission(#[from] crate::submissions::review::ReviewRefusal),
     /// A change to the library's own fields on purchases was refused.
     #[error(transparent)]
     PurchaseFields(#[from] crate::purchase_fields::PurchaseFieldRefusal),
@@ -1157,6 +1174,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::SetShelfPickup { .. } => "patrons.set_category_shelf_pickup",
         CategoryChange::SetWaiting { .. } => "patrons.set_category_waiting",
         CategoryChange::SetSuggests { .. } => "patrons.set_category_suggests",
+        CategoryChange::SetSends { .. } => "patrons.set_category_sends",
     }
 }
 
@@ -1560,6 +1578,8 @@ impl WriteCommand {
             Self::MissedSearches(_) => AuditPayload::MissedSearches {},
             Self::Donors(command) => AuditPayload::Donor(command.audited()),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
+            Self::Submissions(cmd) => AuditPayload::Repository(cmd.audit_payload()),
+            Self::ReviewSubmission(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(command) if let Some(payload) = staff_audit(command) => payload,
             Self::Patrons(command) if let Some(payload) = patron_audit(command) => payload,
             Self::PatronLists(command) => {
@@ -1680,6 +1700,8 @@ impl WriteCommand {
             Self::OrderLines(command) => command.kind(),
             Self::Invoices(command) => command.kind(),
             Self::PurchaseFiles(command) => command.kind(),
+            Self::Submissions(command) => command.kind(),
+            Self::ReviewSubmission(command) => command.kind(),
             Self::PurchaseFields(command) => command.kind(),
             Self::LateOrders(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
@@ -1747,6 +1769,7 @@ impl WriteCommand {
             | Self::DeleteReportResult(..)
             | Self::ChangeReportSchedule(..)
             | Self::NoteReportSchedule(_) => Permission::RunReports,
+            Self::ReviewSubmission(_) => Permission::RepositoryReview,
             Self::ReportDelivery(command) => command.permission(),
             Self::ChangeReportAddress(_, change) => change.permission(),
             Self::SaveReport(_, _)
@@ -1852,8 +1875,8 @@ impl WriteCommand {
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
-            // need today (labels.md, item 58). The public's own report comes with no staff
-            // member (record-reports.md, item 12).
+            // need today (labels.md, item 58). The public's own report and what an author
+            // sends come with no staff member (record-reports.md, item 12).
             Self::SourceServers(_)
             | Self::RecordReports(_)
             | Self::LabelBatches(_)
@@ -1864,6 +1887,7 @@ impl WriteCommand {
             | Self::CaptureUsage(_, _)
             | Self::ConfirmCapture(_)
             | Self::Repository(_)
+            | Self::Submissions(_)
             | Self::ImportAuthorities(_)
             | Self::MigrateKohaAuthorities(_)
             | Self::ImportRegistrations(_)

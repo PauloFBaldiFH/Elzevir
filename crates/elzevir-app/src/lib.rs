@@ -308,6 +308,7 @@ pub mod staff_preferences;
 pub mod staff_profiles;
 pub mod statement_rows;
 pub mod subject_matching;
+pub mod submissions;
 pub mod subscription_batches;
 pub mod subscription_expiry;
 pub mod subscription_figures;

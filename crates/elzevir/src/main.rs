@@ -169,6 +169,7 @@ mod restore_new;
 mod restore_rehearsal;
 mod runtime_info;
 mod second_factor_key;
+mod sent_works;
 mod server_config;
 mod service;
 mod shutdown;
@@ -1427,8 +1428,7 @@ fn web_app(
         authorities: Arc::clone(store) as _,
         work_lists: Arc::clone(store) as _,
     };
-    let zone = config.time_zone.clone();
-    let days = zone.clone();
+    let days = config.time_zone.clone();
     let state = AppState::new(
         Arc::clone(store) as _,
         Arc::new(memory::AllocatorProbe),
@@ -1437,9 +1437,10 @@ fn web_app(
         i18n,
         config,
     )
-    .with_imports(web_imports(data_dir, store, zone, kept))
+    .with_imports(web_imports(data_dir, store, days.clone(), kept))
     .map_err(|error| error.to_string())?
     .with_purchase_files(purchase_files(store, data_dir, Arc::clone(&lock))?)
+    .with_works(sent_works::desk(store, data_dir, Arc::clone(&lock))?)
     .with_module_switches(store.module_switches())
     .with_repository_desk(repository_desk(store, data_dir, lock)?)
     .with_repository(Arc::new(repository_public::Public::new(

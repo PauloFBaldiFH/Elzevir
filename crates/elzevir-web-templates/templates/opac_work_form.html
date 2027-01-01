@@ -1,0 +1,60 @@
+{# A work being written, to go on later (docs/specs/repository/academic-output.md, items 16 to 18). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("works-new") }}{% endblock %}
+{% block content %}
+<div class="opac-suggestions">
+<section class="panel suggestion-form" aria-labelledby="work-form-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a> · <a href="{{ list }}">{{ t.get("works-title") }}</a></p>
+  <h1 id="work-form-title">{{ t.get("works-new") }}</h1>
+  {% if let Some(notice) = notice %}<p class="{% if notice.refused %}login-error{% else %}codes-alert codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+  {% include "opac_work_answers.html" %}
+  <p class="muted">{{ t.get("works-hint") }}</p>
+  <form method="post" action="{{ action }}" data-warn-unsaved{% if warns %}="typed"{% endif %}>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="version" value="{{ version }}">
+    {% include "opac_work_fields.html" %}
+    <div class="suggestion-actions">
+      <button type="submit">{{ t.get("works-save") }}</button>
+      {% if begun %}<button type="submit" name="then" value="enviar">{{ t.get("works-save-and-send") }}</button>{% endif %}
+      <a href="{{ list }}">{{ t.get("opac-suggestion-cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% if begun %}<section class="panel" id="arquivos" aria-labelledby="work-files-title">
+  <h2 id="work-files-title">{{ t.get("works-files") }}</h2>
+  <p class="muted" id="works-file-hint">{{ file_hint }} {{ t.get("works-files-save-first") }}</p>
+  {% if !files.is_empty() %}<ul class="own-suggestions">
+  {% for file in files %}
+    <li>
+      <div class="own-suggestion-text">
+        <a class="own-suggestion-title" href="{{ file.href }}" download>{{ file.name }}</a>
+        <span class="muted">{% if file.main %}{{ t.get("works-file-main") }}{% else %}{{ t.get("works-file-supplement") }}{% endif %} · {{ file.size }}</span>
+      </div>
+      <form method="post" action="{{ file.href }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="tool-btn" aria-label="{{ t.get_with("works-file-remove-one", "name", file.name) }}">{{ t.get("works-file-remove") }}</button></form>
+    </li>
+  {% endfor %}
+  </ul>{% endif %}
+  <form method="post" action="{{ action }}/arquivos" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="role" value="main">
+    <label class="suggestion-field"><span>{% if has_main %}{{ t.get("works-file-main-another") }}{% else %}{{ t.get("works-file-main") }}{% endif %}</span><input type="file" name="file" required{% if !main_accept.is_empty() %} accept="{{ main_accept }}"{% endif %} aria-describedby="works-file-hint"></label>
+    <button type="submit">{{ t.get("works-file-send") }}</button>
+  </form>
+  {% if takes_supplements %}<form method="post" action="{{ action }}/arquivos" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="role" value="supplement">
+    <label class="suggestion-field"><span>{{ t.get("works-file-supplement-new") }}</span><input type="file" name="file" required aria-describedby="works-file-hint"></label>
+    <button type="submit">{{ t.get("works-file-send") }}</button>
+  </form>{% endif %}
+</section>
+{% if discards %}<section class="panel" aria-labelledby="work-discard-title">
+  <h2 id="work-discard-title">{{ t.get("works-discard") }}</h2>
+  <details class="own-note"><summary>{{ t.get("works-discard-this") }}</summary>
+    <form method="post" action="{{ action }}/apagar"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <p>{{ t.get("works-discard-warning") }}</p>
+      <button type="submit" class="danger">{{ t.get("works-discard-confirm") }}</button>
+    </form>
+  </details>
+</section>{% else %}<section class="panel" aria-label="{{ t.get("works-withdraw") }}">{% include "opac_work_withdraw.html" %}</section>{% endif %}{% endif %}
+</div>
+{% endblock %}

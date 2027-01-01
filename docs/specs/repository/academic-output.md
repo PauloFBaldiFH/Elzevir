@@ -9,7 +9,8 @@ The theses, dissertations, final papers and articles of an institution. Their au
 - **Part 1:** the embargo and the licence of a deposit (sections 2 and 3). They serve any deposit, also one the staff made.
 - **Part 2:** what the author sends, the module and its choices (sections 4 and 5).
 - **Part 3:** what the library decides: the worklist, approving, asking for a correction and refusing (section 6).
-- **Part 4:** the degree and the institution that granted it, in the form, on the record and in the exports (section 7), once the catalog has the place of these data.
+- **Part 4:** the notices to the author (item 21).
+- **Part 5:** the degree and the institution that granted it, in the form, on the record and in the exports (section 7).
 
 ## 2. Embargo
 
@@ -34,32 +35,35 @@ The theses, dissertations, final papers and articles of an institution. Their au
 ## 4. The module and who sends
 
 13. **A module that starts off.** `academic_deposits`, in the [registry of modules](../operations/modules.md). It needs the repository, and says so when that is off. While it is off its addresses answer 404 and nobody sees a way to it. What was sent stays.
-14. **Who sends.** A patron with their account open in the OPAC, by the institution's login or by card and password, whose category the library ticked (`academic_deposits.categories`, none from the factory, which means nobody). A restricted patron or one whose enrolment ended does not begin a new one, and still sees what they sent.
+14. **Who sends.** A patron with their account open in the OPAC, by the institution's login or by card and password, whose category the library ticked, on the page of the patron categories (none from the factory, which means nobody). A restricted patron or one whose enrolment ended does not begin a new one, and still sees what they sent.
 15. **On behalf of.** Nobody sends for another patron in the OPAC. The staff catalog a work and make its deposit as before.
 
 ## 5. What is sent
 
-16. **What it asks.** The kind of work, from the library's list (from the factory: doctoral thesis, master's dissertation, final paper, article, report); the title; the authors, up to 20, by name, the first one filled in with the patron's; the advisors, up to 5; the abstract, up to 10,000 characters; keywords, up to 20; the language; the year; the licence; and, when the library lets authors ask for it, an embargo with its last day, up to the number of months the library allows (24 from the factory), and the reason.
-17. **The files.** One main file, in PDF unless the library accepts others, and up to 10 supplements, each up to the limit the library sets (100 MB from the factory, at most that of the repository). They go to the same store as every deposit, checked by SHA-256, as files that only the staff read.
+16. **What it asks.** The kind of work, from the library's list (from the factory: doctoral thesis, master's dissertation, final paper, article, report); the title; the authors, up to 20, by name, the first one filled in with the patron's; the advisors, up to 5; the degree and the institution that grants it, when there is one (section 7); the abstract, up to 10,000 characters; keywords, up to 20; the language; the year; the licence; and, when the library lets authors ask for it, an embargo with its last day, up to the number of months the library allows (24 from the factory), and the reason.
+17. **The files.** One main file, in PDF unless the library accepts others, and up to 10 supplements, each up to the limit the library sets (100 MB from the factory, at most that of the repository). A supplement is a PDF, a picture, a spreadsheet, a text, an XML or a ZIP: none is a type that a browser runs, and the first bytes have to be of the type the name says. Each file waits in a temporary file while it arrives, so that a slow sender holds nobody else, and then goes to the same store as every deposit, named by its SHA-256. Only the author and the staff read it, and always as a file to save.
 18. **Saving to go on later.** What is written is kept as a draft of the patron, which nobody else sees, for 90 days since the last change. A patron keeps up to 5 at once.
-19. **The declaration.** Before sending, the author ticks the library's text (up to 4,000 characters) about being the author and letting the library publish the work. The text and the day of the acceptance are kept with what was sent, as they were at that moment.
-20. **After sending** nothing changes in it, unless the library sends it back. The author sees where it stands, "waiting", "to correct", "approved" with the day it opens, or "refused", with the words of the library, and withdraws it while it waits.
-21. **Notices.** Sent, to correct, approved, refused and opened to the public go by the notices of the library, each with a template the library changes, by the ways the patron prefers.
+19. **The declaration.** Before sending, the author ticks the library's text (up to 2,000 characters, as every text of the choices) about being the author and letting the library publish the work. The text and the day of the acceptance are kept with what was sent, as they were at that moment.
+20. **After sending** nothing changes in it, unless the library sends it back. It leaves nothing in the catalog, the search or any public address before the library approves it. The author sees where it stands, "waiting", "to correct", "approved" with the day it opens, or "refused", with the words of the library, and withdraws it while it waits.
+21. **Notices** (part 4). Sent, to correct, approved, refused and opened to the public go by e-mail to the address of the author's record, each with a template the library changes under "Notices", in both languages. They answer something the author did, so they do not follow the choices of messages of the patron. Who has no address reads it all in the account. There is no text message, because the words of the library do not fit in one. Until it goes, a message keeps the title, the words of the library and the day the work opens. A message of approval says that day when an embargo holds the work, and another goes when it ends; nothing is sent about a deposit the library made by itself.
 22. **Privacy.** What was sent is personal data of the author: it is in the copy of their data, and is deleted with their record while it was not approved. What was approved is a published work, and stays, with the authors as the catalog names them and no tie to the patron who sent it.
+
+The choices of the library, in the group "Works sent to the repository" of the choices of the OPAC, are the kinds of work, the months of embargo an author may ask for (0 does not let them ask), the megabytes of a file, whether the main file is a PDF, and the declaration.
 
 ## 6. What the library decides
 
-23. **The worklist.** `/equipe/repositorio/recebidos`, for who has `repository_review`: what waits, the oldest first, with the kind, the title, the author, the day and the embargo asked for; and what waits for something from the staff (item 5).
+23. **The worklist.** `/equipe/repositorio/recebidos`, for who has the permission `repository_review`, which nobody gets by itself and does not need the one of cataloging: what waits, the oldest first, with the kind, the title, the author, the day and the embargo asked for; and what waits for something from the staff (item 5).
 24. **Reading it.** The page of one shows everything as it was sent, opens the files as the deposit's screen does, and says what the catalog has alike, by title and author. Opening it is in the History of the patron, as opening their record is.
-25. **Approving** makes, in one command, the Work and the Instance with what was sent (or uses one the reviewer chose from the catalog), the authors and the advisors as contributions with their roles, the subjects as written, and the deposit with its files, its licence and its embargo. Before it the reviewer may change any field, the embargo and the licence, and what they changed shows to the author. Without an embargo the deposit is published by the same command.
+25. **Approving** makes, in one command, the Work and the Instance with what was sent (or uses one the reviewer chose from the catalog), the authors and the advisors as contributions with their roles, the subjects as written, and the deposit with its files, its licence and its embargo. Before it the reviewer may change any field, the embargo and the licence, and what they changed shows to the author. A limit of what an author may ask for does not hold for the library, and only a day that is past is refused. The keywords go as uncontrolled subjects and the kind of work as its genre or form. The files leave the work that was sent and stay in the deposit. Without an embargo the deposit is published by the same command.
 26. **To correct** needs words, which go to the author, who changes it and sends it again to the same place in the worklist.
-27. **Refusing** needs a reason. The files of what was refused go 30 days later.
+27. **Refusing** needs a reason. The files of what was refused, or taken back by its author, go 30 days later.
 28. **Two reviewers.** The second one to decide is told what the first one did, and changes nothing.
-29. **Nobody decides about their own.** An account linked to the patron who sent it does not approve it.
+29. **Nobody decides about their own.** An account and a patron are known to be the same person when both sign in by the same person of the [institution's sign-in](../operations/institutional-login.md). Then the account reads the work and does not decide about it. Without that sign-in nothing ties an account to a patron, and the library is who divides the work.
 
 ## 7. The degree
 
-30. The degree, the program and the institution that granted it are `bf:dissertation` of the Work, a `bf:Dissertation` with `bf:degree`, `bf:grantingInstitution` and `bf:date`, and MARC 21 `502`. They come with part 4, in the place the catalog gives them, so that no datum has two homes.
+30. The author writes the degree, with its program, such as "Doctorate in Ecology", and the institution that grants it, as they go in the reference. Neither is asked for before sending, because an article or a report has none, and the form says so. Who decides may change them, and what they changed shows to the author.
+30a. They are `bf:dissertation` of the Work, a `bf:Dissertation` with `bf:degree`, `bf:grantingInstitution` and `bf:date`, which is the year of the work: the same place as in any record of the catalog ([thesis note](../catalog/thesis.md)), so that no datum has two homes. From there they go to the staff record, to "More details" on the OPAC, to the ABNT reference, to the search, to RDF and to MARC 21 `502`. A work with neither has no thesis note. A work approved into a record the catalog already has changes nothing in it.
 
 ## 8. Refusals
 

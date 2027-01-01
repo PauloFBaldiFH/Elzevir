@@ -201,6 +201,19 @@ pub enum ModuleUse {
     ElectronicResources(ElectronicResourcesUse),
     /// The staff API.
     StaffApi(StaffApiUse),
+    /// The works authors send to the repository.
+    AcademicDeposits(AcademicDepositsUse),
+}
+
+/// What the library keeps of the works authors send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AcademicDepositsUse {
+    /// Works sent, which nobody sees while the module is off.
+    pub waiting: u64,
+    /// Works still being written.
+    pub drafts: u64,
+    /// Whether the repository they go to is on.
+    pub repository: bool,
 }
 
 /// What the library keeps of its staff API.

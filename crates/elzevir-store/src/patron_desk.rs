@@ -391,7 +391,7 @@ pub(crate) fn categories(c: &Connection) -> Result<Vec<PatronCategory>, StoreErr
                 c.age_from, c.age_to, c.next_category_id,
                 c.long_overdue_spared,
                 c.shelf_pickup_allowed, c.registration_waits,
-                c.may_suggest
+                c.may_suggest, c.sends_works
          FROM patron_categories c ORDER BY c.name COLLATE NAMES, c.id",
     )?;
     let rows = statement.query_map([], |row| {
@@ -424,6 +424,7 @@ pub(crate) fn categories(c: &Connection) -> Result<Vec<PatronCategory>, StoreErr
             shelf_pickup_allowed: row.get("shelf_pickup_allowed")?,
             registration_waits: row.get("registration_waits")?,
             may_suggest: row.get("may_suggest")?,
+            sends_works: row.get("sends_works")?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)

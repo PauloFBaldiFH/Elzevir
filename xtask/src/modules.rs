@@ -289,15 +289,16 @@ pub(crate) fn compare(
                 .screens
                 .iter()
                 .filter(|screen| module.hub.as_ref() == Some(&screen.hub) && screen.kind != "hub")
+                // One of another module follows that module's switch (item 6).
                 .filter(|screen| {
-                    !module
-                        .routes
+                    !modules
                         .iter()
+                        .flat_map(|module| &module.routes)
                         .any(|route| instantiates(route, &screen.route) || *route == screen.route)
                 })
                 .map(|screen| {
                     format!(
-                        "{}: the screen {} is on the hub of {key} and is not a route of it",
+                        "{}: the screen {} is on the hub of {key} and is not a route of it or of another module",
                         screens::JSON,
                         screen.route
                     )
@@ -380,6 +381,23 @@ mod tests {
             &screens("/equipe/outra"),
             "/equipe/outra is on the hub",
         );
+        // A screen of another module may be on this hub.
+        let mut both = registry();
+        let mut trips = both["modules"][0].clone();
+        trips["key"] = "trips".into();
+        trips["hub"] = Value::Null;
+        trips["commands"] = json!(["trips."]);
+        trips["choices"] = json!([]);
+        trips["permissions"] = json!([]);
+        trips["sources"] = json!(["map.rs"]);
+        trips["routes"] = json!(["/equipe/outra"]);
+        both["modules"].as_array_mut().unwrap().push(trips);
+        let found = compare(
+            &read(&both).unwrap(),
+            &declared(&[ROUTES[0], ROUTES[1], ("/equipe/outra", "map.rs")]),
+            &screens("/equipe/outra"),
+        );
+        assert!(found.is_empty(), "{found:?}");
         let mut no_hub = screens("/equipe/entregas");
         no_hub.hubs.clear();
         one(&ROUTES, &no_hub, "names no hub");

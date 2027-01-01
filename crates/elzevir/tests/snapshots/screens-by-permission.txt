@@ -201,7 +201,7 @@
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: opac_appearance opac_style news_and_pages
 /equipe/modulo/relatorios: everyone
-/equipe/modulo/repositorio: cataloguing
+/equipe/modulo/repositorio: cataloguing repository_review
 /equipe/mural/nova: everyone
 /equipe/navegacao: everyone
 /equipe/periodicos/assinaturas: create_subscriptions edit_subscriptions delete_subscriptions receive_issues renew_subscriptions check_expiry routing_lists
@@ -229,3 +229,4 @@
 /equipe/relatorios/instituicao: run_reports report_studio
 /equipe/relatorios/painel: run_reports report_studio
 /equipe/relatorios/unidades: operate_desk
+/equipe/repositorio/recebidos: repository_review

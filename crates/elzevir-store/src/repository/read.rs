@@ -249,7 +249,8 @@ impl MetadataStore {
         self.0.readers().read(|c| {
             c.query_row(
                 "SELECT EXISTS(SELECT 1 FROM repo_versions WHERE object_hash=?1)
-                     OR EXISTS(SELECT 1 FROM purchase_files WHERE object_hash=?1)",
+                     OR EXISTS(SELECT 1 FROM purchase_files WHERE object_hash=?1)
+                     OR EXISTS(SELECT 1 FROM submission_files WHERE object_hash=?1)",
                 [hash.0],
                 |row| row.get(0),
             )

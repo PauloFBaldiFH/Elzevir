@@ -18,6 +18,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::long_overdue::spare;
 use crate::next_id::next_id;
 use crate::shelf_pickup::allow;
+use crate::submissions::let_send;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -481,6 +482,7 @@ fn change_category(
         CategoryChange::SetSuggests { category, allowed } => {
             crate::purchase_suggestions::mark_category(connection, category, allowed)
         }
+        CategoryChange::SetSends { category, allowed } => let_send(connection, category, allowed),
         CategoryChange::SetSelfRenewal {
             category,
             rule,

@@ -1,0 +1,8 @@
+{# What the library answered, the last first (docs/specs/repository/academic-output.md, items 20 and 25 to 27). #}
+{% for answer in answers %}<section class="codes-alert">
+  <p><strong>{{ answer.what }}</strong> · {{ answer.day }}</p>
+  {% for line in answer.words.lines() %}<p>{{ line }}</p>{% endfor %}
+  {% if !answer.changed.is_empty() %}<p>{{ t.get("works-library-changed") }}</p>
+  <dl>{% for (name, value) in answer.changed %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>{% endif %}
+  {% if let Some(href) = answer.record %}<p><a href="{{ href }}">{{ t.get("works-see-record") }}</a></p>{% endif %}
+</section>{% endfor %}

@@ -456,4 +456,6 @@
 /equipe/acervo/instancia/{id}/assuntos-por-foto	yes	yes	yes:e2e/photo-subjects.mjs	n/a	n/a	yes:crates/elzevir/tests/photo_subjects.rs	yes	yes	yes:crates/elzevir/tests/photo_subjects.rs	yes
 /equipe/acervo/instancia/{id}/apontar-erro	yes	yes:crates/elzevir/tests/hold_pickup_change/record_reports.rs	yes	n/a	n/a	yes	n/a	yes	yes	yes
 /equipe/acervo/instancia/{instance}/deposito	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/repositorio/recebidos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/repositorio/recebidos/{work}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/repositorio/{deposit}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes

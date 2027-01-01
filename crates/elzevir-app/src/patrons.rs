@@ -384,6 +384,14 @@ pub enum CategoryChange {
         /// They do.
         allowed: bool,
     },
+    /// Whether patrons of the category send works to the repository
+    /// (docs/specs/repository/academic-output.md, item 14).
+    SetSends {
+        /// The category.
+        category: PatronCategoryId,
+        /// They do.
+        allowed: bool,
+    },
     /// Whether every patron of the category is told that the enrolment is about to end
     /// (docs/specs/circulation/expiry-notices.md, item 3).
     SetExpiryNotice {
@@ -1239,7 +1247,8 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
         | CategoryChange::SetLongOverdue { .. }
         | CategoryChange::SetShelfPickup { .. }
         | CategoryChange::SetWaiting { .. }
-        | CategoryChange::SetSuggests { .. }) => change,
+        | CategoryChange::SetSuggests { .. }
+        | CategoryChange::SetSends { .. }) => change,
         CategoryChange::SetSelfRenewal {
             category,
             rule,
@@ -1554,6 +1563,9 @@ pub struct PatronCategory {
     /// library marked nothing and the server's file decides
     /// (docs/specs/acquisitions/suggestions.md, item 5).
     pub may_suggest: Option<bool>,
+    /// Whether they send works to the repository
+    /// (docs/specs/repository/academic-output.md, item 14).
+    pub sends_works: bool,
 }
 
 impl PatronCategory {
@@ -1566,7 +1578,7 @@ impl PatronCategory {
             (self.guarantee, self.may_guarantee, self.limits),
             (self.expiry_notice, self.long_overdue_spared),
             (self.shelf_pickup_allowed, self.registration_waits),
-            self.may_suggest,
+            (self.may_suggest, self.sends_works),
         ))
     }
 }

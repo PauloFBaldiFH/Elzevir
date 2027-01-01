@@ -10,6 +10,7 @@ use elzevir_domain::language::Language;
 use elzevir_domain::notice::{NoticeLevel, Transport};
 use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::suggestion::SuggestionDecision;
+use elzevir_domain::work_notices::WorkNotice;
 use jiff::civil::Date;
 use jiff::{SignedDuration, Zoned};
 use serde::{Deserialize, Serialize};
@@ -299,6 +300,20 @@ pub struct RequestAbout {
     pub card: String,
 }
 
+/// The work sent to the repository a message is about, as it was then
+/// (docs/specs/repository/academic-output.md, item 21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkAbout {
+    /// Which message.
+    pub notice: WorkNotice,
+    /// Its title.
+    pub title: String,
+    /// What the library wrote to the author; empty when nothing.
+    pub said: String,
+    /// The day it opens to the public, while an embargo holds it.
+    pub opens: Option<Date>,
+}
+
 /// What a notice is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
@@ -353,6 +368,8 @@ pub enum NoticeAbout {
     Request(RequestAbout),
     /// Something came of a booking (docs/specs/circulation/bookings.md, section 6).
     Booking(BookingAbout),
+    /// A work its author sent to the repository.
+    Work(WorkAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.
