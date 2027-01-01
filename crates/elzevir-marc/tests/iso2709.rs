@@ -308,3 +308,29 @@ proptest! {
         prop_assert_eq!(read, fields);
     }
 }
+
+/// Finding I-2: many programs write one record per line, and the library Koha reads with
+/// skips what is between them.
+#[test]
+fn separators_between_records_are_skipped() {
+    let one = sample();
+    for separator in [b"\n".as_slice(), b"\r\n", b" \x00\n\n", b"\x1a"] {
+        let mut file = separator.to_vec();
+        let mut starts = Vec::new();
+        for _ in 0..3 {
+            starts.push(file.len() as u64);
+            file.extend_from_slice(&one);
+            file.extend_from_slice(separator);
+        }
+        // One byte at a time, so that a separator is cut anywhere.
+        let input = std::io::BufReader::with_capacity(1, file.as_slice());
+        let mut reader = MarcReader::new(input, Limits::default());
+        for start in starts {
+            let record = reader.next_record().unwrap().unwrap();
+            assert_eq!(record.as_bytes(), one.as_slice());
+            assert_eq!(reader.record_offset(), start);
+        }
+        assert!(reader.next_record().is_none());
+        assert_eq!(reader.offset(), file.len() as u64);
+    }
+}

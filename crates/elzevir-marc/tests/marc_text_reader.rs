@@ -226,3 +226,37 @@ fn yields_a_complete_record_before_reading_the_next_one() {
     assert!(!error.to_string().contains("private input path"));
     assert!(reader.next().is_none());
 }
+
+/// Finding I-1: one record with a defect kept the others of the file from being read.
+#[test]
+fn the_records_after_a_broken_one_can_be_read() {
+    let good = format!("{LEADER_LINE}{FIELD_LINE}");
+    for broken in [
+        format!("{LEADER_LINE}=245  10$a{{unknown}}\n{FIELD_LINE}"),
+        FIELD_LINE.to_owned(),
+        format!("{LEADER_LINE}no prefix\nnor here\n"),
+    ] {
+        let input = format!("{good}\n{broken}\r\n\n{good}\n");
+        let mut reader = MarcTextReader::new(input.as_bytes(), MrkLimits::default());
+        assert!(reader.next().unwrap().is_ok());
+        let error = reader.next().unwrap().unwrap_err();
+        assert_eq!(error.index, 1);
+        assert!(reader.skip_record(error), "{broken}");
+        assert_eq!(reader.record_offset(), (good.len() + 1) as u64);
+        assert!(reader.next().unwrap().is_ok(), "{broken}");
+        assert_eq!(
+            reader.record_offset(),
+            (good.len() + 1 + broken.len() + 3) as u64
+        );
+        assert!(reader.next().is_none());
+    }
+    // The broken record is the last one, with no line after it.
+    let input = format!("{good}\n{LEADER_LINE}=245  10$a}}");
+    let mut reader = MarcTextReader::new(input.as_bytes(), MrkLimits::default());
+    assert!(reader.next().unwrap().is_ok());
+    let error = reader.next().unwrap().unwrap_err();
+    assert!(reader.skip_record(error));
+    assert!(reader.next().is_none());
+    // Only what has just failed is skipped.
+    assert!(!reader.skip_record(error));
+}
