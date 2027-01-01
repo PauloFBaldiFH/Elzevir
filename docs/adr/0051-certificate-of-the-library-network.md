@@ -1,7 +1,7 @@
 # ADR 0051: A certificate of the library for its own network
 
-- Status: accepted (Paulo, 2026-12-31, the certificate)
-- Specification: [access-addresses.md](../specs/operations/access-addresses.md), §8
+- Status: accepted (Paulo, 2026-12-31, the certificate and the server in front)
+- Specification: [access-addresses.md](../specs/operations/access-addresses.md), §8 and §9
 
 ## Context
 
@@ -27,6 +27,8 @@ address such as `192.168.0.10`.
    cannot be written.
 5. The authority is not in a backup. A restored library makes another, and the desks
    install it: a key that opens what every desk trusts does not travel in a pen drive.
+6. For a library with a server of its own in front, `trusted_proxies` names it. Its
+   word about the visitor is believed only then.
 
 ## Consequences
 

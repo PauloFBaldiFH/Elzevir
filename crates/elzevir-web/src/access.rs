@@ -112,14 +112,15 @@ pub fn normalize_hostname(value: &str) -> Result<String, AccessError> {
     Ok(name.to_ascii_lowercase())
 }
 
+/// One address, or a network of them.
 #[derive(Clone)]
-struct Network {
+pub(crate) struct Network {
     address: IpAddr,
     prefix: u8,
 }
 
 impl Network {
-    fn parse(value: &str) -> Result<Self, AccessError> {
+    pub(crate) fn parse(value: &str) -> Result<Self, AccessError> {
         let (address, prefix) = value
             .split_once('/')
             .map_or((value, None), |(a, p)| (a, Some(p)));
@@ -132,7 +133,16 @@ impl Network {
         Ok(Self { address, prefix })
     }
 
-    fn contains(&self, address: IpAddr) -> bool {
+    /// Itself, unless it is so large that it takes in addresses of anyone.
+    pub(crate) fn narrow(self) -> Result<Self, AccessError> {
+        let least = if self.address.is_ipv4() { 8 } else { 7 };
+        if self.prefix < least {
+            return Err(AccessError);
+        }
+        Ok(self)
+    }
+
+    pub(crate) fn contains(&self, address: IpAddr) -> bool {
         match (self.address, address) {
             (IpAddr::V4(network), address) => {
                 let address = match address {
@@ -189,6 +199,7 @@ fn request_host(request: &Request) -> Result<String, AccessError> {
 async fn enforce(State(policy): State<AccessPolicy>, mut request: Request, next: Next) -> Response {
     // Only the server's own encrypted listener may state it, further inside.
     request.headers_mut().remove(ENCRYPTED);
+    let encrypted_before = crate::proxies::passed(&request).is_some_and(|passed| passed.https);
     let path = request.uri().path();
     let staff = path == "/equipe" || path.starts_with("/equipe/");
     let asset = path.starts_with("/static/");
@@ -248,7 +259,7 @@ async fn enforce(State(policy): State<AccessPolicy>, mut request: Request, next:
                 }
             }
         }
-        Policy::StaffHereOnly if staff && !from_here(&request) => {
+        Policy::StaffHereOnly if staff && !encrypted_before && !from_here(&request) => {
             let read = [axum::http::Method::GET, axum::http::Method::HEAD];
             return match policy.1 {
                 Some((_, address)) if read.contains(request.method()) => {
@@ -258,6 +269,9 @@ async fn enforce(State(policy): State<AccessPolicy>, mut request: Request, next:
             };
         }
         Policy::Shared | Policy::Catalog | Policy::StaffHereOnly => {}
+    }
+    if encrypted_before {
+        return protected(request, next).await;
     }
     next.run(request).await
 }
@@ -288,7 +302,12 @@ fn redirect(request: &Request, host: &str, port: u16) -> Response {
         .uri()
         .path_and_query()
         .map_or("/", axum::http::uri::PathAndQuery::as_str);
-    Redirect::temporary(&format!("//{host}:{port}{path}")).into_response()
+    // The visitor of a server in front knows its port and not this one's.
+    let port = match crate::proxies::passed(request) {
+        Some(_) => String::new(),
+        None => format!(":{port}"),
+    };
+    Redirect::temporary(&format!("//{host}{port}{path}")).into_response()
 }
 
 fn same_host_redirect(request: &Request, address: SocketAddr) -> Response {

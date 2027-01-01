@@ -25,8 +25,8 @@ The screens follow [panel-screens.md](panel-screens.md), which wins over any des
    The catalog listener rejects staff routes. The staff listener redirects
    public GET navigation to the catalog and still serves assets. Catalog
    handlers do not execute there. An empty list imposes no IP restriction.
-   A nonempty list requires the real TCP peer and never uses Forwarded or
-   X-Forwarded-For. IPv4-mapped IPv6 is compared as IPv4. A missing peer
+   A nonempty list requires the real TCP peer, or the visitor that a server named in
+   §9 tells of, and never uses Forwarded or X-Forwarded-For from anyone else. IPv4-mapped IPv6 is compared as IPv4. A missing peer
    means access is denied.
 4. Both listeners share the institution, sessions, and services without
    opening another writer. Failure to bind either port prevents the readiness
@@ -88,8 +88,8 @@ There is no Koha behavior to port. This follows doc 04 §5 and P4 of Paulo's ass
 Flexible. Access rules stay in the web layer. TOML, listeners, and probes stay
 at the binary boundary. The UI receives data only. The existing `sysinfo`
 dependency uses its network feature with no local unsafe code or new
-dependency. This implements the three doc 04 modes over HTTP. TLS and proxy
-configuration follow in later deliveries.
+dependency. This implements the three doc 04 modes over HTTP. TLS is in §8 and the
+server in front in §9.
 
 ## 4. Edge cases
 
@@ -108,8 +108,7 @@ None, because there is no parity area.
 ## 6. Out of scope
 
 Editing names, lists of allowed computers or a staff address of its own in the
-TUI, applying changes without restart, trusted proxy
-for recovering the original IP, DNS, firewall, QR, and tunneling. These
+TUI, applying changes without restart, DNS, firewall, QR, and tunneling. These
 addresses speak HTTP, except the one of §8; the server's own HTTPS for the internet is another listener, in
 [publishing.md](publishing.md) or, through a tunnel, in
 [tunnel.md](tunnel.md). Hostnames
@@ -158,6 +157,8 @@ tunnel, says who can open it, and explains and corrects what goes wrong. The
 panel has no registration of free addresses.
 
 ## 8. A protected connection in the library's network
+
+The reasons are in [ADR 0051](../../adr/0051-certificate-of-the-library-network.md).
 
 `mode = "encrypted_network"` with `listen` gives the network an HTTPS address, on
 a port of its own, with a certificate that Elzevir makes. It needs no internet, no
@@ -228,3 +229,44 @@ domain and no paid service.
 
 **Out of scope:** installing the certificate from a distance, a certificate of the
 institution's own authority, and HTTPS for the catalog alone.
+
+## 9. A server of the library in front of this one
+
+A library with a technician may put a server of its own in front of Elzevir, to care
+for the HTTPS of several systems. Every visit then arrives from the address of that
+server. `trusted_proxies` in `[server]` names it, and only then is what it says about
+the visitor believed.
+
+1. The key is a list of up to 32 addresses or networks. It is empty from the factory,
+   and nothing changes. A network larger than `/8` in IPv4, or `/7` in IPv6, is
+   refused, because it takes in anyone.
+2. For a connection that comes from one of them, the visitor is the last address of
+   `X-Forwarded-For` that is not in the list. What comes before it, the visitor may
+   have written. `Forwarded` and `X-Real-IP` are not read.
+3. The address holds for everything that goes by address: the list of computers of
+   the staff area (`allow_ips`), the waits after wrong passwords, the pages open only
+   inside the library ([restricted-pages.md](../opac/restricted-pages.md), item 8), and
+   the computers of a branch.
+4. `X-Forwarded-Proto: https` says that the visitor reached that server by HTTPS:
+   cookies get `Secure` and the links the server writes use `https`. A redirect between
+   the names of §1, item 2, has no port, because the visitor does not know the one
+   behind.
+5. A named server that says no address that can be read brings a visit of unknown
+   origin: it is never taken for one from inside the library. This computer is the
+   exception: a visit from it with no such header is the browser of its own desk.
+6. The word of any other address is not believed, as before.
+7. The addresses of the internet publication and of §8 do not read the key: nothing
+   stands in front of them.
+
+The technician sets the server in front to keep `Host`, to add the visitor's address
+at the end of `X-Forwarded-For` and to write `X-Forwarded-Proto`. In nginx:
+
+```nginx
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
+The limit of 128 connections of an address ([http-isolation.md](http-isolation.md))
+goes by the connection, so a server in front on another computer has 128 at a time.
+The panel does not ask about this: it is a choice of whoever installs that server.
