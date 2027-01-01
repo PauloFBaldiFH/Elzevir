@@ -14,6 +14,7 @@ use super::kept::{KeptResult, OpenError, ResultId};
 use super::schedule::ScheduleId;
 use super::studio::PreviewError;
 use crate::notices::MailNowError;
+use crate::read_mark::ReadMark;
 use crate::staff::{Permission, StaffId};
 
 /// The most accounts, and the most destinations, that a schedule names.
@@ -67,6 +68,12 @@ pub struct DestinationFields {
 }
 
 impl DestinationFields {
+    /// The mark of what its form shows.
+    #[must_use]
+    pub fn mark(&self) -> ReadMark {
+        ReadMark::of(&(&self.name, &self.email, self.personal))
+    }
+
     /// What was typed, when it is a name and an address.
     #[must_use]
     pub fn typed(name: &str, email: &str, personal: bool) -> Option<Self> {
@@ -87,8 +94,8 @@ impl DestinationFields {
 pub enum DestinationChange {
     /// Makes one.
     Make(DestinationFields),
-    /// Sets one anew.
-    Set(DestinationId, DestinationFields),
+    /// Sets one anew, unless someone else changed it since the form read it.
+    Set(DestinationId, DestinationFields, Option<ReadMark>),
     /// Deletes one, with the name the person saw, which its History keeps.
     Delete(DestinationId, String),
 }
@@ -108,7 +115,7 @@ impl DestinationChange {
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            Self::Make(fields) | Self::Set(_, fields) => &fields.name,
+            Self::Make(fields) | Self::Set(_, fields, _) => &fields.name,
             Self::Delete(_, name) => name,
         }
     }
@@ -117,7 +124,7 @@ impl DestinationChange {
     #[must_use]
     pub const fn personal(&self) -> bool {
         match self {
-            Self::Make(fields) | Self::Set(_, fields) => fields.personal,
+            Self::Make(fields) | Self::Set(_, fields, _) => fields.personal,
             Self::Delete(..) => false,
         }
     }

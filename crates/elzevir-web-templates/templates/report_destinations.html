@@ -15,7 +15,7 @@
 <td><a href="/equipe/relatorios/destinos/{{ row.id }}/historico">{{ t.get("history-heading") }}<span class="visually-hidden"> · {{ row.name }}</span></a>
 {% let form = &row.form %}<details{% if form.unsaved %} open{% endif %}><summary>{{ t.get("report-destination-change") }}<span class="visually-hidden"> · {{ row.name }}</span></summary>
 <form class="currency-form" method="post" action="/equipe/relatorios/destinos" data-unsaved="{{ form.unsaved }}">
-<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="alterar"><input type="hidden" name="destino" value="{{ row.id }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="alterar"><input type="hidden" name="destino" value="{{ row.id }}"><input type="hidden" name="read" value="{{ form.read }}">
 {% include "report_destination_fields.html" %}
 <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}<span class="visually-hidden"> · {{ row.name }}</span></button></div></form></details>
 <details><summary>{{ t.get("report-destination-delete") }}<span class="visually-hidden"> · {{ row.name }}</span></summary>

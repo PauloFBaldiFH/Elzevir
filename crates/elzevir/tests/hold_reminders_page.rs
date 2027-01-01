@@ -330,7 +330,11 @@ fn the_desk_prints_the_reminder_only_while_the_hold_waits() {
     };
     submit(
         &store,
-        WriteCommand::Patrons(PatronCommand::SetDueNotices { patron, notices }),
+        WriteCommand::Patrons(PatronCommand::SetDueNotices {
+            patron,
+            notices,
+            read: None,
+        }),
     );
     let sql = |statement: &str| {
         rusqlite::Connection::open(data.path().join("elzevir.db"))

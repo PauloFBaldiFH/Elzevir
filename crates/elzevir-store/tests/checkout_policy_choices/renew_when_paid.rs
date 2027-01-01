@@ -285,6 +285,7 @@ fn a_renewal_by_payment_is_kept_and_told_as_the_desks() {
                 checkout: Some(elzevir_domain::due_notice::DueNotice::email(false)),
                 ..elzevir_domain::due_notice::DueNotices::default()
             },
+            read: None,
         }),
     )
     .unwrap();

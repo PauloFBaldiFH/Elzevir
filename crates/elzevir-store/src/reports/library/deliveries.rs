@@ -186,7 +186,24 @@ fn change(
             .map_err(StoreError::from)?;
             return Ok(WriteOutput::ReportDestinationMade(db.last_insert_rowid()));
         }
-        DestinationChange::Set(id, fields) => {
+        DestinationChange::Set(id, fields, read) => {
+            crate::read_marks::unchanged(
+                read.as_ref(),
+                || {
+                    let sql = "SELECT name, email, personal FROM report_destinations WHERE id = ?1";
+                    let stored = db.query_row(sql, [id.0], |row| {
+                        Ok(DestinationFields {
+                            name: row.get(0)?,
+                            email: row.get(1)?,
+                            personal: row.get(2)?,
+                        })
+                    });
+                    stored
+                        .optional()
+                        .map(|stored| stored.as_ref().map(DestinationFields::mark))
+                },
+                ReportRefusal::Stale,
+            )?;
             if taken(fields, Some(id.0))? {
                 return told(ReportRefusal::TakenDestination);
             }

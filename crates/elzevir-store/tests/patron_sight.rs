@@ -358,6 +358,7 @@ fn a_merge_counts_the_guarantees_of_another_branch_without_their_names() {
         let links = PatronCommand::SetGuarantors {
             patron: guarantee,
             guarantors,
+            read: None,
         };
         sent(&network.store, WriteCommand::Patrons(links));
     }
@@ -390,6 +391,7 @@ fn a_guarantor_of_another_branch_stays_and_a_new_one_is_refused() {
                 relationship: String::new(),
             })
             .collect(),
+        read: None,
     };
     sent(&network.store, WriteCommand::Patrons(links(&[theirs])));
     assert_eq!(network.unseen(links(&[theirs])), None);

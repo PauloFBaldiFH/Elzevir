@@ -443,7 +443,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                     E::ReportDestination,
                     as_variant!(output, WriteOutput::ReportDestinationMade).copied(),
                 ),
-                C::Set(id, _) | C::Delete(id, _) => touched.id(E::ReportDestination, id.0),
+                C::Set(id, _, _) | C::Delete(id, _) => touched.id(E::ReportDestination, id.0),
             }
             .or(Untouched::Bulk)
         }
@@ -858,6 +858,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::SetGuarantors {
             patron: id,
             guarantors,
+            ..
         } => Touches::default()
             .id(E::Patron, id.0)
             .ids(E::Patron, guarantors.iter().filter_map(guarantor_patron))

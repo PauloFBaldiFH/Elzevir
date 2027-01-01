@@ -51,3 +51,17 @@ pub(crate) fn touched(
         )
         .optional()
 }
+
+/// The newest `entity` the entry `seq` of the audit log names: of one copied and its copy, the
+/// copy, since numbers only grow.
+pub(crate) fn newest_touched(
+    tx: &WriteTx<'_>,
+    seq: i64,
+    entity: AuditEntity,
+) -> rusqlite::Result<Option<i64>> {
+    tx.connection().query_row(
+        "SELECT max(entity_id) FROM audit_entities WHERE audit_seq = ?1 AND entity_kind = ?2",
+        params![seq, entity.number()],
+        |row| row.get(0),
+    )
+}

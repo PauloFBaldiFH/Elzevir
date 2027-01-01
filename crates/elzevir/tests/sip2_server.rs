@@ -709,6 +709,7 @@ fn the_patron_status_tells_the_family_debt_over_its_limit() {
                 patron: setup.patron,
                 relationship: String::new(),
             }],
+            read: None,
         },
     ] {
         submit(&setup.store, WriteCommand::Patrons(command)).unwrap();

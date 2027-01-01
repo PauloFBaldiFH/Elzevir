@@ -7,7 +7,7 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckinRefusal, CheckinRequest, checked_barcode};
 use elzevir_app::transfers::{
     BranchWork, IncomingTransfer, MAX_LIMIT_PAIRS, TransferId, TransferLimitsChange,
-    TransferOutcome, TransferRefusal, TransferRequest, Transferred,
+    TransferOutcome, TransferRefusal, TransferRequest, Transferred, limits_mark,
 };
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::hold::HoldItem;
@@ -379,6 +379,11 @@ pub(crate) fn set_limits(connection: &Connection, change: &TransferLimitsChange)
             }
         }
     }
+    crate::read_marks::unchanged(
+        change.read.as_ref(),
+        || limits(connection, change.policy).map(|stored| Some(limits_mark(&stored))),
+        CirculationRefusal::Stale,
+    )?;
     connection
         .execute(
             "DELETE FROM transfer_limits WHERE policy_id = ?1",

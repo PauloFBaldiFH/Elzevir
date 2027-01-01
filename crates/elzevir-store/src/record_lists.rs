@@ -7,9 +7,10 @@
 //! cannot pass a limit together.
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::record_lists::{
     LibraryList, LibraryListChange, LibraryListCommand, LibraryListLine, LibraryListOutput,
-    LibraryListRefusal, LibraryLists, LibraryListsError, ListEntry, ListId,
+    LibraryListRefusal, LibraryLists, LibraryListsError, ListEntry, ListId, list_mark,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
@@ -56,14 +57,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LibraryListCommand) -> Result<Wr
             add(connection, list, instances, at)?;
             LibraryListOutput::Saved(list)
         }
-        LibraryListChange::Rename { list, name } => {
+        LibraryListChange::Rename { list, name, read } => {
             known(connection, *list)?;
+            as_read(connection, *list, read.as_ref())?;
             name_free(connection, name, Some(*list))?;
             touch(connection, *list, SET_NAME, name.as_str())?;
             LibraryListOutput::Saved(*list)
         }
-        LibraryListChange::SetSort { list, sort } => {
+        LibraryListChange::SetSort { list, sort, read } => {
             known(connection, *list)?;
+            as_read(connection, *list, read.as_ref())?;
             touch(connection, *list, SET_SORT, sort.code())?;
             LibraryListOutput::Saved(*list)
         }
@@ -105,6 +108,22 @@ fn known(connection: &Connection, list: ListId) -> Result<(), Failed> {
     } else {
         Err(refused(LibraryListRefusal::Unknown(list)))
     }
+}
+
+/// Refuses a change of the name or the sort of `list` when they are not what the form had
+/// `read` any more.
+fn as_read(connection: &Connection, list: ListId, read: Option<&ReadMark>) -> Result<(), Failed> {
+    crate::read_marks::unchanged(
+        read,
+        || {
+            let sql = "SELECT name, sort FROM record_lists WHERE id = ?1";
+            connection.query_row(sql, [list.0], |row| {
+                let (name, sort): (String, String) = (row.get(0)?, row.get(1)?);
+                Ok(ListSort::from_code(&sort).map(|sort| list_mark(&name, sort)))
+            })
+        },
+        LibraryListRefusal::Stale,
+    )
 }
 
 /// Refuses `name` when another library list has it, case aside (item 2).

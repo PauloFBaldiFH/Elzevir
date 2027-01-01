@@ -74,7 +74,7 @@ pub(crate) fn attach_summaries(
         return Ok(());
     }
     for (id, form) in &histories {
-        edit_history(connection, *id, form)?;
+        edit_history(connection, *id, form, None)?;
     }
     *source = Some(rewritten);
     Ok(())

@@ -68,6 +68,7 @@ fn next_patron(library: &Library) -> PatronId {
                 }),
                 ..DueNotices::default()
             },
+            read: None,
         }),
     )
     .unwrap();

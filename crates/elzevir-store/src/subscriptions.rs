@@ -59,8 +59,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
             reindex(tx, *id)?;
             SubscriptionOutput::Deleted
         }
-        SubscriptionCommand::EditHistory { id, form } => {
-            crate::subscription_history::edit_history(tx.connection(), *id, form)?
+        SubscriptionCommand::EditHistory { id, form, read } => {
+            crate::subscription_history::edit_history(tx.connection(), *id, form, read.as_ref())?
         }
         SubscriptionCommand::MigrateKoha { subscription, at } => {
             crate::koha_subscriptions::migrate(tx, subscription, *at)?

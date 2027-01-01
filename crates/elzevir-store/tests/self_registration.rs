@@ -619,6 +619,7 @@ fn staff_confirm_a_registration_into_a_category() {
             WriteCommand::Circulation(CirculationCommand::SetDueNotices {
                 category,
                 notices: on_due_date(by),
+                read: None,
             }),
         );
     }
@@ -634,6 +635,7 @@ fn staff_confirm_a_registration_into_a_category() {
         WriteCommand::Patrons(PatronCommand::SetDueNotices {
             patron: lima.patron,
             notices: DueNotices::default(),
+            read: None,
         }),
     );
 

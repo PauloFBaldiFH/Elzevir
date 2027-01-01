@@ -11,3 +11,5 @@ insecure_cookies = false
 # staff_address = "https://equipe.catalog.example"
 # Máximo de threads para trabalho bloqueante (padrão: 2 por núcleo, de 4 a 16).
 # blocking_threads = 8
+# Servidor da biblioteca na frente deste, que diz quem é cada visitante (padrão: nenhum).
+# trusted_proxies = ["127.0.0.1"]

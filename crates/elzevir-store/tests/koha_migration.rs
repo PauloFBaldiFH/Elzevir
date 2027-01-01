@@ -513,6 +513,7 @@ fn due_notices_by_koha_numbers(store: &ElzevirStore) {
         PatronCommand::SetDueNotices {
             patron: PatronId(id),
             notices,
+            read: None,
         },
     );
     let zone = TimeZone::get("America/Sao_Paulo").unwrap();
@@ -551,6 +552,7 @@ fn auto_renewals_by_koha_numbers(store: &ElzevirStore) {
                 renewal: Some(DueNotice::email(true)),
                 ..DueNotices::default()
             },
+            read: None,
         },
     );
     let at = date(2026, 12, 11)

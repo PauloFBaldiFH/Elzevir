@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::{Permission, StaffId, hash_password};
 use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileRefusal, StaffMember,
@@ -130,6 +131,7 @@ async fn page(
     profiles: Arc<dyn StaffProfiles>,
     notices: Vec<Notice>,
     status: StatusCode,
+    typed: Option<&Typed>,
 ) -> Response {
     let read = tokio::task::spawn_blocking(move || {
         Ok((
@@ -149,10 +151,19 @@ async fn page(
         csrf: &session.csrf,
         profiles: stored
             .iter()
-            .map(|profile| ProfileView {
+            .map(|profile| (profile, typed.filter(|typed| typed.profile == profile.id)))
+            .map(|(profile, typed)| ProfileView {
                 id: profile.id.0,
-                name: profile.name.clone(),
-                boxes: boxes(state, &profile.permissions),
+                name: typed.map_or_else(|| profile.name.clone(), |typed| typed.name.clone()),
+                boxes: boxes(
+                    state,
+                    typed.map_or(&profile.permissions, |typed| &typed.permissions),
+                ),
+                read: typed
+                    .and_then(|typed| typed.read.clone())
+                    .unwrap_or_else(|| profile.mark())
+                    .as_str()
+                    .to_owned(),
                 accounts: t.get_with(
                     "staff-profiles-followers",
                     "count",
@@ -202,7 +213,38 @@ pub(crate) async fn profiles(
         Some("ativada") => vec![ok(t.get("staff-account-enabled"))],
         _ => Vec::new(),
     };
-    page(&state, &session, profiles, notices, StatusCode::OK).await
+    page(&state, &session, profiles, notices, StatusCode::OK, None).await
+}
+
+/// The form of a stored profile as it was sent, shown again when the change is refused.
+struct Typed {
+    profile: ProfileId,
+    name: String,
+    permissions: BTreeSet<Permission>,
+    /// What its sender had read, so that a second click on "Save" is refused as well.
+    read: Option<ReadMark>,
+}
+
+impl Typed {
+    fn of(asked: &Asked) -> Option<Self> {
+        match asked {
+            Asked::Command(
+                ProfileCommand::Save {
+                    profile: Some(profile),
+                    name,
+                    permissions,
+                    read,
+                },
+                _,
+            ) => Some(Self {
+                profile: *profile,
+                name: name.as_str().to_owned(),
+                permissions: permissions.clone(),
+                read: read.clone(),
+            }),
+            _ => None,
+        }
+    }
 }
 
 /// What the form asks for.
@@ -239,7 +281,7 @@ pub(crate) fn password_refusal(refusal: StaffPasswordRefusal) -> &'static str {
 fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
     let (mut csrf, mut action, mut name) = (String::new(), None, None);
     let (mut login, mut password) = (None, None);
-    let (mut profile, mut staff) = (None, None);
+    let (mut profile, mut staff, mut read) = (None, None, None);
     let mut permissions = BTreeSet::new();
     for (field, value) in fields {
         match field.as_str() {
@@ -250,6 +292,7 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
             "password" => password = Some(value.as_str()),
             "profile" if value.is_empty() => {}
             "profile" => profile = Some(ProfileId(value.parse().ok()?)),
+            "read" => read = ReadMark::sent(value),
             "staff" => staff = Some(StaffId(value.parse().ok()?)),
             "permission" => {
                 permissions.insert(Permission::from_name(value)?);
@@ -264,6 +307,7 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
                     profile,
                     name,
                     permissions,
+                    read,
                 },
                 "salvo",
             ),
@@ -383,6 +427,7 @@ pub(crate) async fn change(
         return StatusCode::FORBIDDEN.into_response();
     }
     let t = &state.inner.i18n;
+    let typed = Typed::of(&asked);
     let (command, done) = match command_of(asked, Arc::clone(&profiles), t.site_name()).await {
         Ok(command) => command,
         Err(key) => {
@@ -393,6 +438,7 @@ pub(crate) async fn change(
                 profiles,
                 notices,
                 StatusCode::UNPROCESSABLE_ENTITY,
+                None,
             )
             .await;
         }
@@ -414,7 +460,7 @@ pub(crate) async fn change(
             } else {
                 StatusCode::CONFLICT
             };
-            page(&state, &session, profiles, notices, status).await
+            page(&state, &session, profiles, notices, status, typed.as_ref()).await
         }
         Ok(Err(ProfileError::Busy | ProfileError::Unavailable(_))) | Err(_) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
@@ -440,6 +486,7 @@ mod tests {
             ("action", "save"),
             ("profile", ""),
             ("name", " Balcão "),
+            ("read", "seen"),
             ("permission", "staff_interface"),
             ("permission", "operate_desk"),
         ]))
@@ -452,6 +499,7 @@ mod tests {
                     profile: None,
                     name: ProfileName::new("Balcão").unwrap(),
                     permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
+                    read: ReadMark::sent("seen"),
                 },
                 "salvo"
             )

@@ -77,6 +77,7 @@ impl Case {
                     subject: "Cancelada".to_owned(),
                     body: "{name}: {title}, {reason}".to_owned(),
                 }),
+                read: None,
             });
         }
         case

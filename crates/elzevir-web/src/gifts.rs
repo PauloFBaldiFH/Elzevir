@@ -11,6 +11,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use elzevir_app::accounts::SendId;
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::donors::{DonorId, DonorLine, DonorName, DonorQuery, Donors};
 use elzevir_app::gifts::{
@@ -200,6 +201,7 @@ impl Refused {
                 (t.get_numbers(key, &[("count", u64::from(count))]), "")
             }
             GiftChangeRefusal::AlreadySent
+            | GiftChangeRefusal::AlreadyOpened(_)
             | GiftChangeRefusal::UnknownEntry(_)
             | GiftChangeRefusal::UnknownTitle
             | GiftChangeRefusal::Stale
@@ -397,6 +399,7 @@ struct Posted {
     branch: String,
     received_on: String,
     note: String,
+    send: String,
 }
 
 /// The donor a form names.
@@ -474,6 +477,7 @@ fn blank<'a>(
         notices: Vec::new(),
         action: format!("{LIST}/nova"),
         row_version: None,
+        send: sending(""),
         donor_url: None,
         fields,
         choices: Vec::new(),
@@ -524,6 +528,7 @@ fn stored_page<'a>(
         heading: entry_name(t, stored.id, entry.kind),
         action: page_of(stored.id),
         row_version: Some(stored.row_version),
+        send: String::new(),
         donor_url: entry.donor.map(crate::donors::page_of),
         titles: Some(GiftTitles {
             rows: stored
@@ -723,10 +728,15 @@ async fn created(
             let command = GiftCommand::Create {
                 entry,
                 today: today(state),
+                send: SendId::parse(&posted.send),
             };
             match opened.change(command).await? {
                 Ok(output) => {
                     return Ok(Redirect::to(&page_of(output.entry())).into_response());
+                }
+                // The same form sent twice opens the entry the first one made.
+                Err(GiftChangeRefusal::AlreadyOpened(id)) => {
+                    return Ok(Redirect::to(&page_of(id)).into_response());
                 }
                 Err(refusal) => Unread::Refused(Refused::new(t, refusal)),
             }
@@ -734,6 +744,7 @@ async fn created(
         Err(refusal) => refusal,
     };
     let mut page = blank(t, &opened.session, posted.fields(&codes(state).await?));
+    page.send = sending(&posted.send);
     page.unsaved = true;
     Ok(unread(t, page, refusal))
 }

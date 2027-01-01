@@ -45,6 +45,8 @@ pub struct BranchPart {
     pub email: String,
     /// Web page.
     pub url: String,
+    /// The mark of these four as read, which their form sends back.
+    pub contact_read: String,
     /// Barcode prefix, for the branch, year and month format of automatic barcodes;
     /// empty when it has none.
     pub barcode_prefix: String,

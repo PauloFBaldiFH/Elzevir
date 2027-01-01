@@ -29,6 +29,7 @@ fn suspend_by_staff(library: &Library) {
                 patron_text: None,
                 until: None,
                 at: format!("{AT}[America/Sao_Paulo]").parse().unwrap(),
+                send: None,
             }),
         )),
     )

@@ -160,7 +160,11 @@ fn by(patron: PatronId, relationship: &str) -> Guarantor {
 fn set(library: &Library, patron: PatronId, guarantors: Vec<Guarantor>) -> Outcome {
     run(
         &library.store,
-        PatronCommand::SetGuarantors { patron, guarantors },
+        PatronCommand::SetGuarantors {
+            patron,
+            guarantors,
+            read: None,
+        },
     )
 }
 

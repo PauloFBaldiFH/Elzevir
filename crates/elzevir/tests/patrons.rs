@@ -1159,6 +1159,7 @@ fn restricted_for_overdues(data: &Path, ana: i64) {
                     },
                     restrict: true,
                 }],
+                read: None,
             },
         )),
     );

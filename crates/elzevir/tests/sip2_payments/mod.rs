@@ -167,6 +167,7 @@ pub(super) fn prepare(
                         patron_text: step.strip_prefix("restrict ").map(str::to_owned),
                         until: None,
                         at: zoned(ASKED),
+                        send: None,
                     },
                 )),
             ),

@@ -166,10 +166,12 @@ fn rename_sort_publish_remove_and_delete() {
         LibraryListChange::Rename {
             list,
             name: name("Leituras de verão"),
+            read: None,
         },
         LibraryListChange::SetSort {
             list,
             sort: ListSort::DateAdded,
+            read: None,
         },
         LibraryListChange::Publish {
             list,
@@ -238,6 +240,7 @@ fn names_are_unique_among_library_lists_without_regard_to_case() {
             LibraryListChange::Rename {
                 list: second_list,
                 name: name("ação educativa"),
+                read: None
             },
             0,
         )),
@@ -249,6 +252,7 @@ fn names_are_unique_among_library_lists_without_regard_to_case() {
         LibraryListChange::Rename {
             list: first,
             name: name("AÇÃO EDUCATIVA"),
+            read: None,
         },
         0,
     )

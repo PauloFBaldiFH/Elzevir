@@ -355,6 +355,8 @@ pub struct StaffSuggestionEdit<'a> {
     pub notice: Option<Notice>,
     /// Which suggestion.
     pub id: i64,
+    /// The mark of the suggestion as read, which the form sends back.
+    pub read: String,
     /// The title as stored, for the heading.
     pub heading: String,
     /// The status's label and CSS class.

@@ -28,6 +28,8 @@ pub struct StaffSubscriptionHistory<'a> {
     pub refused: Vec<String>,
     /// Refusals by field name.
     pub errors: BTreeMap<&'static str, String>,
+    /// The mark of the history as read, which the form sends back.
+    pub read: String,
     /// The start date, as typed.
     pub start: String,
     /// The end date, as typed.

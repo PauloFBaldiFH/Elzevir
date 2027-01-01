@@ -12,6 +12,8 @@ use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use elzevir_domain::work_network::WorkNetwork;
 use serde::{Deserialize, Serialize};
 
+use crate::read_mark::ReadMark;
+
 /// Longest name of a registry row.
 pub const MAX_NAME: usize = 256;
 /// Longest contact field of a branch.
@@ -81,6 +83,9 @@ pub enum RegistryChange {
         branch: BranchId,
         /// Its contact data.
         contact: BranchContact,
+        /// What the form had read, so that someone else's change is not undone.
+        #[serde(default)]
+        read: Option<ReadMark>,
     },
     /// Sets or removes the barcode prefix of a branch, for the branch, year and month
     /// format of automatic barcodes; empty removes it.
@@ -164,6 +169,8 @@ pub enum RegistryRefusal {
     BadNetwork,
     /// The address for requests to other libraries is not one e-mail address.
     BadRequestsMail,
+    /// Someone else changed it since the form was opened.
+    Stale,
 }
 
 impl RegistryRefusal {
@@ -179,6 +186,7 @@ impl RegistryRefusal {
             Self::PrefixTaken => "registries-error-prefix-taken",
             Self::BadNetwork => "registries-error-network",
             Self::BadRequestsMail => "registries-error-requests-mail",
+            Self::Stale => "form-stale",
         }
     }
 }
@@ -226,8 +234,13 @@ pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal
         RegistryChange::KohaNewItemPlace { code } => {
             RegistryChange::KohaNewItemPlace { code: name(code)? }
         }
-        RegistryChange::Contact { branch, contact } => RegistryChange::Contact {
+        RegistryChange::Contact {
             branch,
+            contact,
+            read,
+        } => RegistryChange::Contact {
+            branch,
+            read,
             contact: BranchContact {
                 address: field(contact.address)?,
                 phone: field(contact.phone)?,
@@ -300,6 +313,7 @@ mod tests {
                 email: None,
                 url: Some("https://biblioteca.example".to_owned()),
             },
+            read: None,
         }) else {
             panic!("a valid contact")
         };

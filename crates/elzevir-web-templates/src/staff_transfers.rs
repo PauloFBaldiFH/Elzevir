@@ -198,6 +198,8 @@ pub struct StaffTransferLimits<'a> {
     pub destinations: Vec<String>,
     /// One row per branch an Item leaves from.
     pub rows: Vec<LimitRow>,
+    /// The mark of the limits as read, which the form sends back.
+    pub read: String,
     /// What the last change did.
     pub notices: Vec<Notice>,
 }

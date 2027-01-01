@@ -87,6 +87,8 @@ pub struct StaffLibraryList<'a> {
     pub name: String,
     /// The sorts, the list's own chosen.
     pub sorts: Vec<ListSortChoice>,
+    /// The mark of the name and the sort as read, which their form sends back.
+    pub read: String,
     /// Whether the OPAC shows the list.
     pub published: bool,
     /// Where readers find it once published.

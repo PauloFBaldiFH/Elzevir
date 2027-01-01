@@ -13,7 +13,7 @@ use elzevir_app::restrictions::{
 use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::{CommandFailed, StoreError};
+use crate::{CommandFailed, StoreError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
@@ -27,16 +27,46 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-/// Applies one command on the staff's restrictions, sent by the account `actor`.
-pub(crate) fn apply(
-    connection: &Connection,
-    command: &StaffRestrictionCommand,
-    actor: Option<i64>,
-) -> Applied {
+/// Applies one command on the staff's restrictions.
+pub(crate) fn apply(tx: &WriteTx<'_>, command: &StaffRestrictionCommand) -> Applied {
+    let connection = tx.connection();
     match command {
-        StaffRestrictionCommand::Place(asked) => restrict(connection, asked, actor),
+        StaffRestrictionCommand::Place(asked) => {
+            placed_before(tx, command.kind(), asked)?;
+            restrict(connection, asked, tx.actor())
+        }
         StaffRestrictionCommand::Lift(asked) => lift(connection, asked),
         StaffRestrictionCommand::ChangeType(change) => change_type(connection, change),
+    }
+}
+
+/// Refuses a restriction already sent, while the one it placed is there (item 15a). The command
+/// of the first sending has the moment the restriction keeps.
+fn placed_before(
+    tx: &WriteTx<'_>,
+    kind: &str,
+    asked: &RestrictPatron,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let at = (kind, "$.Circulation.StaffRestriction.Place.send");
+    let Some(earlier) = crate::sent_once::earlier(tx, at, asked.send.as_ref()).map_err(storage)?
+    else {
+        return Ok(());
+    };
+    let there: bool = tx
+        .connection()
+        .query_row(
+            "SELECT EXISTS (
+                 SELECT 1 FROM patron_restrictions r JOIN audit_log l ON l.seq = ?1
+                 WHERE r.patron_id = ?2 AND r.kind = 'MANUAL' AND r.created_at =
+                       json_extract(l.command, '$.Circulation.StaffRestriction.Place.at'))",
+            params![earlier, asked.patron.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if there {
+        Err(refused(RestrictionRefusal::AlreadySent))
+    } else {
+        Ok(())
     }
 }
 

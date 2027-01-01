@@ -235,11 +235,17 @@ impl Library {
         notices: DueNotices,
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
         let command = match owner {
-            DueNoticeOwner::Patron(patron) => {
-                WriteCommand::Patrons(PatronCommand::SetDueNotices { patron, notices })
-            }
+            DueNoticeOwner::Patron(patron) => WriteCommand::Patrons(PatronCommand::SetDueNotices {
+                patron,
+                notices,
+                read: None,
+            }),
             DueNoticeOwner::Category(category) => {
-                WriteCommand::Circulation(CirculationCommand::SetDueNotices { category, notices })
+                WriteCommand::Circulation(CirculationCommand::SetDueNotices {
+                    category,
+                    notices,
+                    read: None,
+                })
             }
         };
         submit(&self.store, command)

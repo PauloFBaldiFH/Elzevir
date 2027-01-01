@@ -122,6 +122,7 @@ impl Library {
             WriteCommand::Patrons(PatronCommand::SetGuarantors {
                 patron: guarantee,
                 guarantors,
+                read: None,
             }),
         );
     }

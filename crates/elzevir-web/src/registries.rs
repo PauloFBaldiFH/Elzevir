@@ -11,6 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, CodeLists, Named, Place};
 use elzevir_app::editing::{Edit, EditFailed};
+use elzevir_app::read_mark::ReadMark;
 use elzevir_app::registries::{
     BranchContact, RegistryChange, RegistryEntry, RegistryList, RegistryRefusal,
 };
@@ -93,6 +94,9 @@ pub(crate) struct RegistryForm {
     /// Ticked when holds are picked up at the branch.
     #[serde(default)]
     hold_pickup: Option<String>,
+    /// The mark of the contact as its form showed it.
+    #[serde(default)]
+    read: String,
 }
 
 /// The change a form asks for, or `None` when the form does not make sense.
@@ -131,6 +135,7 @@ fn change_of(form: RegistryForm) -> Option<RegistryChange> {
                 email: form.email,
                 url: form.url,
             },
+            read: ReadMark::sent(&form.read),
         }),
         "prefix" if form.list == "branches" => Some(RegistryChange::BarcodePrefix {
             branch: BranchId(form.id?),
@@ -210,6 +215,7 @@ pub(crate) async fn change_registry(
         return (StatusCode::BAD_REQUEST, "unknown change").into_response();
     };
     let target = format!("{PATH}?saved=1#{}", anchor(&change));
+    let typed = TypedContact::of(&change);
     let editor = Arc::clone(&state.inner.staff_ports.editor);
     let actor = session.identity.id;
     let outcome =
@@ -226,7 +232,7 @@ pub(crate) async fn change_registry(
                 &state,
                 &session,
                 false,
-                Some(refusal.message_key()),
+                Some((refusal.message_key(), typed)),
                 status_of(refusal),
             )
             .await
@@ -240,15 +246,41 @@ pub(crate) async fn change_registry(
     }
 }
 
+/// A branch's contact as it was sent, shown again when it is refused, with the mark it was
+/// read with.
+struct TypedContact {
+    branch: BranchId,
+    contact: BranchContact,
+    read: Option<ReadMark>,
+}
+
+impl TypedContact {
+    fn of(change: &RegistryChange) -> Option<Self> {
+        match change {
+            RegistryChange::Contact {
+                branch,
+                contact,
+                read,
+            } => Some(Self {
+                branch: *branch,
+                contact: contact.clone(),
+                read: read.clone(),
+            }),
+            _ => None,
+        }
+    }
+}
+
 const fn status_of(refusal: RegistryRefusal) -> StatusCode {
     match refusal {
         RegistryRefusal::BadName
         | RegistryRefusal::BadPrefix
         | RegistryRefusal::BadNetwork
         | RegistryRefusal::BadRequestsMail => StatusCode::UNPROCESSABLE_ENTITY,
-        RegistryRefusal::NameTaken | RegistryRefusal::InUse | RegistryRefusal::PrefixTaken => {
-            StatusCode::CONFLICT
-        }
+        RegistryRefusal::NameTaken
+        | RegistryRefusal::InUse
+        | RegistryRefusal::PrefixTaken
+        | RegistryRefusal::Stale => StatusCode::CONFLICT,
         RegistryRefusal::Unknown => StatusCode::NOT_FOUND,
     }
 }
@@ -257,17 +289,21 @@ async fn page(
     state: &AppState,
     session: &ActiveSession,
     saved: bool,
-    refused: Option<&'static str>,
+    refused: Option<(&'static str, Option<TypedContact>)>,
     status: StatusCode,
 ) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
+    let (refused, typed) = match refused {
+        Some((key, typed)) => (Some(key), typed),
+        None => (None, None),
+    };
     let mut response = render(&StaffRegistries {
         t: &state.inner.i18n,
         csrf: &session.csrf,
-        branches: branches(state, &codes),
+        branches: branches(state, &codes, typed.as_ref()),
         policies: rows(&codes.policies, |id| id.0),
         saved,
         asks_elsewhere: state.modules.requests().is_some(),
@@ -302,7 +338,7 @@ fn of_branch<Id: Copy>(
         .collect()
 }
 
-fn branches(state: &AppState, codes: &CodeLists) -> Vec<BranchPart> {
+fn branches(state: &AppState, codes: &CodeLists, typed: Option<&TypedContact>) -> Vec<BranchPart> {
     codes
         .branches
         .iter()
@@ -313,6 +349,11 @@ fn branches(state: &AppState, codes: &CodeLists) -> Vec<BranchPart> {
                 .find(|(id, _)| *id == branch.id)
                 .map(|(_, contact)| contact.clone())
                 .unwrap_or_default();
+            let read = ReadMark::of(&contact);
+            let (contact, read) = match typed.filter(|typed| typed.branch == branch.id) {
+                Some(typed) => (typed.contact.clone(), typed.read.clone().unwrap_or(read)),
+                None => (contact, read),
+            };
             BranchPart {
                 row: RegistryRow {
                     id: branch.id.0,
@@ -323,6 +364,7 @@ fn branches(state: &AppState, codes: &CodeLists) -> Vec<BranchPart> {
                 phone: contact.phone.unwrap_or_default(),
                 email: contact.email.unwrap_or_default(),
                 url: contact.url.unwrap_or_default(),
+                contact_read: read.as_str().to_owned(),
                 barcode_prefix: codes
                     .barcode_prefixes
                     .iter()

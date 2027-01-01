@@ -12,7 +12,7 @@ A library has "Child" until 12, "Youth" until 17 and "Adult" from 18 on. Childre
 
 ### The ages
 
-1. **By category**, on a page of its own, "Ages" (`/equipe/leitores/categorias/{id}/idades`), linked from the category on the list of categories, with the permission to register and edit patrons.
+1. **By category**, on a page of its own, "Ages" (`/equipe/leitores/categorias/{id}/idades`), linked from the category on the list of categories, with the permission to register and edit patrons. Ages someone else changed while the page was open are not saved over ([interaction patterns](../interface/interaction-patterns.md), 1.10, item 7).
 
    | Field | Koha | Empty means |
    |---|---|---|

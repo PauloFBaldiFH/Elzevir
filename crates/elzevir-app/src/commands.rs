@@ -2034,7 +2034,9 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 AuditPayload::KeepsSearches { patron, keeps }
             }),
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
-        PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
+        PatronCommand::SetGuarantors {
+            patron, guarantors, ..
+        } => AuditPayload::Guarantors {
             guarantee: *patron,
             guarantors: guarantors.len(),
         },

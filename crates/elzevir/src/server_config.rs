@@ -64,6 +64,8 @@ pub(crate) struct Settings {
     /// Most threads for blocking work, when the installation sets it
     /// (docs/specs/operations/configuration.md, item 2).
     pub(crate) blocking_threads: Option<usize>,
+    /// The servers of the library in front of this one.
+    pub(crate) trusted_proxies: Vec<String>,
 }
 
 /// Most blocking threads an installation may ask for: Tokio's own default.
@@ -103,6 +105,10 @@ struct Server {
     /// Most threads for blocking work; two per core, 4 to 16, without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     blocking_threads: Option<usize>,
+    /// The servers in front of this one that say who each visitor is; none without it
+    /// (docs/specs/operations/access-addresses.md, §9).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    trusted_proxies: Vec<String>,
 }
 
 impl Default for Server {
@@ -116,6 +122,7 @@ impl Default for Server {
             staff_address: None,
             lang: None,
             blocking_threads: None,
+            trusted_proxies: Vec::new(),
         }
     }
 }
@@ -151,6 +158,10 @@ pub(crate) enum ConfigError {
     InvalidStaffAddress,
     #[error("blocking threads must be a number from 1 to 512")]
     InvalidBlockingThreads,
+    #[error(
+        "server.trusted_proxies must be up to 32 addresses or networks, none so large that it takes in anyone"
+    )]
+    InvalidProxies,
     #[error("cannot serialize initialization configuration")]
     Serialize,
 }
@@ -199,7 +210,10 @@ impl ServeArgs {
         if blocking_threads.is_some_and(|threads| !valid_blocking_threads(threads)) {
             return Err(ConfigError::InvalidBlockingThreads);
         }
+        elzevir_web::TrustedProxies::new(&server.trusted_proxies)
+            .map_err(|_| ConfigError::InvalidProxies)?;
         Ok(Settings {
+            trusted_proxies: server.trusted_proxies,
             blocking_threads,
             lang: crate::first_use::language(self.lang.as_deref().or(server.lang.as_deref()))
                 .to_owned(),
@@ -380,6 +394,7 @@ pub(crate) fn render_init(
             staff_address: None,
             lang: language.map(str::to_owned),
             blocking_threads: None,
+            trusted_proxies: Vec::new(),
         },
     };
     config.validate()?;
@@ -407,6 +422,7 @@ pub(crate) fn snapshot(settings: &Settings) -> Result<String, ConfigError> {
             staff_address: settings.staff_address.clone(),
             lang: Some(settings.lang.clone()),
             blocking_threads: settings.blocking_threads,
+            trusted_proxies: settings.trusted_proxies.clone(),
         },
     })
     .map_err(|_| ConfigError::Serialize)
