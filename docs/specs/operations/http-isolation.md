@@ -17,7 +17,8 @@ In listener mode, the catalog rejects staff routes and the staff listener
 rejects catalog routes. The IP list uses only ConnectInfo from the TCP peer.
 With an active list, a missing peer means access is denied. IPv4-mapped IPv6
 addresses respect IPv4 networks. Forwarded and X-Forwarded-* headers do not
-affect the policy. Responses retain their security headers.
+affect the policy, unless they come from a server that the library named
+([access-addresses.md](access-addresses.md), §9). Responses retain their security headers.
 
 ## Limits of the local addresses
 

@@ -99,6 +99,14 @@ fn staff_sees_what_a_column_refuses_and_declares_a_step() {
     assert!(cleaned.contains("receita/gravar"));
     assert!(cleaned.contains("&#34;clean&#34;: &#34;identifier&#34;"));
 
+    // The brackets of a title, offered there and not on the ISBN.
+    assert!(!isbn.contains("value=\"brackets\""));
+    let label = t.get("import-recipe-step-brackets");
+    let label = label.replace('<', "&#60;").replace('>', "&#62;");
+    let marked = post("&clean-1-2=brackets");
+    assert_status(&marked, 200);
+    assert!(marked.contains(&format!("value=\"brackets\" selected>{label}")));
+
     // A step that does not fit, an unknown one or an unknown column.
     for bad in [
         "&clean-1-3=date-dmy",

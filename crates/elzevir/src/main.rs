@@ -111,6 +111,7 @@ mod library_zone;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
+mod local_https;
 mod local_listener;
 mod log_ceiling;
 mod logging;
@@ -1867,17 +1868,40 @@ fn task_ports(
     (task_copies::History { store, copies }, runner)
 }
 
-/// Serves the staff area on its own address, when it has one.
+/// Serves the staff area on its own address, when it has one. With `protected`, the data
+/// directory, it is the HTTPS of the library's network.
 async fn serve_staff(
     binding: Option<(tokio::net::TcpListener, elzevir_web::AccessPolicy)>,
-    app: axum::Router,
+    protected: Option<PathBuf>,
+    (app, fronts): (axum::Router, elzevir_web::TrustedProxies),
     stop: tokio::sync::watch::Receiver<bool>,
 ) -> std::io::Result<()> {
     let Some((listener, policy)) = binding else {
         return Ok(());
     };
-    let app = elzevir_web::restrict_access(app, policy);
+    if let Some(data) = protected {
+        let protected =
+            local_https::Protected::open(listener, &data).map_err(std::io::Error::other)?;
+        return protected.serve(app, wait_shutdown(stop)).await;
+    }
+    let app = elzevir_web::behind_proxies(elzevir_web::restrict_access(app, policy), fronts);
     local_listener::serve(listener, app, wait_shutdown(stop)).await
+}
+
+/// The library's own servers in front, and who the catalog's address answers.
+///
+/// The servers in front do not count for the publication: the internet and the tunnel have
+/// their own way to tell who asked.
+fn who_may_come(
+    settings: &server_config::Settings,
+) -> Result<(elzevir_web::TrustedProxies, elzevir_web::AccessPolicy), String> {
+    let fronts = elzevir_web::TrustedProxies::new(&settings.trusted_proxies)
+        .map_err(|error| error.to_string())?;
+    let catalog = settings
+        .staff
+        .catalog_policy()
+        .map_err(|error| error.to_string())?;
+    Ok((fronts, catalog))
 }
 
 async fn run_http(
@@ -1891,10 +1915,7 @@ async fn run_http(
     let app = web.router;
     let data_dir = &settings.data_dir;
     let listen = settings.listen;
-    let catalog_policy = settings
-        .staff
-        .catalog_policy()
-        .map_err(|error| error.to_string())?;
+    let (fronts, catalog_policy) = who_may_come(settings)?;
 
     #[cfg(unix)]
     local_listener::make_room();
@@ -1956,7 +1977,8 @@ async fn run_http(
                 policy.with_listener_addresses(address, staff_address),
             )
         }),
-        app.clone(),
+        settings.staff.is_protected().then(|| data_dir.clone()),
+        (app.clone(), fronts.clone()),
         receiver,
     );
     logging::emit(probe.instance(), logging::Event::ServerStarted);
@@ -1964,7 +1986,7 @@ async fn run_http(
     println!("elzevir: health on http://{health_address}/health");
     let server = local_listener::serve(
         listener,
-        elzevir_web::restrict_access(app, catalog_policy),
+        elzevir_web::behind_proxies(elzevir_web::restrict_access(app, catalog_policy), fronts),
         wait_shutdown(control.receiver()),
     );
     if !control.requested() {

@@ -337,6 +337,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod protocol_ports;
+mod proxies;
 mod pull_order;
 mod purchase_fields;
 mod purchase_files;
@@ -447,7 +448,8 @@ use elzevir_app::staff::StaffDirectory;
 use elzevir_web_templates::I18n;
 
 pub use access::{
-    AccessError, AccessPolicy, encrypted_access, normalize_hostname, restrict_access,
+    AccessError, AccessPolicy, encrypted_access, encrypted_network, normalize_hostname,
+    restrict_access,
 };
 pub use catalog::StaffPorts;
 pub use importing::harvest_message;
@@ -456,6 +458,7 @@ pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use page_problems::problems_text;
 pub use print_notices::{notice_text, overdue_report_text, passed_on_report_text};
+pub use proxies::{TrustedProxies, behind as behind_proxies};
 pub use release_inventory::release_inventory;
 pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
 pub use self_check_terminals::SelfCheckTerminals;

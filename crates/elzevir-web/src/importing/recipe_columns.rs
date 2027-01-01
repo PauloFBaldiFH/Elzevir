@@ -131,6 +131,7 @@ const fn step_key(step: Step) -> &'static str {
         Step::Clean(Clean::Date(DateOrder::Dmy)) => "import-recipe-step-date-dmy",
         Step::Clean(Clean::Date(DateOrder::Mdy)) => "import-recipe-step-date-mdy",
         Step::Clean(Clean::Date(DateOrder::Ymd)) => "import-recipe-step-date-ymd",
+        Step::Clean(Clean::Brackets) => "import-recipe-step-brackets",
     }
 }
 

@@ -64,6 +64,8 @@ pub(crate) struct Settings {
     /// Most threads for blocking work, when the installation sets it
     /// (docs/specs/operations/configuration.md, item 2).
     pub(crate) blocking_threads: Option<usize>,
+    /// The servers of the library in front of this one.
+    pub(crate) trusted_proxies: Vec<String>,
 }
 
 /// Most blocking threads an installation may ask for: Tokio's own default.
@@ -103,6 +105,10 @@ struct Server {
     /// Most threads for blocking work; two per core, 4 to 16, without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     blocking_threads: Option<usize>,
+    /// The servers in front of this one that say who each visitor is; none without it
+    /// (docs/specs/operations/access-addresses.md, §9).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    trusted_proxies: Vec<String>,
 }
 
 impl Default for Server {
@@ -116,6 +122,7 @@ impl Default for Server {
             staff_address: None,
             lang: None,
             blocking_threads: None,
+            trusted_proxies: Vec::new(),
         }
     }
 }
@@ -151,6 +158,10 @@ pub(crate) enum ConfigError {
     InvalidStaffAddress,
     #[error("blocking threads must be a number from 1 to 512")]
     InvalidBlockingThreads,
+    #[error(
+        "server.trusted_proxies must be up to 32 addresses or networks, none so large that it takes in anyone"
+    )]
+    InvalidProxies,
     #[error("cannot serialize initialization configuration")]
     Serialize,
 }
@@ -199,7 +210,10 @@ impl ServeArgs {
         if blocking_threads.is_some_and(|threads| !valid_blocking_threads(threads)) {
             return Err(ConfigError::InvalidBlockingThreads);
         }
+        elzevir_web::TrustedProxies::new(&server.trusted_proxies)
+            .map_err(|_| ConfigError::InvalidProxies)?;
         Ok(Settings {
+            trusted_proxies: server.trusted_proxies,
             blocking_threads,
             lang: crate::first_use::language(self.lang.as_deref().or(server.lang.as_deref()))
                 .to_owned(),
@@ -302,7 +316,7 @@ impl FileConfig {
 impl Settings {
     /// The address the staff open Elzevir at, for a site that has to send a browser back to
     /// it: the one configured, or what the public address and the staff topology say. A
-    /// separate listener has an address that nothing else tells.
+    /// separate listener, and the protected address of the network, are told by nothing else.
     pub(crate) fn address_of_staff(&self) -> Option<String> {
         use crate::access_config::StaffMode;
         if self.staff_address.is_some() {
@@ -316,7 +330,7 @@ impl Settings {
                 address.set_host(Some(staff_host)).ok()?;
                 Some(address.as_str().trim_end_matches('/').to_owned())
             }
-            StaffMode::SeparateListener { .. } => None,
+            StaffMode::SeparateListener { .. } | StaffMode::EncryptedNetwork { .. } => None,
         }
     }
 }
@@ -380,6 +394,7 @@ pub(crate) fn render_init(
             staff_address: None,
             lang: language.map(str::to_owned),
             blocking_threads: None,
+            trusted_proxies: Vec::new(),
         },
     };
     config.validate()?;
@@ -407,6 +422,7 @@ pub(crate) fn snapshot(settings: &Settings) -> Result<String, ConfigError> {
             staff_address: settings.staff_address.clone(),
             lang: Some(settings.lang.clone()),
             blocking_threads: settings.blocking_threads,
+            trusted_proxies: settings.trusted_proxies.clone(),
         },
     })
     .map_err(|_| ConfigError::Serialize)
@@ -516,7 +532,8 @@ pub(crate) enum NetworkRefusal {
 }
 
 /// Changes who opens the library from other computers of the network and nothing else:
-/// `here` is this computer alone, `catalog` leaves the staff area on it, `all` opens both.
+/// `here` is this computer alone, `catalog` leaves the staff area on it, `protected` opens
+/// both with the staff area over HTTPS, and `all` opens both without protection.
 /// `staff_port` finds a free port of this computer for a staff area of its own.
 pub(crate) fn with_reach(
     source: &str,
@@ -540,7 +557,7 @@ pub(crate) fn with_reach(
             config.server.listen = (Ipv4Addr::LOCALHOST, port).into();
             config.staff = StaffMode::SameAddress {};
         }
-        "catalog" | "all" => {
+        "catalog" | "protected" | "all" => {
             // An address chosen for one network interface stays.
             if config.server.listen.ip().is_loopback() {
                 config.server.listen = (Ipv4Addr::UNSPECIFIED, port).into();
@@ -550,7 +567,11 @@ pub(crate) fn with_reach(
                     return Err(NetworkRefusal::Protected);
                 }
                 config.staff = StaffMode::SameAddress {};
-            } else if matches!(config.staff, StaffMode::SameAddress {}) {
+            } else if reach == "protected" {
+                let mut listen = config.server.listen;
+                listen.set_port(staff_port(listen).ok_or(NetworkRefusal::Port)?);
+                config.staff = StaffMode::EncryptedNetwork { listen };
+            } else if !matches!(config.staff, StaffMode::SeparateListener { .. }) {
                 let here = (Ipv4Addr::LOCALHOST, port).into();
                 let port = staff_port(here).ok_or(NetworkRefusal::Port)?;
                 config.staff = StaffMode::SeparateListener {

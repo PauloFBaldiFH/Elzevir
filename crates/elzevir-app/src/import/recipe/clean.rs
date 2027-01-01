@@ -23,6 +23,8 @@ pub enum Clean {
     Identifier,
     /// Writes a full date read in this order as `YYYY-MM-DD`.
     Date(DateOrder),
+    /// Takes away the angle brackets that mark part of a text in CDS/ISIS.
+    Brackets,
 }
 
 /// The order of a date's parts.
@@ -78,11 +80,12 @@ const DATES: [&str; 2] = ["date_of_birth", "expires"];
 
 impl Clean {
     /// Every step, in the order they are offered.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Identifier,
         Self::Date(DateOrder::Dmy),
         Self::Date(DateOrder::Mdy),
         Self::Date(DateOrder::Ymd),
+        Self::Brackets,
     ];
 
     /// The value as the step writes it; unchanged when the step cannot read
@@ -92,6 +95,7 @@ impl Clean {
         let written = match self {
             Self::Identifier => joined(value),
             Self::Date(order) => date(order, value).map(|date| date.to_string()),
+            Self::Brackets => unbracketed(value),
         };
         match written {
             Some(written) if written != value => Cow::Owned(written),
@@ -110,13 +114,16 @@ impl Clean {
         }
         match self {
             Self::Identifier => JOINED.contains(&target),
-            Self::Date(_) => {
-                DATES.contains(&target)
-                    || (target.starts_with("Work.") || target.starts_with("Instance."))
-                        && Scheme::named(target).is_none()
-            }
+            Self::Date(_) => DATES.contains(&target) || literal(target),
+            Self::Brackets => literal(target),
         }
     }
+}
+
+/// Whether `target` is a property of the Work or the Instance kept as text.
+fn literal(target: &str) -> bool {
+    (target.starts_with("Work.") || target.starts_with("Instance."))
+        && Scheme::named(target).is_none()
 }
 
 /// Whether values of `target` are told apart as identifiers.
@@ -127,6 +134,70 @@ pub(super) fn takes_identifier(target: &str) -> bool {
 /// Whether values of `target` are told apart as dates.
 pub(super) fn takes_date(target: &str) -> bool {
     DATES.contains(&target)
+}
+
+/// The text without its angle brackets, or `None` when it has none or one of
+/// them does not mark a text. Of `<100=CEM>`, the text shown and the one it is
+/// ordered by, the first is kept. A value cut at each `>` keeps only the
+/// bracket it begins with.
+fn unbracketed(value: &str) -> Option<String> {
+    let shown = |inside: &'_ str| {
+        let text = inside.trim();
+        let marks = !text.is_empty()
+            && !text.contains(['<', '>', '"'])
+            && !text.starts_with(['/', '!', '?'])
+            && !text.ends_with('/');
+        match text.split_once('=') {
+            None => marks.then(|| inside.to_owned()),
+            // An attribute of markup has a space before its name.
+            Some((shown, order)) => (marks
+                && !shown.is_empty()
+                && !shown.contains(char::is_whitespace)
+                && !order.trim().is_empty())
+            .then(|| shown.to_owned()),
+        }
+    };
+    if let Some(cut) = value.trim_start().strip_prefix('<')
+        && !cut.contains('>')
+    {
+        return shown(cut);
+    }
+    let (mut text, rest) = value.split_once('<')?;
+    let mut written = String::with_capacity(value.len());
+    let mut rest = Some(rest);
+    while let Some(marked) = rest {
+        let (inside, after) = marked.split_once('>')?;
+        if text.contains('>') {
+            return None;
+        }
+        written.push_str(text);
+        written.push_str(&shown(inside)?);
+        (text, rest) = match after.split_once('<') {
+            Some((before, next)) => (before, Some(next)),
+            None => (after, None),
+        };
+    }
+    if text.contains('>') {
+        return None;
+    }
+    written.push_str(text);
+    Some(written)
+}
+
+/// How many characters of the title `value` is read as come before the word it
+/// is ordered by, when its one bracket opens it and holds one word: `<O> MITO`
+/// gives 2. At most nine, as an indicator of MARC21 counts them.
+pub(super) fn marked_start(value: &str) -> Option<u8> {
+    let (inside, after) = value.strip_prefix('<')?.split_once('>')?;
+    let title = after.trim_start();
+    let word = !inside.contains(|c: char| c == '=' || c.is_whitespace());
+    if !word || title.is_empty() || after.contains('<') || unbracketed(value).is_none() {
+        return None;
+    }
+    let spaces = after.strip_suffix(title)?;
+    u8::try_from(inside.chars().chain(spaces.chars()).count())
+        .ok()
+        .filter(|count| *count <= 9)
 }
 
 /// The digits of a value without its separators, or `None` when the value is
@@ -244,13 +315,14 @@ pub enum Step {
 
 impl Step {
     /// Every step, in the order they are offered.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::None,
         Self::Trim,
         Self::Clean(Clean::Identifier),
         Self::Clean(Clean::Date(DateOrder::Dmy)),
         Self::Clean(Clean::Date(DateOrder::Mdy)),
         Self::Clean(Clean::Date(DateOrder::Ymd)),
+        Self::Clean(Clean::Brackets),
     ];
 
     /// The step's name on the command line and in the Staff form.
@@ -263,6 +335,7 @@ impl Step {
             Self::Clean(Clean::Date(DateOrder::Dmy)) => "date-dmy",
             Self::Clean(Clean::Date(DateOrder::Mdy)) => "date-mdy",
             Self::Clean(Clean::Date(DateOrder::Ymd)) => "date-ymd",
+            Self::Clean(Clean::Brackets) => "brackets",
         }
     }
 
@@ -415,9 +488,63 @@ mod tests {
     }
 
     #[test]
+    fn brackets_go_and_every_word_stays() {
+        for (value, expected) in [
+            ("<O> MITO DA CAVERNA", "O MITO DA CAVERNA"),
+            ("Anais do <CENSO> de <1970>", "Anais do CENSO de 1970"),
+            ("<100=CEM> ANOS", "100 ANOS"),
+            ("<O> ANO DE <1984=MIL E TAL>?", "O ANO DE 1984?"),
+            // The parts a column with `>` as its separator gives.
+            ("<CENSO", "CENSO"),
+            (" <HISTORIA DO BRASIL", "HISTORIA DO BRASIL"),
+        ] {
+            assert_eq!(Clean::Brackets.apply(value), expected, "{value:?}");
+        }
+        for value in [
+            "MITO",
+            "",
+            "<",
+            "<>",
+            "< > MITO",
+            "a < b",
+            "a > b",
+            "<A<B>> C",
+            "<A> B>",
+            "<A> <B",
+            "<A=> C",
+            "<=B> C",
+            "<font size=3> C",
+            "<br /> aviso",
+            "<b>Aviso</b>: erro",
+            "<record xmlns=\"x\">",
+            "<?xml",
+            "<!-- a -->",
+        ] {
+            assert_eq!(Clean::Brackets.apply(value), value, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn a_bracket_that_opens_a_title_says_where_it_is_ordered() {
+        for (value, count) in [
+            ("<O> MITO", Some(2)),
+            ("<UMA>  VIDA", Some(5)),
+            ("<L'>HOMME", Some(2)),
+            ("<As minas> de prata", None),
+            ("<O>", None),
+            ("O MITO", None),
+            ("<O> MITO DA <CAVERNA>", None),
+            ("Sobre <O> MITO", None),
+            ("<100=CEM> ANOS", None),
+        ] {
+            assert_eq!(marked_start(value), count, "{value:?}");
+        }
+    }
+
+    #[test]
     fn a_step_applied_twice_changes_nothing_more() {
         for clean in Clean::ALL {
-            for value in ["3/4/1990", "19900403", "978-85-359-0277-5", "x"] {
+            for value in ["3/4/1990", "19900403", "978-85-359-0277-5", "x", "<O> x"] {
                 let once = clean.apply(value).into_owned();
                 assert_eq!(clean.apply(&once), once, "{clean:?} {value:?}");
             }
@@ -476,8 +603,11 @@ mod tests {
         let date = Clean::Date(DateOrder::Dmy);
         assert!(date.fits("expires") && date.fits("Instance.copyrightDate"));
         assert!(!date.fits("Instance.catalog.isbn") && !date.fits("surname"));
+        assert!(Clean::Brackets.fits("Work.title"));
+        assert!(!Clean::Brackets.fits("Instance.catalog.isbn"));
+        assert!(!Clean::Brackets.fits("surname"));
         for free in ["preserve", "ignore", "pending", "link", "branch"] {
-            assert!(date.fits(free) && Clean::Identifier.fits(free));
+            assert!(Clean::ALL.into_iter().all(|clean| clean.fits(free)));
         }
     }
 }

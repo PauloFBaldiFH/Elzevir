@@ -313,10 +313,13 @@ fn add_instance_of_work(
     }
     let instance = InstanceId(add_instance(connection, new.work.0, &new.instance, None)?);
     // A copied record is kept, with where it came from, as in a new family.
-    if let Some(source) = &new.source {
-        let titles = SourceTitles::read(source);
-        note_initial_article(connection, instance, &new.instance.title, &titles)?;
-    }
+    let titles = new.source.as_deref().map(SourceTitles::read);
+    note_initial_article(
+        connection,
+        instance,
+        &new.instance,
+        &titles.unwrap_or_default(),
+    )?;
     store_source_and_keys(connection, instance, &new.instance, new.source.as_deref())?;
     reindex(tx, instance)?;
     Ok(CatalogOutput::InstanceAdded {
@@ -441,7 +444,7 @@ fn titled_hub(
     }
     let nonsort = hub_nonsort(
         title,
-        titles.of_hub(title),
+        titles.of_hub(title).or(record.instance.nonsort.hub),
         &record.work_title,
         &record.languages,
     );
@@ -487,7 +490,7 @@ fn add_work_and_instance_from(
     let titles = source_titles(record);
     let work = add_work(connection, record, source, &titles, None)?;
     let instance = InstanceId(add_instance(connection, work.0, &record.instance, None)?);
-    note_initial_article(connection, instance, &record.instance.title, &titles)?;
+    note_initial_article(connection, instance, &record.instance, &titles)?;
     store_source_and_keys(
         connection,
         instance,
@@ -535,7 +538,7 @@ pub(crate) fn store_numbered(
             .map_err(StoreError::from)?;
     }
     add_instance(connection, work.0, &record.instance, Some(instance))?;
-    note_initial_article(connection, instance, &record.instance.title, titles)?;
+    note_initial_article(connection, instance, &record.instance, titles)?;
     store_source_and_keys(
         connection,
         instance,
@@ -551,15 +554,15 @@ pub(crate) fn store_numbered(
     Ok(())
 }
 
-/// Stores the initial article that `titles`, of the source record, declare in the `title`
-/// of `instance`.
+/// Stores the initial article of the title of `instance`: the one that `titles`, of the
+/// source record, declare, or the one `new` says itself.
 fn note_initial_article(
     connection: &Connection,
     instance: InstanceId,
-    title: &str,
+    new: &NewInstance,
     titles: &SourceTitles,
 ) -> Result<(), StoreError> {
-    if let Some(nonsort) = titles.of(title) {
+    if let Some(nonsort) = titles.of(&new.title).or(new.nonsort.instance) {
         connection.execute_cached(
             "UPDATE instances SET nonsort = ?2 WHERE id = ?1",
             params![instance.0, nonsort],
@@ -591,7 +594,9 @@ fn add_work(
         Vocabulary::ClassificationScheme,
         record.classification_scheme.as_deref(),
     )?;
-    let nonsort = titles.of(&record.work_title);
+    let nonsort = titles
+        .of(&record.work_title)
+        .or(record.instance.nonsort.work);
     // The number is above every deleted Work too, and above the Work of every Instance
     // deleted before the bin kept Works: the history keeps it, so it is never given again
     // (record-bin.md, item 9).

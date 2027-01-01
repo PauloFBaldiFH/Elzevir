@@ -24,6 +24,8 @@ enum Policy {
     },
     Catalog,
     Staff(Vec<Network>),
+    /// The staff enters only here or by the protected listener.
+    StaffHereOnly,
 }
 
 /// Invalid access configuration, without echoing values.
@@ -49,6 +51,14 @@ impl AccessPolicy {
     #[must_use]
     pub const fn catalog_only() -> Self {
         Self(Policy::Catalog, None)
+    }
+
+    /// The main listener beside a protected one: from this computer everything opens, and
+    /// from any other a staff page leads to the protected address
+    /// (docs/specs/operations/access-addresses.md, §8, items 2 and 3).
+    #[must_use]
+    pub const fn staff_here_only() -> Self {
+        Self(Policy::StaffHereOnly, None)
     }
 
     /// Staff listener, optionally restricted to TCP peer IPs/CIDRs.
@@ -102,14 +112,15 @@ pub fn normalize_hostname(value: &str) -> Result<String, AccessError> {
     Ok(name.to_ascii_lowercase())
 }
 
+/// One address, or a network of them.
 #[derive(Clone)]
-struct Network {
+pub(crate) struct Network {
     address: IpAddr,
     prefix: u8,
 }
 
 impl Network {
-    fn parse(value: &str) -> Result<Self, AccessError> {
+    pub(crate) fn parse(value: &str) -> Result<Self, AccessError> {
         let (address, prefix) = value
             .split_once('/')
             .map_or((value, None), |(a, p)| (a, Some(p)));
@@ -122,7 +133,16 @@ impl Network {
         Ok(Self { address, prefix })
     }
 
-    fn contains(&self, address: IpAddr) -> bool {
+    /// Itself, unless it is so large that it takes in addresses of anyone.
+    pub(crate) fn narrow(self) -> Result<Self, AccessError> {
+        let least = if self.address.is_ipv4() { 8 } else { 7 };
+        if self.prefix < least {
+            return Err(AccessError);
+        }
+        Ok(self)
+    }
+
+    pub(crate) fn contains(&self, address: IpAddr) -> bool {
         match (self.address, address) {
             (IpAddr::V4(network), address) => {
                 let address = match address {
@@ -179,6 +199,7 @@ fn request_host(request: &Request) -> Result<String, AccessError> {
 async fn enforce(State(policy): State<AccessPolicy>, mut request: Request, next: Next) -> Response {
     // Only the server's own encrypted listener may state it, further inside.
     request.headers_mut().remove(ENCRYPTED);
+    let encrypted_before = crate::proxies::passed(&request).is_some_and(|passed| passed.https);
     let path = request.uri().path();
     let staff = path == "/equipe" || path.starts_with("/equipe/");
     let asset = path.starts_with("/static/");
@@ -238,9 +259,42 @@ async fn enforce(State(policy): State<AccessPolicy>, mut request: Request, next:
                 }
             }
         }
-        Policy::Shared | Policy::Catalog => {}
+        Policy::StaffHereOnly if staff && !encrypted_before && !from_here(&request) => {
+            let read = [axum::http::Method::GET, axum::http::Method::HEAD];
+            return match policy.1 {
+                Some((_, address)) if read.contains(request.method()) => {
+                    to_protected(&request, address)
+                }
+                _ => StatusCode::NOT_FOUND.into_response(),
+            };
+        }
+        Policy::Shared | Policy::Catalog | Policy::StaffHereOnly => {}
+    }
+    if encrypted_before {
+        return protected(request, next).await;
     }
     next.run(request).await
+}
+
+/// Whether a program of this computer asks, for itself and not for a visitor it brings.
+fn from_here(request: &Request) -> bool {
+    let peer = request.extensions().get::<ConnectInfo<SocketAddr>>();
+    peer.is_some_and(|peer| peer.0.ip().to_canonical().is_loopback())
+        && !crate::opac_closed::passed_on(request.headers())
+}
+
+/// The same page at the protected address.
+fn to_protected(request: &Request, address: SocketAddr) -> Response {
+    let mut answer = same_host_redirect(request, address);
+    let place = answer
+        .headers()
+        .get(header::LOCATION)
+        .and_then(|place| place.to_str().ok())
+        .and_then(|place| HeaderValue::from_str(&format!("https:{place}")).ok());
+    if let Some(place) = place {
+        answer.headers_mut().insert(header::LOCATION, place);
+    }
+    answer
 }
 
 fn redirect(request: &Request, host: &str, port: u16) -> Response {
@@ -248,7 +302,12 @@ fn redirect(request: &Request, host: &str, port: u16) -> Response {
         .uri()
         .path_and_query()
         .map_or("/", axum::http::uri::PathAndQuery::as_str);
-    Redirect::temporary(&format!("//{host}:{port}{path}")).into_response()
+    // The visitor of a server in front knows its port and not this one's.
+    let port = match crate::proxies::passed(request) {
+        Some(_) => String::new(),
+        None => format!(":{port}"),
+    };
+    Redirect::temporary(&format!("//{host}{port}{path}")).into_response()
 }
 
 fn same_host_redirect(request: &Request, address: SocketAddr) -> Response {
@@ -300,10 +359,21 @@ pub fn encrypted_access(router: Router, names: &[String]) -> Router {
     router.layer(from_fn_with_state(names.to_vec(), published))
 }
 
-async fn published(State(names): State<Vec<String>>, mut request: Request, next: Next) -> Response {
+/// Prepares the application for the protected address of the library's network, which
+/// answers by whatever name or number leads there. [`restrict_access`] goes around it
+/// (docs/specs/operations/access-addresses.md, §8, item 4).
+pub fn encrypted_network(router: Router) -> Router {
+    router.layer(axum::middleware::from_fn(protected))
+}
+
+async fn published(State(names): State<Vec<String>>, request: Request, next: Next) -> Response {
     if !request_host(&request).is_ok_and(|host| names.contains(&host)) {
         return StatusCode::MISDIRECTED_REQUEST.into_response();
     }
+    protected(request, next).await
+}
+
+async fn protected(mut request: Request, next: Next) -> Response {
     request
         .headers_mut()
         .insert(ENCRYPTED, HeaderValue::from_static("1"));
