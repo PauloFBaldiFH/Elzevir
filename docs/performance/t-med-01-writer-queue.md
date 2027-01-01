@@ -163,3 +163,23 @@ One run of 20 s for each load on 2026-12-31, release (bench) profile without LTO
 | Package of 30,000 titles | 5,072 | 16.2 | **25.2** | 29.0 | 34.5 | 0 |
 
 The first file, with every title new, took 20.1 s from the first slice to the last beside the desks, so the run ended before the second month was in use: the change of a month was not timed on its own. The desk stays inside the budget of 50 ms, and no desk was told to try again.
+
+## Other systems that write (`U-04`)
+
+The staff API lets another system register patrons, at most 300 calls a minute for each ([staff-api.md](../specs/operations/staff-api.md), item 16). The load "ten systems at their limit" has ten of them do so without rest, all at the same moments, while the eight desks lend and return. Each registration is written and its call is kept on record.
+
+```sh
+cargo bench -p elzevir --bench writer_queue -- "ten systems at their limit"
+```
+
+Two runs of 20 s for each load on 2027-01-01, release (bench) profile, in a cloud container with four cores, in milliseconds, first run then the second. This machine is slow: with nothing else running, its 95th percentile is 26 to 30 ms.
+
+| Load | Checkouts | p50 | p95 | p99 | Maximum | Busy | Patrons registered |
+|---|---|---|---|---|---|---|---|
+| Nothing else | 4,288 / 4,288 | 20.5 / 23.1 | **30.1 / 27.2** | 32.9 / 32.8 | 36.8 / 44.6 | 0 / 0 | — |
+| Ten systems, every write queued as it comes | 3,312 / 3,480 | 24.2 / 23.1 | **58.4 / 57.2** | 73.2 / 65.3 | 105.1 / 96.8 | 0 / 0 | 1,211 / 1,180 |
+| Ten systems, one write in the queue at a time | 3,584 / 3,584 | 27.2 / 26.4 | **35.6 / 33.8** | 44.5 / 39.1 | 69.6 / 59.1 | 0 / 0 | 845 / 863 |
+
+- **The writes of other systems take turns.** One registration takes about 4 ms of the writer. Ten that arrive together put some 40 ms in front of a desk, which went over the budget of 50 ms. With one in the queue at a time, whichever the system, the desk is inside it.
+- **The second run of the middle row shared the machine with a build** that took one of its cores. The first did not, and was over the budget too.
+- **The systems pay for it.** At this load they registered about 37 patrons a second instead of 50, and each waited longer for its answer. No desk was told to try again.

@@ -417,6 +417,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use crate::reports::delivery::{DeliveryCommand, Outcome as O};
     use AuditEntity as E;
     match command {
+        WriteCommand::Once(once) => touched(&once.command, output),
         WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
             one(E::Settings, AI_CENTER)
         }
@@ -830,8 +831,10 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::ChangeTemplate(_)
         | PatronCommand::SetRelationships(_)
         | PatronCommand::RegistrationsTold { .. } => Touched::Nothing(Untouched::NoHistory),
-        PatronCommand::Add(_) => as_variant!(output, PatronOutput::Added)
-            .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0)),
+        PatronCommand::Add(_) | PatronCommand::AddAlike(_) => {
+            as_variant!(output, PatronOutput::Added)
+                .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0))
+        }
         PatronCommand::AddDependent(new) => as_variant!(output, PatronOutput::Added).map_or(
             Touched::Nothing(Untouched::Run),
             |added| {

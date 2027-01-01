@@ -8,25 +8,30 @@ use std::time::Duration;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Json, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Extension, Router};
 use elzevir_app::sign_in_guard::SignInGuard;
 use elzevir_app::staff::Permission;
 use elzevir_app::staff_api_reads::StaffApiReads;
 use elzevir_app::staff_profiles::Reach;
 use elzevir_app::system_accounts::{Caller, SystemAccounts};
+use elzevir_app::system_requests::SystemRequests;
 use serde::Serialize;
 
 use crate::AppState;
 use crate::api::error;
 
+mod fields;
 mod form;
 mod gate;
+mod holds;
 mod items;
 mod limits;
 mod pages;
 mod patrons;
+mod refusals;
 mod tokens;
+mod writes;
 
 pub(crate) use gate::gate;
 pub(crate) use pages::{LIST, ending_keys, offered, page_of};
@@ -54,6 +59,18 @@ const PATRONS: &str = "/api/v1/staff/patrons";
 const PATRON_LOOKUP: &str = "/api/v1/staff/patrons/lookup";
 /// Path of a patron.
 const PATRON: &str = "/api/v1/staff/patrons/{id}";
+/// Path of the holds.
+const HOLDS: &str = "/api/v1/staff/holds";
+/// Path of a hold.
+const HOLD: &str = "/api/v1/staff/holds/{id}";
+/// Path of the suspension of a hold.
+const SUSPENSION: &str = "/api/v1/staff/holds/{id}/suspension";
+/// Path of the pickup branch of a hold.
+const PICKUP: &str = "/api/v1/staff/holds/{id}/pickup";
+/// Path of the place of a hold in the queue.
+const POSITION: &str = "/api/v1/staff/holds/{id}/position";
+/// Path of the enrolment of a patron.
+const ENROLMENT: &str = "/api/v1/staff/patrons/{id}/enrolment";
 
 /// The contract, written by hand and compared with [`OPERATIONS`] by the tests.
 const OPENAPI: &str = include_str!("openapi.json");
@@ -69,7 +86,7 @@ struct Operation {
 }
 
 /// Every operation, with what it needs. The gate answers nothing that is not here.
-const OPERATIONS: [Operation; 9] = [
+const OPERATIONS: [Operation; 19] = [
     Operation {
         path: CONTRACT,
         method: "GET",
@@ -115,6 +132,56 @@ const OPERATIONS: [Operation; 9] = [
         method: "GET",
         needs: Needs::Permission(Permission::SeePatrons),
     },
+    Operation {
+        path: PATRONS,
+        method: "POST",
+        needs: Needs::Permission(Permission::EditPatrons),
+    },
+    Operation {
+        path: PATRON,
+        method: "PATCH",
+        needs: Needs::Permission(Permission::EditPatrons),
+    },
+    Operation {
+        path: ENROLMENT,
+        method: "POST",
+        needs: Needs::Permission(Permission::EditPatrons),
+    },
+    Operation {
+        path: HOLDS,
+        method: "GET",
+        needs: Needs::Permission(Permission::Holds),
+    },
+    Operation {
+        path: HOLDS,
+        method: "POST",
+        needs: Needs::Permission(Permission::Holds),
+    },
+    Operation {
+        path: HOLD,
+        method: "DELETE",
+        needs: Needs::Permission(Permission::Holds),
+    },
+    Operation {
+        path: SUSPENSION,
+        method: "PUT",
+        needs: Needs::Permission(Permission::Holds),
+    },
+    Operation {
+        path: SUSPENSION,
+        method: "DELETE",
+        needs: Needs::Permission(Permission::Holds),
+    },
+    Operation {
+        path: PICKUP,
+        method: "PUT",
+        needs: Needs::Permission(Permission::Holds),
+    },
+    Operation {
+        path: POSITION,
+        method: "PUT",
+        needs: Needs::Permission(Permission::ReorderHolds),
+    },
 ];
 
 /// The accounts of other systems, and what is known of them in memory.
@@ -122,6 +189,7 @@ const OPERATIONS: [Operation; 9] = [
 pub(crate) struct StaffApi {
     accounts: Arc<dyn SystemAccounts>,
     reads: Arc<dyn StaffApiReads>,
+    requests: Arc<dyn SystemRequests>,
     tokens: Arc<tokens::Tokens>,
     limits: Arc<limits::Limits>,
     /// The refused keys, apart from the refused passwords (item 8).
@@ -129,11 +197,17 @@ pub(crate) struct StaffApi {
 }
 
 impl StaffApi {
-    /// The staff API over `accounts`, which reads by `reads`.
-    pub(crate) fn new(accounts: Arc<dyn SystemAccounts>, reads: Arc<dyn StaffApiReads>) -> Self {
+    /// The staff API over `accounts`, which reads by `reads` and writes by
+    /// `requests`.
+    pub(crate) fn new(
+        accounts: Arc<dyn SystemAccounts>,
+        reads: Arc<dyn StaffApiReads>,
+        requests: Arc<dyn SystemRequests>,
+    ) -> Self {
         Self {
             accounts,
             reads,
+            requests,
             tokens: Arc::default(),
             limits: Arc::default(),
             refusals: Arc::default(),
@@ -153,9 +227,27 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/v1/staff/instances/{id}/items",
             get(items::of_instance),
         )
-        .route("/api/v1/staff/patrons", get(patrons::list))
+        .route(
+            "/api/v1/staff/patrons",
+            get(patrons::list).post(writes::register),
+        )
         .route("/api/v1/staff/patrons/lookup", post(patrons::lookup))
-        .route("/api/v1/staff/patrons/{id}", get(patrons::patron))
+        .route(
+            "/api/v1/staff/patrons/{id}",
+            get(patrons::patron).patch(writes::change),
+        )
+        .route("/api/v1/staff/patrons/{id}/enrolment", post(writes::enrol))
+        .route("/api/v1/staff/holds", get(holds::list).post(holds::place))
+        .route("/api/v1/staff/holds/{id}", delete(holds::cancel))
+        .route(
+            "/api/v1/staff/holds/{id}/suspension",
+            put(holds::suspend).delete(holds::resume),
+        )
+        .route("/api/v1/staff/holds/{id}/pickup", put(holds::move_pickup))
+        .route(
+            "/api/v1/staff/holds/{id}/position",
+            put(holds::move_in_queue),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .merge(pages::routes())
 }

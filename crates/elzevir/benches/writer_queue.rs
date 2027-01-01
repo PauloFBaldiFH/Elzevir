@@ -22,7 +22,9 @@
 //!   (docs/adr/0048-confirming-a-whole-recipe-import.md, item 6);
 //! - the list of titles of a package, a file of 30,000 rows read, put in use, and followed by
 //!   the one of the next month, again and again
-//!   (docs/adr/0044-subscribed-electronic-resources.md, proof required).
+//!   (docs/adr/0044-subscribed-electronic-resources.md, proof required);
+//! - ten systems that register patrons by the staff API, each as often as its limit lets it
+//!   (docs/specs/operations/staff-api.md, item 16).
 //!
 //! Criterion reports the mean wait of a checkout. Each scenario also prints the median, the
 //! 95th and 99th percentiles and the maximum over every checkout it timed, and how often the
@@ -75,13 +77,16 @@ use elzevir_app::online_collection::{OnlineCollection as _, OnlineCommand, Onlin
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::patron_batches::{MAX_PATRONS, PatronChange, change_all};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    CategoryChange, PatronCommand, PatronDesk as _, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::record_batches::{
     self, Action, BatchProperty, MAX_RECORDS, PropertyValue, RecordChange, SeenRecord,
 };
 use elzevir_app::record_merge::{InstanceMerge, ReadInstance, UndoMerge};
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff_profiles::{ProfileCommand, ProfileName, Reach, StaffProfiles};
+use elzevir_app::system_accounts::{Call, Described, SystemAccountCommand, SystemAccounts, Words};
+use elzevir_app::system_requests::{Once, RequestKey, SystemRequests as _};
 use elzevir_domain::catalog::{BatchId, BranchId, InstanceId, SubjectKind};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronId};
@@ -106,6 +111,10 @@ const BATCH_INSTANCES: usize = 10;
 const MERGE_ITEMS: usize = 200;
 /// Copies of the 200-record export in one import: 10,000 records.
 const IMPORT_COPIES: usize = 50;
+/// Systems that call the staff API at the same time.
+const SYSTEMS: usize = 10;
+/// The time between two calls of a system at its limit, 300 a minute.
+const SYSTEM_PACE: Duration = Duration::from_millis(200);
 /// How long the desk waits before asking again after "busy".
 const RETRY: Duration = Duration::from_millis(10);
 
@@ -141,6 +150,8 @@ enum Load {
     Recipe(usize),
     /// The files of the list of titles of a package.
     Titles,
+    /// Other systems that register patrons.
+    Systems,
 }
 
 impl Load {
@@ -163,6 +174,7 @@ impl Load {
             Self::Recipe(128) => "recipe in parts of 128",
             Self::Recipe(_) => "recipe in parts of 256",
             Self::Titles => "package of 30,000 titles",
+            Self::Systems => "ten systems at their limit",
         }
     }
 }
@@ -178,6 +190,7 @@ struct Library {
     merge: (InstanceId, InstanceId),
     readers: Vec<PatronId>,
     clerk: StaffId,
+    systems: Vec<StaffId>,
     import: Vec<u8>,
     directory: TempDir,
 }
@@ -213,6 +226,7 @@ fn writer_queue(criterion: &mut Criterion) {
         Load::Recipe(128),
         Load::Recipe(256),
         Load::Titles,
+        Load::Systems,
     ] {
         let timings = Timings::default();
         let stop = AtomicBool::new(false);
@@ -249,6 +263,12 @@ fn writer_queue(criterion: &mut Criterion) {
             }
             if load == Load::Titles {
                 scope.spawn(|| title_lists(&library, &stop, &batches));
+            }
+            if load == Load::Systems {
+                let (library, stop, changes) = (&library, &stop, &changes);
+                for &system in &library.systems {
+                    scope.spawn(move || registrations(library, system, stop, changes));
+                }
             }
             group.bench_function(load.name(), |bench| {
                 bench.iter_custom(|iterations| desks(&library, iterations, &timings));
@@ -397,6 +417,49 @@ fn patron_changes(library: &Library, stop: &AtomicBool, changes: &AtomicU64) {
         )
         .unwrap();
         changes.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// What one system does at its limit, 300 calls a minute, until told to stop: each registers
+/// somebody new and is kept on record. Counts the registrations.
+fn registrations(library: &Library, system: StaffId, stop: &AtomicBool, made: &AtomicU64) {
+    let first = library.patrons.first().copied().unwrap();
+    let model = library.store.patron(first).unwrap().unwrap().fields;
+    let run = made.load(Ordering::Relaxed);
+    let started = Instant::now();
+    for number in 0_u32.. {
+        let next = started + SYSTEM_PACE * number;
+        std::thread::sleep(next.saturating_duration_since(Instant::now()));
+        if stop.load(Ordering::Relaxed) {
+            return;
+        }
+        let card = format!("S{run}-{}-{number}", system.0);
+        let at = jiff::Timestamp::now();
+        let fields = PatronFields {
+            cardnumber: card.clone(),
+            ..model.clone()
+        };
+        let once = Once {
+            by: system,
+            key: RequestKey::read(&card).unwrap(),
+            content: "0".repeat(64),
+            at,
+            command: WriteCommand::Patrons(PatronCommand::Add(Box::new(fields))),
+        };
+        library.store.write(once).unwrap();
+        let call = Call {
+            at,
+            caller: None,
+            origin: None,
+            method: "POST".to_owned(),
+            path: "/api/v1/staff/patrons".to_owned(),
+            status: 201,
+            took_ms: 5,
+            patrons: Vec::new(),
+            busy_before: 0,
+        };
+        library.store.record(call).unwrap();
+        made.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -887,6 +950,13 @@ fn library() -> Library {
     create_codes(&store, &import);
     let (desk, other) = desk_codes(&store);
     let clerk = clerk(&store);
+    let calls = ModuleCommand::Switch {
+        module: Module::StaffApi,
+        on: true,
+        row_version: 0,
+    };
+    store.change_module(clerk, calls).unwrap();
+    let systems = systems(&store, clerk);
     let (patrons, readers) = patrons(&store, desk);
     // Real descriptions for the batches of records, before any other record.
     let described = without_barcodes(STAFF_EXPORT).repeat(MAX_RECORDS / 200);
@@ -923,6 +993,7 @@ fn library() -> Library {
         merge,
         readers,
         clerk,
+        systems,
         import,
         directory,
     }
@@ -983,6 +1054,33 @@ fn clerk(store: &ElzevirStore) -> StaffId {
         }),
     );
     StaffId(1)
+}
+
+/// The accounts of the systems that register patrons, on one profile.
+fn systems(store: &ElzevirStore, clerk: StaffId) -> Vec<StaffId> {
+    let profile = ProfileCommand::Save {
+        profile: None,
+        name: ProfileName::new("Systems").unwrap(),
+        permissions: [Permission::SeePatrons, Permission::EditPatrons].into(),
+        read: None,
+        second_factor: None,
+    };
+    let saved = StaffProfiles::change(store, clerk, profile).unwrap();
+    let profile = saved.created.unwrap();
+    let open = |number| {
+        let command = SystemAccountCommand::Open {
+            login: format!("system-{number}"),
+            described: Described {
+                purpose: Words::new("Registers who enrolled").unwrap(),
+                responsible: Words::new("IT office").unwrap(),
+                networks: Vec::new(),
+            },
+            profile,
+            reach: Reach::Everywhere,
+        };
+        SystemAccounts::change(store, clerk, command).unwrap()
+    };
+    (0..SYSTEMS).map(open).collect()
 }
 
 /// Fictional patrons of one category, enrolled at `branch`: 64 who borrow, and the 20,000
