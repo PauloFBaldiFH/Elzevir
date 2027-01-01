@@ -44,6 +44,7 @@ use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
 use crate::record_reports::{RecordReportCommand, ReportRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
+use crate::sign_in_providers::{ProviderCommand, ProviderOutput, ProviderRefusal};
 use crate::sip_terminals::{TerminalCommand, TerminalOutput, TerminalRefusal};
 use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
@@ -233,6 +234,9 @@ pub enum WriteCommand {
     HarvestSources(HarvestSourceCommand),
     /// Changes the self-check terminals (docs/specs/circulation/sip2.md, items 35 to 39).
     SipTerminals(TerminalCommand),
+    /// Changes the providers of the institution's sign-in
+    /// (docs/specs/operations/institutional-login.md, section 1).
+    SignInProviders(ProviderCommand),
     /// Switches a module on or off (docs/specs/operations/modules.md, item 21).
     Modules(ModuleCommand),
     /// Receives or settles what a desk did without the server
@@ -731,6 +735,8 @@ pub enum WriteOutput {
     HarvestSources(HarvestSourceId),
     /// The self-check terminals changed.
     SipTerminals(TerminalOutput),
+    /// The providers of the institution's sign-in changed.
+    SignInProviders(ProviderOutput),
     /// A module was switched on or off.
     Modules,
     /// A file or a line of an offline desk was dealt with.
@@ -929,6 +935,9 @@ pub enum WriteRefusal {
     /// A change to the self-check terminals was refused.
     #[error(transparent)]
     SipTerminals(#[from] TerminalRefusal),
+    /// A change to the providers of the institution's sign-in was refused.
+    #[error("{0}")]
+    SignInProviders(#[from] ProviderRefusal),
     /// A module was not switched.
     #[error(transparent)]
     Modules(#[from] ModuleRefusal),
@@ -1532,6 +1541,7 @@ impl WriteCommand {
             Self::OaiSets(command) => command.kind(),
             Self::HarvestSources(command) => command.kind(),
             Self::SipTerminals(command) => command.kind(),
+            Self::SignInProviders(command) => command.kind(),
             Self::Modules(command) => command.kind(),
             Self::Offline(command) => command.kind(),
             Self::Cash(command) => command.kind(),
@@ -1593,6 +1603,7 @@ impl WriteCommand {
     /// (docs/specs/operations/staff-profiles.md, items 10 and 11). Checked where a person's
     /// request becomes a command, and again by the writer.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one arm for each kind of command")]
     pub fn permission(&self) -> Permission {
         match self {
             Self::Circulation(command) => circulation_permission(command),
@@ -1697,6 +1708,8 @@ impl WriteCommand {
             Self::HarvestSources(command) if command.changes_list() => Permission::CatalogServers,
             // Koha: the `sip2` module.
             Self::SipTerminals(_) => Permission::SelfCheckTerminals,
+            // Koha: `parameters.manage_identity_providers`. The writer asks for the system too.
+            Self::SignInProviders(_) => Permission::StaffAccounts,
             Self::OwnAi(command) => command.change.permission(),
             // Koha: `parameters.manage_background_jobs` (tasks.md, item 20).
             Self::Tasks(_) => Permission::Tasks,

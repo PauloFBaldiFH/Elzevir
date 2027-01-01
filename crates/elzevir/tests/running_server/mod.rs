@@ -37,19 +37,28 @@ pub(crate) fn start(data: &Path) -> (Server, SocketAddr) {
 
 /// Starts `elzevir serve` on `data` with more arguments, and waits for its address.
 pub(crate) fn start_with(data: &Path, more: &[&str]) -> (Server, SocketAddr) {
+    start_where(data, more, |_| {})
+}
+
+/// Starts `elzevir serve` on `data` with more arguments, in the environment that `set`
+/// makes, and waits for its address.
+pub(crate) fn start_where(
+    data: &Path,
+    more: &[&str],
+    set: impl FnOnce(&mut Command),
+) -> (Server, SocketAddr) {
     let path = data.join("output.log");
     let output = std::fs::File::create(&path).unwrap();
-    let mut server = Server(
-        Command::new(env!("CARGO_BIN_EXE_elzevir"))
-            .args(["serve", "--data-dir"])
-            .arg(data)
-            .args(["--listen", "127.0.0.1:0"])
-            .args(more)
-            .stdout(output.try_clone().unwrap())
-            .stderr(output)
-            .spawn()
-            .unwrap(),
-    );
+    let mut command = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+    command
+        .args(["serve", "--data-dir"])
+        .arg(data)
+        .args(["--listen", "127.0.0.1:0"])
+        .args(more)
+        .stdout(output.try_clone().unwrap())
+        .stderr(output);
+    set(&mut command);
+    let mut server = Server(command.spawn().unwrap());
     let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let output = std::fs::read_to_string(&path).unwrap();

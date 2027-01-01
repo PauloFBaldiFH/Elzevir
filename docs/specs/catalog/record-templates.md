@@ -84,7 +84,7 @@ A field that is not in the template is hidden.
 
 Migration 500 adds four empty tables: `form_templates`, `form_template_uses`, `form_template_sections` and `form_template_fields`. It changes no table that exists. A field is kept by its entity and the name of its property, never by a MARC tag. Everything is written by the writer thread (`form_template.add`, `.save`, `.move_up`, `.move_down`, `.turn_on`, `.turn_off`, `.delete`).
 
-Migration @@N@@ adds `instance_form_templates`, empty: the choice of item 1c, a template or "Complete", for an Instance. It goes with the Instance and with the template (`form_template.choose`, with the permission to catalog).
+Migration 503 adds `instance_form_templates`, empty: the choice of item 1c, a template or "Complete", for an Instance. It goes with the Instance and with the template (`form_template.choose`, with the permission to catalog).
 
 What comes later has a migration of its own, with the pull request that uses it: the starting value (18) and the source of the value (19).
 
@@ -99,7 +99,7 @@ What comes later has a migration of its own, with the pull request that uses it:
 | # | What | Waits for |
 |---|---|---|
 | 15 | The tables and the page, that the form does not read yet (migration 500): done | this document |
-| 16 | The form drawn by the template, "Show all fields", the notice of item 6 and the template each Instance remembers (migration @@N@@): done | 15 |
+| 16 | The form drawn by the template, "Show all fields", the notice of item 6 and the template each Instance remembers (migration 503): done | 15 |
 | 17 | Required and recommended, checked on the server (migration) | 16 |
 | 18 | Name and help on the form, and the starting value (migration) | 16 |
 | 19 | Source of the value, and one only (migration) | 16 |

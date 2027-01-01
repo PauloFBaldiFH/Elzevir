@@ -23,9 +23,11 @@ use crate::sip_terminals::{TerminalCommand, TerminalEntry};
 mod records;
 pub mod registers;
 mod servers;
+mod sign_in;
 
 pub use records::{AGENT_HEADING_KINDS, SUBJECT_HEADING_KINDS, VENDOR_RECORD_KINDS, VendorPart};
 pub use servers::{SERVER_RECORD_KINDS, ServerPart, server_changes, server_parts};
+pub use sign_in::{PROVIDER_RECORD_KINDS, ProviderPart, provider_changes};
 
 /// Lines a page of a trail shows.
 pub const TRAIL_PAGE_SIZE: usize = 50;
@@ -196,6 +198,7 @@ pub fn record_kinds(entity: AuditEntity) -> &'static [&'static str] {
         AuditEntity::Patron => &PATRON_RECORD_KINDS,
         AuditEntity::Vendor => &VENDOR_RECORD_KINDS,
         AuditEntity::SourceServer => &SERVER_RECORD_KINDS,
+        AuditEntity::SignInProvider => &PROVIDER_RECORD_KINDS,
         AuditEntity::Agent => &AGENT_HEADING_KINDS,
         AuditEntity::Subject => &SUBJECT_HEADING_KINDS,
         _ => &[],
@@ -268,6 +271,8 @@ pub enum Part {
     Vendor(VendorPart),
     /// A part of what the library wrote about a server of other catalogs.
     Server(ServerPart),
+    /// A part of what the library wrote about a provider of the institution's sign-in.
+    Provider(ProviderPart),
 }
 
 /// What a part was and became; `values` is `None` where the trail does not show them.
@@ -650,6 +655,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
         WriteCommand::SourceServers(command) => servers::line(entry, command, earlier),
+        WriteCommand::SignInProviders(command) => sign_in::line(entry, command, earlier),
         WriteCommand::SipTerminals(command) => {
             terminal_line(&entry.kind, command).unwrap_or_else(|| done(None))
         }
@@ -1354,6 +1360,7 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         Part::PatronField(_) => P::AdditionalFields as u8,
         Part::Vendor(part) => part as u8,
         Part::Server(part) => part as u8,
+        Part::Provider(part) => part as u8,
     });
     parts
 }

@@ -18,6 +18,7 @@ use elzevir_app::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::donors::DonorId;
 use elzevir_app::gifts::GiftEntryId;
+use elzevir_app::sign_in_providers::ProviderId;
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::trail::{
     TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe, record_kinds,
@@ -347,6 +348,25 @@ const SOURCE_SERVER: Kept = Kept {
     back: "trail-source-server-back",
 };
 
+/// The providers of the institution's sign-in
+/// (docs/specs/operations/institutional-login.md, item 7).
+const SIGN_IN_PROVIDER: Kept = Kept {
+    entity: AuditEntity::SignInProvider,
+    access: crate::institutional_login::offered,
+    scope: "",
+    page: |id| crate::institutional_login::page_of(ProviderId(id)),
+    address: |id| {
+        format!(
+            "{}/historico",
+            crate::institutional_login::page_of(ProviderId(id))
+        )
+    },
+    about: "trail-sign-in-about",
+    gone: "trail-sign-in-gone",
+    list: crate::institutional_login::LIST,
+    back: "trail-sign-in-back",
+};
+
 /// A saved report (docs/specs/operations/reports.md, "Reports of the institution", item 7).
 /// Whether the account may open this one is asked before the page is read.
 const REPORT: Kept = Kept {
@@ -650,6 +670,7 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("administration", &BRANCH, None),
     ("administration", &POLICY, None),
     ("administration", &SOURCE_SERVER, None),
+    ("administration", &SIGN_IN_PROVIDER, None),
     ("reports", &REPORT_DESTINATION, None),
     ("administration", &TASK, None),
     (
@@ -761,6 +782,10 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/admin/servidores/{id}/historico",
             get(source_server),
         )
+        .route(
+            "/equipe/admin/login-da-instituicao/{id}/historico",
+            get(sign_in_provider),
+        )
         .route("/equipe/admin/tarefas/{id}/historico", get(task))
         .route(
             "/equipe/periodicos/assinaturas/{id}/alteracoes",
@@ -851,6 +876,12 @@ page!(
     /// `GET /equipe/admin/servidores/{id}/historico`: a server's History.
     source_server,
     SOURCE_SERVER
+);
+page!(
+    /// `GET /equipe/admin/login-da-instituicao/{id}/historico`: the History of a provider of
+    /// the institution's sign-in.
+    sign_in_provider,
+    SIGN_IN_PROVIDER
 );
 page!(
     /// `GET /equipe/relatorios/destinos/{id}/historico`: a destination's History.

@@ -127,6 +127,9 @@ pub enum AuditEntity {
     OnlinePlatform,
     /// A package of electronic resources (item 19 of the same).
     OnlinePackage,
+    /// A provider of the institution's sign-in
+    /// (docs/specs/operations/institutional-login.md, item 7).
+    SignInProvider,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -158,7 +161,7 @@ pub const FORM_TEMPLATES: i64 = 12;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 40] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -198,6 +201,7 @@ impl AuditEntity {
         Self::OnlineAgreement,
         Self::OnlinePlatform,
         Self::OnlinePackage,
+        Self::SignInProvider,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -244,6 +248,7 @@ impl AuditEntity {
             Self::OnlineAgreement => 37,
             Self::OnlinePlatform => 38,
             Self::OnlinePackage => 39,
+            Self::SignInProvider => 40,
         }
     }
 
@@ -551,6 +556,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         }
         WriteCommand::HarvestSources(_) => one(E::Settings, HARVEST_SOURCES),
         WriteCommand::SipTerminals(command) => families::sip_terminal(command, output),
+        WriteCommand::SignInProviders(command) => families::sign_in_provider(command, output),
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::Offline(_) => offline(output),
         WriteCommand::Cash(command) => cash(command, output),

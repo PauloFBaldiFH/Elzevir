@@ -1874,7 +1874,9 @@ const MIGRATIONS: &[&str] = &[
     // 501: how a loan by the hour meets the closing time (due-date.md, items 5 to 7a), added by
     // `circulation_columns::add_opening_hours_column`.
     "",
-    // 502: what was chosen for the form of a record (record-templates.md, item 1c).
+    // 502: the providers of the institution's sign-in (institutional-login.md, section 1).
+    include_str!("sign_in_providers.sql"),
+    // 503: what was chosen for the form of a record (record-templates.md, item 1c).
     include_str!("form_choices.sql"),
 ];
 

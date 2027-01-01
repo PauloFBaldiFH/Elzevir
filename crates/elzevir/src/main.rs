@@ -134,6 +134,7 @@ mod previous_copies;
 mod private_record;
 mod private_temp;
 mod process_runner;
+mod provider_directory;
 mod publish_cli;
 mod publishing;
 mod pull_koha_cli;
@@ -152,6 +153,7 @@ mod runtime_info;
 mod server_config;
 mod service;
 mod shutdown;
+mod sign_in_line;
 mod sip2_server;
 mod sip2_tls;
 mod source_directory;
@@ -1043,6 +1045,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         secure_cookies: !settings.insecure_cookies,
         iri_base: settings.iri_base.clone(),
         public_address: settings.public_address.clone(),
+        staff_address: settings.address_of_staff(),
         author_table: loaded.author_table.clone(),
         time_zone: loaded.time_zone.clone(),
         reading_history_days: loaded.retention.reading_history_days,
@@ -1144,6 +1147,20 @@ fn with_partners(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) ->
             state.with_partners(Arc::clone(store) as _)
         }
     }
+}
+
+/// The institution's sign-in, whose test takes the certificates of this computer
+/// (docs/specs/operations/institutional-login.md).
+fn with_sign_in(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) -> AppState {
+    let line = sign_in_line::WebLine::new()
+        .inspect_err(|error| eprintln!("elzevir: no provider of sign-in is asked: {error}"));
+    let providers = provider_directory::Directory::new(Arc::clone(store) as _, data_dir.to_owned());
+    state.with_institutional_login(elzevir_web::InstitutionalLogin {
+        providers: Arc::new(providers),
+        flow: line
+            .ok()
+            .map(|line| Arc::new(elzevir_identity::OpenIdConnect::new(Arc::new(line))) as _),
+    })
 }
 
 /// The covers, the hosts and parts, the relations and the appearance, which the
@@ -1363,6 +1380,7 @@ fn web_app(
     .with_authority_lookup(found_authorities);
     let printer = Arc::new(printer);
     let state = with_partners(with_catalog_extras(state, store), store, data_dir);
+    let state = with_sign_in(state, store, data_dir);
     let state = with_patron_account(state, store);
     let state = with_acquisitions(state, store)
         .with_serial_settings(Arc::clone(store) as _)
