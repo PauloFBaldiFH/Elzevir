@@ -110,6 +110,7 @@ Parte da proteção depende da biblioteca:
 - **Multas e pagamentos:** ficam como registro financeiro da biblioteca, sem o nome depois da anonimização.
 - **Buscas sem resultado:** 180 dias.
 - **Registro de alterações:** fica junto do banco de dados, sem prazo. A equipe com permissão de circulação pode ver as linhas de um leitor no Histórico do cadastro, e cada consulta fica registrada. Os empréstimos e as reservas saem dali como descrito acima. Anonimizar o leitor retira do registro os dados pessoais dele e fecha esse Histórico.
+- **Dados apagados:** saem também do arquivo do banco de dados, então os backups feitos depois não os contêm. Numa biblioteca que vem de uma versão mais antiga, o que já tinha sido apagado sai do arquivo na primeira vez que o Elzevir abre, ou no primeiro momento sem movimento, se o banco tiver mais de 512 MB. A **Saúde do sistema** mostra enquanto isso não acontece.
 - **Backups:** um backup feito antes de os dados serem apagados ainda os contém, até que o próprio backup seja excluído.
 
 Desinstalar o programa pode deixar a pasta de dados no computador. Para apagar tudo, exclua a pasta de dados e os backups.
