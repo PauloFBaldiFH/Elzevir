@@ -1963,6 +1963,19 @@ pub(crate) fn add_opening_hours_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &OPENING_HOURS_COLUMNS)
 }
 
+/// Whether a hold may ask for one volume of a title (migration 513;
+/// docs/specs/circulation/volume-holds.md, item 2), empty at first.
+const HOLD_BY_VOLUME_COLUMNS: [(&str, &str); 1] = [(
+    "hold_by_volume",
+    "ALTER TABLE circulation_settings ADD COLUMN hold_by_volume INTEGER
+         CHECK (hold_by_volume IN (0, 1))",
+)];
+
+/// Migration 513: adds the column of the choice above.
+pub(crate) fn add_hold_by_volume_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_BY_VOLUME_COLUMNS)
+}
+
 /// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [

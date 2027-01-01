@@ -123,6 +123,7 @@
     "circulation.holds.default_pickup": "loggedinlibrary",
     "circulation.holds.expire_waiting_holds": false,
     "circulation.holds.fill_holds_at_checkin": false,
+    "circulation.holds.hold_by_volume": false,
     "circulation.holds.hold_fee_mode": "not_always",
     "circulation.holds.hold_for_suggester": false,
     "circulation.holds.holds_on_damaged_items": true,

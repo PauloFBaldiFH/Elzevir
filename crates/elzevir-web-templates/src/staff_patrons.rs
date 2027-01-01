@@ -174,6 +174,8 @@ pub struct StaffPatron<'a> {
     pub held: u64,
     /// Whether the library takes holds on any edition of a Work.
     pub takes_any_edition: bool,
+    /// Whether a hold may ask for any Item of one volume.
+    pub takes_volumes: bool,
     /// The reasons a cancellation may give, by id and name (holds.md, item 21).
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).

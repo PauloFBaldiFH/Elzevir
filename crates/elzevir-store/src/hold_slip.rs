@@ -23,7 +23,7 @@ pub(crate) fn hold_slip(
                 "SELECT h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber, h.found, {PICKUP}, n.title,
                     (SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
                      WHERE c.work_id = n.work_id ORDER BY c.is_primary DESC, c.position LIMIT 1),
-                    i.barcode, i.call_number, h.waiting_since, h.expires_on
+                    i.barcode, i.call_number, h.waiting_since, h.expires_on, h.volume
              FROM holds h
              JOIN patrons p ON p.id = h.patron_id
              JOIN branches b ON b.id = h.pickup_id
@@ -59,6 +59,7 @@ pub(crate) fn hold_slip(
                     call_number: text(9)?,
                     waiting_since: day(10)?,
                     last_day: day(11)?,
+                    volume: text(12)?,
                 }))
             },
         )

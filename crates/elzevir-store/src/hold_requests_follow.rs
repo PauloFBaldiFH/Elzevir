@@ -218,6 +218,7 @@ fn join(
                 patron: request.patron,
                 instance,
                 target: HoldTarget::Record,
+                volume: None,
                 pickup: request.pickup,
                 placer: HoldPlacer::Staff,
                 // Copied below from the other holds of the request, already checked.

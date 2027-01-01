@@ -146,6 +146,7 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
                 ended: 1,
                 instance: 2,
                 item: None,
+                volume: None,
                 pickup: BranchId(1),
                 priority: 1,
                 placed_on: "2026-12-19".to_owned(),

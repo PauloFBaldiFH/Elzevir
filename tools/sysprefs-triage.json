@@ -1127,14 +1127,12 @@
       "nota": "Passwords do not expire. Forcing people to change them from time to time leads to weaker ones, and current guidance on passwords advises against it."
     },
     "EnableItemGroupHolds": {
-      "destino": "planejada",
-      "item": "W7-14",
-      "nota": "A hold may ask for a volume, told by the enumeration of the Items, with no third entity."
+      "destino": "escolha",
+      "nota": "`circulation.holds.hold_by_volume` of data/elzevir/policy-choices.json (docs/specs/circulation/volume-holds.md, item 2), set under Administration: the volume is what the Items say, with no group made by hand."
     },
     "EnableItemGroups": {
-      "destino": "planejada",
-      "item": "W7-14",
-      "nota": "A hold may ask for a volume, told by the enumeration of the Items, with no third entity."
+      "destino": "escolha",
+      "nota": "`circulation.holds.hold_by_volume` of data/elzevir/policy-choices.json (docs/specs/circulation/volume-holds.md, item 2), set under Administration: the volume is what the Items say, with no group made by hand."
     },
     "EnableOpacSearchHistory": {
       "destino": "escolha",

@@ -1405,6 +1405,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.holds.hold_by_volume",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["EnableItemGroups", "EnableItemGroupHolds"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-hold-by-volume",
+      "search_words": "choice-hold-by-volume-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
       "key": "circulation.holds.default_end",
       "type": "boolean",
       "koha_default": false,

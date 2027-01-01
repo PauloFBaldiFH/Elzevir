@@ -2944,6 +2944,7 @@
               "too_long",
               "item_not_allowed",
               "item_required",
+              "volume",
               "not_allowed",
               "not_offered",
               "in_parts",
@@ -3274,6 +3275,7 @@
           "pickup_may_change",
           "note",
           "request",
+          "volume",
           "recall"
         ],
         "properties": {
@@ -3348,6 +3350,11 @@
             "nullable": true,
             "description": "The request for any edition of a Work that the hold is part of: holds with the same number are met by one Item, and count as one hold. Null for an ordinary hold."
           },
+          "volume": {
+            "type": "string",
+            "nullable": true,
+            "description": "The volume the hold asks for, met by any Item of that volume; null for any other hold."
+          },
           "recall": {
             "type": "object",
             "nullable": true,
@@ -3395,6 +3402,11 @@
             "type": "integer",
             "nullable": true,
             "description": "The Item chosen, for an Item hold; absent or null for the next Item available."
+          },
+          "volume_of": {
+            "type": "integer",
+            "nullable": true,
+            "description": "An Item of the volume wanted, for the next Item available of that volume, where the library takes holds by volume. Not sent together with item."
           },
           "first_day": {
             "type": "string",

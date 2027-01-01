@@ -178,7 +178,7 @@ A **planned choice** names the card of the [roadmap](../../architecture/03-recon
 | `DefaultSaveRecordFileID` | `biblionumber` | Platform: They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003). |
 | `EasyAnalyticalRecords` | `0` | Interface: The form has the field "Contained in" with the button that finds the host (parts-and-host.md, item 21). |
 | `EnableAdvancedCatalogingEditor` | `0` | Platform: They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003). |
-| `EnableItemGroups` | `0` | Planned choice (`W7-14`): A hold may ask for a volume, told by the enumeration of the Items, with no third entity. |
+| `EnableItemGroups` | `0` | Policy choice: `circulation.holds.hold_by_volume` of data/elzevir/policy-choices.json (docs/specs/circulation/volume-holds.md, item 2), set under Administration: the volume is what the Items say, with no group made by hand. |
 | `ISBD` | `#100\|\|{ 100a }{ 100b }{ 100c }{ 100d }{ 110a }{ 110b }{ 110c…` | Platform: It is a template of MARC fields for a text view. The catalog card shows the description in the ISBD order, and the library may replace its template (catalog-card.md, items 15 and 18). |
 | `IntranetBiblioDefaultView` | `normal` | Interface: The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md). |
 | `LabelMARCView` | `standard` | Interface: The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md). |
@@ -310,7 +310,7 @@ A **planned choice** names the card of the [roadmap](../../architecture/03-recon
 | `DisplayMultiPlaceHold` | `1` | Policy choice: `circulation.holds.several_titles` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23b), set under Administration. |
 | `EmailPatronWhenHoldIsPlaced` | `0` | Policy choice: `circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group "Notices of renewals and new holds" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `EnableBooking` | `1` | Planned choice (`H-01`): Booking an Item between two dates is a module of its own, off by default (ADR 0042). |
-| `EnableItemGroupHolds` | `0` | Planned choice (`W7-14`): A hold may ask for a volume, told by the enumeration of the Items, with no third entity. |
+| `EnableItemGroupHolds` | `0` | Policy choice: `circulation.holds.hold_by_volume` of data/elzevir/policy-choices.json (docs/specs/circulation/volume-holds.md, item 2), set under Administration: the volume is what the Items say, with no group made by hand. |
 | `ExcludeHolidaysFromMaxPickUpDelay` | `0` | Policy choice: `circulation.closed_days.pickup_skips_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 12a), set under Administration. |
 | `ExpireReservesAutoFill` | `0` | Policy choice: `circulation.holds.pass_expired_hold_on` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18b), set under Administration. |
 | `ExpireReservesAutoFillEmail` | (empty) | **`[notices] passed_on_report_to`**. See docs/specs/circulation/holds.md, item 18b.6. |

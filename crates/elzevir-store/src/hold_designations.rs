@@ -236,13 +236,13 @@ fn answers(
         before.push(kept(connection, hold.id)?);
     }
     let mut booked = BTreeSet::new();
-    if crate::bookings::any(connection)? {
+    if crate::hold_volumes::may_keep(connection)? {
         for (hold, item) in queue
             .iter()
             .flat_map(|hold| items.iter().map(move |i| (hold, i)))
         {
             let copy = (item.id, item.policy);
-            if crate::holds::kept_for_booking(connection, hold.id, copy, (today, policy))? {
+            if crate::hold_volumes::kept_from(connection, hold.id, copy, (today, policy))? {
                 booked.insert((hold.id, item.id));
             }
         }

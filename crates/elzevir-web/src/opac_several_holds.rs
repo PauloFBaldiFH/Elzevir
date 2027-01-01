@@ -276,11 +276,11 @@ fn wanted(pairs: &[(String, String)]) -> Option<Wanted> {
     };
     Some(Wanted {
         pickup: read_pickup(field("pickup")).ok()?,
-        typed: Typed {
-            first: field("first_day").trim().to_owned(),
-            last: field("last_day").trim().to_owned(),
-            note: field("note").to_owned(),
-        },
+        typed: Typed::new(
+            field("first_day"),
+            field("last_day"),
+            field("note").to_owned(),
+        ),
     })
 }
 
@@ -330,8 +330,16 @@ async fn place(
     };
     let patron = session.identity.id;
     let count = titles.len();
+    let who = Some((patron, now(&state).date()));
+    let asked = titles.iter().map(|title| title.instance).collect();
+    let in_volumes = crate::hold_volume_form::in_volumes(&state, who, asked).await;
     let mut left = Vec::new();
     for title in titles {
+        if in_volumes.contains(&title.instance) {
+            let why = state.inner.i18n.get("hold-volume-one-by-one");
+            left.push(shown(title, Some(why)));
+            continue;
+        }
         let request = |barcode: String| HoldRequest {
             exception: None,
             patron,

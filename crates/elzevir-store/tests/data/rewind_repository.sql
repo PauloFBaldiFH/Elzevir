@@ -1,3 +1,8 @@
+-- Undo migration 513 (the holds by volume).
+ALTER TABLE circulation_settings DROP COLUMN hold_by_volume;
+ALTER TABLE ended_holds DROP COLUMN volume;
+ALTER TABLE holds DROP COLUMN volume;
+DROP VIEW item_volumes;
 -- Undo migration 512 (the patrons by the institution's sign-in).
 DROP TABLE patron_sign_in_links;
 DROP TABLE patron_sign_in_providers;

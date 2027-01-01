@@ -159,6 +159,7 @@ mod hold_history;
 mod hold_queue;
 mod hold_reasons;
 mod hold_slip;
+mod hold_volume_form;
 mod holds_to_pull;
 mod home_carousel;
 mod host_choice;

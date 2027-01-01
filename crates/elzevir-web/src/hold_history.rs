@@ -15,7 +15,7 @@ use crate::{AppState, render};
 
 fn row(t: &I18n, hold: EndedHold) -> HoldHistoryRow {
     HoldHistoryRow {
-        title: hold.title,
+        title: crate::hold_volume_form::titled(&hold.title, hold.volume.as_deref()),
         barcode: hold.barcode,
         pickup: hold.pickup,
         placed: shown(t, hold.placed_on),
