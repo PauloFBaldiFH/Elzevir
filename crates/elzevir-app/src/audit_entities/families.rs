@@ -27,6 +27,7 @@ use crate::purchase_files::{PurchaseFileCommand, PurchaseOwner};
 use crate::registries::{RegistryChange, RegistryEntry};
 use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
 use crate::serial_issues::IssueCommand;
+use crate::sign_in_providers::{ProviderCommand, ProviderOutput};
 use crate::sip_terminals::{TerminalCommand, TerminalOutput};
 use crate::source_servers::{Brought, ServerCommand, ServerOutput};
 use crate::staff_profiles::ProfileCommand;
@@ -208,6 +209,22 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
         ServerCommand::Mark { .. } => Touched::Nothing(Untouched::NoHistory),
         ServerCommand::Heard(_) | ServerCommand::Discovery(_) => Touched::Nothing(Untouched::Run),
     }
+}
+
+/// A provider of the institution's sign-in; the number of a new one comes with the answer.
+pub(super) fn sign_in_provider(command: &ProviderCommand, output: &WriteOutput) -> Touched {
+    let id = match command {
+        ProviderCommand::Edit { id, .. }
+        | ProviderCommand::Remove { id, .. }
+        | ProviderCommand::Tested { id, .. } => Some(*id),
+        ProviderCommand::Add(_) => match as_variant!(output, WriteOutput::SignInProviders) {
+            Some(ProviderOutput::Saved { id, .. }) => Some(*id),
+            Some(ProviderOutput::Removed) | None => None,
+        },
+    };
+    id.map_or(Touched::Nothing(Untouched::Run), |id| {
+        one(E::SignInProvider, id.0)
+    })
 }
 
 /// The register of self-check terminals and the account of the terminal. What the file brings

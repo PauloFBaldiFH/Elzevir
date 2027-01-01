@@ -185,6 +185,8 @@ INSERT INTO staff_profiles (id, name) VALUES (1, 'Fictional profile');
 INSERT INTO sip_terminals (id, name, staff_id, branch_id, terminator, encoding, keeps_excess, active)
   VALUES (1, 'Fictional terminal', 2, 1, 'cr', 'utf-8', 0, 1);
 INSERT INTO sip_sort_rules (id, position, branch_id, bin) VALUES (1, 1, 1, 'A');
+-- The login of a fictional institution, not tested yet.
+INSERT INTO sign_in_providers (id, name, issuer, client_id, domains, own_network) VALUES (1, 'Fictional university', 'https://login.example.edu', 'library', '', 0);
 INSERT INTO source_servers (id, position, name, records, state, timeout_seconds, kind, url, version, record_schema)
   VALUES (1, 1, 'Fictional server', 'bibliographic', 'in_use', 10, 'sru', 'https://example.org/sru', '1.2', 'marcxml');
 INSERT INTO oai_sets (id, spec, name, search) VALUES (1, 'fictional', 'Fictional set', 'fictional');

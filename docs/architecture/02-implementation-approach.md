@@ -21,6 +21,8 @@ Document 01 says **what** to build and **which components** to use. This documen
 ```mermaid
 flowchart LR
     BIN["elzevir"] --> AI["elzevir-ai"]
+    BIN --> IDENTITY["elzevir-identity"]
+    IDENTITY -. implementa .-> PORTS
     AI --> DOM
     WEB["elzevir-web / api / protocols"] --> APP["elzevir-app"]
     APP --> DOM["elzevir-domain"]

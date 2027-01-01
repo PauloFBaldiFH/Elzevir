@@ -56,7 +56,9 @@ administrator, and each person who had one, types it again
 ([assistant.md](../interface/assistant.md), items 2.3 and 2.11). The same holds
 for the passwords of the servers records are copied from (`server-passwords/`):
 after a restore the list says which servers need theirs
-([copy cataloging](../catalog/copy-cataloging.md), item 10c).
+([copy cataloging](../catalog/copy-cataloging.md), item 10c), and for the
+secrets of the [institution's login](institutional-login.md) (`sign-in-secrets/`,
+item 6).
 
 File staging uses a private process temporary directory outside the
 service-writable directory. Auxiliary files are opened using capabilities

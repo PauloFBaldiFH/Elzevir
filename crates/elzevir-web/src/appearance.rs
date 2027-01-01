@@ -5,11 +5,12 @@
 
 use std::sync::Arc;
 
-use axum::Form;
 use axum::extract::multipart::MultipartRejection;
-use axum::extract::{Multipart, Query, State};
+use axum::extract::{DefaultBodyLimit, Multipart, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{get, post};
+use axum::{Form, Router};
 use elzevir_app::appearance::{
     Accent, Appearance, AppearanceCommand, AppearanceError, AppearanceRefusal, AppearanceSettings,
     LibraryName, LogoImage, MAX_LOGO_BYTES, NameError,
@@ -27,12 +28,46 @@ use crate::content_media::{Sent, sent};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
-use crate::{AppState, render};
+use crate::{AppState, appearance_images, render};
 
 /// Most bytes of a logo upload: the image and the form around it.
 pub(crate) const MAX_LOGO_UPLOAD: usize = MAX_LOGO_BYTES + 64 * 1024;
 
 const PAGE: &str = "/equipe/admin/aparencia";
+
+/// The appearance page, its logo, its background and the browser icon.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/admin/aparencia", get(form).post(save))
+        .route(
+            "/equipe/admin/aparencia/logo",
+            post(send_logo).layer(DefaultBodyLimit::max(MAX_LOGO_UPLOAD)),
+        )
+        .route("/equipe/admin/aparencia/logo/remover", post(remove_logo))
+        .route(
+            "/equipe/admin/aparencia/fundo",
+            post(appearance_images::choose_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem",
+            post(appearance_images::send_background).layer(DefaultBodyLimit::max(
+                appearance_images::MAX_BACKGROUND_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/fundo/imagem/remover",
+            post(appearance_images::remove_background),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone",
+            post(appearance_images::send_icon)
+                .layer(DefaultBodyLimit::max(appearance_images::MAX_ICON_UPLOAD)),
+        )
+        .route(
+            "/equipe/admin/aparencia/icone/remover",
+            post(appearance_images::remove_icon),
+        )
+}
 
 /// What the pages show of `appearance` (item 2).
 pub(crate) fn brand(appearance: &Appearance) -> Brand {
@@ -46,7 +81,7 @@ pub(crate) fn brand(appearance: &Appearance) -> Brand {
         accent: appearance.accent.as_str(),
         icon: appearance.icon.map(ImageId::url),
         backdrop: if own.is_some() {
-            crate::appearance_images::OWN
+            appearance_images::OWN
         } else {
             appearance.background.drawing.as_str()
         },
@@ -213,7 +248,7 @@ pub(crate) async fn page(
         name: shown.name,
         accent: shown.accent,
         logo: appearance.logo.map(ImageId::url),
-        backgrounds: crate::appearance_images::choices(
+        backgrounds: appearance_images::choices(
             t,
             &appearance.background,
             shown.background.as_deref(),
