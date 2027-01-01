@@ -179,6 +179,7 @@ pub mod material;
 pub mod memory;
 pub mod missed_searches;
 pub mod modules;
+pub mod name_correction;
 pub mod next_shelf;
 pub mod no_renewal;
 pub mod notice_center;
