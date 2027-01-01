@@ -5,63 +5,22 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use elzevir_domain::patron_form::{FormField, FormFields, PatronForm};
+use elzevir_domain::patron::PatronCategoryId;
+use elzevir_domain::patron_form::{FieldDemand, FormField, PatronForm};
 use elzevir_domain::patron_template::{
     PatronStart, PatronTemplate, TemplateEntry, TemplatePart, TemplateRow,
 };
 
-/// How much the library asks for a field: the three choices as one (item 17).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Demand {
-    Required,
-    Optional,
-    Folded,
-    LeftOut,
-}
+/// The value posted for a demand that is the Standard template's (item 26).
+pub(super) const STANDARD: &str = "standard";
 
-impl Demand {
-    pub(super) const ALL: [Self; 4] = [Self::Required, Self::Optional, Self::Folded, Self::LeftOut];
-
-    /// The value posted.
-    pub(super) const fn code(self) -> &'static str {
-        match self {
-            Self::Required => "required",
-            Self::Optional => "optional",
-            Self::Folded => "folded",
-            Self::LeftOut => "hidden",
-        }
-    }
-
-    /// Message key of its name.
-    pub(super) const fn key(self) -> &'static str {
-        match self {
-            Self::Required => "form-templates-required",
-            Self::Optional => "form-templates-optional",
-            Self::Folded => "form-templates-folded",
-            Self::LeftOut => "patron-template-left-out",
-        }
-    }
-
-    fn of(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|demand| demand.code() == code)
-    }
-
-    /// Whether the library may ask this much for `field`.
-    pub(super) fn fits(self, field: FormField) -> bool {
-        self != Self::Required || field != FormField::PreferredName
-    }
-
-    /// How much `form` asks for `field`.
-    pub(super) const fn in_force(form: PatronForm, field: FormField) -> Self {
-        if form.requires(field) {
-            Self::Required
-        } else if !form.shows(field) {
-            Self::LeftOut
-        } else if form.folds(field) {
-            Self::Folded
-        } else {
-            Self::Optional
-        }
+/// Message key of the name of a demand.
+pub(super) const fn demand_key(demand: FieldDemand) -> &'static str {
+    match demand {
+        FieldDemand::Required => "form-templates-required",
+        FieldDemand::Optional => "form-templates-optional",
+        FieldDemand::Folded => "form-templates-folded",
+        FieldDemand::LeftOut => "patron-template-left-out",
     }
 }
 
@@ -72,7 +31,7 @@ pub(super) enum Action {
     #[default]
     Keep,
     Save,
-    /// Goes back to the original form, whatever this one holds.
+    /// Goes back to the original form, or to the Standard one, whatever this one holds.
     Reset,
     NewSection,
     MoveMarked,
@@ -115,13 +74,16 @@ impl Action {
 #[derive(Debug, Default)]
 pub(super) struct Draft {
     pub csrf: String,
+    /// The category whose template it is, none for the Standard one (item 25).
+    pub category: Option<PatronCategoryId>,
     pub row_version: i64,
     /// The version of the library's choices the page showed.
     pub choices_version: i64,
     pub action: Action,
     pub template: PatronTemplate,
-    /// How much each field is asked for, where the page lets it be chosen.
-    pub demands: BTreeMap<&'static str, Demand>,
+    /// How much each field is asked for, where the page lets it be chosen; none as in the
+    /// Standard template.
+    demands: BTreeMap<&'static str, Option<FieldDemand>>,
     marked: BTreeSet<String>,
     /// Where the marked fields go.
     move_to: usize,
@@ -150,6 +112,7 @@ impl Draft {
         for (name, value) in posted {
             match name.as_str() {
                 "csrf" => draft.csrf = value,
+                "categoria" => draft.category = Some(PatronCategoryId(value.parse().ok()?)),
                 "row_version" => draft.row_version = value.parse().ok()?,
                 "escolhas" => draft.choices_version = value.parse().ok()?,
                 "acao" => draft.action = Action::of(&value)?,
@@ -162,11 +125,14 @@ impl Draft {
                     draft.template.sections.last_mut()?.rows.push(row);
                 }
                 "exigencia" => {
-                    let demand = Demand::of(&value)?;
+                    let demand = match value.as_str() {
+                        STANDARD => None,
+                        name => Some(FieldDemand::from_name(name)?),
+                    };
                     let TemplateEntry::Own(field) = draft.last_row()?.entry else {
                         return None;
                     };
-                    if !demand.fits(field) {
+                    if demand.is_some_and(|demand| !demand.fits(field)) {
                         return None;
                     }
                     draft.demands.insert(field.name(), demand);
@@ -203,27 +169,33 @@ impl Draft {
     }
 
     /// How much `field` is asked for in the form, over `form`, the one in force.
-    pub(super) fn demand(&self, form: PatronForm, field: FormField) -> Demand {
-        let posted = self.demands.get(field.name()).copied();
-        posted.unwrap_or_else(|| Demand::in_force(form, field))
+    pub(super) fn demand(&self, form: PatronForm, field: FormField) -> FieldDemand {
+        let posted = self.demands.get(field.name()).copied().flatten();
+        posted.unwrap_or_else(|| form.demand(field))
     }
 
     /// The library's choices as the form asks for them. A field whose demand did not change
     /// stays in the sets it is in, also where one of them wins over another.
     pub(super) fn asked(&self, form: PatronForm) -> PatronForm {
-        let set = |kept: FormFields, demand: Demand| -> FormFields {
-            FormField::ALL
-                .into_iter()
-                .filter(|field| match self.demand(form, *field) {
-                    now if now == Demand::in_force(form, *field) => kept.contains(*field),
-                    now => now == demand,
-                })
-                .collect()
-        };
-        PatronForm {
-            required: set(form.required, Demand::Required),
-            hidden: set(form.hidden, Demand::LeftOut),
-            folded: set(form.folded, Demand::Folded),
+        form.with(|field| {
+            Some(self.demand(form, field)).filter(|demand| *demand != form.demand(field))
+        })
+    }
+
+    /// Writes in the template of a category how much it asks for each field: what was
+    /// posted, and where the page does not let it be chosen what is `kept`.
+    pub(super) fn settle_demands(&mut self, kept: &PatronTemplate) {
+        for row in self
+            .template
+            .sections
+            .iter_mut()
+            .flat_map(|section| &mut section.rows)
+        {
+            if let TemplateEntry::Own(field) = row.entry {
+                let posted = self.demands.get(field.name()).copied();
+                row.demand =
+                    posted.unwrap_or_else(|| kept.row(row.entry).and_then(|kept| kept.demand));
+            }
         }
     }
 
@@ -334,6 +306,7 @@ fn move_field(sections: &mut [TemplatePart], entry: TemplateEntry, up: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_domain::patron_form::FormFields;
 
     /// Two sections, with `more` posted after them.
     fn draft(more: &[(&str, &str)]) -> Option<Draft> {
@@ -376,7 +349,10 @@ mod tests {
         assert_eq!(rows[2].help.as_deref(), Some("With the area code"));
         assert_eq!(rows[2].starting, Some(PatronStart::Text("(77) ".into())));
         assert_eq!(rows[3].starting, Some(PatronStart::Today));
-        assert_eq!(draft.demands.get("phone"), Some(&Demand::Required));
+        assert_eq!(
+            draft.demands.get("phone"),
+            Some(&Some(FieldDemand::Required))
+        );
     }
 
     #[test]
@@ -442,11 +418,42 @@ mod tests {
             folded: FormFields::from_names("phone,cpf"),
         };
         // Left out wins, and the sets stay as the library saved them.
-        assert_eq!(Demand::in_force(form, FormField::Email), Demand::LeftOut);
+        assert_eq!(form.demand(FormField::Email), FieldDemand::LeftOut);
         assert_eq!(Draft::default().asked(form), form);
         let asked = draft(&[]).unwrap().asked(form);
         assert_eq!(asked.required, FormFields::from_names("email,cpf,phone"));
         assert_eq!(asked.hidden, form.hidden);
         assert_eq!(asked.folded, FormFields::from_names("cpf"));
+    }
+
+    #[test]
+    fn a_category_keeps_the_demand_the_page_does_not_let_be_chosen() {
+        let phone = TemplateEntry::Own(FormField::Phone);
+        let mut kept = PatronTemplate::original(&[]);
+        for row in &mut kept.sections[0].rows {
+            if matches!(
+                row.entry,
+                TemplateEntry::Own(FormField::Phone | FormField::Cpf)
+            ) {
+                row.demand = Some(FieldDemand::LeftOut);
+            }
+        }
+        let demand = |pairs: &[(&str, &str)]| {
+            let mut posted = vec![("categoria", "7"), ("secao", ""), ("campo", "phone")];
+            posted.extend(pairs);
+            let posted = posted
+                .into_iter()
+                .map(|(name, value)| (name.to_owned(), value.to_owned()));
+            let mut draft = Draft::read(posted.collect()).unwrap();
+            assert_eq!(draft.category, Some(PatronCategoryId(7)));
+            draft.settle_demands(&kept);
+            draft.template.row(phone).unwrap().demand
+        };
+        assert_eq!(demand(&[]), Some(FieldDemand::LeftOut));
+        assert_eq!(demand(&[("exigencia", STANDARD)]), None);
+        assert_eq!(
+            demand(&[("exigencia", "required")]),
+            Some(FieldDemand::Required)
+        );
     }
 }

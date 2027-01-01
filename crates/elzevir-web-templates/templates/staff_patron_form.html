@@ -18,12 +18,19 @@
 <form method="post" action="{{ action }}" class="registry-contact">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ row_version }}">
+  {% if category_first %}<input type="hidden" name="drawn_for" value="{{ values.category }}">
+  {# Enter in a field presses the first button of the form, which is not the one of the category. #}
+  <button type="submit" class="visually-hidden" name="op" value="save" tabindex="-1" aria-hidden="true">{{ t.get("registries-save") }}</button>{% endif %}
+  {% for (name, value) in carried %}<input type="hidden" name="carried.{{ name }}" value="{{ value }}">{% endfor %}
   {% if let Some(asked) = category_move %}<fieldset class="codes-alert patron-category-move" role="group" aria-describedby="category-move-hint">
     <legend>{{ t.get("patron-move-title") }} {{ asked.name }}</legend>
     <p id="category-move-hint" role="alert">{{ t.get("patron-move-hint") }}</p>
     <input type="hidden" name="moved_to" value="{{ asked.category }}">
     {% if let Some((ticked, text)) = asked.expiry %}<label><input type="checkbox" name="take_expiry" value="1"{% if *ticked %} checked{% endif %} autofocus> {{ text }}</label>{% endif %}
     {% if let Some(ticked) = asked.notices %}<label><input type="checkbox" name="take_notices" value="1"{% if *ticked %} checked{% endif %}{% if asked.expiry.is_none() %} autofocus{% endif %}> {{ t.get("patron-move-notices") }}</label>{% endif %}
+    {% if let Some((fields, erase)) = asked.left %}<div role="radiogroup" aria-labelledby="category-move-left"><p id="category-move-left">{{ t.get_with("patron-move-left", "fields", fields) }}</p>
+      <label><input type="radio" name="left_out" value="keep"{% if !erase %} checked{% if asked.expiry.is_none() && asked.notices.is_none() %} autofocus{% endif %}{% endif %}> {{ t.get("patron-move-left-keep") }}</label>
+      <label><input type="radio" name="left_out" value="erase"{% if *erase %} checked{% endif %}> {{ t.get("patron-move-left-erase") }}</label></div>{% endif %}
     <button type="submit" name="op" value="save">{{ t.get("registries-save") }}</button>
   </fieldset>{% endif %}
   {% if let Some(dependent) = dependent %}<fieldset class="patron-dependent">

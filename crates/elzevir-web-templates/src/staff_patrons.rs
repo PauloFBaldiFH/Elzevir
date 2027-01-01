@@ -1135,6 +1135,10 @@ pub struct StaffPatronForm<'a> {
     pub folded_fields: Vec<DeskField>,
     /// How many of them hold something, for the heading of "More fields" (item 12).
     pub folded_filled: u64,
+    /// Whether the form starts with the category, which says what it asks (item 27).
+    pub category_first: bool,
+    /// What was typed in fields this form does not show: name and value (item 28).
+    pub carried: Vec<(String, String)>,
     /// Interface texts.
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
@@ -1185,6 +1189,9 @@ pub struct CategoryMoveView {
     pub expiry: Option<(bool, String)>,
     /// Whether the box of the notices is ticked.
     pub notices: Option<bool>,
+    /// The fields that hold something and that the form of the category leaves out, and
+    /// whether "Erase" is marked (docs/specs/circulation/patron-form.md, item 29).
+    pub left: Option<(String, bool)>,
 }
 
 /// Who answers for the new patron of the form.

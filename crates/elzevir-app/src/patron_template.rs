@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Standard template of the desk form of a patron, as the library keeps it
-//! (docs/specs/circulation/patron-form.md, items 15 to 24).
+//! The templates of the desk form of a patron, as the library keeps them: the Standard one,
+//! and those of the categories that have their own
+//! (docs/specs/circulation/patron-form.md, items 15 to 30).
 
-use elzevir_domain::patron::PatronFieldId;
+use elzevir_domain::patron::{PatronCategoryId, PatronFieldId};
 use elzevir_domain::patron_form::FormField;
 use elzevir_domain::patron_template::{
     PatronStart, PatronTemplate, PatronTemplateProblem, TemplateEntry, TemplateRow,
@@ -18,8 +19,11 @@ use crate::patrons::{MAX_ADDRESS, MAX_NOTE, MAX_PHONE};
 pub struct KeptPatronTemplate {
     /// The template.
     pub template: PatronTemplate,
-    /// The version saved, 0 while the form is the original one.
+    /// The version saved, 0 before the first.
     pub row_version: i64,
+    /// Whether it is the library's: saved as the Standard one, or for the category asked
+    /// about, which otherwise has the Standard one (item 25).
+    pub own: bool,
 }
 
 /// A change to the template, over the version the person read.
@@ -27,22 +31,52 @@ pub struct KeptPatronTemplate {
 pub enum PatronTemplateChange {
     /// Saves it.
     Save {
+        /// The category it is for, none for the Standard one.
+        category: Option<PatronCategoryId>,
         /// What it says from now on.
         template: PatronTemplate,
-        /// The version read, 0 for the original form.
+        /// The version read, 0 before the first.
         row_version: i64,
     },
-    /// Goes back to the original form.
+    /// Goes back to the original form, or the category to the Standard one.
     Reset {
+        /// The category, none for the Standard one.
+        category: Option<PatronCategoryId>,
         /// The version read.
         row_version: i64,
     },
 }
 
-/// The additional fields in the order the original form has them.
+impl PatronTemplateChange {
+    /// The category whose template it changes, none for the Standard one.
+    #[must_use]
+    pub const fn category(&self) -> Option<PatronCategoryId> {
+        match self {
+            Self::Save { category, .. } | Self::Reset { category, .. } => *category,
+        }
+    }
+
+    /// The version the person read.
+    #[must_use]
+    pub const fn row_version(&self) -> i64 {
+        match self {
+            Self::Save { row_version, .. } | Self::Reset { row_version, .. } => *row_version,
+        }
+    }
+}
+
+/// The additional fields in the order the original form has them: every one in the Standard
+/// template, and in the one of a `category` those that apply to it (item 26).
 #[must_use]
-pub fn extras(fields: &[PatronFieldLine]) -> Vec<PatronFieldId> {
-    fields.iter().map(|line| line.id).collect()
+pub fn extras(
+    fields: &[PatronFieldLine],
+    category: Option<PatronCategoryId>,
+) -> Vec<PatronFieldId> {
+    fields
+        .iter()
+        .filter(|line| category.is_none_or(|category| line.spec.applies_to(category)))
+        .map(|line| line.id)
+        .collect()
 }
 
 /// Whether `entry` may start with a value: no field of a single person does, nor one whose
@@ -90,17 +124,24 @@ pub fn starting_text(row: &TemplateRow, fields: &[PatronFieldLine], today: Date)
     }
 }
 
-/// The template as it is kept: every field of the form, and no starting value that its
-/// field does not take.
+/// The template of `category` as it is kept: every field of its form, and no starting value
+/// that its field does not take. Only a category says how much a field is asked for; for the
+/// Standard one the library's choices do.
 ///
 /// # Errors
 ///
 /// [`PatronTemplateProblem`] for the first thing that cannot be kept.
 pub fn checked_template(
     template: PatronTemplate,
+    category: Option<PatronCategoryId>,
     fields: &[PatronFieldLine],
 ) -> Result<PatronTemplate, PatronTemplateProblem> {
-    let template = template.checked()?.completed(&extras(fields));
+    let template = template.checked()?.completed(&extras(fields, category));
+    if category.is_none()
+        && let Some(row) = template.rows().find(|row| row.demand.is_some())
+    {
+        return Err(PatronTemplateProblem::Demand(row.entry));
+    }
     let wrong = template.rows().find(|row| {
         row.starting.is_some() && starting_text(row, fields, Date::constant(2000, 1, 1)).is_none()
     });
@@ -115,6 +156,7 @@ mod tests {
     use super::*;
     use crate::patron_fields::{FieldOption, PatronFieldSpec};
     use elzevir_domain::patron::PatronFieldOptionId;
+    use elzevir_domain::patron_form::FieldDemand;
 
     const TODAY: Date = Date::constant(2027, 1, 1);
 
@@ -186,9 +228,9 @@ mod tests {
     #[test]
     fn a_value_the_field_does_not_take_is_refused() {
         let fields = registry();
-        let mut template = PatronTemplate::original(&extras(&fields));
+        let mut template = PatronTemplate::original(&extras(&fields, None));
         assert_eq!(
-            checked_template(template.clone(), &fields),
+            checked_template(template.clone(), None, &fields),
             Ok(template.clone())
         );
         let email = TemplateEntry::Own(FormField::Email);
@@ -198,8 +240,34 @@ mod tests {
             }
         }
         assert_eq!(
-            checked_template(template, &fields),
+            checked_template(template, None, &fields),
             Err(PatronTemplateProblem::Starting(email))
+        );
+    }
+
+    #[test]
+    fn a_category_has_only_its_fields_and_alone_says_how_much_is_asked() {
+        let school = PatronCategoryId(7);
+        let mut fields = registry();
+        fields[0].spec.categories = vec![PatronCategoryId(8)];
+        fields[1].spec.categories = vec![school];
+        let ids = |extras: Vec<PatronFieldId>| extras.iter().map(|id| id.0).collect::<Vec<_>>();
+        assert_eq!(ids(extras(&fields, None)), [1, 2, 3, 5]);
+        assert_eq!(ids(extras(&fields, Some(school))), [2, 3, 5]);
+
+        let mut template = PatronTemplate::original(&extras(&fields, None));
+        let birth = TemplateEntry::Own(FormField::DateOfBirth);
+        for row in &mut template.sections[0].rows {
+            if row.entry == birth {
+                row.demand = Some(FieldDemand::Required);
+            }
+        }
+        let kept = checked_template(template.clone(), Some(school), &fields).unwrap();
+        assert!(kept.row(TemplateEntry::Extra(PatronFieldId(1))).is_none());
+        assert_eq!(kept.row(birth).unwrap().demand, Some(FieldDemand::Required));
+        assert_eq!(
+            checked_template(template, None, &fields),
+            Err(PatronTemplateProblem::Demand(birth))
         );
     }
 }

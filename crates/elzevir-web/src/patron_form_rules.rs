@@ -11,8 +11,9 @@ use elzevir_web_templates::{FieldRule, PatronFormRules};
 
 use crate::AppState;
 
-/// The patron form in force. A policy that cannot be read shows every field as optional:
-/// the writer still refuses a record without a required one.
+/// The library's choices of the patron form, which a category's template may ask otherwise
+/// (`patron_template::of_category`). A policy that cannot be read shows every field as
+/// optional: the writer still refuses a record without a required one.
 pub(crate) async fn in_force(state: &AppState) -> PatronForm {
     policy(state)
         .await
@@ -38,23 +39,14 @@ pub(crate) async fn policy(state: &AppState) -> Option<CirculationPolicy> {
         .and_then(Result::ok)
 }
 
-/// The patron form in force and the guarantor's fields a dependent's form copies
+/// The guarantor's fields a dependent's form copies
 /// (docs/specs/circulation/guarantors.md, item 17); Koha's default when the policy cannot
 /// be read.
-pub(crate) async fn of_dependents(state: &AppState) -> (PatronForm, SharedFields) {
-    let koha = (PatronForm::default(), SharedFields::KOHA_DEFAULT);
-    let Some(settings) = state.circulation_settings.clone() else {
-        return koha;
-    };
-    tokio::task::spawn_blocking(move || settings.policy_in_force())
+pub(crate) async fn of_dependents(state: &AppState) -> SharedFields {
+    policy(state)
         .await
-        .ok()
-        .and_then(Result::ok)
-        .map_or(koha, |policy| {
-            (
-                policy.patron_form(),
-                policy.dependent_prefill_fields().value,
-            )
+        .map_or(SharedFields::KOHA_DEFAULT, |policy| {
+            policy.dependent_prefill_fields().value
         })
 }
 

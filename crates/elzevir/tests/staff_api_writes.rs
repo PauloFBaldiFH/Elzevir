@@ -17,8 +17,16 @@ mod contract;
 mod other_system;
 mod running_server;
 
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::patron_fields::{FieldChange, FieldKind, PatronFieldSpec};
+use elzevir_app::patron_template::PatronTemplateChange;
+use elzevir_app::patrons::{CategoryChange, PatronCommand, PatronOutput};
 use elzevir_app::staff::Permission;
-use other_system::Library;
+use elzevir_domain::patron::{Enrolment, PatronCategoryId};
+use elzevir_domain::patron_form::{FieldDemand, FormField};
+use elzevir_domain::patron_template::{PatronTemplate, TemplateEntry, TemplatePart, TemplateRow};
+use elzevir_store::ElzevirStore;
+use other_system::{Library, submit};
 use running_server::header;
 use serde_json::{Value, json};
 
@@ -216,6 +224,89 @@ fn a_change_touches_only_what_was_sent_and_only_the_record_that_was_read() {
     let away = json!({"branch_id": library.branch.0 + 1});
     let refused = changes(&library, near, &tag(&library, near), &away, 409);
     assert_eq!(refused["reason"], "out_of_reach");
+}
+
+/// The category "Docente", whose form requires the phone and has no address, and the field
+/// "Course", which only the patrons of `student` have.
+fn another_form(store: &ElzevirStore, student: PatronCategoryId) {
+    let sent = |command| match submit(store, WriteCommand::Patrons(command)) {
+        WriteOutput::Patrons(output) => output,
+        other => panic!("unexpected {other:?}"),
+    };
+    let course = PatronFieldSpec {
+        name: "Course".to_owned(),
+        kind: FieldKind::Text,
+        repeatable: false,
+        unique: false,
+        required: false,
+        categories: vec![student],
+        opac_shown: false,
+        searchable: false,
+        printed_on_cards: false,
+    };
+    sent(PatronCommand::ChangeField(Box::new(FieldChange::Create(
+        course,
+    ))));
+    let teacher = CategoryChange::Create {
+        name: "Docente".to_owned(),
+        enrolment: Enrolment::Months(12),
+    };
+    let PatronOutput::CategoryChanged(Some(teacher)) = sent(PatronCommand::ChangeCategory(teacher))
+    else {
+        panic!("no category");
+    };
+    let row = |field, demand| TemplateRow {
+        demand: Some(demand),
+        ..TemplateRow::new(TemplateEntry::Own(field))
+    };
+    let rows = vec![
+        row(FormField::Phone, FieldDemand::Required),
+        row(FormField::Address, FieldDemand::LeftOut),
+    ];
+    let part = TemplatePart {
+        name: "Contact".to_owned(),
+        rows,
+    };
+    let save = PatronTemplateChange::Save {
+        category: Some(teacher),
+        template: PatronTemplate {
+            sections: vec![part],
+        },
+        row_version: 0,
+    };
+    sent(PatronCommand::ChangeTemplate(Box::new(save)));
+}
+
+/// Item 21c: nobody is there to answer, so what the form of the new category leaves out is
+/// kept, and the other system empties it when it says so.
+#[test]
+fn a_change_of_category_keeps_what_the_form_of_the_new_one_leaves_out() {
+    let mut library = library();
+    let (near, student) = (library.near.0, library.category);
+    library.while_stopped(|store| another_form(store, student));
+    let course = json!({"fields": [{"name": "Course", "value": "History"}]});
+    changes(&library, near, &tag(&library, near), &course, 200);
+
+    let moved = json!({"category": "Docente"});
+    let refused = changes(&library, near, &tag(&library, near), &moved, 409);
+    assert_eq!(
+        (&refused["reason"], &refused["field"]),
+        (&json!("required"), &json!("phone"))
+    );
+
+    let moved = json!({"category": "Docente", "contacts": {"phone": "3333-5555"}});
+    let record = changes(&library, near, &tag(&library, near), &moved, 200);
+    assert_eq!(record["category"], "Docente");
+    let held = |sql: &str| how_many(&library, &format!("{sql} = {near}"));
+    let address = "SELECT count(address) FROM patrons WHERE id";
+    let course = "SELECT count(*) FROM patron_field_values WHERE patron_id";
+    assert_eq!((held(address), held(course)), (1, 1));
+
+    let gone = json!({
+        "contacts": {"address": null}, "fields": [{"name": "Course", "value": null}],
+    });
+    changes(&library, near, &tag(&library, near), &gone, 200);
+    assert_eq!((held(address), held(course)), (0, 0));
 }
 
 #[test]

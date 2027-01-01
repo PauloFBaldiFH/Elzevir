@@ -56,7 +56,7 @@ All start with `/api/v1/staff`. The names of the permissions are those of staff 
 
     a. **How the fields are sent.** By the names that a record gives. The branch and the category go by number or by name, never both, and an additional field by its name. In a change, what is not sent stays, and `null` empties a field that may be empty; the values sent of an additional field take the place of all it had. A field that the API does not know is `bad_request`, so that a misspelt one is not lost in silence. The date of birth is written and never given back. The note of the staff cannot be written: a library that requires it registers at the desk.
     b. **Refusals.** `reason` says why and `field` where, in codes that do not follow the language of the screens.
-    c. **A change of category** takes from the new one what the library chose for that change ([patrons](../circulation/patrons.md), items 58 to 62). Where the screen would ask, it is the answer that the question starts with.
+    c. **A change of category** takes from the new one what the library chose for that change ([patrons](../circulation/patrons.md), items 58 to 62). Where the screen would ask, it is the answer that the question starts with. A field that the form of the new category leaves out is kept on the record ([patron form](../circulation/patron-form.md), item 29); the other system empties it by sending `null`.
 22. **Whoever left the institution** has the enrolment ended with `POST /patrons/{id}/enrolment` and a date. Nothing is deleted: loans and debts stay.
 
 ### Availability

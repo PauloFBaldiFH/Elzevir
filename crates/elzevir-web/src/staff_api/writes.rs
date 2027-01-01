@@ -375,25 +375,29 @@ async fn changed(
         .over(&stored.fields, &lists, &state.inner.config.numbers)
         .map_err(|problem| problem.answer(&lists))?;
     // The screen asks what to take from the new category; here nobody answers, so it is what
-    // the library has the question start with.
+    // the library has the question start with. What the form of the new category leaves out
+    // is kept, the answer the screen marks (patron-form.md, item 29).
     let mut answer = Answer::default();
-    let notices = loop {
+    let (notices, left_out) = loop {
         let settled = crate::category_move::settle(state, &desk, &stored, &mut fields, answer);
         match settled.await.map_err(|_| unavailable())? {
-            Settled::Save { notices } => break notices,
+            Settled::Save { notices, erase } => break (notices, erase),
             Settled::Ask(questions) => {
                 answer.category = fields.category.0;
                 answer.taken.expiry = questions.expiry.is_some_and(|(proposed, _)| proposed);
                 answer.taken.notices = questions.notices.unwrap_or_default();
+                answer.erase_left = Some(false);
             }
         }
     };
+    let mut erase = sent.erased(&lists);
+    erase.extend(left_out);
     let update = PatronUpdate {
         patron: id,
         row_version,
         category_notices: notices,
         checked_on: Some(crate::patrons::today(state)),
-        erase: sent.erased(&lists),
+        erase,
         fields,
     };
     let actor = caller.staff;

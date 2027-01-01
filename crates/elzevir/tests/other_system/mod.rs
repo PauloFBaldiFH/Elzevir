@@ -24,7 +24,7 @@ use elzevir_data::module::Module;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
-use elzevir_store::ElzevirStore;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use rusqlite::Connection;
 use serde_json::Value;
@@ -34,7 +34,7 @@ const SECRET: &str = "a-fictional-secret";
 const SECRET_HASH: &str = "5a4f637c4f4f3d21ade8dcb0246da37839c2869a9e4bf36f0629d7bf62e0f84d";
 pub(crate) const CPF: &str = "529.982.247-25";
 
-fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+pub(crate) fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
 }
 
@@ -242,11 +242,21 @@ impl Library {
 
     /// Stops the server and starts it again.
     pub(crate) fn starts_again(&mut self) {
+        self.while_stopped(|_| ());
+    }
+
+    /// Changes the library by `change` with the server stopped, and starts it again.
+    pub(crate) fn while_stopped<T>(&mut self, change: impl FnOnce(&ElzevirStore) -> T) -> T {
         self.server = None;
+        let file = self.dir.path().join("elzevir.db");
+        let store = ElzevirStore::open(&file, &StoreConfig::default(), ElzevirHandler).unwrap();
+        let changed = change(&store);
+        store.shutdown().unwrap();
         let (server, address) = start(self.dir.path());
         self.server = Some(server);
         self.address = address;
         self.bearer = token(address, "academic");
+        changed
     }
 
     pub(crate) fn finds(&self, sent: &Value, status: u16) -> Value {

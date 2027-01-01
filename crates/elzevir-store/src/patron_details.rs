@@ -63,7 +63,7 @@ fn ask(
 ) -> Result<DetailsOutput, Failed> {
     let connection = tx.connection();
     let (_, fields) = record(connection, patron)?;
-    let before = fields.date_of_birth;
+    let (before, category) = (fields.date_of_birth, fields.category);
     let asked = checked_patron(applied(fields, changes).map_err(refused)?).map_err(refused)?;
     let (_, limit) = crate::policy::age_limits(connection)?;
     if asked.date_of_birth != before
@@ -77,7 +77,11 @@ fn ask(
     let today = at.to_zoned(TimeZone::UTC).date();
     crate::category_ages::check_change(connection, patron, &asked, today)
         .map_err(crate::category_ages::on_portal)?;
-    check_required(changes, crate::policy::patron_form(connection)?).map_err(refused)?;
+    check_required(
+        changes,
+        crate::patron_template::form_of(connection, category)?,
+    )
+    .map_err(refused)?;
     forget(connection, patron)?;
     if approve {
         apply_changes(tx, patron, changes)?;
@@ -104,8 +108,9 @@ fn apply_changes(
     changes: &DetailChanges,
 ) -> Result<(), Failed> {
     let connection = tx.connection();
-    check_required(changes, crate::policy::patron_form(connection)?).map_err(refused)?;
     let (row_version, fields) = record(connection, patron)?;
+    let form = crate::patron_template::form_of(connection, fields.category)?;
+    check_required(changes, form).map_err(refused)?;
     let update = PatronUpdate {
         patron,
         row_version,
