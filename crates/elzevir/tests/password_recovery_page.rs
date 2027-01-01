@@ -385,6 +385,8 @@ fn a_mail_server_that_says_nothing_delays_neither_the_pages_nor_the_end() {
         };
         assert!(ended.success(), "{ended}");
     }
+    #[cfg(not(unix))]
+    drop(server);
 }
 
 #[test]
