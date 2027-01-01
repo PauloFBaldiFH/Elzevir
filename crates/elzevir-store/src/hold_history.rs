@@ -23,7 +23,7 @@ pub(crate) fn hold_history(
         // A deleted Instance or Item is read from where its deletion kept it
         // (item-batches.md, items 27 and 32).
         "SELECT coalesce(n.title, dn.title, ''), coalesce(i.barcode, di.barcode), b.name,
-                h.placed_on, h.ended_at, h.outcome, h.cancellation_reason
+                h.placed_on, h.ended_at, h.outcome, h.cancellation_reason, h.volume
          FROM ended_holds h
          LEFT JOIN instances n ON n.id = h.instance_id
          LEFT JOIN deleted_instances dn ON dn.id = h.instance_id
@@ -55,6 +55,7 @@ pub(crate) fn hold_history(
                     HoldEnding::Cancelled
                 },
                 reason: row.get(6)?,
+                volume: row.get(7)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;

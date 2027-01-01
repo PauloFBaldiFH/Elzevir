@@ -23,6 +23,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::hold_days::{HoldDaysRefusal, HoldDaysRules};
 use elzevir_domain::hold_note::HoldNoteRefusal;
+use elzevir_domain::hold_volume::HoldVolume;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
 use elzevir_web_templates::{
@@ -34,6 +35,7 @@ use serde::Deserialize;
 
 use crate::circulation::now;
 use crate::hold_fee_texts::{Reader, of_title, with_fee};
+use crate::hold_volume_form::{self, VolumeAsked};
 use crate::opac_rules::{Viewer, viewer};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::shown;
@@ -60,7 +62,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
 pub(crate) fn row(t: &I18n, hold: &PatronHold, (suspend, notes): (bool, bool)) -> OpacHoldRow {
     OpacHoldRow {
         id: hold.id.0,
-        title: hold.title.clone(),
+        title: hold_volume_form::titled(&hold.title, hold.volume.as_deref()),
         pickup: hold.pickup.clone(),
         status: status(t, hold),
         days: crate::patron_holds::days(t, hold),
@@ -135,6 +137,7 @@ pub(crate) const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "opac-hold-unavailable",
+        HoldRefused::NoVolumes => "hold-volume-gone",
         HoldRefused::Days(refusal) => match refusal {
             HoldDaysRefusal::LastDayPast(_) => "opac-hold-last-day-past",
             HoldDaysRefusal::FirstDayPast(_) => "opac-hold-first-day-past",
@@ -195,6 +198,8 @@ struct Record {
     barcode: Option<String>,
     pickups: Vec<PickupChoice>,
     any_item: bool,
+    /// The volumes the patron may ask for; none for a title without any.
+    volumes: Vec<HoldVolume>,
     items: Vec<HoldItemChoice>,
     /// Whether the patron may choose several of them.
     several_items: bool,
@@ -282,6 +287,10 @@ fn read_record(
         ),
         None => (None, None),
     };
+    let volumes = match &state.loans {
+        Some(desk) => desk.hold_volumes(id, Some((patron, today))).map_err(drop)?,
+        None => Vec::new(),
+    };
     let (any_item, chosen, closed) = choices.map_or_else(
         || (true, Vec::new(), Vec::new()),
         |choices| (choices.any_item, choices.items, choices.closed),
@@ -308,6 +317,7 @@ fn read_record(
             .then(|| of_title(t, Reader::Patron, fees.as_ref()))
             .flatten(),
         any_item,
+        volumes,
         any_edition: None,
         barcodes: page
             .items
@@ -362,8 +372,12 @@ pub(crate) fn suggested_record(
     if holds.iter().any(|hold| hold.instance == id) {
         return Ok(Some(SuggestedRecord::Waiting));
     }
-    // One press names no day and shows no fee: with either, the form has the hold instead.
-    let asks_more = days.start_required || days.end_required || record.fee.is_some();
+    // One press names no day and no volume and shows no fee: with any of them, the form has the
+    // hold instead.
+    let asks_more = days.start_required
+        || days.end_required
+        || record.fee.is_some()
+        || !record.volumes.is_empty();
     let open = state.takes_holds() && record.any_item && record.barcode.is_some() && !asks_more;
     let own = record.pickups.into_iter().find(|pickup| pickup.selected);
     Ok(Some(match own.filter(|_| open) {
@@ -408,6 +422,8 @@ fn form_page(
     let (error, typed) = refused.unzip();
     let typed = typed.unwrap_or_default();
     let note = record.notes.then(|| typed.note.clone());
+    let others = (record.any_item, !record.items.is_empty());
+    let volumes = hold_volume_form::choices(t, &record.volumes, others, typed.volume);
     let (first_day, last_day) = typed.fields(record.days);
     no_store(render(&OpacHoldForm {
         t,
@@ -418,6 +434,7 @@ fn form_page(
         library_pickup: record.library_pickup.map(|branch| branch.name),
         pickups: record.pickups,
         any_item: record.any_item,
+        volumes,
         items: record.items,
         several_items: record.several_items,
         fee: record.fee,
@@ -535,6 +552,7 @@ impl HoldFields {
                 first: field("first_day").trim().to_owned(),
                 last: field("last_day").trim().to_owned(),
                 note: field("note").to_owned(),
+                volume: VolumeAsked::read(pairs)?,
             },
         })
     }
@@ -549,12 +567,18 @@ pub(crate) fn read_pickup(typed: &str) -> Result<Option<BranchId>, std::num::Par
     typed.parse().map(|id| Some(BranchId(id)))
 }
 
-/// The days and the note as typed, kept when the hold was refused.
-#[derive(Default)]
+/// The days, the note and the volume as asked, kept when the hold was refused.
 pub(crate) struct Typed {
     pub(crate) first: String,
     pub(crate) last: String,
     pub(crate) note: String,
+    pub(crate) volume: VolumeAsked,
+}
+
+impl Default for Typed {
+    fn default() -> Self {
+        Self::new("", "", String::new())
+    }
 }
 
 impl Typed {
@@ -563,6 +587,7 @@ impl Typed {
             first: first.trim().to_owned(),
             last: last.trim().to_owned(),
             note,
+            volume: VolumeAsked::Nothing,
         }
     }
 
@@ -619,6 +644,19 @@ async fn place_hold(
     let Some(pickup) = record.pickup(form.pickup) else {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     };
+    let mut form = form;
+    match form.typed.volume {
+        VolumeAsked::Nothing if !record.volumes.is_empty() => {
+            let why = state.inner.i18n.get("hold-volume-choose");
+            return refused_form(&state, &session, id, record, (why, form.typed));
+        }
+        VolumeAsked::Items if form.items.is_empty() => {
+            let why = state.inner.i18n.get("opac-hold-items-choose");
+            return refused_form(&state, &session, id, record, (why, form.typed));
+        }
+        VolumeAsked::Any | VolumeAsked::OfItem(_) => form.items.clear(),
+        VolumeAsked::Nothing | VolumeAsked::Items => {}
+    }
     if form.items.len() > 1 {
         let asked = (pickup, from, until);
         return place_on_items(&state, &session, (id, record), form, asked).await;
@@ -629,12 +667,15 @@ async fn place_hold(
         let why = t.get("opac-hold-items-choose");
         return refused_form(&state, &session, id, record, (why, typed));
     }
-    let asked = match chosen {
-        None => record
+    let asked = match (chosen, typed.volume) {
+        (_, VolumeAsked::OfItem(item)) => record
+            .barcode_of(item)
+            .map(|barcode| (barcode, HoldLevel::Volume)),
+        (None, _) => record
             .barcode
             .clone()
             .map(|barcode| (barcode, HoldLevel::Record)),
-        Some(chosen) => record
+        (Some(chosen), _) => record
             .barcode_of(*chosen)
             .map(|barcode| (barcode, HoldLevel::Item)),
     };

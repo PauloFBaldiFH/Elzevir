@@ -1897,6 +1897,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("repo_file_texts.sql"),
     // 512: the patrons by it (the same, section 5).
     include_str!("patron_links.sql"),
+    // 513: the volume of each Item (volume-holds.md, item 1); the volume of a hold and the choice
+    // of taking them are columns added in code when missing.
+    include_str!("volume_holds.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2252,6 +2255,8 @@ const RECALLS_VERSION: i64 = 495;
 const HARVEST_COLUMNS_VERSION: i64 = 497;
 /// Migration that adds the choice of how a loan by the hour meets the closing time.
 const OPENING_HOURS_VERSION: i64 = 501;
+/// The migration of the holds that ask for one volume.
+const VOLUME_HOLDS_VERSION: i64 = 513;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.

@@ -91,6 +91,7 @@ mod shelf_sessions;
 mod staff_title_holds;
 mod store_access;
 mod title_history;
+mod volume_holds;
 
 struct Server(Child);
 

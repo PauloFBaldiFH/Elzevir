@@ -54,6 +54,7 @@ pub mod hold_note;
 pub mod hold_pickup;
 pub mod hold_queue;
 pub mod hold_reminder;
+pub mod hold_volume;
 pub mod holds_to_pull;
 pub mod initial_articles;
 pub mod interlibrary;

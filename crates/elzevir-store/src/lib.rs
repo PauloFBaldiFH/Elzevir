@@ -182,6 +182,7 @@ mod hold_requests;
 mod hold_requests_follow;
 mod hold_slip;
 mod hold_suspension;
+mod hold_volumes;
 mod holds;
 mod holds_to_pull;
 mod host_editing;

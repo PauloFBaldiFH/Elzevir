@@ -106,6 +106,9 @@ pub struct FilledHold {
     /// The desk of the branch it waited at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch_desk: Option<i64>,
+    /// The volume it asked for (volume-holds.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<String>,
     /// The loan it asked to be returned sooner.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recall: Option<FilledRecall>,

@@ -2830,6 +2830,28 @@ const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.hold_by_volume`.
+const HOLD_BY_VOLUME: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_by_volume",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_by_volume",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EnableItemGroups", "EnableItemGroupHolds"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-by-volume",
+    search_words: "choice-hold-by-volume-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.hold_fee_mode`.
 const HOLD_FEE_MODE: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.hold_fee_mode",
@@ -7492,6 +7514,8 @@ pub enum ChoiceKey {
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
     FillHoldsAtCheckin,
+    /// `circulation.holds.hold_by_volume`.
+    HoldByVolume,
     /// `circulation.holds.hold_fee_mode`.
     HoldFeeMode,
     /// `circulation.holds.hold_for_suggester`.
@@ -7876,7 +7900,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 302] = [
+    pub const ALL: [Self; 303] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7989,6 +8013,7 @@ impl ChoiceKey {
         Self::DefaultPickup,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
+        Self::HoldByVolume,
         Self::HoldFeeMode,
         Self::HoldForSuggester,
         Self::HoldsOnDamagedItems,
@@ -8300,6 +8325,7 @@ impl ChoiceKey {
             Self::DefaultPickup => &DEFAULT_PICKUP,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
+            Self::HoldByVolume => &HOLD_BY_VOLUME,
             Self::HoldFeeMode => &HOLD_FEE_MODE,
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,

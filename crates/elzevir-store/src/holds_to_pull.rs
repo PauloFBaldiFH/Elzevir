@@ -25,6 +25,7 @@ use crate::circulation_rules::read_rules;
 use crate::course_rules::{current_policy, places_today};
 use crate::hold_designations::{designated, pulled_by};
 use crate::hold_requests::other_set_aside;
+use crate::hold_volumes::of_volume;
 use crate::holds::date;
 use crate::{CommandFailed, StoreError};
 
@@ -203,7 +204,7 @@ fn sorting_titles(connection: &Connection) -> rusqlite::Result<HashMap<InstanceI
 fn first_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<PullListHold> {
     let mut statement = connection.prepare_cached(
         "SELECT h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name),
-                coalesce(h.starts_on, h.placed_on), b.name, i.barcode, h.note
+                coalesce(h.starts_on, h.placed_on), b.name, i.barcode, h.note, h.volume
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN branches b ON b.id = h.pickup_id
@@ -221,6 +222,7 @@ fn first_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<PullLis
             pickup: row.get(4)?,
             only_item: row.get(5)?,
             note: row.get(6)?,
+            volume: row.get(7)?,
         })
     })
 }
@@ -269,25 +271,25 @@ fn row(
     })
 }
 
-/// Whether a booking keeps the Item from every hold it could answer
-/// (docs/specs/circulation/bookings.md, item 16).
-fn booked_from_all(
+/// Whether a booking or its volume keeps the Item from every hold it could answer
+/// (docs/specs/circulation/bookings.md, item 16; volume-holds.md, item 10).
+fn kept_from_all(
     connection: &Connection,
     holds: &[PullHold],
     item: &PullItem,
     when: (Date, &CirculationPolicy),
 ) -> rusqlite::Result<bool> {
-    let mut booked = false;
+    let mut kept = false;
     for hold in holds {
         if hold.instance != item.instance || hold.item.is_some_and(|asked| asked != item.id) {
             continue;
         }
-        if !crate::holds::kept_for_booking(connection, hold.id, (item.id, item.policy), when)? {
+        if !crate::hold_volumes::kept_from(connection, hold.id, (item.id, item.policy), when)? {
             return Ok(false);
         }
-        booked = true;
+        kept = true;
     }
-    Ok(booked)
+    Ok(kept)
 }
 
 /// The entries of the list, by whom the library has pull for a hold (item 16).
@@ -299,9 +301,9 @@ fn entries(
     let rules = read_rules(connection)?;
     let holds = queued_holds(connection)?;
     let mut items = items_of_held_instances(connection, (today, policy))?;
-    if crate::bookings::any(connection)? {
+    if crate::hold_volumes::may_keep(connection)? {
         for item in items.iter_mut().filter(|item| item.shelf == Shelf::OnShelf) {
-            if booked_from_all(connection, &holds, item, (today, policy))? {
+            if kept_from_all(connection, &holds, item, (today, policy))? {
                 item.shelf = Shelf::OutOfCirculation;
             }
         }
@@ -458,12 +460,15 @@ pub(crate) fn not_on_shelf(
     // Still as the page showed it: the Item free, and the hold in the queue for it.
     let (patron, only) = connection
         .query_row(
-            "SELECT h.patron_id, h.item_id IS NOT NULL
+            concat!(
+                "SELECT h.patron_id, h.item_id IS NOT NULL
              FROM holds h JOIN items i ON i.instance_id = h.instance_id
              WHERE h.id = ?1 AND i.id = ?2 AND h.found IS NULL
-               AND (h.item_id IS NULL OR h.item_id = i.id)
-               AND i.lost = 0 AND i.withdrawn = 0
-               AND NOT EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)",
+               AND (h.item_id IS NULL OR h.item_id = i.id) AND ",
+                of_volume!(),
+                " AND i.lost = 0 AND i.withdrawn = 0
+               AND NOT EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)"
+            ),
             params![asked.hold.0, asked.item.0],
             |row| Ok((PatronId(row.get(0)?), row.get::<_, bool>(1)?)),
         )

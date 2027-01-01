@@ -1424,9 +1424,11 @@ pub(crate) fn backfill_item_notes(c: &Connection, only_parts: bool) -> Result<()
 
 pub(crate) fn store_issue(c: &Connection, id: ItemId, item: &ItemData) -> Result<(), StoreError> {
     if item.issue_statement.is_some() || item.enumeration.is_some() || item.chronology.is_some() {
+        let before = crate::hold_volumes::of_item(c, id)?;
         c.execute_cached("INSERT INTO item_issues(item_id,enumeration,chronology,statement) VALUES(?1,?2,?3,?4)
         ON CONFLICT(item_id) DO UPDATE SET enumeration=coalesce(excluded.enumeration,enumeration), chronology=coalesce(excluded.chronology,chronology),
          statement=coalesce(excluded.statement,statement)",params![id.0,item.enumeration,item.chronology,item.issue_statement])?;
+        crate::hold_volumes::renamed(c, id, before.as_deref())?;
     }
     Ok(())
 }

@@ -532,6 +532,18 @@ pub struct HoldItemChoice {
     pub why: Option<String>,
 }
 
+/// A volume the hold may ask for, any of them, or the Items listed below
+/// (docs/specs/circulation/volume-holds.md, item 4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldVolumeChoice {
+    /// The value the form sends.
+    pub value: String,
+    /// What it says.
+    pub label: String,
+    /// Whether it is already chosen.
+    pub chosen: bool,
+}
+
 /// What the account says of asking for the book of a hold back
 /// (docs/specs/circulation/recall.md, item 32).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -621,6 +633,8 @@ pub struct OpacHoldForm<'a> {
     /// Whether "the next item available" is offered; when not, the patron must choose an
     /// Item.
     pub any_item: bool,
+    /// The volumes the patron may ask for; empty for a title without any.
+    pub volumes: Vec<HoldVolumeChoice>,
     /// The Items the patron may choose; empty when the hold is a record hold only.
     pub items: Vec<HoldItemChoice>,
     /// Whether they may choose several, each held by itself

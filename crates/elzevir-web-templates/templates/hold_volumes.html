@@ -1,0 +1,7 @@
+{# The volumes of a title in volumes, none chosen beforehand (docs/specs/circulation/volume-holds.md, item 4). #}
+    <fieldset>
+      <legend>{{ t.get("hold-volume-which") }}</legend>
+      <p class="form-hint">{{ t.get("hold-volume-hint") }}</p>
+      {% for volume in volumes %}<label><input type="radio" name="volume" value="{{ volume.value }}" required{% if volume.chosen %} checked{% endif %}> {{ volume.label }}</label>
+      {% endfor %}
+    </fieldset>

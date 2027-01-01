@@ -1312,6 +1312,7 @@ pub(super) static HOLD: Entity = Entity {
                 ("position", "CAST(nullif(priority, 0) AS INTEGER)"),
                 ("item_level", "item_level"),
                 ("channel", "channel"),
+                ("volume", "volume"),
                 ("placed_on", "placed_on"),
                 ("suspended_until", "suspended_until"),
                 ("waiting_since", "waiting_since"),
@@ -1355,6 +1356,7 @@ pub(super) static HOLD: Entity = Entity {
                 ("position", "NULL"),
                 ("item_level", "NULL"),
                 ("channel", "channel"),
+                ("volume", "volume"),
                 ("placed_on", "placed_on"),
                 ("suspended_until", "NULL"),
                 ("waiting_since", "NULL"),
@@ -1385,6 +1387,7 @@ pub(super) static HOLD: Entity = Entity {
             Kind::Fixed(FixedList::HoldChannel),
         )
         .optional(),
+        Field::new("volume", "studio-field-hold-volume", Kind::Text).optional(),
         Field::new("placed_on", "studio-field-placed-on", Kind::Date),
         Field::new("position", "studio-field-hold-position", Kind::Number).optional(),
         Field::new("item_level", "studio-field-item-level", Kind::YesNo).optional(),

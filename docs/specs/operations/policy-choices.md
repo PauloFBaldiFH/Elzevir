@@ -1876,6 +1876,11 @@
     names the sites, and the switch leaves the choice to the library. It has no
     key in the file. Its effect is in [deposits](../repository/deposit.md),
     "Audio and video on the record", item 6.
+157. **Holds by volume, in the group "Holds"** (evolution roadmap item `W7-14`).
+    Migration 513 adds `circulation.holds.hold_by_volume` (Koha:
+    `EnableItemGroupHolds`, `0`), empty at first. It has no key in the file.
+    Its effect is in [holding one volume](../circulation/volume-holds.md),
+    item 2.
 
 ## 2. Koha origins
 

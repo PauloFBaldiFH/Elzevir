@@ -25,6 +25,7 @@ use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_date::return_box_day;
 use elzevir_domain::hold::HoldChoices;
 use elzevir_domain::hold_fee::HoldFees;
+use elzevir_domain::hold_volume::HoldVolume;
 use elzevir_domain::loan_counts::{LoanCounts, count_loans};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::renewal::{renewable_from, renewals_allowed};
@@ -357,6 +358,19 @@ impl LoanDesk for ElzevirStore {
             .read(|c| {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 crate::hold_fees::preview(c, patron, instance, (today, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn hold_volumes(
+        &self,
+        instance: InstanceId,
+        patron: Option<(PatronId, Date)>,
+    ) -> Result<Vec<HoldVolume>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::hold_volumes::offered(c, instance, patron, &policy)
             })
             .map_err(|error| unavailable(&error))
     }

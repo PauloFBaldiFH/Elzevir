@@ -990,6 +990,19 @@ pub trait LoanDesk: Send + Sync {
         today: Date,
     ) -> Result<Option<elzevir_domain::hold::HoldChoices>, CirculationDeskError>;
 
+    /// The volumes of `instance` a hold may ask for, those the patron may hold on that day when
+    /// one is given; none where the library takes no hold by volume or the title has nothing to
+    /// choose (docs/specs/circulation/volume-holds.md, items 2 and 4).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hold_volumes(
+        &self,
+        instance: InstanceId,
+        patron: Option<(PatronId, Date)>,
+    ) -> Result<Vec<elzevir_domain::hold_volume::HoldVolume>, CirculationDeskError>;
+
     /// What a hold of the patron on the title would cost; `None` when nothing is charged,
     /// or when the patron or the record is unknown (hold-fees.md, item 5).
     ///
