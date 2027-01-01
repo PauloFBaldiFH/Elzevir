@@ -250,6 +250,7 @@ mod staff_registries;
 mod staff_reports;
 mod staff_return_claims;
 mod staff_routing_list;
+mod staff_second_factor;
 mod staff_serials;
 mod staff_shelf_inventory;
 mod staff_source_servers;
@@ -521,16 +522,16 @@ pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
     AlternativeOption, AlternativesView, BiblivreForm, CopyChoiceView, DumpColumnRow, DumpOffer,
     DumpSources, DumpTableRow, DumpTablesView, DumpText, DumpTextChoice, FieldMapping,
-    ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail, ImportDraft,
-    ImportLeft, ImportLeftField, ImportLeftGroup, ImportMatch, ImportMatching, ImportPage,
-    ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
-    JunctionMapping, KnownTablesView, LibraryBatchRow, OwnLinkView, PatronChoiceView,
-    PatronPartView, PatronProposalView, PatronRecipeView, PatronWriteView, PostgresTable,
-    ProposalView, RecipeAgain, RecipeColumnView, RecipeFinding, RecipeItemsView, RecipeKeyOption,
-    RecipeLinkView, RecipeStepView, RecipeSubjectColumn, RecipeUntitledView, RecipeView,
-    RecipeWholeEnded, RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView,
-    RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent,
-    SourceMemberRow, UnfinishedImport, WholeConfirmed, WholeWriting,
+    ImportAccents, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,
+    ImportDraft, ImportLeft, ImportLeftField, ImportLeftGroup, ImportMatch, ImportMatching,
+    ImportPage, ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportStopped,
+    ImportUnreadable, ImportUpload, ImportView, JunctionMapping, KnownTablesView, LibraryBatchRow,
+    OwnLinkView, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
+    PatronWriteView, PostgresTable, ProposalView, RecipeAgain, RecipeColumnView, RecipeFinding,
+    RecipeItemsView, RecipeKeyOption, RecipeLinkView, RecipeStepView, RecipeSubjectColumn,
+    RecipeUntitledView, RecipeView, RecipeWholeEnded, RecipeWholeState, RecipeWholeView,
+    RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView,
+    RelationsView, ReviewExtent, SourceMemberRow, UnfinishedImport, WholeConfirmed, WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -707,6 +708,9 @@ pub use staff_reports::{
     StudioDictionary, StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
+pub use staff_second_factor::{
+    AccountCode, CodeAtTheDoor, CodesAtTheDoor, KeyShown, NewKeyPage, OwnCode,
+};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
     ClaimPreview, ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields,

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use clap::{Args, Subcommand};
 use elzevir_app::import::batches::BatchPreview;
 use elzevir_app::import::batches::{
-    BatchCommand, BatchReply, FormatChoice, ProposeRequest, SourceInput,
+    BatchCommand, BatchReply, BatchView, FormatChoice, ProposeRequest, SourceInput,
 };
 use elzevir_app::import::dump_tables::TableChoice;
 use elzevir_app::import::independent::Class;
@@ -163,6 +163,9 @@ enum Step {
         id: String,
         revision: u64,
     },
+    /// Take a batch whose confirmation stopped midway back to the review. Undo first what
+    /// entered: the preview says under which number.
+    Reopen(BatchRevision),
     /// Remove a private batch and its source.
     Cancel {
         #[command(flatten)]
@@ -172,6 +175,15 @@ enum Step {
         #[arg(long)]
         acknowledge_interrupted: bool,
     },
+}
+
+/// A batch at the revision the operator last saw.
+#[derive(Args)]
+struct BatchRevision {
+    #[command(flatten)]
+    owner: Owner,
+    id: String,
+    revision: u64,
 }
 
 #[derive(Args)]
@@ -314,6 +326,7 @@ fn run_step(step: Step) -> Result<(), String> {
             id,
             revision,
         } => (owner, BatchCommand::Confirm(id, revision)),
+        Step::Reopen(at) => (at.owner, BatchCommand::Reopen(at.id, at.revision)),
         Step::Cancel {
             owner,
             id,
@@ -701,6 +714,44 @@ fn print_confirmed(report: &ConfirmedReport) -> Result<(), String> {
     }
 }
 
+fn print_batch(view: BatchView) -> Result<(), String> {
+    println!(
+        "batch {} revision {} {:?}",
+        view.batch.id, view.batch.revision, view.batch.state
+    );
+    if let Some(far) = view.interrupted {
+        println!(
+            "the confirmation stopped: {} of {} records entered",
+            far.entered, far.of
+        );
+        match far.import {
+            Some(import) => println!(
+                "undo import {} on its page, then run import reopen",
+                import.0
+            ),
+            None => println!("run import reopen to review it again"),
+        }
+    }
+    if let Some(sources) = view.sources {
+        println!(
+            "{}",
+            serde_json::to_string(&sources).map_err(|error| error.to_string())?
+        );
+    }
+    if let Some(inventory) = view.archive {
+        for entry in inventory.entries {
+            println!(
+                "{}",
+                serde_json::to_string(&entry).map_err(|error| error.to_string())?
+            );
+        }
+    }
+    if let Some(preview) = view.preview {
+        return print_preview(&preview, &view.recipe);
+    }
+    Ok(())
+}
+
 fn print_reply(reply: BatchReply) -> Result<(), String> {
     match reply {
         BatchReply::Movements(review) => {
@@ -745,30 +796,7 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
         }
         BatchReply::Relations(preview) => serde_json::to_writer(std::io::stdout().lock(), &preview)
             .map_err(|error| error.to_string()),
-        BatchReply::Batch(view) => {
-            println!(
-                "batch {} revision {} {:?}",
-                view.batch.id, view.batch.revision, view.batch.state
-            );
-            if let Some(sources) = view.sources {
-                println!(
-                    "{}",
-                    serde_json::to_string(&sources).map_err(|error| error.to_string())?
-                );
-            }
-            if let Some(inventory) = view.archive {
-                for entry in inventory.entries {
-                    println!(
-                        "{}",
-                        serde_json::to_string(&entry).map_err(|error| error.to_string())?
-                    );
-                }
-            }
-            if let Some(preview) = view.preview {
-                return print_preview(&preview, &view.recipe);
-            }
-            Ok(())
-        }
+        BatchReply::Batch(view) => print_batch(*view),
         BatchReply::Completed(completion) => {
             for refusal in completion.refusals {
                 let (record, offset) = (refusal.record, refusal.offset);
@@ -837,6 +865,34 @@ fn print_preview(
         "{} original records, {} excluded, {} edited, {} items to submit, matching {matching}",
         rendered.read, rendered.excluded, rendered.changed, report.items
     );
+    if rendered.detection.format == ImportFormat::Iso2709 {
+        let accents = &rendered.accents;
+        println!(
+            "character sets: {} UTF-8, {} MARC-8, {} Latin-1",
+            accents.utf8, accents.marc8, accents.latin1
+        );
+        if let Some((record, word)) = &accents.sample {
+            eprintln!(
+                "elzevir: {} records have words with letters Portuguese does not have, such as {word:?} in record {record}; set \"charset\" in the recipe if the file is in another character set",
+                accents.unusual
+            );
+        }
+    }
+    if recipe.leave_out_unreadable {
+        for failed in &rendered.unreadable {
+            eprintln!(
+                "elzevir: record {} (byte {}) left out: {}",
+                failed.index + 1,
+                failed.offset,
+                failed.failure
+            );
+        }
+    } else if !rendered.unreadable.is_empty() {
+        eprintln!(
+            "elzevir: {} records cannot be read; set \"leave_out_unreadable\": true in the recipe to import the others",
+            rendered.unreadable.len()
+        );
+    }
     for sample in &rendered.samples {
         if sample.fields.is_empty() {
             println!("record {}: field order changed", sample.record);

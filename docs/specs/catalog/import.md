@@ -8,6 +8,11 @@
 
 1. **Streaming reads**: `MarcReader` with the bounds in `Limits` (99,999 bytes, 5,000 fields). Memory use does not grow with the file. Only one batch of records is in memory at a time.
 2. **Pure parallel precomputation**: each batch (1,024 records by default) is divided into contiguous slices, one per thread. Each record is converted to UTF-8 (`marc21_to_utf8`, task 1.4) and mapped (`marc_to_bibframe`, task 1.6). This work reads neither the database, the clock, nor the environment.
+   - **2a. Separators between records are not records.** Line breaks, spaces, `NUL` and the end-of-file mark of DOS (`0x1A`) between one record and the next are passed over, as in files that were opened and saved again, or joined. They count as no record, and the byte offsets that are reported still come from the original file.
+   - **2b. The character set of an ISO 2709 file is found out record by record, or chosen.** The review of a prepared import offers "find out", UTF-8, MARC-8 and Latin-1 (read as Windows writes it, with bytes `0x80` to `0x9F`), and keeps the choice in the recipe (`charset`: `utf8`, `marc8` or `latin1`). With a choice, a record already in UTF-8 with accents is not converted again, and one that is not in the character set chosen is an unreadable record (item 2e), never changed in silence. How it is found out is in [character conversion](../marc/character-conversion.md), items 1, 2 and 2a.
+   - **2c. The review says what it found**: how many records were read in each character set.
+   - **2d. The review warns of words with letters Portuguese does not have.** A Latin-1 file can also be valid MARC-8: `ção` becomes `ȯ̂`. When a record read as MARC-8 has such a word, the review shows the first one, its record, and how many records are like it, and says to try Latin-1. It is a warning: a catalog with titles in other languages has those letters rightly.
+   - **2e. A damaged record is named, and may be left out.** In the review of a prepared import (ISO 2709, MARCXML and mnemonic text), a record that cannot be read does not end the reading: it is a problem of its own, with its position, its byte and what is wrong with it, and it blocks the confirmation as every problem does. The operator may leave out all such records (`leave_out_unreadable` in the recipe) and import the others; the review and the result list those left out, by position. Where nothing else would enter, the problem stays. Reading goes on at the next record that can be told apart: after the end of a record in ISO 2709, after `</record>` in MARCXML, and after the blank line in mnemonic text. A record without its end mark takes the next one with it, and the message says so. The direct import of MARCXML and of mnemonic text by another system still stops at the first damaged record.
 3. **Serial commit in file order**: the mapped records enter the writer's bounded queue (`AddRecord`) one at a time, in file order. An import has at most 8 records waiting there (`StoreConfig::bulk_window`), so that a desk never waits behind more than those and the transaction in progress ([measurements](../../performance/t-med-01-writer-queue.md)). When its places or the queue are full, import waits without rejecting records. The writer writes the preceding batch while the threads map the next one.
 4. **Source record**: a record received as UTF-8 (leader position 09 = `a` and valid bytes) is stored byte for byte. A record converted from MARC-8 or Latin-1 is stored after conversion, rewritten in ISO 2709.
 5. **A single record failure does not stop import.** The report includes:
@@ -18,6 +23,12 @@
 7. **Effects**: each record written leaves a `catalog.reindex_instance` entry in `effect_outbox` (bibliographic model, item 24).
 8. **`ELZEVIR_SERIAL` switch**: when this comma-separated, case-insensitive list contains `import`, precomputation runs on a single thread. The binary reads the variable. The application layer receives `Parallelism`.
 9. **Digest**: `Store::digest()` summarizes the contents of every table (sorted by name and columns) as a 64-bit FNV-1a digest. Two databases built by the same commands in the same order have the same digest.
+10. **Records that were not compared are counted.** With the rule by control number, a record without `001`, or without `003`, which says whose number it is, matches nothing and enters as new. The review and the result say how many there were ([record matching](record-matching.md)).
+11. **MARCXML without its namespace is refused with what is missing**: `xmlns="http://www.loc.gov/MARC21/slim"` in the first element. It is not guessed, because an element called `record` is in many formats.
+12. **A second confirmation says the batch is in the catalog**, and under which import number, in the staff interface and on the command line. The register of the import keeps the identity of the prepared batch for this (`import_batches.staged`, which already exists). A batch that never was is still not found.
+13. **A confirmation that stopped midway says how far it went**: how many records entered, of how many, and under which import number. The batch notes how many it will send before it sends the first. One that began in an earlier version has no such note, and keeps the earlier message.
+14. **The way out of it is to undo and confirm again.** The page of the batch leads to the import to undo ([undoing an import](undoing-an-import.md), item 5); once it is undone, or when nothing had entered, the batch goes back to the review (`import reopen` on the command line) and is confirmed as a whole. Until then that is refused, so that nothing enters twice. It does not go on from where it stopped: what the catalog had when the review was made may have changed since.
+15. **The direct import on the command line may say its author** (`--operator`), who needs an account that may catalog or none. Without it the import still works, and says that it has no author.
 
 ## 2. Origin in Koha
 
@@ -32,6 +43,7 @@ Koha imports through `tools/stage-marc-import.pl` and `tools/manage-marc-import.
 - the digest changes when a value changes;
 - a broken record in the middle of a file is reported with its position and offset, and the neighboring records are imported;
 - records the writer rejects are reported in order without leaving rows or effects.
+- the nine damaged files of the operation audit, the separators and the character sets: `crates/elzevir-app/tests/import_damaged.rs`; the same through the staff interface, with the second and the interrupted confirmation: `crates/elzevir/tests/staff_import/damaged.rs`.
 
 ## 4. Measurements
 
@@ -51,9 +63,9 @@ The writer is the bottleneck. Mapping is 20 times faster than writing, so parall
 
 ## 5. Edge cases
 
-1. Empty file or file with only trailing spaces and line breaks: report with all counts zero.
+1. Empty file or file with only separators (item 2a): report with all counts zero.
 2. Record over the limit: reported. Reading resumes at the next terminator.
-3. File ending in the middle of a record: the last record is reported as truncated.
+3. File ending in the middle of a record: the last record is reported as truncated, and may be left out in a prepared import (item 2e).
 4. Batch smaller than the thread count: surplus threads are not created.
 
 ## 6. Out of scope

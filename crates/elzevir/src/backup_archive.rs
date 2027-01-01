@@ -586,6 +586,7 @@ fn private_input(resolved: &Path, include_secrets: bool) -> bool {
         elzevir::ai_key::SERVER_PASSWORDS,
         elzevir::ai_key::PARTNER_CODES,
         elzevir::ai_key::SIGN_IN_SECRETS,
+        crate::second_factor_key::FILE,
     ];
     let secrets = [
         "secrets",

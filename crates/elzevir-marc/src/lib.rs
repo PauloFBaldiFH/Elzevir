@@ -22,7 +22,9 @@ mod reader;
 mod record;
 mod tag;
 
-pub use charset::{DetectedEncoding, Marc8Text, iso5426_to_utf8, marc8_to_utf8};
+pub use charset::{
+    DetectedEncoding, Marc8Text, SourceCharset, iso5426_to_utf8, marc8_to_utf8, unusual_word,
+};
 pub use error::{ReadError, RecordError, WriteError};
 pub use limits::Limits;
 pub use marc_text_reader::{

@@ -1,0 +1,8 @@
+{# A key for the app of the phone: the square, and the same in letters (docs/specs/operations/second-factor.md, item 5). #}
+<ol>
+<li>{{ t.get("second-factor-step-app") }}</li>
+<li>{{ t.get("second-factor-step-read") }}</li>
+<li>{{ t.get("second-factor-step-code") }}</li>
+</ol>
+<p><svg class="key-square" viewBox="0 0 {{ key.side }} {{ key.side }}" width="220" height="220" role="img" aria-label="{{ t.get("second-factor-square") }}" shape-rendering="crispEdges"><rect width="{{ key.side }}" height="{{ key.side }}" fill="#fff"/><path d="{{ key.path }}" fill="#000"/></svg></p>
+<p>{{ t.get("second-factor-letters") }} <code>{{ key.letters }}</code></p>

@@ -80,6 +80,9 @@ pub struct MarcTextError {
     pub problem: MrkProblem,
 }
 
+/// The limits of one record whose breaking leaves the rest of the input readable.
+const RECORD_LIMITS: [&str; 2] = ["record bytes", "lines per record"];
+
 /// Reads one owned bibliographic record at a time from a UTF-8 `MarcEdit` file.
 pub struct MarcTextReader<R> {
     input: R,
@@ -122,6 +125,34 @@ impl<R: BufRead> MarcTextReader<R> {
     #[must_use]
     pub const fn record_offset(&self) -> u64 {
         self.record_start as u64
+    }
+
+    /// Goes past the record that `error` was found in, up to the empty line after it, so that
+    /// the next ones can be read. `false` when that cannot be done: the error is of the whole
+    /// input, or the input itself failed.
+    pub fn skip_record(&mut self, error: MarcTextError) -> bool {
+        let of_the_record = match error.problem {
+            MrkProblem::Invalid(_) => true,
+            MrkProblem::Limit(name) => RECORD_LIMITS.contains(&name),
+            MrkProblem::Input => false,
+        };
+        if !self.done || !of_the_record || error.index != self.index as u64 {
+            return false;
+        }
+        // A record that began with this line has no start of its own yet.
+        if self.original.is_empty() {
+            self.record_start = usize::try_from(error.offset).unwrap_or(self.record_start);
+        }
+        while !line_content(&self.line, false).is_empty() {
+            match self.read_line(self.limits.max_record_bytes, 0) {
+                Ok(0) => break,
+                Ok(_) => self.line_number += 1,
+                Err(_) => return false,
+            }
+        }
+        self.index += 1;
+        self.done = false;
+        true
     }
 
     /// Exact source lines of the most recently returned record, including line endings.

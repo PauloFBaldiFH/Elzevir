@@ -44,6 +44,9 @@ pub(crate) enum Kept {
     /// For the page of a staff account: the address of an invitation, told once
     /// (docs/specs/operations/institutional-login.md, item 18).
     Invitation(String),
+    /// For the page of one's own sign-in: recovery codes just made, told once
+    /// (docs/specs/operations/second-factor.md, item 7).
+    RecoveryCodes(Vec<elzevir_app::second_factor::RecoveryCode>),
 }
 
 /// The address of a patron's record.

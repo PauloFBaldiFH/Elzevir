@@ -38,6 +38,8 @@ pub enum Evidence {
     IsoLeader,
     /// A MARC root bound to the MARC21 namespace.
     MarcXmlNamespace,
+    /// The root of MARCXML with no namespace at all: the file does not say what it is.
+    MarcXmlWithoutNamespace,
     /// A `MarcEdit` leader line.
     MarcTextLeader,
     /// Two logical rows with equal column counts for one delimiter.
@@ -147,6 +149,9 @@ pub fn detect_format(prefix: &[u8]) -> Detection {
     if marcxml_root(input).is_some() {
         return found(ImportFormat::MarcXml, Evidence::MarcXmlNamespace);
     }
+    if bare_marcxml(input) {
+        return found(ImportFormat::Unknown, Evidence::MarcXmlWithoutNamespace);
+    }
     if input.starts_with(b"=LDR ") {
         return found(ImportFormat::MarcText, Evidence::MarcTextLeader);
     }
@@ -215,7 +220,25 @@ fn model_header(input: &[u8], delimiter: crate::import::table::Delimiter) -> boo
         && line == header.strip_suffix(b"\n")
 }
 
-fn marcxml_root(mut input: &[u8]) -> Option<()> {
+/// Whether `input` begins as MARCXML does, but without the address of any namespace.
+fn bare_marcxml(input: &[u8]) -> bool {
+    xml_root(input).is_some_and(|XmlRoot { local, rest, .. }| {
+        let tag = rest.split(|byte| *byte == b'>').next().unwrap_or_default();
+        matches!(local, b"record" | b"collection")
+            && !tag.windows(5).any(|name| name == b"xmlns")
+            && rest.windows(7).any(|name| name == b"leader>")
+    })
+}
+
+/// The first element of a document.
+struct XmlRoot<'a> {
+    prefix: Option<&'a [u8]>,
+    local: &'a [u8],
+    /// What comes after its name.
+    rest: &'a [u8],
+}
+
+fn xml_root(mut input: &[u8]) -> Option<XmlRoot<'_>> {
     loop {
         input = input.trim_ascii_start();
         let (rest, closing): (&[u8], &[u8]) = if let Some(rest) = input.strip_prefix(b"<?") {
@@ -230,12 +253,25 @@ fn marcxml_root(mut input: &[u8]) -> Option<()> {
             .position(|window| window == closing)?;
         input = rest.get(end + closing.len()..)?;
     }
-    let (root, mut attributes) = xml_name(input.strip_prefix(b"<")?)?;
+    let (root, rest) = xml_name(input.strip_prefix(b"<")?)?;
     let mut parts = root.splitn(2, |byte| *byte == b':');
     let first = parts.next()?;
-    let (namespace, local) = parts
+    let (prefix, local) = parts
         .next()
         .map_or((None, first), |local| (Some(first), local));
+    Some(XmlRoot {
+        prefix,
+        local,
+        rest,
+    })
+}
+
+fn marcxml_root(input: &[u8]) -> Option<()> {
+    let XmlRoot {
+        prefix,
+        local,
+        rest: mut attributes,
+    } = xml_root(input)?;
     if local != b"record" && local != b"collection" {
         return None;
     }
@@ -255,7 +291,7 @@ fn marcxml_root(mut input: &[u8]) -> Option<()> {
             return None;
         }
         let end = value.iter().position(|byte| *byte == quote)?;
-        let matches = namespace.map_or(name == b"xmlns", |prefix| {
+        let matches = prefix.map_or(name == b"xmlns", |prefix| {
             name.strip_prefix(b"xmlns:") == Some(prefix)
         });
         if matches {

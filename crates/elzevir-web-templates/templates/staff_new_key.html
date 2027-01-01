@@ -1,0 +1,19 @@
+{# The key that waits for its first code (docs/specs/operations/second-factor.md, items 5 and 6). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("second-factor-new-key") }}{% endblock %}
+{% block content %}
+<div class="content-form">
+<p class="eyebrow"><a href="{{ back }}">{{ t.get("staff-own-sign-in") }}</a></p>
+<h1>{{ t.get("second-factor-new-key") }}</h1>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% endif %}
+{% include "second_factor_key.html" %}
+<form method="post" action="{{ page }}" class="checkout-box">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="code">{{ t.get("second-factor-app-code") }}</label>
+<input id="code" name="code" type="text" inputmode="numeric" maxlength="12" autocomplete="one-time-code" required autofocus>
+<button type="submit" name="action" value="ligar">{{ t.get("second-factor-turn-on") }}</button>
+</form>
+<p class="form-hint">{{ t.get("second-factor-new-key-hint") }}</p>
+</div>
+{% endblock %}

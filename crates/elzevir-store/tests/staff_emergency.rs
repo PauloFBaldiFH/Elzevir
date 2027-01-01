@@ -79,6 +79,7 @@ impl Library {
                 name,
                 permissions,
                 read: None,
+                second_factor: None,
             },
         )
     }
@@ -209,6 +210,7 @@ fn a_sign_in_of_an_emergency_account_is_recorded_whatever_the_library_chose() {
                 staff,
                 origin: None,
                 provider: None,
+                with_code: false,
             })
             .unwrap();
     };

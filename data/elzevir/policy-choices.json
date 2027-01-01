@@ -4057,6 +4057,38 @@
       "consumers": ["desk"]
     },
     {
+      "key": "staff.accounts.second_factor",
+      "type": "options",
+      "options": ["disabled", "enabled", "enforced"],
+      "koha_default": "disabled",
+      "exceptions": [],
+      "koha_origin": ["TwoFactorAuthentication"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-second-factor",
+      "search_words": "choice-second-factor-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.accounts.second_factor_after_institution",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-second-factor-after-institution-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-second-factor-after-institution",
+      "search_words": "choice-second-factor-after-institution-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "staff.accounts.session_minutes",
       "type": "whole_number",
       "unit": "minutes",
