@@ -827,7 +827,7 @@ pub(crate) fn start(
     let (writer, guard) = tracing_appender::non_blocking::NonBlockingBuilder::default()
         .buffered_lines_limit(1024)
         .lossy(false)
-        .finish(rolling);
+        .finish(crate::log_ceiling::Ceiling::new(rolling, &directory));
     tracing::subscriber::set_global_default(subscriber(writer))
         .map_err(|_| "cannot initialize operational logging")?;
     Ok(guard)

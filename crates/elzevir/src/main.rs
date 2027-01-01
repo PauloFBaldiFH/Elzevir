@@ -110,6 +110,7 @@ mod library_zone;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
+mod log_ceiling;
 mod logging;
 mod lost_database;
 mod managed_restore;
