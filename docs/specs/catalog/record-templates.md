@@ -14,7 +14,7 @@ A record template ("modelo de cadastro") lets the library choose what the catalo
 
 1b. **The choice is on the form**, above its fields: "By the kind of record", which says what it opened, "Complete", and each template that is on. A library with none on does not see it, and its form is the one of today.
 
-1c. **A choice made for a stored record is remembered** for its Instance and holds for its Work's form opened from it, for whoever opens it next. It is not a change of the record: no version, no History, and no export has it. "By the kind of record" forgets it. A template turned off or deleted leaves the record to its kind again, and one turned on again is back. A record that comes back from the bin starts without a choice.
+1c. **A choice made for a stored record is remembered** for its Instance and holds for its Work's form opened from it, for whoever opens it next. It is not a change of the record: no version, no History, and no export has it. "By the kind of record" forgets it. A template turned off or deleted leaves the record to its kind again, and one turned on again is back. A record that comes back from the bin starts without a choice, and a merge keeps the choice of the record that stays.
 
 1d. **In the form of a new record** the choice changes what is on the screen and is remembered when the record is created. The kind is the one the form starts with; changing the class or the content type in the form does not move its fields.
 
