@@ -15,6 +15,7 @@
   {# Enter in a field presses the first button of the form: it writes nothing. #}
   <button type="submit" class="visually-hidden" name="acao" value="manter" tabindex="-1" aria-hidden="true">{{ t.get("patron-template-keep") }}</button>
   {% if unsaved %}<p class="muted" id="patron-template-unsaved">{{ t.get("form-templates-unsaved") }}</p>{% endif %}
+  <p class="muted" data-order>{{ t.get_numbers("patron-template-total", [("count", count)]) }}</p>
   {% if !chooses %}<p class="form-hint">{{ t.get("patron-template-demand-locked") }}</p>{% endif %}
   {% for section in sections %}
   <fieldset class="form-template-section">

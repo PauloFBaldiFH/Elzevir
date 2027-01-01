@@ -3572,6 +3572,10 @@ patron-template-title = Patron form
 patron-template-intro = The order, the sections, the names and the helps of the form that registers a patron. It holds for every patron. Nothing here changes what is already on a patron’s record.
 patron-template-of-fields = order, sections, names and helps of every field
 patron-template-keep = Show the form again
+patron-template-total = { $count ->
+    [one] { $count } field, in the order of the form
+   *[other] { $count } fields, in the order of the form
+}
 patron-template-demand-locked = Your profile does not change how much each field is asked for. Whoever changes the circulation rules does.
 patron-template-always = Always required
 patron-template-left-out = Left out of the form

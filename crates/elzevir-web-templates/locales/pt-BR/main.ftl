@@ -1595,6 +1595,10 @@ patron-template-title = Modelo do cadastro de leitores
 patron-template-intro = A ordem, as seções, os nomes e as ajudas da ficha que cadastra um leitor. Vale para todos os leitores. Nada aqui muda o que já está no cadastro de alguém.
 patron-template-of-fields = ordem, seções, nomes e ajudas de todos os campos
 patron-template-keep = Mostrar a ficha de novo
+patron-template-total = { $count ->
+    [one] { $count } campo, na ordem da ficha
+   *[other] { $count } campos, na ordem da ficha
+}
 patron-template-demand-locked = O seu perfil não muda quanto se pede de cada campo. Isso cabe a quem muda as regras de circulação.
 patron-template-always = Sempre obrigatório
 patron-template-left-out = Fora da ficha

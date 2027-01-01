@@ -234,6 +234,7 @@
 /equipe/leitores/lotes/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/leitores/lotes/{id}	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/leitores/campos	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/leitores/modelo	yes	yes	yes	n/a	no	yes	yes	yes	yes	yes
 /equipe/leitores/categorias/{id}/idades	yes	yes	yes	n/a	n/a:the limits of one category	yes	yes	yes	yes	yes
 /equipe/leitores/categorias/{id}/renovacao	yes	yes	yes	n/a	n/a:the enrolment of one category	yes	yes	yes	yes	yes
 /equipe/leitores/categorias	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes

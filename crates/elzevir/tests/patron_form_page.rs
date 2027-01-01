@@ -896,7 +896,7 @@ fn the_desk_form_follows_the_template_of_the_library() {
         ("<legend>Contato</legend>", 1),
         ("<label>WhatsApp <input", 1),
         ("id=\"phone-hint\">Com o DDD</p>", 1),
-        (" autofocus", 1),
+        (" autofocus", before.matches(" autofocus").count()),
     ] {
         assert_eq!(page.matches(text).count(), times, "{text}");
     }
@@ -915,8 +915,8 @@ fn the_desk_form_follows_the_template_of_the_library() {
 
     // The choice itself changed, and its screen says so.
     let choices = get(CHOICES);
-    let (_, required) = choices.split_once("patron_required_fields").unwrap();
-    assert!(field(required, "value").is_some());
+    let (_, choice) = choices.split_once("patron_required_fields").unwrap();
+    assert!(choice.contains("value=\"phone\" checked"), "{choice}");
 
     // A patron on file holds what they held.
     let edit = get(&format!("/equipe/leitores/{}/editar", library.patron.0));

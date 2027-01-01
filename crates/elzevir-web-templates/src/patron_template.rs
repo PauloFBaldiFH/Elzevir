@@ -200,6 +200,8 @@ pub struct PatronTemplatePage<'a> {
     pub chooses: bool,
     /// Its sections.
     pub sections: Vec<PatronTemplateSection>,
+    /// How many fields they have.
+    pub count: u64,
     /// Whether the library saved a form of its own.
     pub kept: bool,
     /// Whether the form holds changes that were not saved.

@@ -208,6 +208,7 @@ fn page(state: &AppState, session: &ActiveSession, now: &Now, answer: Answer) ->
                 rows: section.rows.iter().map(row).collect(),
             })
             .collect(),
+        count: u64::try_from(template.rows().count()).unwrap_or(u64::MAX),
         kept: now.kept.template != PatronTemplate::original(&extras),
         unsaved: template != now.kept.template || draft.asked(now.form) != now.form,
         notice: answer.notice,
