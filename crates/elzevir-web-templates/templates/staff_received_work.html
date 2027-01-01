@@ -1,0 +1,48 @@
+{# A work that was sent, for who decides about it (docs/specs/repository/academic-output.md, items 24 to 29). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers staff-account">
+<p class="vendors-back"><a class="currency-link" href="{{ list }}">{{ t.get("received-works-back") }}</a></p>
+<h1>{{ title }}</h1>
+<p>{{ status }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ notice.text }}</p>{% endif %}
+<section class="currency-form" aria-labelledby="received-who">
+  <h2 id="received-who">{{ t.get("received-work-sender") }}</h2>
+  <p>{% if let Some(href) = sender_href %}<a href="{{ href }}">{{ sender }}</a>{% else %}{{ sender }}{% endif %} · {{ sent }}</p>
+  <details><summary>{{ t.get("received-work-declaration") }}</summary>{% for line in declaration.lines() %}<p>{{ line }}</p>{% endfor %}</details>
+  {% if !files.is_empty() %}<h3>{{ t.get("works-files") }}</h3>
+  <ul>{% for file in files %}<li><a href="{{ file.href }}" download>{{ file.name }}</a> · {% if file.main %}{{ t.get("works-file-main") }}{% else %}{{ t.get("works-file-supplement") }}{% endif %} · {{ file.size }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% include "opac_work_answers.html" %}
+{% if let Some(bar) = bar %}<p class="codes-alert">{{ bar }}</p>{% endif %}
+<form method="post" action="{{ url }}" data-unsaved="{{ warns }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="version" value="{{ version }}">
+  <fieldset class="currency-form suggestion-form"{% if !decides %} disabled{% endif %}><legend>{{ t.get("received-work-fields") }}</legend>
+    {% include "opac_work_fields.html" %}
+    <label><input type="checkbox" name="mostra" value="1"{% if shows_record %} checked{% endif %}> {{ t.get("received-work-shows") }}</label>
+  </fieldset>
+  {% if decides %}
+  <fieldset class="currency-form"><legend>{{ t.get("received-work-where") }}</legend>
+    <label><input type="radio" name="registro" value=""{% if record.is_empty() %} checked{% endif %}> {{ t.get("received-work-new-record") }}</label>
+    {% if !alike.is_empty() %}<p class="form-hint">{{ t.get("received-work-alike") }}</p>{% endif %}
+    {% for one in alike %}<p><label><input type="radio" name="registro" value="{{ one.id }}"{% if record == one.id.to_string() %} checked{% endif %}> {{ one.name }}</label> · <a href="{{ one.href }}" target="_blank" rel="noopener">{{ t.get("received-work-see") }}</a></p>{% endfor %}
+  </fieldset>
+  <section class="currency-form" aria-labelledby="received-decide">
+    <h2 id="received-decide">{{ t.get("received-work-decide") }}</h2>
+    <label class="currency-field"><span>{{ t.get("received-work-words") }}</span><textarea name="palavras" rows="4" maxlength="2000" aria-describedby="received-words-hint">{{ words }}</textarea></label>
+    <p class="form-hint" id="received-words-hint">{{ t.get("received-work-words-hint") }}</p>
+    <div class="currency-buttons">
+      <button type="submit" name="acao" value="aprovar">{{ t.get("received-work-approve") }}</button>
+      <button type="submit" name="acao" value="corrigir" formnovalidate>{{ t.get("received-work-correct") }}</button>
+      <button type="submit" name="acao" value="recusar" class="danger" formnovalidate>{{ t.get("received-work-refuse") }}</button>
+    </div>
+  </section>
+  {% else if !words.is_empty() %}
+  <label class="currency-field"><span>{{ t.get("received-work-words") }}</span><textarea rows="4" readonly>{{ words }}</textarea></label>
+  {% endif %}
+</form>
+</div>
+{% endblock %}

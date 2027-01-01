@@ -616,6 +616,7 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         | CategoryChange::SetShelfPickup { category, .. }
         | CategoryChange::SetWaiting { category, .. }
         | CategoryChange::SetSuggests { category, .. }
+        | CategoryChange::SetSends { category, .. }
         | CategoryChange::SetExpiryNotice { category, .. }
         | CategoryChange::SetSelfRenewal { category, .. }
         | CategoryChange::SetAges { category, .. } => one(E::PatronCategory, category.0),

@@ -2963,6 +2963,18 @@ choice-preview-inventory-numbers = { $items ->
 }
 choice-preview-new-headings = Quem muda as políticas do catálogo continua criando autoridades, e uma autoridade aprovada de uma fonte externa continua entrando. Registros importados trazem as suas.
 choice-group-purchase-suggestions = Sugestões de compra
+choice-group-academic-deposits = Trabalhos enviados ao repositório
+choice-academic-deposits-no-origin = O Koha não tem repositório, por isso não tem essa escolha.
+choice-sent-work-kinds = Que tipos de trabalho o autor pode escolher, um em cada linha? Vazio oferece tese de doutorado, dissertação de mestrado, trabalho de conclusão de curso, artigo e relatório.
+choice-sent-work-kinds-search = repositório, depósito, tese, dissertação, TCC, tipos, artigo, relatório
+choice-sent-embargo-months = Por quantos meses, no máximo, o autor pode pedir que um trabalho espere antes de abrir ao público? Zero não deixa pedir.
+choice-sent-embargo-months-search = repositório, depósito, embargo, espera, meses, tese, editora, patente
+choice-sent-file-megabytes = Qual o tamanho máximo de cada arquivo de um trabalho, em megabytes?
+choice-sent-file-megabytes-search = repositório, depósito, arquivo, tamanho, limite, megabytes, envio
+choice-sent-only-pdf = O arquivo principal de um trabalho precisa ser PDF?
+choice-sent-only-pdf-search = repositório, depósito, arquivo, pdf, tipo, formato, tese
+choice-sent-declaration = O que o autor declara antes de enviar um trabalho? Vazio usa o texto do Elzevir.
+choice-sent-declaration-search = repositório, depósito, declaração, autor, direitos, termos, autorização, publicar
 choice-group-interlibrary = Livros de outras bibliotecas
 choice-approved-at-once = O que o leitor pede de outra biblioteca pelo OPAC é aprovado na hora, sem a biblioteca decidir antes?
 choice-approved-at-once-search = empréstimo entre bibliotecas, pedido, aprovar, decidir, sem mediação, opac, portal, ILLModuleUnmediated
@@ -4112,6 +4124,11 @@ notices-text-suggestion-accepted = Sugestão de aquisição aceita
 notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
 notices-text-suggestion-available = Sugestão de aquisição disponível
+notices-text-work-received = Trabalho para o repositório recebido
+notices-text-work-to-correct = Trabalho para o repositório a corrigir
+notices-text-work-approved = Trabalho para o repositório aprovado
+notices-text-work-refused = Trabalho para o repositório recusado
+notices-text-work-opened = Trabalho aberto ao público depois do embargo
 notices-text-claim = Reclamação de fascículos ao fornecedor
 notices-text-order = Pedido enviado ao fornecedor
 notices-text-order-claim = Reclamação de pedidos atrasados ao fornecedor
@@ -4146,6 +4163,7 @@ notices-sample-title-1 = As cartas do farol
 notices-sample-title-2 = Rios do interior
 notices-sample-note = A página 32 está rasgada.
 notices-sample-news = A biblioteca parceira diz que chega na semana que vem.
+notices-sample-work = O sumário não corresponde às páginas do arquivo.
 notices-sample-request-note = Qualquer edição serve.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Edição esgotada
@@ -8067,6 +8085,10 @@ trail-patrons-reveal-cpf = CPF mostrado
 trail-patrons-reveal-contacts = Contatos mostrados
 trail-patrons-reveal-sensitive = Dado sensível mostrado
 trail-patrons-view-reading-history = Histórico de leitura aberto
+trail-submissions-open = Trabalho enviado ao repositório aberto
+trail-submissions-approve = Trabalho enviado pelo autor aprovado
+trail-submissions-correct = Correção pedida em um trabalho enviado ao repositório
+trail-submissions-refuse = Trabalho enviado ao repositório recusado
 trail-patrons-anonymize = Anonimizado
 trail-patrons-delete = Cadastro apagado
 trail-patrons-export = Dados exportados
@@ -9209,6 +9231,55 @@ notice-serial-alert-body =
 
     { $library }
 notice-serial-alert-no-date = não informado
+notice-work-no-message = (sem mensagem)
+notice-work-open-now = agora
+notice-work-received-subject = Recebemos o seu trabalho: { $title }
+notice-work-received-body =
+    Olá, { $name }.
+
+    Recebemos o trabalho { $title } para o repositório da biblioteca.
+
+    A biblioteca vai conferir. Você acompanha pela sua conta, e escrevemos de novo quando houver resposta.
+
+    { $library }
+notice-work-correct-subject = Seu trabalho precisa de uma correção: { $title }
+notice-work-correct-body =
+    Olá, { $name }.
+
+    A biblioteca leu o trabalho { $title } e pede uma correção:
+
+    { $message }
+
+    Corrija na sua conta e envie de novo.
+
+    { $library }
+notice-work-approved-subject = Seu trabalho foi aprovado: { $title }
+notice-work-approved-body =
+    Olá, { $name }.
+
+    A biblioteca aprovou o trabalho { $title }. Ele já está no catálogo.
+
+    O arquivo fica aberto ao público a partir de: { $date }
+
+    Mensagem da biblioteca: { $message }
+
+    { $library }
+notice-work-refused-subject = Seu trabalho não foi aceito: { $title }
+notice-work-refused-body =
+    Olá, { $name }.
+
+    A biblioteca não aceitou o trabalho { $title } no repositório.
+
+    Mensagem da biblioteca: { $message }
+
+    { $library }
+notice-work-opened-subject = Seu trabalho está aberto ao público: { $title }
+notice-work-opened-body =
+    Olá, { $name }.
+
+    O embargo do trabalho { $title } terminou. Qualquer pessoa já pode abrir o arquivo no repositório.
+
+    { $library }
 notice-request-no-note = (nada agora)
 notice-request-arrived-subject = Chegou o livro que você pediu
 notice-request-arrived-body =
@@ -9451,6 +9522,7 @@ opac-privacy-kept-notices = Avisos enviados a você
 opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
 opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
+opac-privacy-kept-notice-works = Trabalhos enviados citados nos seus avisos
 opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
 opac-privacy-kept-notice-placed-holds = Reservas novas citadas nos seus avisos
 opac-privacy-kept-notice-requests = Seus pedidos a outras bibliotecas nas mensagens sobre eles
@@ -9462,6 +9534,7 @@ opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-system-access = Quais outros sistemas da instituição abriram o seu cadastro, e quando
 opac-privacy-kept-system-requests = Pedidos que outro sistema da instituição fez por você
+opac-privacy-kept-sent-works = Os trabalhos que você enviou ao repositório ou está escrevendo
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-sign-in-links = Sua entrada com o login da instituição
 opac-privacy-kept-suggestions = Suas sugestões de compra
@@ -15567,6 +15640,7 @@ staff-permission-course_items_remove = Reserva de curso: tirar exemplares
 staff-permission-interlibrary_partners = Empréstimo entre bibliotecas: cuidar das bibliotecas parceiras
 staff-permission-interlibrary_view = Empréstimo entre bibliotecas: ver os pedidos
 staff-permission-interlibrary_requests = Empréstimo entre bibliotecas: cuidar dos pedidos
+staff-permission-repository_review = Repositório: decidir sobre os trabalhos que os autores enviam
 staff-permission-online_collection_view = Acervo online: ver os pacotes e as plataformas
 staff-permission-online_agreements = Acervo online: cuidar dos acordos
 staff-permission-online_packages = Acervo online: cuidar dos pacotes e das plataformas
@@ -15657,6 +15731,7 @@ staff-permission-about-course_items_remove = Tira exemplares de um curso antes d
 staff-permission-about-interlibrary_partners = Cadastra, muda e apaga as bibliotecas de fora com que se trocam livros.
 staff-permission-about-interlibrary_view = Mostra os pedidos de livros e cópias entre bibliotecas, sem mudar nenhum. O nome do leitor que pediu precisa de uma permissão do balcão.
 staff-permission-about-interlibrary_requests = Registra, aprova, recusa e cancela pedidos entre bibliotecas, e anota o que as parceiras respondem. Inclui ver os pedidos.
+staff-permission-about-repository_review = Abre Trabalhos recebidos: lê o que o autor enviou, com quem enviou, corrige, e aprova, devolve ou recusa. A aprovação cria o registro no catálogo.
 staff-permission-about-online_collection_view = Mostra o que a biblioteca assina, sem mudar nada. Os acordos, cujas condições podem ser reservadas, precisam de permissão própria.
 staff-permission-about-online_agreements = Mostra e muda os acordos com os fornecedores de recursos eletrônicos: períodos, condições de uso e as datas que avisam.
 staff-permission-about-online_packages = Cadastra, muda e apaga os pacotes e as plataformas onde eles são lidos. Inclui ver os dois.
@@ -16096,6 +16171,7 @@ patron-category-long-overdue = Nunca marcar sozinho como perdidos os exemplares 
 patron-category-shelf-pickup = Pode sempre retirar a reserva numa biblioteca que tem o título na estante
 patron-category-registration-waits = Quem se cadastra pelo OPAC espera aqui até a equipe confirmar (uma categoria só)
 patron-category-may-suggest = Sugerem compras no OPAC
+patron-category-sends-works = Enviam trabalhos ao repositório pelo OPAC
 patron-category-in-the-file = O arquivo elzevir.toml cita esta categoria. Ao trocar o nome aqui, peça a quem cuida do servidor para trocar lá também.
 guarantor-view-title = O que os fiadores veem
 guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
@@ -18505,6 +18581,11 @@ module-electronic-resources = Recursos eletrônicos
 module-electronic-resources-about = Guarda o que a biblioteca assina na internet: os acordos com as suas datas, as plataformas e os pacotes de periódicos e de livros.
 module-electronic-resources-on = A Aquisição ganha a página do acervo online, com três permissões. Nada muda para os leitores nem no catálogo.
 module-electronic-resources-off = As páginas do acervo online saem da Aquisição. Acordos guardados: { $agreements }. Pacotes guardados: { $packages }. Nada é apagado, e tudo volta com o módulo.
+module-academic-deposits = Trabalhos enviados pelos autores
+module-academic-deposits-about = Deixa alunos e professores enviarem teses, trabalhos e artigos ao repositório pela conta deles no OPAC. Nada do que enviam fica público antes de a biblioteca decidir.
+module-academic-deposits-on = A conta no OPAC ganha a página dos trabalhos, para os leitores da categoria que a biblioteca marcar. No começo nenhuma categoria está marcada.
+module-academic-deposits-repository = O repositório digital está desligado. A página dos trabalhos só abre com o repositório ligado também.
+module-academic-deposits-off = Ninguém mais envia trabalhos. Trabalhos à espera: { $waiting }. Trabalhos ainda sendo escritos: { $drafts }. Nada é apagado, e tudo volta com o módulo.
 module-staff-api = API para outros sistemas
 module-staff-api-about = Deixa outro sistema da instituição, como o acadêmico, ler e gravar no Elzevir com uma conta e uma chave próprias, dentro do que o perfil dele permite.
 module-staff-api-on = A Administração ganha a página das contas de outros sistemas. Contas ativas que já existem: { $accounts }. Chaves que voltam a abrir: { $keys }.
@@ -20921,6 +21002,150 @@ opac-ill-limit-branch-year = Esta unidade já teve { $limit ->
 opac-ill-limit-waits = Você pode pedir mesmo assim: a biblioteca decide se abre uma exceção.
 opac-ill-limit-refused = O pedido não pode ser enviado agora. Origem: as regras da biblioteca. Próximo passo: espere um pedido terminar ou fale com o balcão.
 opac-ill-refused-now = Não foi feito: este pedido já mudou. Agora ele está assim: { $state }. Fale com o balcão se precisar.
+works-title = Meus trabalhos
+works-new = Enviar um trabalho
+works-none = Você ainda não enviou nenhum trabalho.
+works-no-title = Ainda sem título
+works-changed-on = Alterado em { $day }
+works-sent-on = Enviado em { $day }
+works-sent-day = Enviado em
+works-state-draft = Em preparo
+works-state-waiting = À espera da biblioteca
+works-state-withdrawn = Retirado
+works-hint = Salve quando quiser e continue depois. Nada vai para a biblioteca antes de você enviar. Um trabalho sem alterações por 90 dias é apagado.
+works-kind = Tipo de trabalho
+works-kind-doctoral-thesis = Tese de doutorado
+works-kind-masters-dissertation = Dissertação de mestrado
+works-kind-final-paper = Trabalho de conclusão de curso
+works-kind-article = Artigo
+works-kind-report = Relatório
+works-work-title = Título
+works-authors = Autores
+works-advisors = Orientadores
+works-names-hint = Um nome em cada linha, na ordem em que aparecem no trabalho.
+works-degree = Grau
+works-institution = Instituição que dá o grau
+works-degree-hint = Só para tese, dissertação ou trabalho de conclusão. Por exemplo: Doutorado em Ecologia, e a faculdade, a universidade e a cidade.
+works-summary = Resumo
+works-keywords = Palavras-chave
+works-keywords-hint = Uma em cada linha, até 20.
+works-language = Idioma
+works-year = Ano
+works-licence = Licença
+works-licence-hint = O que os outros podem fazer com o trabalho. Uma licença Creative Commons não pode ser retirada de quem já tem uma cópia.
+works-embargo = Esperar antes de abrir ao público
+works-embargo-hint = Deixe vazio para o trabalho abrir assim que a biblioteca aprovar. Você pode pedir até { $months } meses.
+works-embargo-until = Esperar até o fim de
+works-embargo-reason = Motivo
+works-embargo-words = Sobre o motivo
+works-save = Salvar
+works-save-and-send = Salvar e enviar
+works-saved = Salvo. A biblioteca ainda não vê o trabalho.
+works-files = Arquivos
+works-files-save-first = Salve o que escreveu acima antes de enviar um arquivo.
+works-file-hint = Cada arquivo tem até { $most } MB.
+works-file-hint-pdf = O arquivo principal é um PDF. Cada arquivo tem até { $most } MB.
+works-file-main = Arquivo principal
+works-file-main-another = Outro arquivo principal, no lugar deste
+works-file-supplement = Material complementar
+works-file-supplement-new = Material complementar, como dados ou imagens
+works-file-send = Enviar o arquivo
+works-file-kept = O arquivo foi guardado.
+works-file-gone = O arquivo foi retirado.
+works-file-remove = Retirar
+works-file-remove-one = Retirar { $name }
+works-discard = Apagar este trabalho
+works-discard-this = Apagar o que você escreveu e os arquivos
+works-discard-warning = Não dá para desfazer. A biblioteca não chegou a ver este trabalho.
+works-discard-confirm = Apagar o trabalho
+works-discarded = O trabalho foi apagado.
+works-send = Enviar para a biblioteca
+works-send-hint = Depois de enviar, você só pode alterar se a biblioteca pedir. Nada fica público antes de a biblioteca aprovar.
+works-still-missing = Antes de enviar:
+works-back = Voltar ao trabalho
+works-declaration = Declaro que sou autor deste trabalho ou tenho a permissão de todos os autores para enviá-lo, e que ele não usa o trabalho de outros sem dizer de quem é. Autorizo a biblioteca a guardá-lo e a publicá-lo na internet, de graça, com a licença e a partir do dia escolhidos aqui.
+works-declaration-title = O que você declarou
+works-declaration-accept = Li e aceito
+works-declaration-missing = Não enviado: a declaração não foi aceita, ou a biblioteca mudou o texto nesse meio-tempo. Origem: as escolhas da biblioteca. Próximo passo: leia de novo e marque a caixa.
+works-send-now = Enviar
+works-sent = O trabalho foi enviado. A resposta da biblioteca aparece aqui.
+works-withdraw = Retirar este trabalho
+works-withdraw-warning = A biblioteca deixa de analisar, e o trabalho não vai para o repositório. Para enviar de novo, comece outro.
+works-withdraw-confirm = Retirar o trabalho
+works-withdrawn = O trabalho foi retirado.
+works-bar-category = Você não envia trabalhos ao repositório por aqui. Origem: as regras da biblioteca para a sua categoria. Próximo passo: fale com a biblioteca.
+works-bar-expired = Você não pode enviar um trabalho agora: seu cadastro venceu em { $day }. Próximo passo: renove na biblioteca.
+works-bar-restricted = Você não pode enviar um trabalho agora: há uma restrição na sua conta. Próximo passo: fale com a biblioteca.
+works-gone = Este trabalho não está mais aqui.
+works-not-now = Não foi feito: este trabalho já mudou. Agora ele está assim: { $state }.
+works-changed = Não foi salvo: este trabalho foi alterado em outra janela depois que você abriu esta. Próximo passo: copie o que escreveu aqui, abra o trabalho de novo pela lista e cole lá.
+works-too-many-drafts = Você já tem { $most } trabalhos em preparo, o máximo que o Elzevir guarda. Próximo passo: envie ou apague um deles.
+works-no-main-file = Falta o arquivo principal.
+works-too-many-supplements = Já há { $most } materiais complementares, o máximo de um trabalho. Próximo passo: junte vários arquivos em um ZIP.
+works-missing = Preencha: { $field }.
+works-too-long = { $field }: mais de { $most } caracteres.
+works-too-many = { $field }: mais de { $most } linhas.
+works-wrong-year = O ano é um número, como 2026.
+works-wrong-language = Escolha o idioma na lista.
+works-wrong-kind = A biblioteca não tem mais esse tipo de trabalho. Escolha outro na lista.
+works-wrong-licence = Escolha a licença na lista.
+works-wrong-day = O dia em que a espera termina não é uma data.
+works-embargo-past = O dia em que a espera termina já passou. Escolha outro, ou deixe vazio.
+works-embargo-too-long = A espera é longa demais: a biblioteca deixa pedir até { $months } meses, ou seja, { $day }. Próximo passo: escolha um dia até lá, ou fale com a biblioteca.
+works-embargo-not-asked = A biblioteca não deixa pedir que um trabalho espere. Próximo passo: deixe o dia vazio, ou fale com a biblioteca.
+works-embargo-reason-missing = Diga por que o trabalho espera. Se for outro motivo, escreva qual.
+works-file-empty = Nenhum arquivo foi escolhido, ou ele está vazio.
+works-file-too-large = O arquivo tem mais de { $most } MB, o limite da biblioteca. Próximo passo: diminua o arquivo, ou fale com a biblioteca.
+works-file-only-pdf = O arquivo principal precisa ser PDF. Origem: as escolhas da biblioteca. Próximo passo: salve o trabalho como PDF no seu editor de texto.
+works-file-type = Esse tipo de arquivo não é aceito. Próximo passo: envie um PDF, uma imagem, uma tabela, um texto ou um ZIP com os arquivos.
+works-file-content = O arquivo não é o que o nome diz. Próximo passo: abra no seu computador para conferir e envie de novo.
+works-file-no-room = O arquivo não foi guardado: não há espaço no servidor da biblioteca. Próximo passo: avise a biblioteca.
+works-file-damaged = O arquivo sumiu ou está danificado. Próximo passo: envie de novo, ou avise a biblioteca.
+works-file-stopped = O arquivo não foi guardado. Próximo passo: espere um pouco e envie de novo.
+works-state-to-correct = Para corrigir
+works-state-approved = Aprovado
+works-state-refused = Recusado
+works-answer-approved = A biblioteca aprovou o trabalho
+works-answer-correct = A biblioteca pede uma correção
+works-answer-refused = A biblioteca recusou o trabalho
+works-library-changed = O que a biblioteca mudou:
+works-see-record = Ver no catálogo
+received-works-title = Trabalhos recebidos
+received-work-title = Trabalho recebido
+received-works-back = Voltar aos trabalhos recebidos
+received-works-waiting = Só os que esperam
+received-works-all = Também os já decididos
+received-works-total = Trabalhos: { $count }
+received-works-total-waiting = Trabalhos à espera: { $count }
+received-works-standing = Situação
+received-works-again = Enviado de novo depois da correção
+received-works-pages = Páginas dos trabalhos
+received-work-sender = Quem enviou
+received-work-declaration = O que declarou
+received-work-fields = O trabalho
+received-work-shows = Mostrar o registro ao público enquanto o trabalho espera, sem os arquivos
+received-work-embargo-hint = O trabalho abre ao público sozinho no dia seguinte a este. Deixe vazio para abrir agora.
+received-work-where = Para onde vai
+received-work-new-record = Um registro novo
+received-work-alike = O catálogo já tem registros parecidos. Escolha um para colocar os arquivos nele.
+received-work-see = Ver o registro
+received-work-decide = Sua decisão
+received-work-words = O que o autor vai ler
+received-work-words-hint = Obrigatório para pedir correção e para recusar. O autor lê na conta dele.
+received-work-approve = Aprovar
+received-work-correct = Pedir correção
+received-work-refuse = Recusar
+received-work-approved = O trabalho está no catálogo e aberto ao público.
+received-work-approved-embargo = O trabalho está no catálogo e abre ao público depois do dia escolhido.
+received-work-sent-back = A correção foi pedida ao autor.
+received-work-refused = O trabalho foi recusado.
+received-work-own = Você enviou este trabalho, por isso outra pessoa decide. Origem: a regra de que ninguém aprova o próprio trabalho. Próximo passo: peça a um colega.
+received-work-no-words = Não foi feito: o autor precisa saber o motivo. Próximo passo: escreva em “O que o autor vai ler”.
+received-work-long-words = O que o autor vai ler tem mais de { $most } caracteres.
+received-work-changed = Não foi feito: o autor alterou este trabalho depois que você o abriu. Próximo passo: leia de novo abaixo.
+received-work-decided-by = Não foi feito: { $by } decidiu antes de você. Agora o trabalho está assim: { $state }.
+received-work-has-deposit = Não foi feito: este registro já tem os arquivos de outro depósito. Próximo passo: escolha outro registro, ou um novo.
+received-work-no-record = Não foi feito: o registro escolhido não está mais no catálogo. Próximo passo: escolha outro, ou um novo.
 suggestion-field-title = Título
 suggestion-field-author = Autor
 suggestion-field-publisher = Editora

@@ -154,6 +154,7 @@ fn named<T>(
 
 /// The institution row of the `opac` domain, `opac_account_settings`; empty when a fixture rebuilt
 /// a schema without it.
+#[expect(clippy::too_many_lines, reason = "one line for each column")]
 pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
     Ok(connection
         .query_row(
@@ -183,7 +184,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     status_names,
                     self_registration_unique_email, registration_mail,
                     registration_mail_address, hidden_records_networks, hidden_notes,
-                    author_information, patrons_by_institution_only
+                    author_information, patrons_by_institution_only,
+                    sent_work_kinds, sent_embargo_months, sent_file_megabytes, sent_only_pdf,
+                    sent_declaration
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -228,6 +231,11 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     hidden_notes: text(row, 63)?.as_deref().map(HiddenNotes::from_text),
                     author_information: text(row, 64)?.as_deref().map(ShownFacts::from_text),
                     patrons_by_institution_only: flag(row, 65)?,
+                    sent_work_kinds: text(row, 66)?,
+                    sent_embargo_months: row.get(67)?,
+                    sent_file_megabytes: row.get(68)?,
+                    sent_only_pdf: flag(row, 69)?,
+                    sent_declaration: text(row, 70)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,

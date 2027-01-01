@@ -10,8 +10,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::modules::{
-    CashUse, CourseUse, ElectronicResourcesUse, InterlibraryUse, ModuleCommand, ModuleError,
-    ModuleRefusal, ModuleSettings, ModuleState, ModuleUse, OfflineUse, RepositoryUse, StaffApiUse,
+    AcademicDepositsUse, CashUse, CourseUse, ElectronicResourcesUse, InterlibraryUse,
+    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleUse, OfflineUse,
+    RepositoryUse, StaffApiUse,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::module::Module;
@@ -74,6 +75,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::Bookings => "module-bookings",
         Module::StaffApi => "module-staff-api",
         Module::SelfService => "module-self-service",
+        Module::AcademicDeposits => "module-academic-deposits",
     }
 }
 
@@ -91,6 +93,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::Bookings => "module-bookings-about",
         Module::StaffApi => "module-staff-api-about",
         Module::SelfService => "module-self-service-about",
+        Module::AcademicDeposits => "module-academic-deposits-about",
     }
 }
 
@@ -113,6 +116,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::StaffApi(kept) => return api_changes(t, kept, on),
         ModuleUse::SelfService(stations) => return station_changes(t, stations, on),
         ModuleUse::Sales(articles) => return sales_changes(t, articles, on),
+        ModuleUse::AcademicDeposits(kept) => return sent_changes(t, kept, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -221,6 +225,19 @@ fn api_changes(t: &I18n, kept: StaffApiUse, on: bool) -> Vec<String> {
     vec![t.get_numbers(key, &[("accounts", kept.accounts), ("keys", kept.keys)])]
 }
 
+/// The same for the works authors send (docs/specs/repository/academic-output.md, item 13).
+fn sent_changes(t: &I18n, kept: AcademicDepositsUse, on: bool) -> Vec<String> {
+    if !on {
+        let counts = [("waiting", kept.waiting), ("drafts", kept.drafts)];
+        return vec![t.get_numbers("module-academic-deposits-off", &counts)];
+    }
+    let mut lines = vec![t.get("module-academic-deposits-on")];
+    if !kept.repository {
+        lines.push(t.get("module-academic-deposits-repository"));
+    }
+    lines
+}
+
 /// The requests that keep the module from being switched off; `None` when there is none.
 fn open_requests(t: &I18n, open: u64) -> Option<String> {
     (open > 0).then(|| t.get_numbers("module-interlibrary-loan-open", &[("open", open)]))
@@ -302,7 +319,8 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         | ModuleUse::Interlibrary(_)
         | ModuleUse::ElectronicResources(_)
         | ModuleUse::Recalls(_)
-        | ModuleUse::StaffApi(_) => None,
+        | ModuleUse::StaffApi(_)
+        | ModuleUse::AcademicDeposits(_) => None,
     }
 }
 

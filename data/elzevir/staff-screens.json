@@ -455,6 +455,8 @@
     { "route": "/equipe/acervo/instancia/{id}/assuntos-por-foto", "hub": "catalog", "kind": "operation", "access": "capture_station::suggests_subjects", "name": "photo-subjects-title" },
     { "route": "/equipe/acervo/instancia/{id}/apontar-erro", "hub": "catalog", "kind": "operation", "access": "staff_bar::any_staff", "name": "record-report-title" },
     { "route": "/equipe/acervo/instancia/{instance}/deposito", "hub": "repository", "kind": "operation", "access": "staff_bar::repository_staff", "name": "desk-title" },
+    { "route": "/equipe/repositorio/recebidos", "patron_data": true, "hub": "repository", "kind": "worklist", "access": "academic_deposits::review::offered", "name": "received-works-title", "words": ["thesis", "dissertation", "paper", "deposit", "approve", "review", "repository", "tese", "dissertação", "trabalho", "trabalhos", "tcc", "aprovar", "depósito", "repositório"] },
+    { "route": "/equipe/repositorio/recebidos/{work}", "patron_data": true, "hub": "repository", "kind": "record", "from": "/equipe/repositorio/recebidos", "access": "academic_deposits::review::offered", "name": "received-work-title" },
     { "route": "/equipe/repositorio/{deposit}", "hub": "repository", "kind": "record", "access": "staff_bar::repository_staff", "name": "desk-title" }
   ],
   "support": [
@@ -553,6 +555,7 @@
     { "route": "/equipe/acervo/importar/{id}/receita", "serves": "/equipe/acervo/importar/{id}" },
     { "route": "/equipe/acervo/importar/{id}/tabelas", "serves": "/equipe/acervo/importar/{id}" },
     { "route": "/equipe/acervo/instancia/{instance}/deposito/arquivos", "serves": "/equipe/acervo/instancia/{instance}/deposito" },
+    { "route": "/equipe/repositorio/recebidos/{work}/arquivos/{file}", "serves": "/equipe/repositorio/recebidos/{work}" },
     { "route": "/equipe/repositorio", "serves": "/equipe/acervo" },
     { "route": "/equipe/repositorio/{deposit}/files/{file}/download", "serves": "/equipe/repositorio/{deposit}" },
     { "route": "/equipe/aquisicao/doacoes/{id}/termo", "patron_data": true, "serves": "/equipe/aquisicao/doacoes/{id}" },

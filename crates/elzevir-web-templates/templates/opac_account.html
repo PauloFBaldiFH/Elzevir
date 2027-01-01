@@ -25,6 +25,7 @@
   {% if let Some(href) = interlibrary %}<p><a href="{{ href }}">{{ t.get("opac-ill-title") }}</a></p>{% endif %}
   {% if let Some(href) = own_device %}<p><a href="{{ href }}">{{ t.get("opac-own-device-title") }}</a></p>{% endif %}
   {% if let Some(href) = bookings %}<p><a href="{{ href }}">{{ t.get("opac-bookings-title") }}</a></p>{% endif %}
+  {% if let Some(href) = works %}<p><a href="{{ href }}">{{ t.get("works-title") }}</a></p>{% endif %}
   {% if let Some(href) = discharges %}<p><a href="{{ href }}">{{ t.get("opac-discharge-title") }}</a></p>{% endif %}
   {% if let Some(href) = lists %}<p><a href="{{ href }}">{{ t.get("opac-account-lists") }}</a></p>{% endif %}
   {% if let Some(href) = serial_alerts %}<p><a href="{{ href }}">{{ t.get("opac-account-serial-alerts") }}</a></p>{% endif %}

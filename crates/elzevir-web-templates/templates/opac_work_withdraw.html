@@ -1,0 +1,7 @@
+{# Taking back a work that was sent (docs/specs/repository/academic-output.md, item 20). #}
+<details class="own-note"><summary>{{ t.get("works-withdraw") }}</summary>
+    <form method="post" action="{{ action }}/retirar"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <p>{{ t.get("works-withdraw-warning") }}</p>
+      <button type="submit" class="danger">{{ t.get("works-withdraw-confirm") }}</button>
+    </form>
+  </details>

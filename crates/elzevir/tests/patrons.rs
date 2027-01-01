@@ -86,6 +86,7 @@ mod report_favorites;
 mod report_questions;
 mod requests_pages;
 mod return_claims_page;
+mod sent_works;
 mod several_items;
 mod several_titles;
 mod shelf_pickup;

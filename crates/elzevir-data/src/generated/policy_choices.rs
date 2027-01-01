@@ -4506,6 +4506,112 @@ const LATE_AFTER_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `opac.academic_deposits.sent_declaration`.
+const SENT_DECLARATION: ChoiceInfo = ChoiceInfo {
+    key: "opac.academic_deposits.sent_declaration",
+    domain: ChoiceDomain::Opac,
+    column: "sent_declaration",
+    value: ChoiceType::Text {
+        format: TextFormat::Paragraph,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-academic-deposits-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-academic-deposits",
+    question: "choice-sent-declaration",
+    search_words: "choice-sent-declaration-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.academic_deposits.sent_embargo_months`.
+const SENT_EMBARGO_MONTHS: ChoiceInfo = ChoiceInfo {
+    key: "opac.academic_deposits.sent_embargo_months",
+    domain: ChoiceDomain::Opac,
+    column: "sent_embargo_months",
+    value: ChoiceType::WholeNumber { koha_default: 24 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-academic-deposits-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-academic-deposits",
+    question: "choice-sent-embargo-months",
+    search_words: "choice-sent-embargo-months-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.academic_deposits.sent_file_megabytes`.
+const SENT_FILE_MEGABYTES: ChoiceInfo = ChoiceInfo {
+    key: "opac.academic_deposits.sent_file_megabytes",
+    domain: ChoiceDomain::Opac,
+    column: "sent_file_megabytes",
+    value: ChoiceType::WholeNumber { koha_default: 100 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-academic-deposits-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-academic-deposits",
+    question: "choice-sent-file-megabytes",
+    search_words: "choice-sent-file-megabytes-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.academic_deposits.sent_only_pdf`.
+const SENT_ONLY_PDF: ChoiceInfo = ChoiceInfo {
+    key: "opac.academic_deposits.sent_only_pdf",
+    domain: ChoiceDomain::Opac,
+    column: "sent_only_pdf",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-academic-deposits-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-academic-deposits",
+    question: "choice-sent-only-pdf",
+    search_words: "choice-sent-only-pdf-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.academic_deposits.sent_work_kinds`.
+const SENT_WORK_KINDS: ChoiceInfo = ChoiceInfo {
+    key: "opac.academic_deposits.sent_work_kinds",
+    domain: ChoiceDomain::Opac,
+    column: "sent_work_kinds",
+    value: ChoiceType::Text {
+        format: TextFormat::Lines,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-academic-deposits-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-academic-deposits",
+    question: "choice-sent-work-kinds",
+    search_words: "choice-sent-work-kinds-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.account.approve_details`.
 const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
     key: "opac.account.approve_details",
@@ -7840,6 +7946,16 @@ pub enum ChoiceKey {
     TerminalTellsMessages,
     /// `circulation.transfers.late_after_days`.
     LateAfterDays,
+    /// `opac.academic_deposits.sent_declaration`.
+    SentDeclaration,
+    /// `opac.academic_deposits.sent_embargo_months`.
+    SentEmbargoMonths,
+    /// `opac.academic_deposits.sent_file_megabytes`.
+    SentFileMegabytes,
+    /// `opac.academic_deposits.sent_only_pdf`.
+    SentOnlyPdf,
+    /// `opac.academic_deposits.sent_work_kinds`.
+    SentWorkKinds,
     /// `opac.account.approve_details`.
     ApproveDetails,
     /// `opac.account.hold_requests`.
@@ -8090,7 +8206,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 311] = [
+    pub const ALL: [Self; 316] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8279,6 +8395,11 @@ impl ChoiceKey {
         Self::TerminalTellsLocation,
         Self::TerminalTellsMessages,
         Self::LateAfterDays,
+        Self::SentDeclaration,
+        Self::SentEmbargoMonths,
+        Self::SentFileMegabytes,
+        Self::SentOnlyPdf,
+        Self::SentWorkKinds,
         Self::ApproveDetails,
         Self::HoldRequests,
         Self::ListSharing,
@@ -8599,6 +8720,11 @@ impl ChoiceKey {
             Self::TerminalTellsLocation => &TERMINAL_TELLS_LOCATION,
             Self::TerminalTellsMessages => &TERMINAL_TELLS_MESSAGES,
             Self::LateAfterDays => &LATE_AFTER_DAYS,
+            Self::SentDeclaration => &SENT_DECLARATION,
+            Self::SentEmbargoMonths => &SENT_EMBARGO_MONTHS,
+            Self::SentFileMegabytes => &SENT_FILE_MEGABYTES,
+            Self::SentOnlyPdf => &SENT_ONLY_PDF,
+            Self::SentWorkKinds => &SENT_WORK_KINDS,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::HoldRequests => &HOLD_REQUESTS,
             Self::ListSharing => &LIST_SHARING,

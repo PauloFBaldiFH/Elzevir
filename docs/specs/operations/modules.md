@@ -40,7 +40,8 @@
    a route declared in a module's sources that the registry does not list; a
    listed route that no source of the module declares; a route listed twice; a
    hub that does not exist; and a staff screen of the module's hub, other than
-   the hub's page, whose address is not a route of the module. It also refuses
+   the hub's page, whose address is not a route of the module, or of another
+   module, whose switch then rules it. It also refuses
    a start of commands that no command of the application has, that does not
    end in a dot, or that covers another one.
 

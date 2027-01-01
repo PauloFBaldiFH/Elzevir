@@ -108,6 +108,9 @@ pub(crate) fn apply(
             .map_err(StoreError::from)?;
     // What other systems called (docs/specs/operations/staff-api.md, item 29).
     crate::system_accounts::delete_old_calls(connection, today).map_err(StoreError::from)?;
+    // Works begun and left behind (docs/specs/repository/academic-output.md, item 18).
+    crate::submissions::forget_drafts(connection, today).map_err(StoreError::from)?;
+    crate::submissions::review::forget_files(connection, today).map_err(StoreError::from)?;
     crate::patron_activity::retain(connection, policy).map_err(StoreError::from)?;
     if let Some(cutoff) = kept_from {
         // Item 13: the stored moments start with the library's day, so the first ten

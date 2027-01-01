@@ -1,3 +1,17 @@
+-- Undo migration 531 (the notices about the works sent).
+DROP TABLE notice_works;
+DELETE FROM notice_texts WHERE kind LIKE 'WORK_%';
+-- Undo migration 530 (what the library decided about the works sent).
+DROP TABLE submission_decisions;
+-- Undo migration 529 (the works authors send).
+DROP TABLE submission_files;
+DROP TABLE submissions;
+ALTER TABLE opac_account_settings DROP COLUMN sent_work_kinds;
+ALTER TABLE opac_account_settings DROP COLUMN sent_embargo_months;
+ALTER TABLE opac_account_settings DROP COLUMN sent_file_megabytes;
+ALTER TABLE opac_account_settings DROP COLUMN sent_only_pdf;
+ALTER TABLE opac_account_settings DROP COLUMN sent_declaration;
+ALTER TABLE patron_categories DROP COLUMN sends_works;
 -- Undo migration 528 (the sales, and account lines with no patron).
 CREATE TABLE account_lines_old (
     id              INTEGER PRIMARY KEY,

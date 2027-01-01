@@ -5,6 +5,7 @@
 //! (docs/architecture/04-decisions.md, §5). The web layer reaches data only through
 //! `elzevir-app` ports; it never opens the database.
 
+mod academic_deposits;
 mod access;
 mod access_limits;
 mod account_messages;
@@ -2838,6 +2839,7 @@ fn block_routes() -> Router<AppState> {
         .merge(courses::routes())
         .merge(courses::portal::routes())
         .merge(interlibrary::routes().merge(online_collection::routes()))
+        .merge(academic_deposits::routes())
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(form_templates::routes())

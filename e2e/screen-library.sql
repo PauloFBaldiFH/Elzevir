@@ -250,3 +250,8 @@ INSERT INTO ai_center (id, enabled, provider, protocol, endpoint, conversation_m
   ON CONFLICT (id) DO UPDATE SET enabled = 1, provider = excluded.provider, protocol = excluded.protocol, endpoint = excluded.endpoint,
     conversation_model = excluded.conversation_model, conversation_proven = 1, conversation_on = 1, photos_model = excluded.photos_model,
     photos_proven = 1, photos_on = 1, suggestions_model = excluded.suggestions_model, suggestions_on = 1, own_keys = 1;
+
+-- A work an author sent, which waits for what the library decides.
+INSERT INTO submissions (id, patron_id, state, work, changed_at, sent_on, declaration, declared_at)
+  VALUES (1, 2, 'waiting', '{"kind":"Thesis","title":"Fictional thesis of the coast","authors":["Fictional, Ana"],"advisors":[],"summary":"A fictional summary.","keywords":["coast"],"language":"por","year":2026,"licence":"CC BY 4.0","embargo":null}',
+    1796000000, '2026-12-01', 'I am the author of this fictional work.', 1796000000);
