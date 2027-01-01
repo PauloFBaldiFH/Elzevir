@@ -237,6 +237,9 @@ pub struct DiskSpace {
     pub free: u64,
     /// The bytes of the database.
     pub database: u64,
+    /// Whether what was deleted by an older version is still in its file
+    /// (docs/specs/operations/deleted-data.md).
+    pub uncleaned: bool,
 }
 
 /// What a name written in `elzevir.toml` is the name of.
@@ -570,7 +573,11 @@ mod tests {
 
     #[test]
     fn the_disk_needs_room_for_a_backup() {
-        let disk = |free, database| DiskSpace { free, database };
+        let disk = |free, database| DiskSpace {
+            free,
+            database,
+            uncleaned: false,
+        };
         assert!(!disk(LEAST_FREE, 1).is_low());
         assert!(disk(LEAST_FREE - 1, 1).is_low());
         assert!(disk(0, 0).is_low());
