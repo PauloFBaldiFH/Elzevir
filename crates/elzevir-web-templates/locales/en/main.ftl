@@ -8109,6 +8109,7 @@ renewal-desk-title = Renewal
 renewal-desk-hint = Scan each item on loan; it is renewed under the same rules as on the patron's record.
 renewal-desk-renew = Renew
 renewal-desk-done = Renewed: { $barcode }, until { $date }.
+renewal-desk-moments-ago = { $barcode } had already been renewed at { $time }, until { $date }. Nothing was recorded again. To give it more time still, use the Renew button of the loan on the patron's record.
 renewal-desk-refused = Not renewed: { $barcode }.
 renewal-desk-not-on-loan = { $barcode } is not on loan.
 renewal-desk-look-up = Look up the item

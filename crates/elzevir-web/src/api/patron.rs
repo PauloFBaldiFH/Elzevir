@@ -874,6 +874,7 @@ pub(crate) async fn renew(
             by_patron: Some(patron),
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: true,
             chosen_due: None,
         };

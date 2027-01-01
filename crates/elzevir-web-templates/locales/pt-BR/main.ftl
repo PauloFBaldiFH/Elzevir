@@ -6165,6 +6165,7 @@ renewal-desk-title = Renovação
 renewal-desk-hint = Bipe cada exemplar emprestado; ele é renovado pelas mesmas regras da ficha do leitor.
 renewal-desk-renew = Renovar
 renewal-desk-done = Renovado: { $barcode }, até { $date }.
+renewal-desk-moments-ago = { $barcode } já tinha sido renovado às { $time }, até { $date }. Nada foi registrado de novo. Para dar mais prazo ainda, use o botão Renovar do empréstimo, na ficha do leitor.
 renewal-desk-refused = Não renovado: { $barcode }.
 renewal-desk-not-on-loan = { $barcode } não está emprestado.
 renewal-desk-look-up = Consultar o exemplar

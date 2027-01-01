@@ -613,13 +613,14 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Expired { .. }
         | RenewRefusal::Refused(RenewalRefusal::AutomaticExpired { .. }) => "expired",
         // The OPAC never sends an override or an exception (desk-exceptions.md, item 3),
-        // so the next four do not come, nor does a renewal confirmed as it was shown; if
-        // they did, the patron is sent to the desk.
+        // so the next four do not come, nor does a renewal confirmed as it was shown or one
+        // read twice at the desk; if they did, the patron is sent to the desk.
         RenewRefusal::Refused(RenewalRefusal::Restricted { .. })
         | RenewRefusal::Restricted
         | RenewRefusal::ExceptionNotPermitted
         | RenewRefusal::ExceptionReason(_)
         | RenewRefusal::DueDateNotPermitted
+        | RenewRefusal::MomentsAgo { .. }
         | RenewRefusal::Changed => "restricted",
     }
 }
@@ -682,6 +683,7 @@ pub(crate) async fn renew(
         by_patron: Some(patron),
         as_shown: None,
         self_check: false,
+        at_desk: false,
         through_api: false,
         chosen_due: None,
     };

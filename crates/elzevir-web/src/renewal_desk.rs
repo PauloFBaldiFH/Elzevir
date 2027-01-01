@@ -20,6 +20,7 @@ use serde::Deserialize;
 
 use crate::after_post::{self, Kept};
 use crate::circulation::{due_text, fined, now, ok, open, refused};
+use crate::patrons::clock;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff_bar::query_value;
@@ -114,7 +115,8 @@ pub(crate) async fn renewed(
     let barcode = barcode.trim().to_owned();
     // Where it happened: the session's active branch, as on the record (item 15).
     let desk = crate::active_branch::active(state, session).await;
-    // The record's renewal, field for field (item 11): no limit override, no patron.
+    // The record's renewal, field for field (item 11): no limit override, no patron. Only a
+    // second reading within minutes is told apart (item 13).
     let command = CirculationCommand::Renew(RenewRequest {
         barcode: barcode.clone(),
         override_limit: false,
@@ -124,6 +126,7 @@ pub(crate) async fn renewed(
         by_patron: None,
         as_shown: None,
         self_check: false,
+        at_desk: true,
         through_api: false,
         chosen_due: None,
     });
@@ -156,6 +159,17 @@ pub(crate) async fn renewed(
                 query_value(&barcode)
             )),
         },
+        // Nothing was refused: the reading repeats one that renewed.
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Renew(
+            RenewRefusal::MomentsAgo { at, due },
+        )))) => Answer::line(ok(t.get_texts(
+            "renewal-desk-moments-ago",
+            &[
+                ("barcode", &barcode),
+                ("time", &clock(t, at.time())),
+                ("date", &due_text(t, &due)),
+            ],
+        ))),
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             let mut notices = vec![refused(t.get_with(
                 "renewal-desk-refused",

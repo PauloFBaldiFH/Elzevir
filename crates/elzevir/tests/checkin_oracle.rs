@@ -227,6 +227,7 @@ fn renew(library: &Library, barcode: &str, at: &str) -> Result<(Zoned, u32), Ren
             by_patron: None,
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
             chosen_due: None,
         }),
@@ -267,6 +268,8 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::NoMoreTime { .. }) => "no_more_time",
         // Koha has no renewal bound to what was shown, and no recorded case sends one.
         RenewRefusal::Changed => "changed",
+        // Only a reading at the staff's desk repeats another, and no recorded case is one.
+        RenewRefusal::MomentsAgo { .. } => "moments_ago",
     }
 }
 

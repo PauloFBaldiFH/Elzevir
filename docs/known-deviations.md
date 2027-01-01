@@ -1400,3 +1400,16 @@ date: 2026-12-31
 ```
 
 In Koha, a field that the record has and its framework does not is out of the form, and the next save erases it with no warning; changing the framework of a record does the same. Only a field the framework has and hides is shown again when it has a value. In Elzevir, every field out of the template keeps its value through any save and any change of template, and the form names it above its buttons ([record templates](specs/catalog/record-templates.md), items 1e, 6 and 7).
+
+## DEV-0104: The same Item read twice in Renewal is renewed once
+
+```deviation
+id: DEV-0104
+area: circulacao
+koha: circ/renew.pl, C4::Circulation::AddRenewal
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/rental_fees.rs, crates/elzevir/tests/operate_by_code/repeated.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+Koha's renewal desk renews at each reading, so a book read twice by mistake takes two periods from the patron's renewals and, where the library charges for a loan, two fees. At the staff's desk Elzevir answers that the loan had already been renewed, and writes nothing, when the staff renewed it in the last 5 minutes, as it answers a checkout or a return read twice (DEV-0015; [operating by code](specs/catalog/barcode-scan.md), item 30). The button of the loan on the patron's record renews each time, the patron's own renewal is not counted as the desk's, and self-service terminals keep the 60 seconds of DEV-0086.

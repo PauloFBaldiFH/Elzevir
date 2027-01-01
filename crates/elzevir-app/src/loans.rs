@@ -424,6 +424,11 @@ pub struct RenewRequest {
     /// may count it for another branch (docs/specs/circulation/branch-rules.md, item 10).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub through_api: bool,
+    /// Whether the staff read the Item's code to renew it, where a second reading within minutes
+    /// repeats the first (docs/specs/catalog/barcode-scan.md, item 30). The button of a loan, a
+    /// terminal and the runs do not say so, and renew each time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub at_desk: bool,
 }
 
 /// Who renewed a loan (docs/specs/circulation/renewal.md, item 6c).
@@ -545,6 +550,15 @@ pub struct Renewed {
 /// Why a renewal did not happen.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RenewRefusal {
+    /// This reading repeats a renewal the staff made minutes ago: nothing is written again and
+    /// the desk says so, not as an error (docs/specs/catalog/barcode-scan.md, item 30).
+    #[error("the loan was renewed moments ago, at {at}")]
+    MomentsAgo {
+        /// When it was renewed.
+        at: DateTime,
+        /// Until when it goes since then.
+        due: Box<Zoned>,
+    },
     /// No Item has this barcode.
     #[error("no item has this barcode")]
     UnknownBarcode,
@@ -615,6 +629,7 @@ impl RenewRefusal {
             Self::Restricted => "renew-error-restricted",
             Self::Expired { .. } => "renew-error-expired",
             Self::ExceptionNotPermitted => "renew-error-exception-not-permitted",
+            Self::MomentsAgo { .. } => "renewal-desk-moments-ago",
             Self::Changed => "renew-error-changed",
             Self::ExceptionReason(refusal) => refusal.message_key(),
         }
