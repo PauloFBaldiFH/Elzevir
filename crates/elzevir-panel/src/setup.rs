@@ -95,9 +95,15 @@ pub struct SetupDestination {
     pub available: Option<u64>,
     /// Initial registries explicitly selected on the command line.
     pub fixed_profile: Option<SetupProfile>,
+    /// The rule of a new staff password.
+    pub password_rule: PasswordRule,
     /// The loan rule of each profile, in the order of [`SetupProfile::ALL`].
     pub loan_rules: [SetupLoanRule; SetupProfile::ALL.len()],
 }
+
+/// The program's rule for a new staff password: the message that refuses `password` for the
+/// account `login` in the library `name`, or none when it may be used.
+pub type PasswordRule = fn(password: &str, login: &str, name: &str) -> Option<&'static str>;
 
 /// Input for the first administrator and institution.
 pub struct Setup {
@@ -129,6 +135,7 @@ enum Step {
 struct Wizard {
     account: bool,
     language: &'static str,
+    password_rule: Option<PasswordRule>,
     destination: Option<SetupDestination>,
     offset: u16,
     login: String,
@@ -182,6 +189,7 @@ pub fn setup_at(
             step: Step::Language,
             language: if language == "en" { "en" } else { "pt-BR" },
             offset: 0,
+            password_rule: destination.as_ref().map(|chosen| chosen.password_rule),
             destination,
             login: login.to_owned(),
             name: String::new(),
@@ -200,9 +208,11 @@ pub(crate) fn administrator(
     terminal: &mut ratatui::DefaultTerminal,
     messages: &Messages,
     ascii: bool,
+    password_rule: Option<PasswordRule>,
 ) -> std::io::Result<Option<Setup>> {
     let wizard = Wizard {
         account: true,
+        password_rule,
         step: Step::Login,
         ..Default::default()
     };
@@ -517,7 +527,17 @@ impl Wizard {
                 self.error = Some("setup-short");
                 return false;
             }
-            Step::Password => Step::Confirm,
+            Step::Password => {
+                if let Some(refusal) = self
+                    .password_rule
+                    .and_then(|rule| rule(&self.password, &self.login, &self.name))
+                {
+                    self.error = Some(refusal);
+                    return false;
+                }
+                self.error = None;
+                Step::Confirm
+            }
             Step::Confirm if self.account && self.password.as_str() == self.confirm.as_str() => {
                 return true;
             }
@@ -803,6 +823,7 @@ mod tests {
             login: "admin".into(),
             step: Step::Profile,
             language: "en",
+            password_rule: None,
             destination: None,
             offset: 0,
             name: "Library".into(),
@@ -816,6 +837,42 @@ mod tests {
         assert!(!wizard.handle(enter, Size::new(80, 9)));
         assert!(!wizard.handle(enter, Size::new(38, 10)));
         assert!(wizard.handle(enter, Size::new(38, 10)));
+    }
+
+    #[test]
+    fn a_password_the_program_refuses_says_why_and_stays_to_be_changed() {
+        let mut wizard = Wizard {
+            step: Step::Password,
+            login: "ana".into(),
+            name: "Library".into(),
+            password: Zeroizing::new("ana12345".into()),
+            password_rule: Some(|password, login, name| {
+                assert_eq!((login, name), ("ana", "Library"));
+                password
+                    .starts_with(login)
+                    .then_some("setup-password-is-login")
+            }),
+            ..Wizard::default()
+        };
+        let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+        let size = Size::new(80, 30);
+        assert!(!wizard.handle(enter, size));
+        assert_eq!(wizard.error, Some("setup-password-is-login"));
+        assert!(matches!(wizard.step, Step::Password));
+        wizard.password = Zeroizing::new("sunflowers at the window".into());
+        assert!(!wizard.handle(enter, size));
+        assert_eq!(wizard.error, None);
+        assert!(matches!(wizard.step, Step::Confirm));
+        for lang in ["en", "pt-BR"] {
+            let messages = Messages::new(lang).unwrap();
+            for key in [
+                "setup-password-is-login",
+                "setup-password-is-library",
+                "setup-password-common",
+            ] {
+                assert_ne!(messages.get(key), key);
+            }
+        }
     }
 
     /// The review says which loan rule the library starts with, by profile, except where a
@@ -839,6 +896,7 @@ mod tests {
                     listen: "127.0.0.1:8080".parse().unwrap(),
                     available: None,
                     fixed_profile: None,
+                    password_rule: |_, _, _| None,
                     loan_rules: [rule(5), rule(5), rule(3), rule(5), rule(5)],
                 }),
                 ..Wizard::default()
