@@ -24,6 +24,8 @@ enum Policy {
     },
     Catalog,
     Staff(Vec<Network>),
+    /// The staff enters only here or by the protected listener.
+    StaffHereOnly,
 }
 
 /// Invalid access configuration, without echoing values.
@@ -49,6 +51,14 @@ impl AccessPolicy {
     #[must_use]
     pub const fn catalog_only() -> Self {
         Self(Policy::Catalog, None)
+    }
+
+    /// The main listener beside a protected one: from this computer everything opens, and
+    /// from any other a staff page leads to the protected address
+    /// (docs/specs/operations/access-addresses.md, §8, items 2 and 3).
+    #[must_use]
+    pub const fn staff_here_only() -> Self {
+        Self(Policy::StaffHereOnly, None)
     }
 
     /// Staff listener, optionally restricted to TCP peer IPs/CIDRs.
@@ -238,9 +248,39 @@ async fn enforce(State(policy): State<AccessPolicy>, mut request: Request, next:
                 }
             }
         }
-        Policy::Shared | Policy::Catalog => {}
+        Policy::StaffHereOnly if staff && !from_here(&request) => {
+            let read = [axum::http::Method::GET, axum::http::Method::HEAD];
+            return match policy.1 {
+                Some((_, address)) if read.contains(request.method()) => {
+                    to_protected(&request, address)
+                }
+                _ => StatusCode::NOT_FOUND.into_response(),
+            };
+        }
+        Policy::Shared | Policy::Catalog | Policy::StaffHereOnly => {}
     }
     next.run(request).await
+}
+
+/// Whether a program of this computer asks, for itself and not for a visitor it brings.
+fn from_here(request: &Request) -> bool {
+    let peer = request.extensions().get::<ConnectInfo<SocketAddr>>();
+    peer.is_some_and(|peer| peer.0.ip().to_canonical().is_loopback())
+        && !crate::opac_closed::passed_on(request.headers())
+}
+
+/// The same page at the protected address.
+fn to_protected(request: &Request, address: SocketAddr) -> Response {
+    let mut answer = same_host_redirect(request, address);
+    let place = answer
+        .headers()
+        .get(header::LOCATION)
+        .and_then(|place| place.to_str().ok())
+        .and_then(|place| HeaderValue::from_str(&format!("https:{place}")).ok());
+    if let Some(place) = place {
+        answer.headers_mut().insert(header::LOCATION, place);
+    }
+    answer
 }
 
 fn redirect(request: &Request, host: &str, port: u16) -> Response {
@@ -300,10 +340,21 @@ pub fn encrypted_access(router: Router, names: &[String]) -> Router {
     router.layer(from_fn_with_state(names.to_vec(), published))
 }
 
-async fn published(State(names): State<Vec<String>>, mut request: Request, next: Next) -> Response {
+/// Prepares the application for the protected address of the library's network, which
+/// answers by whatever name or number leads there. [`restrict_access`] goes around it
+/// (docs/specs/operations/access-addresses.md, §8, item 4).
+pub fn encrypted_network(router: Router) -> Router {
+    router.layer(axum::middleware::from_fn(protected))
+}
+
+async fn published(State(names): State<Vec<String>>, request: Request, next: Next) -> Response {
     if !request_host(&request).is_ok_and(|host| names.contains(&host)) {
         return StatusCode::MISDIRECTED_REQUEST.into_response();
     }
+    protected(request, next).await
+}
+
+async fn protected(mut request: Request, next: Next) -> Response {
     request
         .headers_mut()
         .insert(ENCRYPTED, HeaderValue::from_static("1"));

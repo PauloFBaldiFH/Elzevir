@@ -80,6 +80,7 @@ mod koha_letters_cli;
 mod koha_lists_cli;
 mod koha_migration_cli;
 mod koha_oai_sets_cli;
+mod koha_online_cli;
 mod koha_opac_rules_cli;
 mod koha_order_claims_cli;
 mod koha_order_lines_cli;
@@ -107,6 +108,7 @@ mod library_zone;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
+mod local_https;
 mod local_listener;
 mod logging;
 mod lost_database;
@@ -1838,15 +1840,22 @@ fn task_ports(
     (task_copies::History { store, copies }, runner)
 }
 
-/// Serves the staff area on its own address, when it has one.
+/// Serves the staff area on its own address, when it has one. With `protected`, the data
+/// directory, it is the HTTPS of the library's network.
 async fn serve_staff(
     binding: Option<(tokio::net::TcpListener, elzevir_web::AccessPolicy)>,
+    protected: Option<PathBuf>,
     app: axum::Router,
     stop: tokio::sync::watch::Receiver<bool>,
 ) -> std::io::Result<()> {
     let Some((listener, policy)) = binding else {
         return Ok(());
     };
+    if let Some(data) = protected {
+        let protected =
+            local_https::Protected::open(listener, &data).map_err(std::io::Error::other)?;
+        return protected.serve(app, wait_shutdown(stop)).await;
+    }
     let app = elzevir_web::restrict_access(app, policy);
     local_listener::serve(listener, app, wait_shutdown(stop)).await
 }
@@ -1927,6 +1936,7 @@ async fn run_http(
                 policy.with_listener_addresses(address, staff_address),
             )
         }),
+        settings.staff.is_protected().then(|| data_dir.clone()),
         app.clone(),
         receiver,
     );

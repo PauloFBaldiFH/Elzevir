@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The record templates, under Administration (docs/specs/catalog/record-templates.md,
-//! items 13 to 15). The cataloging form does not read them yet, and the pages say so.
+//! items 13 to 15), and the form of a record drawn by them ([`lens`]).
 
 mod draft;
+pub(crate) mod lens;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -11,7 +12,7 @@ use axum::Router;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use elzevir_app::form_templates::{
     FormTemplateCommand, FormTemplateError, FormTemplateId, FormTemplateRefusal, FormTemplates,
     KeptTemplate, MAX_TEMPLATES,
@@ -51,10 +52,13 @@ type Port = Arc<dyn FormTemplates>;
 
 /// The addresses of this module.
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route(PAGE, get(list).post(change)).route(
-        "/equipe/admin/modelos-de-cadastro/{id}",
-        get(edit).post(write),
-    )
+    Router::new()
+        .route(PAGE, get(list).post(change))
+        .route(
+            "/equipe/admin/modelos-de-cadastro/{id}",
+            get(edit).post(write),
+        )
+        .route("/equipe/acervo/instancia/{id}/modelo", post(lens::choose))
 }
 
 /// Whether the operator changes the templates.
@@ -96,7 +100,7 @@ async fn send(
     store: &Port,
     session: &ActiveSession,
     command: FormTemplateCommand,
-) -> Result<FormTemplateId, FormTemplateError> {
+) -> Result<Option<FormTemplateId>, FormTemplateError> {
     let (store, actor) = (Arc::clone(store), session.identity.id);
     blocking(move || store.change_form_templates(actor, command)).await
 }
@@ -139,7 +143,8 @@ fn use_name(t: &I18n, kind: &TemplateUse) -> String {
 /// Why a change was refused, and what to do about it.
 fn refusal(t: &I18n, refusal: &FormTemplateRefusal) -> String {
     match refusal {
-        FormTemplateRefusal::Stale => t.get("form-templates-stale"),
+        // The page chooses for no record, so it is never told that one is gone.
+        FormTemplateRefusal::Stale | FormTemplateRefusal::NoRecord => t.get("form-templates-stale"),
         FormTemplateRefusal::NameTaken(name) => t.get_with("form-templates-taken", "name", name),
         FormTemplateRefusal::Full => {
             t.get_numbers("form-templates-full", &[("limit", numbered(MAX_TEMPLATES))])
@@ -429,10 +434,10 @@ async fn change(
         None => Err(FormTemplateRefusal::Stale.into()),
     };
     match outcome {
-        Ok((id, "criado" | "copiado")) => {
+        Ok((Some(id), "criado" | "copiado")) => {
             Redirect::to(&format!("{PAGE}/{}?feito={}", id.0, form.acao)).into_response()
         }
-        Ok((id, "")) => {
+        Ok((Some(id), "")) => {
             let focus = url_encode(&format!("{}/{}", form.acao, id.0));
             Redirect::to(&format!("{PAGE}?foco={focus}")).into_response()
         }

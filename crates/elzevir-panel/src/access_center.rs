@@ -128,6 +128,9 @@ fn commands(panel: &Panel, running: bool) -> Vec<Command> {
     );
     // Four buttons are the most that fit; a publication in trouble comes first.
     let network = (publication.len() < 3).then(|| crate::network_view::command(panel));
+    let certificate = (publication.len() < 2)
+        .then(|| crate::network_view::certificate_command(panel))
+        .flatten();
     let first = if crate::network_view::waits_for_restart(panel) {
         // Testing the address that is about to change says nothing; what was chosen waits.
         Command {
@@ -142,6 +145,7 @@ fn commands(panel: &Panel, running: bool) -> Vec<Command> {
     };
     std::iter::once(first)
         .chain(network)
+        .chain(certificate)
         .chain(publication)
         .collect()
 }

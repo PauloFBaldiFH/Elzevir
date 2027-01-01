@@ -1,0 +1,28 @@
+# Koha 26.05.06 on the oracle, 2026-12-31: the staff form cataloguing/addbiblio.pl, posted with the
+# inputs it has, on fictional records and a fictional framework. ApplyFrameworkDefaults = new,
+# MARCOverlayRules off. Functions: build_tabs (addbiblio.pl), generate_subfield_form
+# (Koha/UI/Form/Builder/Biblio.pm), TransformHtmlToMarc, AddBiblio, ModBiblio (C4/Biblio.pm).
+# scenario	what was done	what was asked	what happened
+outside	245$b is not in the framework; only 245$c changed	245$b after the save	lost
+outside	504 is not in the framework; only 245$c changed	504$a after the save	lost
+outside	520$a is in the framework with tab -1; only 245$c changed	520$a after the save	lost
+outside	the framework is changed in the form and the record saved	245$b and 504$a after the save	lost
+outside	any of those	a warning	none
+hidden	520$a has a value; hidden from -8 to 8	520$a in the form	shown
+hidden	hidden -5, -4, 5 and 8; only 245$c changed	520$a after the save	kept
+hidden	new record; hidden -8 to -4 and 5 to 8	520$a in the form	absent
+hidden	new record; hidden -3, -1, 1 and 3	520$a in the form	collapsed
+hidden	new record; hidden -2, 0, 2 and 4	520$a in the form	shown
+required	new record without the page's script; 260$b, 300 and 041$a empty	the save	accepted
+required	stored record; 260$b, 300$a and 041$a emptied	the save	accepted
+required	new record without the page's script; 245$a empty	the save	accepted
+required	POST /api/v1/biblios with x-framework-id	the creation	accepted
+required	bulkmarcimport, and stage_file with commit_file	the import	accepted
+default	new record	546$a and 260$c (<<YYYY>>)	filled
+default	new record; both emptied before the save	both after the save	empty
+default	new record; 546$a hidden -5	546$a after the save	empty
+default	duplicated record with the field empty	the field in the form	empty
+default	duplicated record; ApplyFrameworkDefaults has duplicate	the field in the form	filled
+default	stored record with the field empty; any preference	the field in the form	empty
+default	the framework is changed; ApplyFrameworkDefaults has changed	the field in the form	filled
+default	imported from a file with the framework	the field after the import	empty

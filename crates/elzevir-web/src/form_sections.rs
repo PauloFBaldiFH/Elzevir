@@ -436,6 +436,9 @@ fn lay_out<F: Copy>(
                 *section,
                 FormSection {
                     heading_key: Some(key),
+                    name: None,
+                    folded: false,
+                    out: false,
                     fields: Vec::new(),
                 },
             )
@@ -515,6 +518,7 @@ pub(crate) fn statement_field(
         term: property.name,
         inherited: None,
         expected: false,
+        tucked: false,
     }
 }
 

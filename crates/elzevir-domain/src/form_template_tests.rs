@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use super::*;
+use crate::statement::Statement;
 
 fn field(entity: EntityKind, property: &str) -> TemplateField {
     TemplateField::new(FieldName::new(entity, property).unwrap())
@@ -137,4 +138,40 @@ fn what_cannot_be_kept_says_why() {
         refused(&|template| template.sections.extend(many.clone())),
         TemplateProblem::TooMany(MAX_SECTIONS)
     );
+}
+
+#[test]
+fn a_template_fits_by_class_content_and_issuance_each_once() {
+    let concept = |property: &str, scheme: &str, code: &str| Statement {
+        property: property.to_owned(),
+        value: Value::Concept {
+            scheme: scheme.to_owned(),
+            code: code.to_owned(),
+        },
+    };
+    let work = Description {
+        classes: vec!["Text".to_owned(), "Serial".to_owned()],
+        statements: vec![concept("content", CONTENT_TYPES, "txt")],
+    };
+    let instance = Description {
+        classes: Vec::new(),
+        statements: vec![concept("issuance", ISSUANCE, "serl")],
+    };
+    let kinds = RecordKinds::of(&work, &instance);
+    let class = |name: &str| TemplateUse::Class(name.to_owned());
+    let content = |code: &str| TemplateUse::Content(code.to_owned());
+    let issuance = |code: &str| TemplateUse::Issuance(code.to_owned());
+    let fits = |uses: &[TemplateUse]| {
+        FormTemplate {
+            uses: uses.to_vec(),
+            ..thesis()
+        }
+        .fits(&kinds)
+    };
+    assert_eq!(fits(&[]), 0);
+    assert_eq!(fits(&[content("prm"), issuance("mono")]), 0);
+    // Two classes are one kind.
+    assert_eq!(fits(&[class("Text"), class("Serial")]), 1);
+    assert_eq!(fits(&[class("Serial"), issuance("serl")]), 2);
+    assert_eq!(fits(&[class("Text"), content("txt"), issuance("serl")]), 3);
 }

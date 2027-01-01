@@ -155,8 +155,8 @@ Stage 4 changes everything the item points to, so it is delivered in four PRs. T
 
 ### Forms
 
-24. Each entity's form always displays **all** its applicable properties, grouped into fixed sections in ontology order (title, content, contributions, subjects, classification, relationships, notes, administrative metadata; for Instance: title, responsibility, edition, provision, physical description, media and carrier, identifiers, series, notes, electronic locator, administrative metadata).
-25. There is no collapsed section, "expand" button, or category-based profile. Selecting `bf:Text` does not hide music properties. An empty field does not prevent saving.
+24. Each entity's form always displays **all** its applicable properties, grouped into fixed sections in ontology order (title, content, contributions, subjects, classification, relationships, notes, administrative metadata; for Instance: title, responsibility, edition, provision, physical description, media and carrier, identifiers, series, notes, electronic locator, administrative metadata). A library may turn on a [record template](record-templates.md), which shows the fields it chose in sections of its own (Paulo, 2026-12-31). Every property stays in the page, "Show all fields" is always on the form, and with no template on the form is this one.
+25. Without a record template there is no collapsed section, "expand" button, or category-based profile. Selecting `bf:Text` does not hide music properties. An empty field does not prevent saving.
     - From the pull requests of [record templates](record-templates.md) on, items 24 and 25 describe the template "Complete", which every library has and nobody can change. Until then they hold for every form.
 26. A repeatable property has "+" on the row. A nested resource (a `bf:Publication` with place, agent, and date) is a group of fields.
 27. The interaction spec's keyboard shortcuts and `Esc` rule still apply.

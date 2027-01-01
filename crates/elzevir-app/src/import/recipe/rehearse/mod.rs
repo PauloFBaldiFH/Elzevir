@@ -285,7 +285,7 @@ pub(super) fn present<'c>(column: &Column, cell: &'c str) -> Option<Cow<'c, str>
 }
 
 /// As [`present`], before the cleaning step.
-fn filled<'c>(column: &Column, cell: &'c str) -> Option<&'c str> {
+pub(super) fn filled<'c>(column: &Column, cell: &'c str) -> Option<&'c str> {
     let trimmed = cell.trim();
     if trimmed.is_empty() || column.null.iter().any(|token| token == trimmed) {
         return None;

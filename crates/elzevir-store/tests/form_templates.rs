@@ -9,10 +9,11 @@
 use elzevir_app::catalog::{CatalogCommand, NewInstance, NewRecord, RecordItems};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::form_templates::{
-    FormTemplateCommand, FormTemplateError, FormTemplateId, FormTemplateRefusal, FormTemplates,
-    KeptTemplate, MAX_TEMPLATES, TemplateEffect,
+    FormChoice, FormTemplateCommand, FormTemplateError, FormTemplateId, FormTemplateRefusal,
+    FormTemplates, KeptTemplate, MAX_TEMPLATES, TemplateEffect,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::form_template::{
     Demand, FieldName, FormTemplate, TemplateField, TemplateProblem, TemplateSection, TemplateUse,
 };
@@ -83,12 +84,16 @@ impl Library {
         Self { _dir: dir, store }
     }
 
-    fn change(&self, command: FormTemplateCommand) -> Result<FormTemplateId, FormTemplateError> {
+    fn change(
+        &self,
+        command: FormTemplateCommand,
+    ) -> Result<Option<FormTemplateId>, FormTemplateError> {
         self.store.change_form_templates(StaffId(1), command)
     }
 
     fn add(&self, template: &FormTemplate) -> FormTemplateId {
         self.change(FormTemplateCommand::Add(template.clone()))
+            .unwrap()
             .unwrap()
     }
 
@@ -331,4 +336,66 @@ fn the_preview_counts_what_is_hidden_and_what_is_missing() {
     );
     assert_eq!(library.effect(&[single, music], Vec::new()).0, 2);
     assert_eq!(library.effect(&[], Vec::new()), (0, 0, 0));
+}
+
+/// What was chosen for the form of a record is kept beside it, and goes with either.
+#[test]
+fn the_choice_of_a_record_is_remembered_until_it_or_the_template_goes() {
+    let library = Library::new();
+    for title in ["O farol de vidro", "Cartas do cais"] {
+        library.record(title, "txt", NewInstance::default());
+    }
+    let (first, second) = (InstanceId(1), InstanceId(2));
+    let id = library.add(&template("Tese", &[], Vec::new()));
+    let choose =
+        |instance, choice| library.change(FormTemplateCommand::Choose { instance, choice });
+    let chosen = |instance| library.store.form_choice(instance).unwrap();
+    let thesis = Some(FormChoice::Template(id));
+    let versions = || -> (i64, i64) {
+        let sql = "SELECT (SELECT sum(row_version) FROM instances),
+                          (SELECT sum(row_version) FROM works)";
+        let read = library
+            .store
+            .readers()
+            .read(|c| c.query_row(sql, [], |row| Ok((row.get(0)?, row.get(1)?))));
+        read.unwrap()
+    };
+    let before = versions();
+
+    assert_eq!(chosen(first), None);
+    assert_eq!(choose(first, thesis).unwrap(), Some(id));
+    assert_eq!(chosen(first), thesis);
+    // The last one holds, and each record has its own.
+    assert_eq!(choose(first, Some(FormChoice::Complete)).unwrap(), None);
+    assert_eq!(chosen(first), Some(FormChoice::Complete));
+    assert_eq!(chosen(second), None);
+    assert_eq!(choose(first, None).unwrap(), None);
+    assert_eq!(chosen(first), None);
+    // The record is as it was.
+    assert_eq!(versions(), before);
+
+    // A record or a template that is gone is refused, and nothing is kept.
+    let refused =
+        |instance, choice| library.refusal(FormTemplateCommand::Choose { instance, choice });
+    assert_eq!(
+        refused(InstanceId(9), thesis),
+        FormTemplateRefusal::NoRecord
+    );
+    let unknown = Some(FormChoice::Template(FormTemplateId(9)));
+    assert_eq!(refused(first, unknown), FormTemplateRefusal::Stale);
+    assert_eq!(chosen(first), None);
+
+    // The template goes: its records go by their kind again, and "Complete" stays.
+    choose(first, thesis).unwrap();
+    choose(second, Some(FormChoice::Complete)).unwrap();
+    let name = "Tese".to_owned();
+    let row_version = 1;
+    let delete = FormTemplateCommand::Delete {
+        id,
+        name,
+        row_version,
+    };
+    library.change(delete).unwrap();
+    assert_eq!(chosen(first), None);
+    assert_eq!(chosen(second), Some(FormChoice::Complete));
 }

@@ -585,6 +585,7 @@ fn private_input(resolved: &Path, include_secrets: bool) -> bool {
         "webdav-credentials",
         "backup.key",
         "https",
+        "local-https",
         "tunnel",
     ];
     resolved.iter().any(|part| is(part, &keys))

@@ -352,7 +352,7 @@ fn partner(patron: &KohaPatron, taken: &mut BTreeSet<String>, cut: &mut usize) -
 
 /// The text without control characters, cut to `most`; `cut` counts it. `lines` keeps the
 /// line breaks.
-fn fitted(value: &str, most: usize, lines: bool, cut: &mut usize) -> String {
+pub(super) fn fitted(value: &str, most: usize, lines: bool, cut: &mut usize) -> String {
     let clean: String = (value.trim().replace("\r\n", "\n").chars())
         .map(|c| {
             if c.is_control() && !(lines && c == '\n') {
