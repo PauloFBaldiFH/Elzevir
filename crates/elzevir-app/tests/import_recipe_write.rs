@@ -44,6 +44,7 @@ fn recipe(targets: &[&str]) -> Recipe {
         mapping: Mapping {
             fixed: std::collections::BTreeMap::default(),
             leave_out: Vec::new(),
+            untitled: None,
             subject: 1,
             columns: targets
                 .iter()
@@ -388,6 +389,7 @@ fn a_review_lists_each_preserved_column_with_the_cells_the_page_keeps() {
         counts: Counts::default(),
         differs: Vec::new(),
         refused: Vec::new(),
+        untitled: Vec::new(),
         sample: Vec::new(),
         preserved: Vec::new(),
         items: None,

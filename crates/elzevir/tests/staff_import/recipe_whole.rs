@@ -176,6 +176,84 @@ fn staff_page_through_the_titles_that_cannot_be_written() {
     assert!(review.contains(&t.get("import-recipe-whole-ready")));
 }
 
+/// The canonical recipe a review page sends back.
+fn canonical_on(page: &str) -> String {
+    let (_, rest) = page.split_once("name=\"recipe\" value=\"").unwrap();
+    let (value, _) = rest.split_once('"').unwrap();
+    value.replace("&#34;", "\"").replace("&#38;", "&")
+}
+
+#[test]
+fn staff_leave_out_the_rows_without_a_title_and_import_the_rest() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let mut rows = "id,titulo,isbn\n1,Iracema,\n2,,\n3,<br /><b>Warning</b>,\n".to_owned();
+    for id in 4..=103 {
+        writeln!(rows, "{id},,").unwrap();
+    }
+    rows.push_str("104,Senhora,\n");
+    let source = writable_rows(dir.path(), &rows).unwrap();
+    let (_server, address) = start(dir.path());
+    let mut desk = Desk::new(address, &sign_in(address, "bia"), source);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+
+    // Nothing is chosen for the person: the rows stop the import.
+    let rehearse = |desk: &Desk, extra: &str| {
+        let (token, recipe) = (&desk.token, &desk.recipe);
+        form(
+            address,
+            &format!("{}/receita", desk.url),
+            &desk.cookie,
+            &format!("csrf={token}&revision=1&recipe={recipe}{extra}"),
+        )
+    };
+    let stopped = rehearse(&desk, "");
+    assert!(stopped.contains(&t.get("import-recipe-blocked")));
+    let count = |key: &str, rows: u32| format!("<dt>{}</dt><dd>{rows}</dd>", t.get(key));
+    assert!(stopped.contains(&count("import-recipe-untitled-blank", 101)));
+    assert!(stopped.contains(&count("import-recipe-untitled-refused", 1)));
+    assert!(stopped.contains(&count("import-recipe-untitled-first", 3)));
+    assert!(!stopped.contains("value=\"leave_out\" selected"));
+    assert_status(&rehearse(&desk, "&untitled=other"), 422);
+
+    let ready = rehearse(&desk, "&untitled=leave_out");
+    assert!(ready.contains(&t.get("import-recipe-offerable")));
+    assert!(ready.contains("value=\"leave_out\" selected"));
+    assert!(ready.contains(&count("import-recipe-left-out", 102)));
+    desk.recipe = elzevir_web_templates::url_encode(&canonical_on(&ready));
+    // The choice can be taken back.
+    let back = rehearse(&desk, "&untitled=stop");
+    assert!(back.contains(&t.get("import-recipe-blocked")));
+
+    let listed = |row: u32, key: &str| {
+        format!(
+            "<tr><th scope=\"row\">{row}</th><td>{}</td></tr>",
+            t.get(key)
+        )
+    };
+    let blank = |row: u32| listed(row, "import-recipe-untitled-blank");
+    let refused = listed(4, "import-recipe-untitled-refused");
+    let page = desk.post("gravar", "");
+    assert!(page.contains(&blank(3)) && page.contains(&refused) && page.contains(&blank(104)));
+
+    let review = desk.review("");
+    assert!(review.contains(&t.get("import-recipe-whole-ready")));
+    assert!(review.contains(&blank(3)) && review.contains(&refused));
+    assert!(review.contains(&blank(102)) && !review.contains(&blank(103)));
+    let rest = desk.read("?pagina=2");
+    assert!(rest.contains(&blank(103)) && rest.contains(&blank(104)));
+    assert!(!rest.contains(&blank(102)));
+
+    let stamp = approval(&review).unwrap();
+    assert_status(&desk.post("confirmar", &format!("&approval={stamp}")), 303);
+    let done = desk.read("");
+    assert!(done.contains(&t.get("import-recipe-whole-done")));
+    let left = t.get_numbers("import-recipe-untitled-done", &[("count", 102)]);
+    assert!(done.contains(&left) && done.contains(&blank(3)) && done.contains(&refused));
+    assert!(desk.read("?pagina=2").contains(&blank(104)));
+    assert_eq!(records_in(dir.path()), 2);
+}
+
 /// How many records the catalog has.
 fn records_in(data: &Path) -> i64 {
     rusqlite::Connection::open(data.join("elzevir.db"))
@@ -252,7 +330,7 @@ impl Desk {
             self.read("")
         });
         let written = records_in(data);
-        assert!(written < TITLES && written % 64 == 0, "{written}");
+        assert!(written < TITLES, "{written}");
         (stopped, written)
     }
 }
@@ -270,6 +348,7 @@ fn an_import_the_server_left_midway_shows_where_it_goes_on() {
     let review = desk.review("");
     let approval = format!("&approval={}", approval(&review).unwrap());
     let (_, written) = desk.stop_midway(dir.path(), &approval);
+    assert_eq!(written % 64, 0);
     drop(server);
     // The process that ends by itself leaves the confirmation as it was after a part.
     rusqlite::Connection::open(dir.path().join("elzevir.db"))
@@ -326,6 +405,7 @@ fn staff_stop_the_writing_and_go_on() {
     let review = desk.review("");
     let approval = format!("&approval={}", approval(&review).unwrap());
     let (stopped, written) = desk.stop_midway(dir.path(), &approval);
+    assert_eq!(written % 64, 0);
     let asked = t.get_numbers(
         "import-recipe-whole-asked",
         &[
@@ -340,4 +420,36 @@ fn staff_stop_the_writing_and_go_on() {
     let done = desk.read("");
     assert!(done.contains(&t.get("import-recipe-whole-done")), "{done}");
     assert_eq!(records_in(dir.path()), TITLES);
+}
+
+/// The first parts go past rows that are left out, so how far the import is counts more rows than
+/// it wrote, and going on starts after all of them.
+#[test]
+fn an_import_goes_on_past_the_rows_it_left_out() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let mut rows = "id,titulo,isbn\n".to_owned();
+    for id in 1..=900_u32 {
+        writeln!(rows, "{id},Obra {id},\nsem-{id},,").unwrap();
+    }
+    let (id, recipe) = writable_rows(dir.path(), &rows).unwrap();
+    let mut recipe: serde_json::Value = serde_json::from_str(&recipe).unwrap();
+    recipe["mapping"]["untitled"] = serde_json::json!("leave_out");
+    let (_server, address) = start(dir.path());
+    let desk = Desk::new(address, &sign_in(address, "bia"), (id, recipe.to_string()));
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    let review = desk.review("");
+    let approval = format!("&approval={}", approval(&review).unwrap());
+    let (stopped, written) = desk.stop_midway(dir.path(), &approval);
+    assert!(written < 900);
+    let asked = t.get_numbers(
+        "import-recipe-whole-asked",
+        &[("done", 2 * written.unsigned_abs()), ("of", 1_800)],
+    );
+    assert!(stopped.contains(&asked), "{stopped}");
+
+    assert_status(&desk.post("confirmar", &approval), 303);
+    let done = desk.read("");
+    assert!(done.contains(&t.get("import-recipe-whole-done")), "{done}");
+    assert_eq!(records_in(dir.path()), 900);
 }

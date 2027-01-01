@@ -13,6 +13,7 @@ use sha2::{Digest as _, Sha256};
 use super::item_write::{ItemChoice, ItemReview};
 use super::project::{LeftOutTitleLink, ProjectedRow, SYSTEM};
 use super::rehearse::RefusedLink;
+use super::untitled::UntitledRow;
 use crate::catalog::NewRecord;
 use crate::import::catalog_field::CatalogField;
 use crate::import::identifiers::Scheme;
@@ -456,6 +457,9 @@ pub struct Counts {
     /// Rows with a value in a `leave_out` column, not written.
     #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub left_out: u64,
+    /// Those of them left out for having no usable title.
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub untitled: u64,
     /// Subject columns marked `preserve`, kept outside the description.
     pub preserved_columns: usize,
     /// Members other than the subject, the item member and the members
@@ -486,6 +490,7 @@ impl Counts {
         self.refused += next.refused;
         self.blank += next.blank;
         self.left_out += next.left_out;
+        self.untitled += next.untitled;
     }
 }
 
@@ -561,6 +566,9 @@ pub struct Review {
     /// Rows that cannot be written; while any is listed, the page cannot be
     /// confirmed.
     pub refused: Vec<Listed>,
+    /// Rows left out for having no usable title.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub untitled: Vec<UntitledRow>,
     /// The first records the page creates, as they will be written.
     pub sample: Vec<NewRecord>,
     /// Each `preserve` column with the cells this page keeps.
@@ -643,6 +651,12 @@ impl Review {
                 }
             }
         }
+    }
+
+    /// Lists the rows left out for having no usable title.
+    pub fn list_untitled(&mut self, rows: &[UntitledRow]) {
+        self.counts.untitled = u64::try_from(rows.len()).unwrap_or(u64::MAX);
+        self.untitled = rows.to_vec();
     }
 
     /// Lists every `preserve` column in column order, those with no

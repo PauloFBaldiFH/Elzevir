@@ -322,6 +322,14 @@
       {% call patron_summary(part) %}{% endcall %}
       {% call patron_decisions(part, "patron-target") %}{% endcall %}</section>{% endif %}
       {% call column_diagnosis(recipe.diagnosis) %}{% endcall %}
+      {% if let Some(untitled) = recipe.untitled %}<section class="import-recipe-untitled"><h2>{{ t.get("import-recipe-untitled") }}</h2>
+      <p id="recipe-untitled-help">{{ t.get("import-recipe-untitled-help") }}</p>
+      <dl>{% for (key, count) in untitled.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}
+      {% if let Some(row) = untitled.first %}<dt>{{ t.get("import-recipe-untitled-first") }}</dt><dd>{{ row }}</dd>{% endif %}</dl>
+      <label for="recipe-untitled">{{ t.get("import-recipe-untitled-choice") }}</label>
+      <select id="recipe-untitled" name="untitled" aria-describedby="recipe-untitled-help">
+        <option value="stop">{{ t.get("import-recipe-untitled-stop") }}</option><option value="leave_out"{% if untitled.left_out %} selected{% endif %}>{{ t.get("import-recipe-untitled-leave-out") }}</option>
+      </select></section>{% endif %}
       <button type="submit">{{ t.get("import-recipe-apply") }}</button>
     </form>
     {% if recipe.offerable %}<form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita/gravar">
@@ -407,13 +415,15 @@
       {% if confirmed.goes_on %}<input type="hidden" name="approval" value="{{ again.stamp }}">
       <button type="submit">{{ t.get("import-recipe-whole-go-on") }}</button>{% else %}<button type="submit">{{ t.get("import-recipe-whole-review") }}</button>{% endif %}
     </form>{% endif %}
-    {% if let Some(changed) = confirmed.changed %}<p>{{ changed }}</p>
     {% if let Some(shown) = confirmed.shown %}<p>{{ shown }}</p>{% endif %}
+    {% if let Some(left_out) = confirmed.left_out %}<p>{{ left_out }}</p>{% endif %}
+    {% if !confirmed.untitled.is_empty() %}{% let untitled = &confirmed.untitled %}{% include "staff_import_recipe_untitled.html" %}{% endif %}
+    {% if let Some(changed) = confirmed.changed %}<p>{{ changed }}</p>
     <table><caption>{{ t.get("import-recipe-whole-changes") }}</caption>
     <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-whole-item-row") }}</th><th scope="col">{{ t.get("import-recipe-whole-said") }}</th><th scope="col">{{ t.get("import-recipe-whole-was") }}</th></tr></thead>
-    <tbody>{% for (row, item, said, was) in confirmed.changes %}<tr><th scope="row">{{ row }}</th><td>{% if let Some(item) = item %}{{ item }}{% endif %}</td><td>{{ t.get(said) }}</td><td>{{ t.get(was) }}</td></tr>{% endfor %}</tbody></table>
+    <tbody>{% for (row, item, said, was) in confirmed.changes %}<tr><th scope="row">{{ row }}</th><td>{% if let Some(item) = item %}{{ item }}{% endif %}</td><td>{{ t.get(said) }}</td><td>{{ t.get(was) }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% let previous_url = &confirmed.previous_url %}{% let next_url = &confirmed.next_url %}
-    {% include "patron_batch_pages.html" %}{% endif %}
+    {% include "patron_batch_pages.html" %}
     {% when RecipeWholeState::Stale %}
     <p class="form-alert" role="alert">{{ t.get("import-recipe-whole-stale") }}</p>
     {% when RecipeWholeState::Ended with (ended) %}

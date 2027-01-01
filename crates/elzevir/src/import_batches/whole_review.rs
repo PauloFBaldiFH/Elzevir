@@ -4,7 +4,7 @@
 //! once").
 //!
 //! Going through a million rows takes minutes, so what was found is kept: the
-//! sum in one file, and each of the four lists in a file of its own, one row
+//! sum in one file, and each of its lists in a file of its own, one row
 //! to a line, of which an answer shows a hundred. The sum is written last, so
 //! a review that stopped midway is no review. It names what was asked; any
 //! other question goes through the rows again. The sum holds a few records as
@@ -16,6 +16,7 @@ use std::io::{self, BufRead as _, BufReader, BufWriter, Read as _, Seek as _, Wr
 
 use cap_std::fs::Dir;
 use elzevir_app::import::recipe::confirm::SaidRow;
+use elzevir_app::import::recipe::project::ProjectedRow;
 use elzevir_app::import::recipe::whole::{Decided, LISTED, List, Lists, Whole};
 use elzevir_app::import::recipe::write::WriteRequest;
 use serde::de::DeserializeOwned;
@@ -30,11 +31,12 @@ const SUM: &str = "sum.json";
 const SUM_NEXT: &str = "sum.next";
 /// How far a review that has not ended is: rows done and rows in all.
 const PROGRESS: &str = "progress";
-/// What was said of each row, a line each, to judge them again when their
+/// What was said of each row that writes something, a line each after its
+/// number, to judge them again when their
 /// turn to be written comes.
 const SAID: &str = "said";
 /// Bumped whenever the files change shape.
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
 /// Most bytes the sum may take. Its lists and records are few, and a record
 /// is one row of the source.
 const MAX_SUM_BYTES: u64 = 32 * 1024 * 1024;
@@ -104,9 +106,9 @@ impl Writer {
     }
 
     /// Keeps what was said of the rows of a page.
-    pub(super) fn say(&mut self, page: &Decided) -> Result<(), String> {
-        for (title, items) in page.outcomes.iter().zip(&page.items) {
-            let line = SaidRow::line(title, items);
+    pub(super) fn say(&mut self, rows: &[ProjectedRow], page: &Decided) -> Result<(), String> {
+        for ((row, title), items) in rows.iter().zip(&page.outcomes).zip(&page.items) {
+            let line = format!("{} {}", row.row, SaidRow::line(title, items));
             self.budget.spend(line.len())?;
             self.said_sha256.update(&line);
             self.said.write_all(line.as_bytes()).map_err(io_error)?;
@@ -121,6 +123,7 @@ impl Writer {
             match list {
                 List::Differs => write(file, budget, &page.differs),
                 List::Refused => write(file, budget, &page.refused),
+                List::Untitled => write(file, budget, &page.untitled),
                 List::ItemDiffers => write(file, budget, &page.item_differs),
                 List::ItemRefused => write(file, budget, &page.item_refused),
             }?;
@@ -193,6 +196,7 @@ pub(super) fn load(batch: &Dir, asked: &str, from: u64) -> Result<Option<(Whole,
         let review = &mut sum.whole.review;
         review.differs = rows(&directory, List::Differs, from)?;
         review.refused = rows(&directory, List::Refused, from)?;
+        review.untitled = rows(&directory, List::Untitled, from)?;
         if let Some(items) = review.items.as_mut() {
             items.differs = rows(&directory, List::ItemDiffers, from)?;
             items.refused = rows(&directory, List::ItemRefused, from)?;
@@ -225,13 +229,14 @@ pub(super) fn last(batch: &Dir) -> Result<Last, String> {
     }
 }
 
-/// What a review said of each row after the first `skipped` it went through.
+/// What a review said of each row from the logical row `first` on, with its
+/// number; a row the recipe leaves out has none.
 /// The whole file is checked before a line of it is read.
 pub(super) fn said(
     batch: &Dir,
     asked: &str,
-    skipped: usize,
-) -> Result<impl Iterator<Item = Result<SaidRow, String>> + use<>, String> {
+    first: u64,
+) -> Result<impl Iterator<Item = Result<(u64, SaidRow), String>> + use<>, String> {
     let gone = "the review of everything is gone";
     let directory = opened(batch)?.ok_or(gone)?;
     let sum = sum(&directory)?
@@ -243,10 +248,18 @@ pub(super) fn said(
         return Err("the review of everything changed".into());
     }
     let lines = BufReader::new(read_file(&directory, SAID)?).lines();
-    Ok(lines.skip(skipped).map(|line| {
-        SaidRow::read(&line.map_err(io_error)?)
-            .ok_or_else(|| "a row of the review cannot be written".to_owned())
-    }))
+    Ok(lines
+        .map(|line| {
+            let line = line.map_err(io_error)?;
+            let (row, said) = line.split_once(' ').unwrap_or_default();
+            let row: u64 = row.parse().map_err(|_| gone.to_owned())?;
+            Ok((row, SaidRow::read(said)))
+        })
+        .skip_while(move |line| matches!(line, Ok((row, _)) if *row < first))
+        .map(|line: Result<_, String>| match line? {
+            (row, Some(said)) => Ok((row, said)),
+            (_, None) => Err("a row of the review cannot be written".to_owned()),
+        }))
 }
 
 /// See [`last`].
