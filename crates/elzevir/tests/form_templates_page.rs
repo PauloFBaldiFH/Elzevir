@@ -423,7 +423,7 @@ fn the_form_of_a_record_is_drawn_by_the_template() {
 
 /// The proof of item 6: fields out of sight, with values, are as they were after another
 /// field is saved, and the exports with them. Koha loses them (`koha-frameworks-oracle.tsv`,
-/// the lines `outside`; DEV-0104).
+/// the lines `outside`; DEV-0103).
 #[test]
 fn a_save_changes_nothing_that_the_template_hides() {
     let data = tempfile::tempdir().unwrap();

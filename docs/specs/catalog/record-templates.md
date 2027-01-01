@@ -111,7 +111,7 @@ The numbers are those of the plan of the study.
 
 ## 5. Koha
 
-`koha-tmpl/.../cataloguing/addbiblio.tt`, `C4::Biblio::TransformHtmlToMarc` and `Koha::UI::Form::Builder::Biblio`. We keep one good habit of Koha: a hidden subfield that has a value shows anyway. We do not keep the other: a subfield the framework does not describe leaves the record on saving. Recorded on the oracle on 2026-12-31 (`crates/elzevir/tests/data/koha-frameworks-oracle.tsv`), with what it does of required fields and default values, for pull requests 17 and 18. The difference is [DEV-0104](../../known-deviations.md).
+`koha-tmpl/.../cataloguing/addbiblio.tt`, `C4::Biblio::TransformHtmlToMarc` and `Koha::UI::Form::Builder::Biblio`. We keep one good habit of Koha: a hidden subfield that has a value shows anyway. We do not keep the other: a subfield the framework does not describe leaves the record on saving. Recorded on the oracle on 2026-12-31 (`crates/elzevir/tests/data/koha-frameworks-oracle.tsv`), with what it does of required fields and default values, for pull requests 17 and 18. The difference is [DEV-0103](../../known-deviations.md).
 
 ## 6. Tests
 

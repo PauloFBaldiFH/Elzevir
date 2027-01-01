@@ -1374,10 +1374,10 @@ date: 2026-12-31
 
 In Koha, while a recall of a title is late, every late copy of the title pays the fine of the recalls (`recall_overdue_fine`), also the copies nobody asked for, whose borrowers were told nothing. In Elzevir the loan that was asked back alone pays it, as it alone stops being renewed (DEV-0099), and the others pay the usual fine ([recall](specs/circulation/recall.md), item 17c).
 
-## DEV-0104: A value that the record template does not show is kept and told
+## DEV-0103: A value that the record template does not show is kept and told
 
 ```deviation
-id: DEV-0104
+id: DEV-0103
 area: marc
 koha: cataloguing/addbiblio.pl build_tabs, C4::Biblio::TransformHtmlToMarc
 scenarios: crates/elzevir/tests/data/koha-frameworks-oracle.tsv, crates/elzevir/tests/form_templates_page.rs
