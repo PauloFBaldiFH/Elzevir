@@ -1,0 +1,18 @@
+{# How much a title was used, by month (docs/specs/acquisitions/electronic-resources.md, item 50). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries online-collection">
+<p class="back-link">{% if let Some(href) = back.href %}<a href="{{ href }}">{{ back.text }}</a>{% endif %}</p>
+<h1 tabindex="-1" autofocus>{{ title }}</h1>
+{% if !facts.is_empty() %}<dl>{% for (name, said) in facts %}<dt>{{ name }}</dt><dd>{{ said }}</dd>{% endfor %}</dl>{% endif %}
+{% if tables.is_empty() %}<p>{{ t.get("online-usage-title-none") }}</p>{% endif %}
+{% for table in tables %}
+<h2>{{ table.title }}</h2>
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("online-usage-kind") }}</th>{% for month in table.months %}<th scope="col">{{ month }}</th>{% endfor %}<th scope="col">{{ t.get("online-usage-sum") }}</th></tr></thead>
+  <tbody>{% for (name, cells, sum) in table.rows %}<tr><th scope="row">{{ name }}</th>{% for cell in cells %}<td>{{ cell }}</td>{% endfor %}<td><strong>{{ sum }}</strong></td></tr>{% endfor %}</tbody>
+</table></div>
+{% endfor %}
+</div>
+{% endblock %}

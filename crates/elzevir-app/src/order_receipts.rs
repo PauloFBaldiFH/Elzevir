@@ -20,7 +20,7 @@ use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::order_price::Taxed;
 use elzevir_domain::acquisitions::rate::TaxRate;
 use elzevir_domain::acquisitions::receipt::ItemStatusChange;
-use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::acquisitions::totals::{Balance, PriceRounding};
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, PolicyId, SublocationId, isbn13,
 };
@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
 use crate::holds::HoldId;
+use crate::invoice_adjustments::StoredAdjustment;
 use crate::invoices::{InvoiceChangeRefusal, InvoiceId};
 use crate::order_line_items::OrderItems;
 use crate::order_lines::LineId;
@@ -315,6 +316,16 @@ impl InvoiceLine {
 pub fn invoice_line_totals(lines: &[InvoiceLine], rounding: PriceRounding) -> BasketTotals {
     let sums: Vec<LineSum> = lines.iter().map(InvoiceLine::sum).collect();
     basket_totals(&sums, rounding)
+}
+
+/// What an invoice charges besides its lines: its shipping cost and its adjustments, which
+/// may be credits (Koha: `acqui/invoice.tt`, "Total + adjustments + shipment cost").
+#[must_use]
+pub fn invoice_extra(shipping: Option<Amount>, adjustments: &[StoredAdjustment]) -> Balance {
+    let shipping = Balance::from(shipping.unwrap_or(Amount::ZERO));
+    adjustments.iter().fold(shipping, |sum, one| {
+        sum + Balance::from_millionths(i128::from(one.adjustment.adjustment.amount))
+    })
 }
 
 /// A line of the vendor's that waits to be received, as the receiving page lists it

@@ -32,7 +32,7 @@ pub(super) fn json<T: DeserializeOwned>(row: &Row<'_>, at: usize) -> rusqlite::R
 }
 
 /// The value as JSON.
-fn written(value: &impl serde::Serialize) -> Result<String, Failed> {
+pub(super) fn written(value: &impl serde::Serialize) -> Result<String, Failed> {
     serde_json::to_string(value)
         .map_err(|error| storage(rusqlite::Error::ToSqlConversionFailure(error.into())))
 }

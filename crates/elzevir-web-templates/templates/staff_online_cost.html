@@ -1,0 +1,42 @@
+{# What a package cost and what each use of it cost (docs/specs/acquisitions/electronic-resources.md, section 10). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries online-collection">
+<p class="back-link">{% if let Some(href) = back.href %}<a href="{{ href }}">{{ back.text }}</a>{% endif %}</p>
+<h1 tabindex="-1"{% if !focuses_form() %} autofocus{% endif %}>{{ title }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<h2>{{ t.get("online-cost-per-use") }}</h2>
+<p class="form-hint">{{ t.get("online-cost-per-use-hint") }}</p>
+{% if let Some(whole) = whole %}<p class="form-hint">{{ whole }}</p>{% endif %}
+{% if years.is_empty() %}<p>{{ no_years }}</p>{% else %}
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr>{% for key in ["online-cost-year", "online-cost-report", "online-usage-kind", "online-cost-paid", "online-usage-uses", "online-cost-each"] %}<th scope="col">{{ t.get(key) }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for year in years %}<tr><th scope="row">{{ year.year }} ({{ year.months }})</th><td>{{ year.report }}</td><td>{{ year.kind }}</td><td>{{ year.paid }}</td><td>{{ year.uses }}</td><td><strong>{{ year.each }}</strong></td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+<h2>{{ t.get("online-cost-payments") }}</h2>
+{% if payments.is_empty() %}<p>{{ t.get("online-cost-payments-none") }}</p>{% else %}
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr>{% for key in ["online-cost-invoice", "online-cost-for", "online-cost-amount"] %}<th scope="col">{{ t.get(key) }}</th>{% endfor %}{% if removes() %}<th scope="col"><span class="visually-hidden">{{ t.get("online-cost-remove") }}</span></th>{% endif %}</tr></thead>
+  <tbody>{% for one in payments %}<tr><th scope="row"><a href="{{ one.href }}">{{ one.number }}</a></th><td>{{ one.months }}</td><td>{{ one.amount }}</td>{% if one.removes %}<td><form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="pagamento" value="{{ one.id }}">
+    <input type="hidden" name="numero" value="{{ one.number }}">
+    <button type="submit" name="acao" value="tirar" class="quiet" aria-label="{{ t.get_with("online-cost-remove-one", "number", one.number.as_str()) }}">{{ t.get("online-cost-remove") }}</button>
+  </form></td>{% endif %}</tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if let Some(nothing) = nothing %}<p class="form-hint">{{ nothing }}</p>{% endif %}
+{% if let Some(section) = form %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <fieldset><legend>{{ section.title }}</legend>
+    {% if let Some(hint) = section.hint %}<p class="form-hint">{{ hint }}</p>{% endif %}
+    {% for field in section.fields %}{% include "staff_online_field.html" %}{% endfor %}
+  </fieldset>
+  <div class="form-actions"><button type="submit" name="acao" value="juntar">{{ t.get("online-cost-add-button") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

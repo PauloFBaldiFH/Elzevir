@@ -20102,6 +20102,7 @@ online-agreements-hidden = { $count ->
    *[other] It is under { $count } agreements, which your account may not see.
 }
 online-agreement-new = New agreement
+online-agreement-files = Documents of the agreement
 online-agreement-added = The agreement was created.
 online-agreement-deleted = The agreement was deleted.
 online-agreement-delete-hint = Only an agreement made by mistake is deleted. One that ended is closed, and stays.
@@ -20262,6 +20263,10 @@ online-refused-related-unknown = One of the related agreements no longer exists.
 online-refused-has-packages = { $count ->
     [one] { $count } package is under this agreement. Take it from there first.
    *[other] { $count } packages are under this agreement. Take them from there first.
+}
+online-refused-has-documents = { $count ->
+    [one] The agreement has { $count } document. Delete it first, or close the agreement.
+   *[other] The agreement has { $count } documents. Delete them first, or close the agreement.
 }
 online-refused-platform-unknown = This platform no longer exists.
 online-refused-address = The address must start with http:// or https://.
@@ -20447,6 +20452,122 @@ online-refused-has-titles = { $count ->
     [one] The package has a list with { $count } title, and is not deleted. Take it out of use.
    *[other] The package has a list with { $count } titles, and is not deleted. Take it out of use.
 }
+online-usage = Usage
+online-usage-of = Usage of "{ $name }"
+online-usage-hint = How much each title was used, as the vendor counts it. A year is the sum of its months.
+online-usage-only = Of this year there is only: { $months }.
+online-usage-empty = This platform has no usage yet. Send the report the vendor gives you.
+online-usage-report = Report and year
+online-usage-year = { $report }, { $year }
+online-usage-kind = What is counted
+online-usage-uses = Uses
+online-usage-sum = Year
+online-usage-order = the most used first
+online-usage-total = { $count ->
+    [one] { $count } use
+   *[other] { $count } uses
+}
+online-usage-send = Send a usage report
+online-usage-file = Usage report
+online-usage-file-of = Usage report of "{ $name }"
+online-usage-file-hint = The report in the COUNTER format, release 5 or 5.1, by title or by database, saved as text (TSV or CSV). Nothing changes before you check it.
+online-usage-read = The report was read. Check its months and use it.
+online-usage-state-reading = The report "{ $file }", of { $day }, was not read to its end. If it stopped, send it again.
+online-usage-state-waiting = The report "{ $file }", of { $day }, was read and has changed nothing yet.
+online-usage-state-used = The last report used is "{ $file }", of { $day }.
+online-usage-is = Report: { $report }
+online-usage-months = Months: { $months }
+online-usage-institution = Institution named in the report: { $name }
+online-usage-replaces = Months already here, which this report replaces: { $months }
+online-usage-use = Use this report
+online-usage-used = The report is in use.
+online-usage-discarded = The report was discarded. The usage stays as it was.
+online-usage-not-a-report = This file is not a COUNTER report: the lines with its name and its columns were not found. If it came as a spreadsheet, save it as CSV first.
+online-usage-release = This report is of release { $release } of COUNTER. Only releases 5 and 5.1 are read. Ask the vendor for a new one.
+online-usage-not-by-title = The report { $report } is not by title. Send one whose name begins with TR (titles) or DR (databases).
+online-usage-no-months = The report has no column with a month. Ask the vendor for the monthly report.
+online-usage-too-long = The report has over { $most } lines or over ten years. Nothing was read. Ask for a shorter period.
+online-usage-cut = The file ends in the middle of a line. Get it from the vendor again.
+online-usage-row-no-title = Line { $row }: no title. The line was left out.
+online-usage-row-metric = Line { $row }: "{ $metric }" is not something the format counts. The line was left out.
+online-usage-row-number = Line { $row }: "{ $number }" in { $month } is not a number. The line was left out.
+online-usage-refused-used = This report is already in use.
+online-usage-refused-changed = Somebody else has replaced or discarded this report. Check where it is now.
+online-usage-title = Usage of a title
+online-usage-title-none = No use of this title in the reports there are.
+online-usage-online-issn = Online ISSN
+online-usage-print-issn = Print ISSN
+online-usage-isbn = ISBN
+online-usage-vendor-number = Number the vendor gives
+online-report-TR = Titles (TR)
+online-report-TR_J1 = Journals, without open access (TR_J1)
+online-report-TR_J2 = Journals, access denied (TR_J2)
+online-report-TR_J3 = Journals, all access (TR_J3)
+online-report-TR_J4 = Journals, by year of publication (TR_J4)
+online-report-TR_B1 = Books, without open access (TR_B1)
+online-report-TR_B2 = Books, access denied (TR_B2)
+online-report-TR_B3 = Books, all access (TR_B3)
+online-report-DR = Databases (DR)
+online-report-DR_D1 = Databases, searches and use (DR_D1)
+online-report-DR_D2 = Databases, access denied (DR_D2)
+online-metric-unique_item_requests = Texts opened, once each session
+online-metric-unique_title_requests = Books opened, once each session
+online-metric-total_item_requests = Every opening
+online-metric-unique_item_investigations = Texts looked at, once each session
+online-metric-unique_title_investigations = Books looked at, once each session
+online-metric-total_item_investigations = Every look
+online-metric-searches = Searches
+online-metric-no_license = Denied: not subscribed
+online-metric-limit_exceeded = Denied: too many at once
+online-cost = Cost per use
+online-cost-of = Cost of "{ $name }"
+online-cost-per-use = Cost per use
+online-cost-per-use-hint = What the invoices below paid for the months that the report has, divided by the uses in those months. Reports are not added up, because two of them may count the same uses.
+online-cost-whole-platform = This package has no list of titles and is the only one of its platform, so all the uses of the platform are counted.
+online-cost-no-platform = To see the uses, say on the page of the package which platform it is on.
+online-cost-no-list = To see the uses, send the list of titles of this package. Its platform has other packages, and the list says which titles are of this one.
+online-cost-no-report = There is no usage report of the platform yet. Send one on the page Usage of the platform.
+online-cost-no-use = The reports of the platform have no use of the titles of this package.
+online-cost-year = Year
+online-cost-report = Report
+online-cost-months = { $count ->
+    [one] { $count } month
+   *[other] { $count } months
+}
+online-cost-paid = Paid for these months
+online-cost-each = Cost of each use
+online-cost-none = none
+online-cost-payments = What was paid
+online-cost-payments-none = No invoice pays for this package yet.
+online-cost-invoice = Invoice
+online-cost-invoice-of = { $number }, of { $day }
+online-cost-choose = Choose the invoice
+online-cost-for = For
+online-cost-amount = Amount
+online-cost-amount-hint = Leave it empty when all that is left of the invoice is for this package.
+online-cost-from = First month it pays for
+online-cost-to = Last month it pays for
+online-cost-month-hint = As in 01/2026.
+online-cost-add = Say which invoice paid for it
+online-cost-add-hint = The invoice does not change. The amount is shared equally among the months it pays for.
+online-cost-add-button = Add
+online-cost-added = The invoice now counts in the cost of this package.
+online-cost-remove = Take out
+online-cost-remove-one = Take out the invoice { $number }
+online-cost-removed = The invoice no longer counts in the cost of this package. The invoice itself stays as it was.
+online-cost-no-vendor = To add an invoice, say on the page of the package which vendor it is bought from.
+online-cost-no-invoice = The vendor of this package has no other invoice. Register the invoice under Invoices first.
+online-cost-refused-changed = Somebody else changed this invoice or this list. Nothing was saved. Check what is below and try again.
+online-cost-refused-vendor = The invoice is of another vendor than the one of the package. Nothing was saved.
+online-cost-refused-twice = This invoice already pays for this package. To change its amount or its months, take it out and add it again.
+online-cost-refused-months = The last month comes before the first, or the period is longer than ten years. Correct the months.
+online-cost-refused-over = Of this invoice only { $left } is left for packages. Type a smaller amount, or check the total on the page of the invoice.
+online-cost-refused-many = A package has at most { $most } invoices. Take out an old one first.
+online-cost-refused-invoices = Your account does not have the permission to see invoices. Ask who manages the accounts.
+online-refused-platform-usage = { $count ->
+    [one] The usage of { $count } month of this platform is kept. Put the platform out of use instead.
+   *[other] The usage of { $count } months of this platform is kept. Put the platform out of use instead.
+}
 trail-online-file = { $count ->
     [one] File "{ $file }" sent, with { $count } title.
    *[other] File "{ $file }" sent, with { $count } titles.
@@ -20456,6 +20577,12 @@ trail-online-file-discarded = The last file of titles was discarded.
 trail-online-title-tied = Title { $title } linked by hand to the record { $record }.
 trail-online-title-no-record = Title { $title } marked as having no record in the catalog.
 trail-online-looked = The titles without a record were looked for in the catalog.
+trail-online-usage-sent = Usage report sent: { $report }; { $months }; file "{ $file }".
+trail-online-usage-used = The last usage report sent is in use.
+trail-online-usage-discarded = The last usage report sent was discarded.
+trail-online-cost-added = Invoice { $number } pays { $amount } for the package; { $months }.
+trail-online-cost-added-whole = Invoice { $number } pays for the package with all that was left of it; { $months }.
+trail-online-cost-removed = Invoice { $number } no longer counts in the cost of the package.
 trail-online-agreement-about = What happened to this agreement, the newest first.
 trail-online-agreement-gone = This agreement was deleted.
 trail-online-platform-about = What happened to this platform, the newest first.
@@ -20567,6 +20694,7 @@ invoice-error-merge-vendors = The invoices to merge must all be from the same ve
 invoice-error-merge-states = The invoices to merge must be all open or all closed.
 invoice-error-has-lines = An invoice with received lines is not deleted.
 invoice-error-has-documents = An invoice with documents is not deleted. Delete its documents first, on the Documents page of the invoice.
+invoice-error-pays-packages = An invoice that pays for a package of the online collection is not deleted. Take it out on the page Cost per use of the package first.
 invoice-error-fields-differ = These invoices have different values in a field of the library that takes only one, or more values than it takes. Open the page Fields of the library of each invoice, leave there the value that is right, and merge again.
 invoice-merge-title = Merge invoices
 invoice-merge-kept = Kept
@@ -21069,7 +21197,7 @@ purchase-files-delete = Delete
 purchase-files-delete-one = Delete { $name }
 purchase-files-delete-warning = The document leaves this page for good. Its record in the History stays, without the file's name.
 purchase-files-delete-confirm = Delete this document
-purchase-files-error-owner = This basket or invoice no longer exists.
+purchase-files-error-owner = What this document belongs to no longer exists.
 purchase-files-error-unknown = This document is no longer here. Someone may have deleted it already.
 purchase-files-error-empty = No file was sent, or the file is empty. Choose the file and send it again.
 purchase-files-error-too-large = The file is over 20 MB. Save it in a smaller size, or split it, and send it again.

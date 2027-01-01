@@ -787,7 +787,7 @@ async fn beside(
     let owner = elzevir_app::purchase_files::PurchaseOwner::Basket(stored.id);
     Ok(Beside {
         sheet,
-        documents: crate::purchase_files::link(state, owner).await?,
+        documents: crate::purchase_files::link(state, owner.into()).await?,
         own: crate::purchase_fields::on_page(state, owner, manage).await?,
     })
 }

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use elzevir_app::koha_migration::KohaPlan;
 use elzevir_app::purchase_files::{
-    KeptPurchaseFiles, PurchaseFileRefusal, PurchaseFilesError, PurchaseOwner, SentDocument,
+    FileOwner, KeptPurchaseFiles, PurchaseFileRefusal, PurchaseFilesError, SentDocument,
 };
 use elzevir_store::ElzevirStore;
 
@@ -50,7 +50,7 @@ pub(crate) fn run(
                 continue;
             };
             let brought = files.bring(
-                PurchaseOwner::Invoice(*invoice),
+                FileOwner::Invoice(*invoice),
                 SentDocument {
                     name: file.name.clone(),
                     description: file.description.clone(),
