@@ -998,18 +998,18 @@ date: 2026-12-28
 
 A type of restriction in Koha may end by itself when the patron pays (`lift_after_payment`). In Elzevir a restriction the staff placed ends on its day or when the staff lift it. The report of the switch counts the patrons with a restriction of such a type ([patrons](specs/migration/koha-patrons.md), item 15a). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
 
-## DEV-0073: A hold whose Item is lost or sent elsewhere goes back to the queue
+## DEV-0073: A hold whose Item is lost, withdrawn or sent elsewhere goes back to the queue
 
 ```deviation
 id: DEV-0073
 area: reservas
-koha: C4::Circulation::LostItem, circ/branchtransfers.pl, circ/returns.pl
-scenarios: crates/elzevir-store/tests/data/koha-hold-item-gone-oracle.tsv, crates/elzevir-store/tests/hold_rules/item_gone.rs
+koha: C4::Circulation::LostItem, Koha::Item::store, circ/branchtransfers.pl, circ/returns.pl
+scenarios: crates/elzevir-store/tests/data/koha-hold-item-gone-oracle.tsv, crates/elzevir-store/tests/data/koha-audit-code-cases.tsv, crates/elzevir-store/tests/hold_rules/item_gone.rs
 decided_by: Paulo
 date: 2026-12-29
 ```
 
-An Item waits on the hold shelf for a patron, or travels to them. When the staff say it is lost, send it by hand to another branch, or cancel its trip, Koha leaves the hold as it was: the patron is told to pick up a lost book, or waits for one that nobody sends. Elzevir puts the hold back at the head of the queue in the three cases, as both do when the desk lends the Item to someone else, and says so to the desk. A loan written down while the server was off does the same, where Koha's leaves the hold with the Item ([holds](specs/circulation/holds.md), item 16b).
+An Item waits on the hold shelf for a patron, or travels to them. When the staff say it is lost, withdraw it, make it not for loan, send it by hand to another branch, or cancel its trip, Koha leaves the hold as it was: the patron is told to pick up a lost book, or waits for one that nobody sends, while another copy that comes back is not offered to them. Elzevir puts the hold back at the head of the queue in all these cases, as both do when the desk lends the Item to someone else, and says so to the desk. A loan written down while the server was off does the same, where Koha's leaves the hold with the Item ([holds](specs/circulation/holds.md), item 16b).
 
 ## DEV-0074: The notices of the days the server was off go out when it is on again
 

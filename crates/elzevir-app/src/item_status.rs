@@ -166,7 +166,7 @@ pub struct ItemStatusChanged {
     /// Whether an open transfer was cancelled (item 4).
     pub transfer_cancelled: bool,
     /// Whether the hold that had the Item went back to the head of the queue, for the Item is
-    /// lost (docs/specs/circulation/holds.md, item 16b).
+    /// lost, withdrawn or no longer for loan (docs/specs/circulation/holds.md, item 16b).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hold_back: bool,
     /// What finding the Item did, when it was lost and is not any more (item 9).

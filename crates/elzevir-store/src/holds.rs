@@ -1023,6 +1023,23 @@ pub(crate) fn put_back(
     Ok(Some(Box::new(was)))
 }
 
+/// The hold set aside with an Item whose statuses were just written goes back to the head of the
+/// queue when the Item is withdrawn or not for loan, so that it fills no hold; whether one did
+/// (docs/specs/circulation/holds.md, item 16b). A damaged Item keeps its hold, and a
+/// transfer on its way goes on.
+pub(crate) fn put_back_out_of_use(
+    connection: &Connection,
+    item: ItemId,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<bool> {
+    let out_of_use: bool = connection.query_row(
+        "SELECT withdrawn <> 0 OR not_for_loan > 0 FROM items WHERE id = ?1",
+        [item.0],
+        |row| row.get(0),
+    )?;
+    Ok(out_of_use && put_back(connection, item.0, None, policy)?.is_some())
+}
+
 /// The hold to set aside, with what deciding needs.
 struct Aside {
     instance: i64,
