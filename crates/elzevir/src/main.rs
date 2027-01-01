@@ -976,6 +976,7 @@ impl OpacExtras {
         store: &Arc<ElzevirStore>,
     ) -> Result<health_page::Reader, String> {
         let filed = self.filed_names();
+        http_client::warn_without_certificates();
         say_names_gone(store, &filed)?;
         Ok(health_page::Reader {
             filed,
@@ -1491,7 +1492,7 @@ fn web_app(
         .with_reports(Arc::clone(store) as _);
     let state = with_phone(state, phone);
     let state = extras.turn_on(state, store)?;
-    let state = draft_search::connect(state, store, sources, instance)?;
+    let state = draft_search::connect(state, store, sources, instance);
     let state = with_harvest_and_search(state, oai, sru);
     let state = ai.attach(state, store, (data_dir, &days, instance));
     Ok(WebRuntime {

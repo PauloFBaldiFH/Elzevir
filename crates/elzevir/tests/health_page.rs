@@ -17,7 +17,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::catalog::NoteKind;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
-use running_server::{first_round, request, sign_in, start};
+use running_server::{first_round, request, sign_in, start, start_where};
 
 const PASSWORD: &str = "synthetic-password";
 const PAGE: &str = "/equipe/admin/saude";
@@ -102,6 +102,7 @@ fn a_new_library_reads_its_health_and_an_index_that_lost_a_record_is_told() {
     assert!(!notices.contains("<a "), "{notices}");
     assert!(row(&page_now, "Disk").contains("Free: "));
     assert!(!page_now.contains(data.to_str().unwrap()), "{page_now}");
+    assert!(!page_now.contains("Certificates<br>"), "{page_now}");
 
     // Records written without the change that tells the index: nothing is on its way.
     rusqlite::Connection::open(data.join("elzevir.db"))
@@ -122,6 +123,31 @@ fn a_new_library_reads_its_health_and_an_index_that_lost_a_record_is_told() {
     );
     let nobody = request(address, "GET", PAGE, "", "");
     assert!(nobody.contains("/equipe/login"), "{nobody}");
+}
+
+/// A small Linux without the package of certificates: the library works, and is told what
+/// does not.
+#[test]
+fn a_computer_without_certificates_still_opens_the_desk() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let nothing = data.join("no-certificates");
+    let (_server, address) = start_where(data, &[], |command| {
+        command
+            .env("SSL_CERT_FILE", &nothing)
+            .env("SSL_CERT_DIR", &nothing);
+    });
+    let (session, _) = sign_in(address, "balcao", PASSWORD);
+    let desk = request(address, "GET", "/equipe/circulacao/devolucao", &session, "");
+    assert!(desk.contains("200 OK"), "{desk}");
+    let health = page(address, "ana");
+    assert!(row(&health, "Certificates").contains("install the package ca-certificates"));
+    let output = std::fs::read_to_string(data.join("output.log")).unwrap();
+    assert!(
+        output.contains("Install the package ca-certificates"),
+        "{output}"
+    );
 }
 
 /// `[opac]` and `[suggestions]` write the names of a category and of two branches, and the

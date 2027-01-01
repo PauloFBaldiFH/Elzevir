@@ -264,6 +264,10 @@ fn parts(
     );
     parts.push(clock(t, server, hold, now));
     parts.extend(names(t, server));
+    parts.extend((!server.has_certificates).then(|| {
+        let trouble = t.get("health-certificates-none");
+        part(t, "certificates", Vec::new(), vec![trouble])
+    }));
     let since = moment(t, server.up_since, now);
     let mut version = vec![
         t.get_with("health-version-now", "version", &server.version),

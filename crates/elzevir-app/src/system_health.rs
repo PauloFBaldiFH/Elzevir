@@ -308,6 +308,8 @@ pub struct ServerHealth {
     pub names_gone: Option<Vec<FiledName>>,
     /// Whether the data directory had `elzevir.toml` when the server started.
     pub has_file: bool,
+    /// Whether the computer has certificates to check secure sites with (item 12c).
+    pub has_certificates: bool,
     /// The search.
     pub search: Option<SearchHealth>,
     /// Each index against the database.
@@ -634,6 +636,7 @@ mod tests {
         let health = |last: Option<&str>| ServerHealth {
             names_gone: None,
             has_file: true,
+            has_certificates: true,
             search: None,
             indexes: Vec::new(),
             remade: Vec::new(),
