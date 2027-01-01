@@ -238,7 +238,7 @@ pub(crate) async fn late_count(state: &AppState) -> Option<u64> {
     Some(all.behind(&now(state)))
 }
 
-/// One of the copies, for the page of the system's health.
+/// One of the copies, or the check of the database, for the page of the system's health.
 pub(crate) struct CopyHealth {
     /// When it was last made, and with what result.
     pub last: String,
@@ -263,6 +263,8 @@ pub(crate) struct TasksHealth {
     pub remote: CopyHealth,
     /// The backup opened aside to prove that it can be restored.
     pub rehearsal: CopyHealth,
+    /// The daily check of the database.
+    pub database: CopyHealth,
 }
 
 /// How the tasks are; `None` when their history could not be read.
@@ -284,10 +286,13 @@ pub(crate) async fn health(state: &AppState, now: &Zoned) -> Option<TasksHealth>
     };
     let (backup, remote) = (copy(Task::Backup)?, copy(Task::RemoteCopy)?);
     let rehearsal = copy(Task::RestoreRehearsal)?;
-    // What is of the backup is told in its own row.
+    let database = copy(Task::DatabaseCheck)?;
+    // What is of the backup, and of the database, is told in a row of its own.
     let own = || {
-        let own = |known: &&Known| known.task.has_runs() && known.task != Task::RestoreRehearsal;
-        all.tasks.iter().filter(own)
+        let elsewhere = [Task::RestoreRehearsal, Task::DatabaseCheck];
+        all.tasks
+            .iter()
+            .filter(move |known| known.task.has_runs() && !elsewhere.contains(&known.task))
     };
     Some(TasksHealth {
         total: number(own().count()),
@@ -295,6 +300,7 @@ pub(crate) async fn health(state: &AppState, now: &Zoned) -> Option<TasksHealth>
         backup,
         remote,
         rehearsal,
+        database,
     })
 }
 
@@ -501,6 +507,15 @@ fn did(t: &I18n, handled: u64, left_out: u64) -> String {
     }
 }
 
+/// What a run of `task` did, in words: the check of the database handles no records.
+fn did_by(t: &I18n, task: Task, run: &TaskRun) -> String {
+    match (task, run.left_out) {
+        (Task::DatabaseCheck, 0) => t.get("task-database-whole"),
+        (Task::DatabaseCheck, _) => t.get("task-database-damaged"),
+        _ => did(t, run.handled, run.left_out),
+    }
+}
+
 /// How a run ended, in words.
 fn outcome(t: &I18n, run: &TaskRun) -> String {
     t.get(match run.outcome {
@@ -517,7 +532,7 @@ fn line(t: &I18n, task: Task, run: &TaskRun, now: &Zoned) -> RunLine {
         ended: run.ended.map(|at| moment(t, at, now)).unwrap_or_default(),
         outcome: outcome(t, run),
         did: match run.outcome {
-            Some(TaskOutcome::Done) if task.has_runs() => did(t, run.handled, run.left_out),
+            Some(TaskOutcome::Done) if task.has_runs() => did_by(t, task, run),
             _ => String::new(),
         },
         asked_by: run.asked_by.as_deref().map_or_else(
@@ -569,7 +584,7 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
                 &[("when", &when), ("outcome", &outcome(t, run))],
             );
             if run.outcome == Some(TaskOutcome::Done) && known.task.has_runs() {
-                said = format!("{said} {}", did(t, run.handled, run.left_out));
+                said = format!("{said} {}", did_by(t, known.task, run));
             }
             if let Some(login) = &run.asked_by {
                 said = format!("{said} {}", t.get_with("task-asked-by", "login", login));
@@ -585,8 +600,10 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
             Task::Backup => "task-behind-failed-backup",
             Task::RemoteCopy => "task-behind-failed-remote-copy",
             Task::RestoreRehearsal => "task-behind-failed-restore-rehearsal",
+            Task::DatabaseCheck => "task-behind-failed-database-check",
             _ => "task-behind-failed",
         }),
+        Behind::Damaged => t.get("task-behind-damaged"),
         Behind::Since(day) => t.get_with("task-behind-since", "date", &shown(t, day)),
     });
     TaskRow {

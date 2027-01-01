@@ -346,6 +346,27 @@ fn mail_failed(instance: &str, event: Event) {
     }
 }
 
+/// The daily check of the database when it did not find it whole: `damaged`, or not checked
+/// to its end.
+pub(crate) fn database_check(instance: &str, damaged: bool) {
+    if damaged {
+        tracing::error!(target: TARGET, institution = "local", instance, event = "database.damaged", "the database has damaged parts: keep the backups and restore the last good one");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "database.check_failed", "the check of the database did not get to its end; tried again in an hour");
+    }
+}
+
+/// Records a copy that was not made or did not leave the computer: which kind of job, and
+/// the family of the cause (docs/specs/operations/operational-logs.md, item 13).
+pub(crate) fn copy_failed(job: &str, kind: &'static str, phase: Option<&str>, cause: &'static str) {
+    let phase = phase.unwrap_or_default();
+    if kind == "backup" {
+        tracing::warn!(target: TARGET, institution = "local", event = "backup.failed", job_id = job, phase, cause, "the backup was not made");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", event = "copy.failed", job_id = job, kind, cause, "a job of the copies did not get to its end");
+    }
+}
+
 fn runtime_cleanup_failed(instance: &str) {
     tracing::warn!(target: TARGET, institution = "local", instance, event = "runtime.cleanup_failed", "runtime metadata cleanup failed");
 }

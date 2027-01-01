@@ -170,46 +170,7 @@ impl Probe {
         tokio::task::spawn_blocking(move || {
             // Cancellation must not release the concurrency bound before SQLite finishes.
             let _permit = permit;
-            probe
-                .store
-                .readers()
-                .read_with_hooks(|connection| {
-                    let started = Instant::now();
-                    let interrupted = Arc::new(std::sync::atomic::AtomicBool::new(false));
-                    let timeout = Arc::clone(&interrupted);
-                    let active = Arc::new(std::sync::atomic::AtomicBool::new(true));
-                    let checking = Arc::clone(&active);
-                    if connection
-                        .progress_handler(
-                            1000,
-                            Some(move || {
-                                let expired = checking.load(std::sync::atomic::Ordering::Relaxed)
-                                    && started.elapsed() >= Duration::from_secs(1);
-                                timeout.store(expired, std::sync::atomic::Ordering::Relaxed);
-                                expired
-                            }),
-                        )
-                        .is_err()
-                    {
-                        active.store(false, std::sync::atomic::Ordering::Relaxed);
-                        return Ok(Integrity::Unknown);
-                    }
-                    let result = connection
-                        .query_row("PRAGMA quick_check(1)", [], |row| row.get::<_, String>(0));
-                    // Even if removing a hook fails, it must not interrupt a future borrower.
-                    active.store(false, std::sync::atomic::Ordering::Relaxed);
-                    let restored = connection.progress_handler(0, None::<fn() -> bool>).is_ok();
-                    let state =
-                        if !restored || interrupted.load(std::sync::atomic::Ordering::Relaxed) {
-                            Integrity::Unknown
-                        } else if result.is_ok_and(|message| message == "ok") {
-                            Integrity::Ok
-                        } else {
-                            Integrity::Failed
-                        };
-                    Ok::<_, std::convert::Infallible>(state)
-                })
-                .unwrap_or_else(|never| match never {})
+            crate::database_check::check(&probe.store, Duration::from_secs(1), || false)
         })
         .await
         .unwrap_or(Integrity::Unknown)

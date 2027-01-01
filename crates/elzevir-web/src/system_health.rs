@@ -228,7 +228,7 @@ fn parts(
     (center, hold): (bool, Option<&ClockHold>),
     now: &Zoned,
 ) -> Vec<HealthPart> {
-    let mut parts = vec![automatic(t, tasks), copies(t, tasks)];
+    let mut parts = vec![automatic(t, tasks), copies(t, tasks), database(t, tasks)];
     parts.push(search(t, server, now));
     parts.push(indexes(t, server));
     parts.push(notices(t, server, center, now));
@@ -364,6 +364,24 @@ fn copies(t: &I18n, tasks: Option<&TasksHealth>) -> HealthPart {
         now.push(t.get("health-backup-open"));
     }
     part(t, "backup", now, troubles)
+}
+
+/// The daily check of the database (item 7b).
+fn database(t: &I18n, tasks: Option<&TasksHealth>) -> HealthPart {
+    let Some(check) = tasks.map(|tasks| &tasks.database) else {
+        return unread(t, "database");
+    };
+    let now = if check.ever || check.behind.is_some() {
+        t.get_with("health-database-now", "last", &check.last)
+    } else {
+        t.get("health-database-soon")
+    };
+    part(
+        t,
+        "database",
+        vec![now],
+        check.behind.clone().into_iter().collect(),
+    )
 }
 
 /// The changes on their way to the search (item 8).

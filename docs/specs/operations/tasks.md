@@ -34,6 +34,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `import_batches` | Staged import batches past their retention ([import recipe](../catalog/import-recipe.md)) | daily | never |
    | `harvests` | Repositories [harvested by OAI-PMH](../catalog/oai-harvesting.md) every day (item 19 there) | daily | no repository in use is marked |
    | `covers` | Covers looked up in the outside sources ([covers](../catalog/covers.md), item 21) | hourly | the library chose no source |
+   | `database_check` | The database read whole, to find damage (item 24a) | daily | never |
    | `backup` | The backup on the server ([scheduling and history](scheduler.md)) | on the chosen days | only when asked, if no day was chosen |
    | `remote_copy` | The copy of the backup that leaves the computer (scheduler) | after the backup, or by its own plan | the library chose no place |
    | `restore_rehearsal` | The last backup opened aside, to prove that it can be restored (item 24) | every 30 days | no backup was made on this server yet |
@@ -84,6 +85,10 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
     - It happens in a private folder beside the data, and the library's own data is never touched. The files of the repository are compared as they are read, and not written, so it takes the space of the database and not of everything.
     - It fails when the backup is damaged, is gone, does not open, or there is no room for it. The server tries again the next day, and not every hour, because it is long work. It is late two days after its 30.
     - It does not rebuild the search index, which a restore makes again, and it does not open the copy that left the computer.
+24a. **The check of the database.** A damaged part of the database can stay unseen for months, until somebody needs the record that is there, and meanwhile every new backup has the damage in it. Once a day the server reads the database whole (`PRAGMA quick_check`), while the desk goes on working. It writes nothing and repairs nothing.
+    - **Whole:** the run is done, and says so instead of counting records.
+    - **Damaged:** the run is done and what it found needs attention until a later check finds the database whole, with what to do: delete no backup, and restore the last good one. The log has `database.damaged`.
+    - **Not checked to its end**, because the server stopped or an hour was not enough: the run failed, which is not damage, and the next hour tries again.
 
 ### The reports on a schedule
 

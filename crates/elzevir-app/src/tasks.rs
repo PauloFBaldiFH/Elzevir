@@ -88,6 +88,8 @@ pub enum Task {
     Harvests,
     /// The subscribed titles whose access began or ended.
     OnlineAccess,
+    /// The database read whole, in search of damage (item 24a).
+    DatabaseCheck,
 }
 
 impl Task {
@@ -115,6 +117,7 @@ impl Task {
         Self::UnusedImages,
         Self::OnlineAccess,
         Self::Covers,
+        Self::DatabaseCheck,
         Self::Backup,
         Self::RemoteCopy,
         Self::RestoreRehearsal,
@@ -152,6 +155,7 @@ impl Task {
             Self::ScheduledReports => "scheduled_reports",
             Self::Harvests => "harvests",
             Self::OnlineAccess => "online_access",
+            Self::DatabaseCheck => "database_check",
         }
     }
 
@@ -191,6 +195,7 @@ impl Task {
             Self::AnyEditionRequests => 24,
             Self::Harvests => 25,
             Self::OnlineAccess => 26,
+            Self::DatabaseCheck => 27,
         }
     }
 
@@ -229,7 +234,8 @@ impl Task {
             | Self::LateIssues
             | Self::BinPurge
             | Self::ImportBatches
-            | Self::Harvests => Cadence::Daily,
+            | Self::Harvests
+            | Self::DatabaseCheck => Cadence::Daily,
             Self::Backup | Self::RemoteCopy => Cadence::Scheduled,
             Self::RestoreRehearsal => Cadence::Monthly,
         }
@@ -610,6 +616,8 @@ const GRACE: SignedDuration = SignedDuration::from_hours(1);
 pub enum Behind {
     /// Its latest run failed.
     Failed,
+    /// It found the database damaged (item 24a).
+    Damaged,
     /// It has not been done since this day, which is before yesterday.
     Since(Date),
 }
@@ -631,6 +639,9 @@ pub fn behind(
     let last = past.last.as_ref();
     if last.and_then(|run| run.outcome) == Some(TaskOutcome::Failed) {
         return Some(Behind::Failed);
+    }
+    if task == Task::DatabaseCheck && last.is_some_and(|run| run.left_out > 0) {
+        return Some(Behind::Damaged);
     }
     let up = now.timestamp().duration_since(schedule.up_since) >= GRACE;
     let expected = if task.cadence() == Cadence::Scheduled {
@@ -817,6 +828,13 @@ mod tests {
         assert_eq!(of(TaskOutcome::Failed), Some(Behind::Failed));
         assert_eq!(of(TaskOutcome::Done), None);
         assert_eq!(of(TaskOutcome::Interrupted), None);
+        // What the check of the database found damaged is no failure of the check, and what
+        // another task left out is no damage.
+        let mut found = ended(TaskOutcome::Done);
+        found.last.as_mut().unwrap().left_out = 1;
+        let of = |task| behind(task, TaskSwitch::On, up, &found, &now);
+        assert_eq!(of(Task::DatabaseCheck), Some(Behind::Damaged));
+        assert_eq!(of(Task::Fines), None);
     }
 
     /// Item 21: a copy follows the days the library chose, not every day.

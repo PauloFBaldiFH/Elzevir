@@ -28,6 +28,7 @@ fn tasks() -> TasksHealth {
         backup: copy(None, true, false),
         remote: copy(None, true, false),
         rehearsal: copy(None, true, false),
+        database: copy(None, true, false),
     }
 }
 
@@ -101,11 +102,18 @@ fn troubled(tasks: Option<&TasksHealth>, server: &ServerHealth) -> (usize, Vec<S
 
 #[test]
 fn a_part_speaks_up_only_when_something_is_wrong() {
-    assert_eq!(troubled(Some(&tasks()), &well()), (9, Vec::new()));
+    assert_eq!(troubled(Some(&tasks()), &well()), (10, Vec::new()));
+    let mut damaged = tasks();
+    damaged.database = copy(Some("The database has damaged parts."), true, false);
+    let named = troubled(Some(&damaged), &well()).1;
+    assert_eq!(named, ["Database"]);
     let mut server = well();
     server.last_change = Some(at("2026-12-24T13:00:00Z"));
     let (parts, named) = troubled(Some(&tasks()), &server);
-    assert_eq!((parts, named), (9, vec!["The computer's clock".to_owned()]));
+    assert_eq!(
+        (parts, named),
+        (10, vec!["The computer's clock".to_owned()])
+    );
 }
 
 #[test]
