@@ -4,6 +4,7 @@
 mod catalog_pages;
 #[cfg(test)]
 mod catalog_sql_tests;
+mod entered;
 mod expiry;
 mod library;
 mod movements;
@@ -46,6 +47,7 @@ use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_store::{ElzevirStore, Standing};
 
 use crate::import_batches::{Batch, Batches, SourceFailure, is_delimited};
+use entered::reopen;
 
 pub(crate) struct WebImports {
     pub(crate) data_dir: PathBuf,
@@ -160,7 +162,7 @@ fn execute_batch(
     batches: Batches,
     command: BatchCommand,
 ) -> Result<BatchReply, BatchError> {
-    let load = |id: &str| load_for_access(&batches, id, mixed_access);
+    let load = |id: &str| load_known(data_dir, live, &batches, id, mixed_access);
     let load_revision = |id: &str, revision| current_batch(load(id)?, revision);
     match command {
         BatchCommand::Movements(id, revision, plan, approval) => {
@@ -248,6 +250,7 @@ fn execute_batch(
             let batch = load_revision(&id, revision)?;
             confirm(data_dir, operator, live, &batches, batch).map(BatchReply::Completed)
         }
+        BatchCommand::Reopen(id, at) => reopen(data_dir, operator, live, &batches, load(&id)?, at),
         BatchCommand::Cancel(id, revision, acknowledge) => {
             cancel(&batches, load(&id)?, revision, acknowledge)
         }
@@ -442,6 +445,18 @@ fn stored_recipe(batches: &Batches, batch: &Batch) -> Result<BatchReply, BatchEr
         Ok(None) => Err(BatchError::Missing("no recipe stored".into())),
         Err(error) => Err(BatchError::Unavailable(error)),
     }
+}
+
+/// Loads a batch the operator may see, or says that it is in the catalog already.
+fn load_known(
+    data_dir: &Path,
+    live: LiveStore<'_>,
+    batches: &Batches,
+    id: &str,
+    mixed_access: bool,
+) -> Result<Batch, BatchError> {
+    load_for_access(batches, id, mixed_access)
+        .map_err(|missing| entered::gone(data_dir, live, id, missing))
 }
 
 fn load_for_access(batches: &Batches, id: &str, mixed_access: bool) -> Result<Batch, BatchError> {
@@ -696,8 +711,10 @@ fn view_from(
     } else {
         None
     };
+    let far = entered::interrupted(data_dir, live, &batch)?;
     let mut reply = view(batches, batch, preview);
     if let BatchReply::Batch(view) = &mut reply {
+        view.interrupted = far;
         tell_unfinished(live, std::iter::once(&mut view.batch))?;
     }
     Ok(reply)
@@ -712,6 +729,7 @@ fn view(batches: &Batches, batch: Batch, preview: Option<BatchPreview>) -> Batch
         archive: batch.archive,
         table,
         preview,
+        interrupted: None,
     }))
 }
 
@@ -854,7 +872,7 @@ fn prepare(
             })
             .map_err(BatchError::Invalid)?;
     }
-    let rendered = batches.render(batch, from).map_err(BatchError::Invalid)?;
+    let rendered = batches.render(batch, from)?;
     prepare_marc(data_dir, live, batch, from, rendered)
 }
 
@@ -923,9 +941,8 @@ fn prepare_archive(
             if recipe.table.is_some() {
                 return Err(BatchError::Refused(BatchRefusal::MappingNotForMember));
             }
-            let rendered = batches
-                .render_member(batch, from, Cursor::new(bytes), selection.format)
-                .map_err(BatchError::Invalid)?;
+            let rendered =
+                batches.render_member(batch, from, Cursor::new(bytes), selection.format)?;
             prepare_marc(data_dir, live, batch, from, rendered)
         }
     }
@@ -1074,7 +1091,7 @@ fn catalog_stamp(source: &str, report: &PreviewReport) -> Result<String, BatchEr
 /// interrupted. An ID with no staff account is a local operator (Paulo, 2026-12-16).
 /// Catalog writes need the staff interface and cataloguing, as `WriteCommand::allowed`
 /// says for `Catalog`; the writer still checks every record.
-fn require_catalog_writer(data_dir: &Path, operator: u64) -> Result<(), BatchError> {
+pub(crate) fn require_catalog_writer(data_dir: &Path, operator: u64) -> Result<(), BatchError> {
     let actor = i64::try_from(operator)
         .map(StaffId)
         .map_err(|_| BatchError::Missing("invalid operator".into()))?;
@@ -1131,6 +1148,16 @@ fn read_from_marc(store: &ElzevirStore, options: &mut ImportOptions) -> Result<(
     Ok(())
 }
 
+/// How the records of a reviewed batch are written: with the originals and the scopes that
+/// its review found.
+fn reviewed_options(batch: &Batch, preview: &mut BatchPreview) -> ImportOptions {
+    let mut options = options(batch);
+    options.originals = std::mem::take(&mut preview.rendered.originals);
+    let scopes = preview.report.scopes.iter();
+    options.reviewed = scopes.map(|(_, scope)| scope.clone()).collect();
+    options
+}
+
 fn confirm(
     data_dir: &Path,
     operator: u64,
@@ -1173,25 +1200,24 @@ fn confirm(
             local = crate::open_store(data_dir).map_err(BatchError::Unavailable)?;
             (&local.store, actor)
         };
-        let mut options = options(&batch);
-        options.originals = std::mem::take(&mut preview.rendered.originals);
-        options.reviewed = preview
-            .report
-            .scopes
-            .iter()
-            .map(|(_, scope)| scope.clone())
-            .collect();
+        let mut options = reviewed_options(&batch, &mut preview);
         if matches!(input, PreparedInput::Marc(_)) {
             read_from_marc(store, &mut options)?;
         }
         let reserved = input.reserved()?;
         batch.state = State::Confirming;
+        batch.sent = Some(preview.report.prepared);
         batches
             .save_reserved(&batch, reserved)
             .map_err(BatchError::Unavailable)?;
         let source = ImportSource::new(ImportWay::Prepared, None, options.origin.as_deref());
         let numbered = store
-            .open_import(Some(actor), source, jiff::Timestamp::now())
+            .open_staged_import(
+                Some(actor),
+                source,
+                Some(batch.id.clone()),
+                jiff::Timestamp::now(),
+            )
             .map_err(BatchError::Unavailable)?;
         let number = numbered.batch();
         let report = input.submit(&numbered, &options);
@@ -1248,6 +1274,8 @@ fn outcome(preview: &BatchPreview, report: &ImportReport) -> Completion {
         read: preview.rendered.read,
         prepared: preview.report.prepared,
         excluded: preview.rendered.excluded,
+        unreadable: preview.rendered.unreadable.len(),
+        uncompared: preview.report.uncompared,
         stored: report.imported,
         matched: report.matched.len(),
         replaced: report.replaced,
@@ -1296,29 +1324,34 @@ fn outcome(preview: &BatchPreview, report: &ImportReport) -> Completion {
     });
     let mut failures: Vec<_> = records.chain(items).collect();
     failures.sort_unstable();
-    let refusals = failures
-        .into_iter()
-        .map(|(index, offset, item, detail)| {
-            let (index, offset) = if preview.rendered.detection.format == ImportFormat::Delimited {
-                preview
-                    .rendered
-                    .selected_index(index)
-                    .map_or((index, offset), |selected| {
-                        preview.rendered.source_position(selected as u64, offset)
-                    })
-            } else {
-                preview.rendered.source_position(index, offset)
-            };
-            Refusal {
-                record: index + 1,
-                offset,
-                item,
-                detail,
-            }
-        })
-        .collect();
+    let refusals = failures.into_iter().map(|(index, offset, item, detail)| {
+        let (index, offset) = if preview.rendered.detection.format == ImportFormat::Delimited {
+            preview
+                .rendered
+                .selected_index(index)
+                .map_or((index, offset), |selected| {
+                    preview.rendered.source_position(selected as u64, offset)
+                })
+        } else {
+            preview.rendered.source_position(index, offset)
+        };
+        Refusal {
+            record: index + 1,
+            offset,
+            item,
+            detail,
+        }
+    });
     let mut left = report.left.clone();
     left.relocate(|index| preview.rendered.source_position(index, 0).0);
+    let unreadable = preview.rendered.unreadable.iter().map(|failed| Refusal {
+        record: failed.index + 1,
+        offset: failed.offset,
+        item: None,
+        detail: Some(failed.failure.to_string()),
+    });
+    let mut refusals: Vec<Refusal> = unreadable.chain(refusals).collect();
+    refusals.sort_by_key(|refusal| refusal.record);
     Completion {
         receipt: Some(receipt),
         refusals,

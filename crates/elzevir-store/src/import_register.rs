@@ -38,11 +38,15 @@ const SHARED: [(&str, &str); 6] = [
     ("collection", "SELECT coalesce(max(id), 0) FROM collections"),
 ];
 
+/// What stands for the selection of a batch whose records are sent one by one, without pages.
+pub(crate) const PREPARED: &str = "prepared";
+
 /// Runs a command of an import inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ImportCommand) -> Result<CatalogOutput, Failed> {
     let step = match command {
-        ImportCommand::Open { source, at } => {
-            ImportStep::Opened(open(tx, source, None, 1, at.as_second())?)
+        ImportCommand::Open { source, staged, at } => {
+            let staged = staged.as_deref().map(|staged| (staged, PREPARED));
+            ImportStep::Opened(open(tx, source, staged, 1, at.as_second())?)
         }
         ImportCommand::Close { batch, read, at } => {
             if !going_on(tx.connection(), *batch)? {
@@ -92,7 +96,7 @@ fn empty(connection: &Connection, batch: BatchId, at: i64) -> Result<bool, Faile
 fn open(
     tx: &WriteTx<'_>,
     source: &ImportSource,
-    pages: Option<&Checkpoint>,
+    staged: Option<(&str, &str)>,
     asked: u64,
     at: i64,
 ) -> Result<BatchId, StoreError> {
@@ -118,8 +122,8 @@ fn open(
             source.way.code(),
             source.name,
             source.origin,
-            pages.map(|pages| &pages.batch),
-            pages.map(|pages| &pages.selection)
+            staged.map(|(staged, _)| staged),
+            staged.map(|(_, selection)| selection)
         ],
     )?;
     Ok(BatchId(batch))
@@ -142,10 +146,11 @@ pub(crate) fn open_pages(
         None => None,
         Some(pages) => by_pages(tx.connection(), pages)?,
     };
-    match going_on {
-        Some(batch) => Ok(BatchId(batch)),
-        None => open(tx, source, pages, whole(pages, records), entered_at(tx)?),
+    if let Some(batch) = going_on {
+        return Ok(BatchId(batch));
     }
+    let staged = pages.map(|pages| (pages.batch.as_str(), pages.selection.as_str()));
+    open(tx, source, staged, whole(pages, records), entered_at(tx)?)
 }
 
 /// The import whose pages `pages` goes on with, when an earlier page began it.

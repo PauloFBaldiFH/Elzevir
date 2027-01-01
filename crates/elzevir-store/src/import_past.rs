@@ -104,6 +104,63 @@ impl ElzevirStore {
     }
 }
 
+/// The import that took the records of a prepared batch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StagedImport {
+    /// Its number.
+    pub batch: BatchId,
+    /// Records it created or wrote over.
+    pub entered: u64,
+    /// Whether it was undone.
+    pub undone: bool,
+}
+
+fn staged_import(c: &Connection, staged: &str) -> Result<Option<StagedImport>, StoreError> {
+    Ok(c.query_row_cached(
+        "SELECT i.batch_id, b.undone_at IS NOT NULL,
+                (SELECT count(DISTINCT r.instance_id) FROM import_batch_rows r
+                 WHERE r.batch_id = i.batch_id)
+         FROM import_batches i JOIN operation_batches b ON b.id = i.batch_id
+         WHERE i.staged = ?1 AND i.selection = ?2 ORDER BY i.batch_id DESC LIMIT 1",
+        params![staged, crate::import_register::PREPARED],
+        |row| {
+            Ok(StagedImport {
+                batch: BatchId(row.get(0)?),
+                undone: row.get(1)?,
+                entered: counted(row, 2)?,
+            })
+        },
+    )
+    .optional()?)
+}
+
+/// [`ElzevirStore::staged_import`] for the command line, which opens no store to ask it.
+///
+/// # Errors
+///
+/// Storage failures.
+pub fn cli_staged_import(
+    path: &std::path::Path,
+    staged: &str,
+) -> Result<Option<StagedImport>, StoreError> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    staged_import(&crate::schema::open_reader(path)?, staged)
+}
+
+impl ElzevirStore {
+    /// The last import that took the records of the prepared batch `staged`. One made before
+    /// imports noted their batch is not found.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn staged_import(&self, staged: &str) -> Result<Option<StagedImport>, StoreError> {
+        self.readers().read(|c| staged_import(c, staged))
+    }
+}
+
 impl ElzevirStore {
     /// The stored records `instances` as the review of an import names them
     /// (docs/specs/catalog/record-matching.md, item 8a).

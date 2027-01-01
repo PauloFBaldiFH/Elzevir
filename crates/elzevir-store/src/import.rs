@@ -47,8 +47,22 @@ impl ElzevirStore {
         source: ImportSource,
         at: Timestamp,
     ) -> Result<NumberedImport<'_>, String> {
+        self.open_staged_import(staff, source, None, at)
+    }
+
+    /// [`ElzevirStore::open_import`] for the records of the prepared batch `staged`.
+    ///
+    /// # Errors
+    /// Why the writer gave no number.
+    pub fn open_staged_import(
+        &self,
+        staff: Option<StaffId>,
+        source: ImportSource,
+        staged: Option<String>,
+        at: Timestamp,
+    ) -> Result<NumberedImport<'_>, String> {
         let actor = staff.map(|staff| staff.0);
-        let command = ImportCommand::Open { source, at };
+        let command = ImportCommand::Open { source, staged, at };
         match import_step(self, actor, command)? {
             ImportStep::Opened(batch) => Ok(NumberedImport {
                 store: self,
@@ -58,6 +72,18 @@ impl ElzevirStore {
             ImportStep::Closed(_) | ImportStep::Undone(_) | ImportStep::Emptied { .. } => {
                 Err(UNEXPECTED.to_owned())
             }
+        }
+    }
+}
+
+impl ElzevirStore {
+    /// The import `batch`, which has a number already, as [`ElzevirStore::open_import`] gave it.
+    #[must_use]
+    pub fn numbered(&self, staff: Option<StaffId>, batch: BatchId) -> NumberedImport<'_> {
+        NumberedImport {
+            store: self,
+            actor: staff.map(|staff| staff.0),
+            batch,
         }
     }
 }

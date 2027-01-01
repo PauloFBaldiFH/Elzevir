@@ -35,6 +35,9 @@ pub(crate) fn explain(t: &I18n, refusal: &BatchRefusal) -> Option<String> {
                 ("barcode", barcode),
             ],
         )),
+        BatchRefusal::AlreadyIn { import } | BatchRefusal::PartlyIn { import, .. } => {
+            Some(t.get_with("import-refused-number", "number", &import.0.to_string()))
+        }
         _ => None,
     }
 }

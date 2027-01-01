@@ -100,7 +100,24 @@ pub struct MarcXmlError {
     pub problem: XmlProblem,
 }
 
-/// Reads one owned record at a time. A structural error ends iteration.
+const NOT_UTF8: XmlProblem = XmlProblem::Invalid("UTF-8 text");
+
+/// The limits of one record whose breaking leaves the rest of the document readable.
+const RECORD_LIMITS: [&str; 3] = ["elements per record", "scalar bytes", "depth"];
+
+/// Where the reader is, as to the record it reads.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// Between two records.
+    Outside,
+    /// After the opening tag of a record.
+    Inside,
+    /// After its closing tag, until the record is given.
+    Closed,
+}
+
+/// Reads one owned record at a time. A structural error ends iteration, unless
+/// [`MarcXmlReader::skip_record`] goes past the record that has it.
 pub struct MarcXmlReader<R> {
     reader: NsReader<Bounded<R>>,
     buffer: Vec<u8>,
@@ -111,6 +128,12 @@ pub struct MarcXmlReader<R> {
     limits: XmlLimits,
     index: u64,
     record_start: u64,
+    place: Place,
+    /// The prefixes the collection binds to the namespace of MARC.
+    prefixes: Vec<Option<Vec<u8>>>,
+    /// Whether a record was skipped: its tags may have closed the collection for the reader,
+    /// which then forgets `prefixes`.
+    skipped: bool,
     done: bool,
 }
 
@@ -125,7 +148,10 @@ impl<R: BufRead> MarcXmlReader<R> {
         });
         reader.config_mut().expand_empty_elements = true;
         reader.config_mut().check_comments = true;
-        reader.config_mut().check_end_names = true;
+        // `State` checks the names itself: after a mismatch, the reader would count every later
+        // closing tag against the wrong element, and no record after it could be read.
+        reader.config_mut().check_end_names = false;
+        reader.config_mut().allow_unmatched_ends = true;
         Self {
             reader,
             buffer: Vec::new(),
@@ -136,6 +162,9 @@ impl<R: BufRead> MarcXmlReader<R> {
             limits,
             index: 0,
             record_start: 0,
+            place: Place::Outside,
+            prefixes: Vec::new(),
+            skipped: false,
             done: false,
         }
     }
@@ -144,6 +173,56 @@ impl<R: BufRead> MarcXmlReader<R> {
     #[must_use]
     pub const fn record_offset(&self) -> u64 {
         self.record_start + self.bom_bytes
+    }
+
+    /// Goes past the record that `error` was found in, so that the next ones can be read.
+    /// `false` when that cannot be done: the error is of the document, such as another
+    /// namespace or a limit of the whole input, or the input itself failed.
+    pub fn skip_record(&mut self, error: MarcXmlError) -> bool {
+        let of_the_record = match error.problem {
+            XmlProblem::Invalid(_) | XmlProblem::Forbidden(_) => true,
+            XmlProblem::Limit(name) => RECORD_LIMITS.contains(&name),
+            XmlProblem::Input => false,
+        };
+        if !self.done || self.place == Place::Outside || !of_the_record || error.index != self.index
+        {
+            return false;
+        }
+        if self.place == Place::Inside && !self.find_record_end() {
+            return false;
+        }
+        self.place = Place::Outside;
+        self.skipped = true;
+        self.state.abandon();
+        self.index = self.index.saturating_add(1);
+        self.done = false;
+        true
+    }
+
+    /// Reads on, without looking at the contents, to the end of the record or of a document
+    /// cut inside it. Names that do not match and stray signs are what is being skipped.
+    fn find_record_end(&mut self) -> bool {
+        self.state.record = None;
+        loop {
+            self.buffer.clear();
+            let offset = self.reader.buffer_position();
+            self.reader.get_mut().discard_before(offset);
+            let bound = self.budget(offset).0;
+            self.reader.get_mut().left = bound.saturating_add(1);
+            match self.reader.read_event_into(&mut self.buffer) {
+                Ok(Event::End(end)) if end.local_name().as_ref() == b"record" => return true,
+                Ok(Event::Eof) => {
+                    self.state.closed = true;
+                    return true;
+                }
+                Ok(Event::DocType(_)) => return false,
+                Ok(_) | Err(quick_xml::Error::IllFormed(_)) => {}
+                Err(_) => return false,
+            }
+            if self.reader.buffer_position() == offset {
+                return false;
+            }
+        }
     }
 
     /// Exact XML bytes from the opening record element through its closing tag.
@@ -198,9 +277,10 @@ impl<R: BufRead> MarcXmlReader<R> {
                 .reader
                 .read_resolved_event_into(&mut self.buffer)
                 .map_err(|error| fail(xml_error(error, bound.1)))?;
-            let valid_namespace = matches!(namespace, ResolveResult::Bound(ns)
+            let bound_to_marc = matches!(namespace, ResolveResult::Bound(ns)
                 if ns.as_ref() == MARC21_SLIM
                     || (self.limits.marcxchange && MARCXCHANGE.contains(&ns.as_ref())));
+            let forgotten = self.skipped && !matches!(namespace, ResolveResult::Bound(_));
             let end = self.reader.buffer_position();
             if offset == 0 && self.bom_bytes == 0 {
                 // quick-xml counts positions after the BOM; the capture saw physical bytes.
@@ -215,7 +295,9 @@ impl<R: BufRead> MarcXmlReader<R> {
             }
             match event {
                 Event::Start(start) => {
-                    if !valid_namespace {
+                    let prefix = start.name().prefix().map(|name| name.into_inner().to_vec());
+                    let expected = bound_to_marc || (forgotten && self.prefixes.contains(&prefix));
+                    if !expected {
                         return Err(fail(XmlProblem::Invalid("MARC21 namespace")));
                     }
                     if start.local_name().as_ref() == b"record" {
@@ -223,12 +305,24 @@ impl<R: BufRead> MarcXmlReader<R> {
                         {
                             return Err(fail(XmlProblem::Limit("record count")));
                         }
-                        self.record_start = offset;
+                        if self.place == Place::Outside {
+                            self.record_start = offset;
+                            self.place = Place::Inside;
+                        }
+                    }
+                    if start.local_name().as_ref() == b"collection" {
+                        self.prefixes.push(prefix);
                     }
                     self.state.begin(&start, &self.limits).map_err(fail)?;
                 }
-                Event::End(_) => {
-                    if let Some(record) = self.state.end(&self.limits).map_err(fail)? {
+                Event::End(end_tag) => {
+                    let name = end_tag.local_name();
+                    if self.place == Place::Inside && name.as_ref() == b"record" {
+                        self.place = Place::Closed;
+                    }
+                    if let Some(record) =
+                        self.state.end(name.as_ref(), &self.limits).map_err(fail)?
+                    {
                         let input = self.reader.get_mut();
                         let len = usize::try_from(end.saturating_sub(self.record_start))
                             .map_err(|_| fail(XmlProblem::Limit("record bytes")))?;
@@ -238,28 +332,19 @@ impl<R: BufRead> MarcXmlReader<R> {
                             .ok_or_else(|| fail(XmlProblem::Input))?
                             .to_vec();
                         self.index = self.index.saturating_add(1);
+                        self.place = Place::Outside;
                         return Ok(Some(record));
                     }
                 }
                 // Do not trim or normalize field text: converted source must round-trip.
-                Event::Text(text) => self
-                    .state
-                    .append(
-                        &text
-                            .decode()
-                            .map_err(|_| fail(XmlProblem::Invalid("UTF-8 text")))?,
-                        &self.limits,
-                    )
-                    .map_err(fail)?,
-                Event::CData(text) => self
-                    .state
-                    .append(
-                        &text
-                            .decode()
-                            .map_err(|_| fail(XmlProblem::Invalid("UTF-8 text")))?,
-                        &self.limits,
-                    )
-                    .map_err(fail)?,
+                Event::Text(text) => {
+                    let text = text.decode().map_err(|_| fail(NOT_UTF8))?;
+                    self.state.append(&text, &self.limits).map_err(fail)?;
+                }
+                Event::CData(text) => {
+                    let text = text.decode().map_err(|_| fail(NOT_UTF8))?;
+                    self.state.append(&text, &self.limits).map_err(fail)?;
+                }
                 Event::GeneralRef(reference) => {
                     let value = reference_text(&reference).map_err(fail)?;
                     self.state.append(&value, &self.limits).map_err(fail)?;

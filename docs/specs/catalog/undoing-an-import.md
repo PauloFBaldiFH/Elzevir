@@ -28,7 +28,7 @@ A library imports the wrong file, or the right file with the wrong rule, and has
 
 3. **An import made before this item has no number** and is not undone this way. Nothing kept would say what it wrote over.
 4. **An import that enters nothing leaves no batch.** Its number is not given again.
-5. **An import that stopped midway** keeps its number and what it kept, so what had entered can be undone. The page of its result says the number then too.
+5. **An import that stopped midway** keeps its number and what it kept, so what had entered can be undone. The page of its result says the number then too. The page of a prepared file that stopped leads to it, and the file can be confirmed again once it is undone ([import](import.md), items 13 and 14).
 6. The import itself does not change: the same records enter, match and are refused as before ([import](import.md), [matching](record-matching.md)). The number goes in the command of each record, so the audit log names it.
 
 ### What the import keeps

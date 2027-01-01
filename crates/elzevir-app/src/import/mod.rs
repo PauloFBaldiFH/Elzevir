@@ -5,6 +5,7 @@
 //! the writer one by one, in file order. The order is what keeps a parallel import equal
 //! to a serial one (docs/architecture/03-reconstruction-strategy.md, §1.2 items 2 and 8).
 
+pub mod accents;
 pub mod authority;
 pub mod batches;
 pub(crate) mod biblioteca_facil;
@@ -169,6 +170,15 @@ pub enum RecordFailure {
     /// Authority and holdings records cannot be ingested as bibliographic descriptions.
     #[error("expected a bibliographic record")]
     NotBibliographic,
+    /// The record is not in the character set chosen for the file.
+    #[error("the record is not in the character set chosen for the file")]
+    NotInCharset,
+    /// A MARCXML record is not one Elzevir reads.
+    #[error(transparent)]
+    Xml(elzevir_marc::XmlProblem),
+    /// A `MarcEdit` record is not one Elzevir reads.
+    #[error(transparent)]
+    MarcText(elzevir_marc::MrkProblem),
     /// A declared record character set cannot be decoded safely.
     #[error("unsupported or inconsistent UNIMARC character encoding")]
     Encoding,
@@ -541,16 +551,16 @@ fn read_chunk<R: BufRead>(
     let mut chunk = Vec::with_capacity(size);
     while chunk.len() < size {
         let index = report.read;
-        let offset = reader.offset();
         match reader.next_record() {
             None => break,
             Some(Ok(record)) => {
                 report.read = report.read.saturating_add(1);
+                let bytes = record.as_bytes().to_vec();
                 chunk.push(RawRecord {
                     text: None,
                     index,
-                    offset,
-                    bytes: record.as_bytes().to_vec(),
+                    offset: reader.record_offset(),
+                    bytes,
                 });
             }
             Some(Err(ReadError::Record {

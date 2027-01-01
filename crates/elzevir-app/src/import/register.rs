@@ -87,6 +87,10 @@ pub enum ImportCommand {
     Open {
         /// Where the records come from.
         source: ImportSource,
+        /// The prepared batch they were confirmed in, which answers by this number later. The
+        /// register keeps it; the audit log, which is for what was done, does not repeat it.
+        #[serde(skip)]
+        staged: Option<String>,
         /// When.
         at: Timestamp,
     },
