@@ -2,12 +2,14 @@
 //! Explicit backup recovery at the command-line boundary.
 
 use crate::backup_archive as archive;
+use crate::protected_copy::{self, Unlock};
 use crate::restore_access::Keeper;
 use age::secrecy::ExposeSecret as _;
 use std::{
     io::Read,
     path::{Path, PathBuf},
 };
+use zeroize::Zeroizing;
 
 #[derive(clap::Args)]
 pub(crate) struct BackupArgs {
@@ -38,6 +40,9 @@ enum Action {
         input: PathBuf,
         #[arg(long)]
         recovery_key: Option<PathBuf>,
+        /// Read the password of a protected copy from the standard input.
+        #[arg(long)]
+        password_stdin: bool,
     },
     /// Export the recovery key for legacy .age backups to a new private file.
     Key {
@@ -52,6 +57,9 @@ enum Action {
         input: PathBuf,
         #[arg(long)]
         recovery_key: Option<PathBuf>,
+        /// Read the password of a protected copy from the standard input.
+        #[arg(long)]
+        password_stdin: bool,
         #[arg(long)]
         data_dir: PathBuf,
         /// Existing server configuration to replace; otherwise `DATA_DIR/server.toml`.
@@ -81,7 +89,7 @@ enum Action {
     RestorePreviousCopy(PutBackArgs),
     /// Remove the folders that interrupted restores left beside the institution.
     RemoveLeftovers(LeftoverArgs),
-    /// Copy a completed backup to a new destination.
+    /// Copy a completed backup to a new destination. It holds the data of every patron.
     Export {
         #[arg(long)]
         data_dir: PathBuf,
@@ -89,6 +97,12 @@ enum Action {
         id: String,
         #[arg(long)]
         output: PathBuf,
+        /// Ask for a password without which nobody opens the copy.
+        #[arg(long)]
+        password: bool,
+        /// Read that password from the standard input.
+        #[arg(long, conflicts_with = "password")]
+        password_stdin: bool,
     },
 }
 
@@ -297,34 +311,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
             full,
             config,
         } => snapshot_zst(&data_dir, output, full, config)?,
-        Action::Now(target) => {
-            let settings =
-                crate::server_config::ServeArgs::for_status(target.config, target.data_dir)
-                    .resolve()
-                    .map_err(|error| error.to_string())?;
-            let directory = &settings.data_dir;
-            if crate::status::inspect(directory).state == "stopped" {
-                let _lock = lock(directory)?;
-                make_directory(&directory.join("backups"))?;
-                let output = artifact(directory, &archive::identifier()?)?;
-                let config = crate::server_config::snapshot(&settings)
-                    .map_err(|_| "cannot snapshot configuration")?;
-                let manifest = archive::create(directory, &config, &output, None)?;
-                // Listed like a backup of the running server, so the panel and the retention see it.
-                crate::local_artifacts::record(directory, &manifest.id)?;
-                println!(
-                    "{}",
-                    serde_json::json!({"id":manifest.id,"path":output,"state":"completed"})
-                );
-            } else {
-                let info = crate::runtime_info::read(&directory.join(crate::runtime_info::NAME))?;
-                let job = crate::admin::start_backup(&info)?;
-                println!(
-                    "{}",
-                    serde_json::to_string(&job).map_err(|_| "cannot encode backup job")?
-                );
-            }
-        }
+        Action::Now(target) => now(target)?,
         Action::RecoverRestore {
             data_dir,
             config,
@@ -339,9 +326,10 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
         Action::Verify {
             input,
             recovery_key,
+            password_stdin,
         } => {
-            let manifest =
-                archive::verify(&input, recovery_key.as_deref().unwrap_or(Path::new("")))?;
+            let key = recovery_key.unwrap_or_default();
+            let manifest = archive::verify(&input, opener(&input, key, password_stdin)?)?;
             println!(
                 "{}",
                 serde_json::to_string(&manifest).map_err(|_| "cannot encode manifest")?
@@ -355,12 +343,20 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
             data_dir,
             id,
             output,
+            password,
+            password_stdin,
         } => {
-            export_managed(&data_dir, &id, &output)?;
+            let password = match (password, password_stdin) {
+                (_, true) => Some(protected_copy::read()?),
+                (true, _) => Some(protected_copy::choose()?),
+                _ => None,
+            };
+            export_managed(&data_dir, &id, &output, password.as_ref())?;
         }
         Action::Restore {
             input,
             recovery_key,
+            password_stdin,
             data_dir,
             config,
             confirm_restore,
@@ -371,9 +367,10 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
                 );
             }
             has_a_library(&data_dir, config.as_deref())?;
+            let key = self::recovery_key(recovery_key.as_deref(), &input, &data_dir);
             let kept = restore(
                 &input,
-                &crate::backup_cli::recovery_key(recovery_key.as_deref(), &input, &data_dir),
+                opener(&input, key, password_stdin)?,
                 &data_dir,
                 config.as_deref(),
             )?;
@@ -388,6 +385,36 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
         Action::RemovePreviousCopy(args) => println!("{}", remove_previous_cli(&args)?),
         Action::RestorePreviousCopy(args) => println!("{}", restore_previous(&args)?),
         Action::RemoveLeftovers(args) => println!("{}", remove_leftovers(&args)?),
+    }
+    Ok(())
+}
+
+/// Makes a backup now: by the server when it runs, or else here.
+fn now(target: Target) -> Result<(), String> {
+    let settings = crate::server_config::ServeArgs::for_status(target.config, target.data_dir)
+        .resolve()
+        .map_err(|error| error.to_string())?;
+    let directory = &settings.data_dir;
+    if crate::status::inspect(directory).state == "stopped" {
+        let _lock = lock(directory)?;
+        make_directory(&directory.join("backups"))?;
+        let output = artifact(directory, &archive::identifier()?)?;
+        let config = crate::server_config::snapshot(&settings)
+            .map_err(|_| "cannot snapshot configuration")?;
+        let manifest = archive::create(directory, &config, &output, None)?;
+        // Listed like a backup of the running server, so the panel and the retention see it.
+        crate::local_artifacts::record(directory, &manifest.id)?;
+        println!(
+            "{}",
+            serde_json::json!({"id":manifest.id,"path":output,"state":"completed"})
+        );
+    } else {
+        let info = crate::runtime_info::read(&directory.join(crate::runtime_info::NAME))?;
+        let job = crate::admin::start_backup(&info)?;
+        println!(
+            "{}",
+            serde_json::to_string(&job).map_err(|_| "cannot encode backup job")?
+        );
     }
     Ok(())
 }
@@ -466,6 +493,19 @@ fn previous_copies(directory: &Path, now: jiff::Timestamp) -> Result<serde_json:
         "previous_copies": copies,
         "leftovers": leftovers,
     }))
+}
+
+/// What opens `input`: its password when it is a protected copy, or else the key.
+fn opener(input: &Path, key: PathBuf, from_stdin: bool) -> Result<Unlock, String> {
+    if !protected_copy::is_protected(input) {
+        return Ok(Unlock::Key(key));
+    }
+    let password = if from_stdin {
+        protected_copy::read()?
+    } else {
+        protected_copy::ask()?
+    };
+    Ok(Unlock::Password(password))
 }
 
 /// The key that opens `input`: the one given or, for a backup of the older encrypted
@@ -613,15 +653,28 @@ fn written_after(manifest: &archive::Manifest, directory: &Path) -> bool {
 pub(crate) fn copy_new(source: &Path, output: &Path) -> Result<(), String> {
     archive::regular(source)?;
     let input = std::fs::File::open(source).map_err(|_| "artifact unavailable")?;
-    publish_copy(input, output)
+    publish_copy(input, output, None)
 }
 
 /// Opens a managed artifact relative to its institution, even when the exporter is elevated.
-pub(crate) fn export_managed(directory: &Path, id: &str, output: &Path) -> Result<(), String> {
+///
+/// With a password the copy is an age file that only the password opens, whose name says so.
+pub(crate) fn export_managed(
+    directory: &Path,
+    id: &str,
+    output: &Path,
+    password: Option<&Zeroizing<String>>,
+) -> Result<(), String> {
+    use elzevir_panel::BackupFormat::{self, Age, Zstandard};
     let source = artifact(directory, id)?;
-    if elzevir_panel::BackupFormat::from_path(&source)
-        != elzevir_panel::BackupFormat::from_path(output)
-    {
+    if password.is_some() {
+        if BackupFormat::from_path(&source) == Age {
+            return Err("this older backup is already closed by the key of the library".into());
+        }
+        if BackupFormat::from_path(output) == Zstandard {
+            return Err("the name of a copy with a password ends in .age".into());
+        }
+    } else if BackupFormat::from_path(&source) != BackupFormat::from_path(output) {
         return Err("use the same backup extension for the exported copy".into());
     }
     let scope = cap_std::fs::Dir::open_ambient_dir(directory, cap_std::ambient_authority())
@@ -630,14 +683,25 @@ pub(crate) fn export_managed(directory: &Path, id: &str, output: &Path) -> Resul
         .strip_prefix(directory)
         .map_err(|_| "invalid artifact path")?;
     let input = archive::scoped_file(&scope, relative)?.into_std();
-    publish_copy(input, output)
+    publish_copy(input, output, password)
 }
 
-fn publish_copy(mut input: std::fs::File, output: &Path) -> Result<(), String> {
+fn publish_copy(
+    mut input: std::fs::File,
+    output: &Path,
+    password: Option<&Zeroizing<String>>,
+) -> Result<(), String> {
     let parent = output.parent().ok_or("destination needs a parent")?;
     let mut staged =
         tempfile::NamedTempFile::new_in(parent).map_err(|_| "cannot prepare export")?;
-    std::io::copy(&mut input, staged.as_file_mut()).map_err(|_| "cannot copy artifact")?;
+    match password {
+        Some(password) => {
+            protected_copy::write(&mut input, staged.as_file_mut(), password)?;
+        }
+        None => {
+            std::io::copy(&mut input, staged.as_file_mut()).map_err(|_| "cannot copy artifact")?;
+        }
+    }
     staged
         .as_file()
         .sync_all()
@@ -675,7 +739,7 @@ pub(crate) struct Kept {
 /// Returns the previous copy the restore kept.
 pub(crate) fn restore(
     input: &Path,
-    key: &Path,
+    key: impl Into<Unlock>,
     directory: &Path,
     config: Option<&Path>,
 ) -> Result<Kept, String> {
@@ -692,7 +756,7 @@ pub(crate) fn restore(
 fn restore_allowed(
     access: Result<Keeper, String>,
     input: &Path,
-    key: &Path,
+    key: impl Into<Unlock>,
     directory: &Path,
     config: Option<&Path>,
 ) -> Result<Kept, String> {
@@ -702,7 +766,7 @@ fn restore_allowed(
 
 fn restore_with(
     input: &Path,
-    key: &Path,
+    key: impl Into<Unlock>,
     directory: &Path,
     config: Option<&Path>,
     rebuild_action: impl FnOnce(&Path) -> Result<(), String>,
@@ -882,7 +946,7 @@ pub(crate) fn personal_signature(
 pub(crate) fn restore_personal(
     directory: &Path,
     input: &Path,
-    key: &Path,
+    key: impl Into<Unlock>,
     config: &Path,
     reviewed: &str,
 ) -> Result<(), String> {

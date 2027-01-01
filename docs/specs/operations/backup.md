@@ -429,6 +429,40 @@ Create and Export open the explorer described in
 service writes to the managed folder. Export to the chosen destination uses the
 operator's identity and never overwrites an existing file.
 
+### A password on the copy that leaves the library
+
+The backups the library keeps have no password, so that nobody loses them with
+it (decided by Paulo). A copy that leaves the computer is another matter: whoever
+finds the pen drive reads the names, documents, contacts and loans of every
+patron. So:
+
+1. After the folder is chosen, the panel says that the file holds the data of
+   every patron and offers a password, typed twice. Both left empty make a
+   copy without one, as before. Nothing is chosen for the person.
+2. The password has 8 characters or more. A short one, or two different ones,
+   writes nothing.
+3. The copy is an [age](https://age-encryption.org/v1) file, closed by the
+   password with scrypt at a fixed work of 2^17, and its name ends in
+   `.elzevir.zst.age`. The backup of the library is not changed.
+4. To restore, the panel recognizes the copy by its content, also with another
+   name, and asks for the password. A wrong one restores nothing. Everything
+   that is checked in a plain backup is checked in it.
+5. Without the password nobody opens the copy, and the panel says so before the
+   person confirms. The other backups of the library still open.
+6. The password goes to the task that writes or reads the copy in a file that
+   only the operator reads and that the task deletes when it starts. It enters
+   neither the arguments, the logs nor the history of tasks.
+7. On the command line, `elzevir backup export --password` asks for it, and
+   `--password-stdin` reads it. `backup verify` and `backup restore` ask when
+   the file has one.
+8. A copy that asks for more than 2^20 of work is refused, so that a forged file
+   does not exhaust the computer. A backup of the older `.age` format is already
+   closed by the key of the library and takes no password.
+
+A copy sent to a cloud folder has no password: the daily backup runs with nobody
+there to type one. The computer itself is best protected with the encryption of
+its disk (BitLocker on Windows, FileVault on macOS, LUKS on Linux).
+
 ### Taking the copy to your computer
 
 In Backups, Transfer starts with the most recent managed copy that the

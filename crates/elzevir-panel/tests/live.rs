@@ -2183,6 +2183,8 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
         "restore-invalid-key",
         "restore-refused-key",
         "restore-private-key",
+        "restore-password-needed",
+        "restore-password-wrong",
     ] {
         if let Mode::Live(state) = &mut panel.mode {
             state.snapshot.as_mut().unwrap().operations.result = Some(reason);

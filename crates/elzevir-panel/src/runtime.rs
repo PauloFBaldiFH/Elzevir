@@ -596,7 +596,7 @@ fn open_explorer(input: &Event, explorer: &mut Option<Explorer>, panel: &mut Pan
     match (&form.operation, key.code) {
         (crate::Operation::Restore { .. }, event::KeyCode::F(3)) => form.field = 0,
         (crate::Operation::Restore { .. }, event::KeyCode::F(4)) => {
-            if form.field_count() < 2 {
+            if form.field_count() < 2 || form.restores_protected() {
                 return true;
             }
             form.field = 1;
@@ -624,7 +624,7 @@ fn open_explorer(input: &Event, explorer: &mut Option<Explorer>, panel: &mut Pan
         (Purpose::Folder, draft(0))
     } else if form.field == 0 {
         (Purpose::Archive, draft(0))
-    } else if form.field < form.field_count() {
+    } else if form.field < form.field_count() && !form.restores_protected() {
         // The key usually sits beside the archive.
         let beside = || {
             let archive = draft(0)?;
