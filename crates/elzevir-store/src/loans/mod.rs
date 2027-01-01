@@ -1190,6 +1190,19 @@ fn of_partner(
     Ok((day.flatten(), another.then_some(Impossible::CameForAnother)))
 }
 
+/// The category and the last day of the enrolment of who borrows; an anonymized patron does not.
+fn borrower(
+    connection: &Connection,
+    patron: PatronId,
+) -> Result<(PatronCategoryId, Date), CommandFailed<WriteRefusal>> {
+    if !crate::patrons::on_file(connection, patron).map_err(storage)? {
+        return Err(refused(CheckoutRefusal::UnknownPatron));
+    }
+    find_patron(connection, patron)
+        .map_err(storage)?
+        .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))
+}
+
 /// The check of a checkout, which only reads. `past` is the one of [`lend`].
 ///
 /// The rules that apply are those of the branch the network chose (`lending_branch`), the
@@ -1207,12 +1220,7 @@ fn checked(
     let mut item = find_item(connection, barcode, request.at.date())
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
-    let (category, expires) = find_patron(connection, request.patron)
-        .map_err(storage)?
-        .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))?;
-    if !crate::patrons::on_file(connection, request.patron).map_err(storage)? {
-        return Err(refused(CheckoutRefusal::UnknownPatron));
-    }
+    let (category, expires) = borrower(connection, request.patron)?;
     known_branch(connection, request.desk)?;
     let (who, place) = (Borrower::of(request), (request.desk, &request.at));
     item.facts.on_loan = holder(connection, &item, who, place, policy).map_err(storage)?;
