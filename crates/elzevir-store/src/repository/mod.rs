@@ -370,9 +370,9 @@ fn persist_edit(c: &Connection, id: r::DepositId, edit: &r::Edit, at: i64) -> r:
             .map_err(|e| constraint(e, r::RepositoryError::InvalidState))?;
         }
         r::Edit::Publish(_) => publish(c, key, at)?,
-        r::Edit::SetEmbargo(embargo) => embargo::set(c, id, embargo).map_err(db)?,
-        r::Edit::LiftEmbargo(_) => embargo::take_away(c, id).map_err(db)?,
-        r::Edit::Licence(licence) => {
+        r::Edit::SetEmbargo(embargo, _) => embargo::set(c, id, embargo).map_err(db)?,
+        r::Edit::LiftEmbargo(..) => embargo::take_away(c, id).map_err(db)?,
+        r::Edit::Licence(licence, _) => {
             c.execute(
                 "UPDATE repo_deposits SET licence=?1,row_version=row_version+1 WHERE id=?2",
                 params![licence.map(r::Licence::code), key],

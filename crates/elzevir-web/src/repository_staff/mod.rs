@@ -207,7 +207,17 @@ async fn view(
     Path(key): Path<String>,
     Query(q): Query<Lookup>,
 ) -> Result<Response, Failure> {
-    let (desk, actor, token) = authorized(&state, &headers)?;
+    page(&state, &headers, key, q, None).await
+}
+/// The screen of the deposit `key`, with what was typed in the form that was `refused`.
+async fn page(
+    state: &AppState,
+    headers: &HeaderMap,
+    key: String,
+    q: Lookup,
+    refused: Option<terms::Refused>,
+) -> Result<Response, Failure> {
+    let (desk, actor, token) = authorized(state, headers)?;
     let deposit = r::DepositId(id(&key)?);
     if q.filter.len() > 1024 {
         return Err(bad());
@@ -217,7 +227,12 @@ async fn view(
     let state_key = state_key(data.deposit.state);
     let published = data.deposit.state == r::DepositState::Published;
     let t = &state.inner.i18n;
-    let terms = terms::view(t, &data.deposit, crate::patrons::today(&state));
+    let terms = terms::view(
+        t,
+        &data.deposit,
+        crate::patrons::today(state),
+        refused.as_ref(),
+    );
     let zone = &state.inner.config.time_zone;
     let mut versions: BTreeMap<r::FileId, Vec<r::DeskVersion>> = BTreeMap::new();
     for version in data.versions {
@@ -263,7 +278,7 @@ async fn view(
             )
         })
         .collect();
-    Ok(render(&StaffDeposit {
+    let shown = render(&StaffDeposit {
         t,
         csrf: token,
         instance: Some(data.deposit.instance.0),
@@ -276,7 +291,11 @@ async fn view(
         collections,
         filter: q.filter,
         terms: Some(terms),
-    }))
+    });
+    Ok(match refused {
+        Some(refused) => (refused.why.0, shown).into_response(),
+        None => shown,
+    })
 }
 /// For each supplement that may be the text of a recording of the deposit, the recordings and
 /// the one it goes with ("Audio and video on the record", item 5). A recording is not a text,
@@ -494,7 +513,28 @@ async fn change(
     let (desk, actor, token) = authorized(&state, &headers)?;
     csrf(&token, &f.csrf)?;
     let deposit = r::DepositId(id(&key)?);
-    let edit = f.edit(crate::patrons::today(&state))?;
+    // What was typed about the embargo or the licence comes back in the page that refuses it.
+    let typed = matches!(f.action.as_str(), "embargo" | "lift" | "licence")
+        .then(|| (f.action.clone(), f.terms.clone()));
+    let refused = |why: Failure| match typed {
+        Some((action, sent)) if why.0 == StatusCode::CONFLICT => {
+            Ok(terms::Refused { action, sent, why })
+        }
+        _ => Err(why),
+    };
+    let edit = match f.edit(crate::patrons::today(&state)) {
+        Ok(edit) => edit,
+        Err(why) => {
+            return page(
+                &state,
+                &headers,
+                key,
+                Lookup::default(),
+                Some(refused(why)?),
+            )
+            .await;
+        }
+    };
     let location = match &edit {
         r::DeskEdit::Collection(_, name) => Some(format!(
             "{ROOT}/{key}?filter={}",
@@ -502,7 +542,16 @@ async fn change(
         )),
         _ => None,
     };
-    work(move || desk.port.change(actor, deposit, edit)).await?;
+    if let Err(why) = work(move || desk.port.change(actor, deposit, edit)).await {
+        return page(
+            &state,
+            &headers,
+            key,
+            Lookup::default(),
+            Some(refused(why)?),
+        )
+        .await;
+    }
     Ok(location.map_or_else(
         || redirect(deposit),
         |path| Redirect::to(&path).into_response(),

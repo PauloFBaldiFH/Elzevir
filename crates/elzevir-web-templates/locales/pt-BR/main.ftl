@@ -10187,6 +10187,7 @@ desk-error-embargo_past = O último dia do embargo é anterior a hoje. Escolha h
 desk-error-embargo_on_published = Este depósito está público. Retire-o e depois coloque-o sob embargo.
 desk-error-reason_missing = Diga o motivo: ele fica no Histórico.
 desk-error-words_too_long = O motivo tem mais de 200 caracteres. Encurte-o.
+desk-error-terms_conflict = Nada foi salvo: alguém alterou isto nesse meio-tempo. O que você escreveu continua aqui; confira e salve de novo para valer o seu.
 desk-error-licence_to_confirm = Este depósito está público. Confirme que sabe o que significa mudar a licença dele.
 desk-hidden = Esta instância está oculta no catálogo público.
 terms-embargo = Embargo

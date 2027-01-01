@@ -48,10 +48,10 @@ impl RepositoryCommand {
                 Edit::Retire(..) => "repository.retire",
                 Edit::Move(..) => "repository.move",
                 Edit::Accompany(..) => "repository.text",
-                Edit::SetEmbargo(_) => "repository.embargo",
-                Edit::LiftEmbargo(_) => "repository.lift_embargo",
+                Edit::SetEmbargo(..) => "repository.embargo",
+                Edit::LiftEmbargo(..) => "repository.lift_embargo",
                 Edit::EndEmbargo { .. } => "repository.end_embargo",
-                Edit::Licence(_) => "repository.licence",
+                Edit::Licence(..) => "repository.licence",
             },
         }
     }
@@ -84,20 +84,20 @@ impl RepositoryCommand {
                 "recording":text.map(|text| format!("{:032x}",text.recording.0)),
                 "kind":text.map(|text| text.kind.code()),
             }),
-            RepositoryAction::Edit(id, Edit::SetEmbargo(embargo)) => json!({
+            RepositoryAction::Edit(id, Edit::SetEmbargo(embargo, _)) => json!({
                 "deposit":format!("{:032x}",id.0),
                 "last_day":embargo.last_day.to_string(),
                 "reason":embargo.reason.code(),
                 "words":embargo.reason.words().map(super::EmbargoWords::as_str),
                 "shows_record":embargo.shows_record,
             }),
-            RepositoryAction::Edit(id, Edit::LiftEmbargo(why)) => {
+            RepositoryAction::Edit(id, Edit::LiftEmbargo(why, _)) => {
                 json!({"deposit":format!("{:032x}",id.0), "words":why.as_str()})
             }
             RepositoryAction::Edit(id, Edit::EndEmbargo { last_day, .. }) => {
                 json!({"deposit":format!("{:032x}",id.0), "last_day":last_day.to_string()})
             }
-            RepositoryAction::Edit(id, Edit::Licence(licence)) => {
+            RepositoryAction::Edit(id, Edit::Licence(licence, _)) => {
                 json!({"deposit":format!("{:032x}",id.0), "licence":licence.map(super::Licence::code)})
             }
             RepositoryAction::Edit(id, _) => json!({"deposit":format!("{:032x}",id.0)}),

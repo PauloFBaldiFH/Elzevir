@@ -226,6 +226,8 @@ pub enum RepositoryError {
     LicenceToConfirm,
     /// More words than the limit.
     WordsTooLong,
+    /// Somebody else changed the embargo or the licence since it was read.
+    TermsConflict,
     /// Client lost the result; retry with the same operation key.
     CommitUnknown,
 }
@@ -256,6 +258,7 @@ impl RepositoryError {
             Self::ReasonMissing => "reason_missing",
             Self::LicenceToConfirm => "licence_to_confirm",
             Self::WordsTooLong => "words_too_long",
+            Self::TermsConflict => "terms_conflict",
             Self::CommitUnknown => "commit_unknown",
         }
     }

@@ -9,7 +9,7 @@ pub use desk::{DeskEdit, DeskInstance, DeskVersion, DeskView, RepositoryDesk};
 mod discovery;
 pub use discovery::{DiscoveryReader, PublishedDeposit};
 mod embargo;
-pub use embargo::{Embargo, EmbargoReason, EmbargoWords, Licence, MAX_WORDS};
+pub use embargo::{Embargo, EmbargoReason, EmbargoWords, Licence, MAX_WORDS, TermsMark};
 mod playing;
 pub use playing::{Playing, Seekable, Showing, TextKind, TextOf, plays_by_name, shown_inline};
 mod public;
@@ -260,44 +260,56 @@ impl<M: RepositoryRead + RepositoryWrite, O: ObjectStore, C: Clock> Repository<M
     /// the day in the time zone of the library.
     ///
     /// # Errors
-    /// A last day that is past, or a published deposit.
+    /// A last day that is past, a published deposit, or an embargo that is not the one `read`.
     pub fn set_embargo(
         &self,
         actor: Operator,
         id: DepositId,
-        embargo: Embargo,
-        today: Date,
+        (embargo, today): (Embargo, Date),
+        read: TermsMark,
     ) -> Result<()> {
         if embargo.is_over(today) {
             return Err(RepositoryError::EmbargoPast);
         }
-        self.metadata
-            .edit(actor, self.clock.now(), id, Edit::SetEmbargo(embargo))
+        self.metadata.edit(
+            actor,
+            self.clock.now(),
+            id,
+            Edit::SetEmbargo(embargo, Some(read)),
+        )
     }
     /// Lifts the embargo of a deposit before its day, saying why. The deposit stays a draft.
     ///
     /// # Errors
-    /// A deposit with no embargo.
-    pub fn lift_embargo(&self, actor: Operator, id: DepositId, why: EmbargoWords) -> Result<()> {
+    /// A deposit with no embargo, or with one that is not the one `read`.
+    pub fn lift_embargo(
+        &self,
+        actor: Operator,
+        id: DepositId,
+        why: EmbargoWords,
+        read: TermsMark,
+    ) -> Result<()> {
         self.metadata
-            .edit(actor, self.clock.now(), id, Edit::LiftEmbargo(why))
+            .edit(actor, self.clock.now(), id, Edit::LiftEmbargo(why, read))
     }
     /// Sets the licence of a deposit, or takes it away (item 12).
     ///
     /// # Errors
-    /// A published deposit without `confirmed`, unknown deposit or writer failure.
+    /// A published deposit without `confirmed`, a licence that is not the one `read`, unknown
+    /// deposit or writer failure.
     pub fn set_licence(
         &self,
         actor: Operator,
         id: DepositId,
         (licence, confirmed): (Option<Licence>, bool),
+        read: TermsMark,
     ) -> Result<()> {
         let (deposit, _) = self.metadata.snapshot(id)?;
         if deposit.state == DepositState::Published && !confirmed {
             return Err(RepositoryError::LicenceToConfirm);
         }
         self.metadata
-            .edit(actor, self.clock.now(), id, Edit::Licence(licence))
+            .edit(actor, self.clock.now(), id, Edit::Licence(licence, read))
     }
     /// # Errors
     /// Deposit is not published.

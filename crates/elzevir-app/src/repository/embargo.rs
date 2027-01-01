@@ -3,6 +3,7 @@
 //! (docs/specs/repository/academic-output.md, sections 2 and 3).
 use super::{RepositoryError, Result};
 use jiff::civil::Date;
+use sha2::{Digest as _, Sha256};
 
 /// The most characters of what is written beside the reason of an embargo, or for lifting one.
 pub const MAX_WORDS: usize = 200;
@@ -97,6 +98,36 @@ impl Embargo {
     #[must_use]
     pub fn is_over(&self, today: Date) -> bool {
         self.last_day < today
+    }
+}
+
+/// What the embargo or the licence of a deposit was when somebody read it, so that a form never
+/// writes over what another person saved meanwhile. Nothing at all is the empty one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TermsMark(String);
+
+impl TermsMark {
+    /// The mark of an embargo.
+    pub(super) fn of_embargo(embargo: Option<&Embargo>) -> Self {
+        let text = |embargo: &Embargo| {
+            let words = embargo.reason.words().map_or("", EmbargoWords::as_str);
+            let (day, reason) = (embargo.last_day, embargo.reason.code());
+            let whole = format!("{day} {reason} {} {words}", embargo.shows_record);
+            format!("{:x}", Sha256::digest(whole))
+        };
+        Self(embargo.map(text).unwrap_or_default())
+    }
+
+    /// As a form carries it.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for TermsMark {
+    fn from(text: String) -> Self {
+        Self(text)
     }
 }
 
@@ -204,6 +235,47 @@ mod tests {
         assert!(!embargo.is_over(date(2027, 2, 27)));
         assert!(!embargo.is_over(date(2027, 2, 28)));
         assert!(embargo.is_over(date(2027, 3, 1)));
+    }
+
+    #[test]
+    fn a_form_that_read_another_embargo_or_licence_changes_nothing() {
+        use crate::repository::{Deposit, DepositId, Edit, InstanceId};
+        let embargo = |words: &str, shows_record| Embargo {
+            last_day: date(2027, 2, 28),
+            reason: EmbargoReason::Author(EmbargoWords::parse(words).unwrap()),
+            shows_record,
+        };
+        let mut deposit = Deposit::draft(DepositId(1), InstanceId(1));
+        let none = deposit.embargo_mark();
+        assert_eq!(none, TermsMark::default());
+        let set = |words, shows, read| Edit::SetEmbargo(embargo(words, shows), Some(read));
+        deposit
+            .apply(&set("In press", false, none.clone()), false)
+            .unwrap();
+        let first = deposit.embargo_mark();
+        let refused = Err(RepositoryError::TermsConflict);
+        assert_eq!(deposit.apply(&set("", true, none), false), refused);
+        deposit
+            .apply(&set("In press", true, first.clone()), false)
+            .unwrap();
+        let why = EmbargoWords::parse("It came out").unwrap().unwrap();
+        let lift = |read| Edit::LiftEmbargo(why.clone(), read);
+        assert_eq!(deposit.apply(&lift(first), false), refused);
+        assert_eq!(deposit.embargo, Some(embargo("In press", true)));
+        // Who decides over whatever there is read nothing.
+        deposit
+            .apply(&Edit::SetEmbargo(embargo("", false), None), false)
+            .unwrap();
+        let read = deposit.embargo_mark();
+        deposit.apply(&lift(read), false).unwrap();
+
+        let unset = deposit.licence_mark();
+        let chosen = |licence, read| Edit::Licence(Some(licence), read);
+        deposit
+            .apply(&chosen(Licence::CcBy, unset.clone()), false)
+            .unwrap();
+        assert_eq!(deposit.apply(&chosen(Licence::Cc0, unset), false), refused);
+        assert_eq!(deposit.licence, Some(Licence::CcBy));
     }
 
     #[test]
