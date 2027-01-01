@@ -4,8 +4,9 @@
 //! column that identifies a row (spec `import-recipe.md`, "Writing links",
 //! point 11). Headers and choices, never a cell.
 use elzevir_app::import::recipe::own_links::{self, LOCAL, OwnLink, UNCONTROLLED};
+use elzevir_app::import::recipe::ready::CopiesAt;
 use elzevir_app::import::recipe::{Column, Recipe};
-use elzevir_web_templates::{OwnLinkView, RecipeKeyOption, RecipeSubjectColumn};
+use elzevir_web_templates::{CopyChoiceView, OwnLinkView, RecipeKeyOption, RecipeSubjectColumn};
 use std::collections::BTreeMap;
 
 /// Takes the choices out of the form and applies the ones it has. The
@@ -53,6 +54,33 @@ pub(super) fn choose(
         };
     }
     Ok(())
+}
+
+/// Takes the branch and the policy of every copy out of the form, after every
+/// column has its destination.
+pub(super) fn choose_copies(recipe: &mut Recipe, fields: &mut BTreeMap<String, String>) {
+    let branch = fields.remove("branch");
+    let policy = fields.remove("policy");
+    let shown = recipe.copy_choices().unwrap_or_default();
+    // A list the page did not show is left as it is.
+    let chosen = CopiesAt {
+        branch: branch.or(shown.branch).unwrap_or_default(),
+        policy: policy.or(shown.policy).unwrap_or_default(),
+    };
+    recipe.choose_copies(&chosen);
+}
+
+/// A list of names for every copy. A chosen name this library does not have
+/// stays on the list, so that sending the page back does not drop it.
+pub(super) fn copy_choice(
+    chosen: Option<String>,
+    mut names: Vec<String>,
+) -> Option<CopyChoiceView> {
+    let chosen = chosen?;
+    if !chosen.is_empty() && !names.contains(&chosen) {
+        names.push(chosen.clone());
+    }
+    Some(CopyChoiceView { names, chosen })
 }
 
 /// The columns of the titles' table with what is chosen for each.

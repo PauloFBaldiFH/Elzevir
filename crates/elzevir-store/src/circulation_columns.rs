@@ -1992,7 +1992,7 @@ pub(crate) fn add_hold_by_volume_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &HOLD_BY_VOLUME_COLUMNS)
 }
 
-/// Whether an Item kept in a kit takes holds (migration 518; docs/specs/circulation/kits.md,
+/// Whether an Item kept in a kit takes holds (migration 519; docs/specs/circulation/kits.md,
 /// item 17a), empty at first.
 const HOLD_ITEM_IN_KIT_COLUMNS: [(&str, &str); 1] = [(
     "hold_item_in_kit",
@@ -2000,7 +2000,7 @@ const HOLD_ITEM_IN_KIT_COLUMNS: [(&str, &str); 1] = [(
          CHECK (hold_item_in_kit IN (0, 1))",
 )];
 
-/// Migration 518: adds the column of the choice above.
+/// Migration 519: adds the column of the choice above.
 pub(crate) fn add_hold_item_in_kit_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_ITEM_IN_KIT_COLUMNS)
 }

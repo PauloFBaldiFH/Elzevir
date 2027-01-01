@@ -11018,6 +11018,9 @@ import-recipe-whole-spread = Registros novos de toda a fonte
 import-recipe-whole-spread-title = Título
 import-recipe-items = Exemplares
 import-recipe-items-on-subject = Os exemplares estão descritos nas linhas da tabela principal, nas colunas de exemplar acima.
+import-recipe-copies-help = A unidade e a política de circulação abaixo valem para todos os exemplares desta receita. Se preferir, uma coluna pode dar esses valores a cada exemplar.
+import-recipe-copies-lack = Os exemplares ainda estão sem unidade ou sem política de circulação. Escolha e revise de novo; sem isso, os exemplares serão recusados.
+import-recipe-copies-none = Esta biblioteca ainda não tem unidade ou não tem política de circulação. Crie na outra aba, que este link abre, e revise a receita de novo aqui.
 import-recipe-item-columns = Destino de cada coluna da tabela de exemplares
 import-recipe-without-barcode = Aceitar exemplares sem código de barras; eles são gravados sem ele
 import-recipe-items-again = Revisar esta página de novo com esta escolha
@@ -14175,6 +14178,11 @@ form-demand-required = obrigatório
 form-demand-recommended = recomendado
 form-demand-missing = O modelo de cadastro “{ $template }” exige “{ $field }”. Preencha e crie o registro de novo.
 form-demand-emptied = O modelo de cadastro “{ $template }” exige “{ $field }”, e o campo tinha valor. Escreva o novo valor e salve de novo.
+form-source-outside = fora da lista
+form-source-not-listed = “{ $value }” não está na lista que o modelo de cadastro “{ $template }” tem para “{ $field }”. Escolha um valor da lista. Para incluir este, peça a quem cuida dos modelos de cadastro.
+form-source-not-official = O modelo de cadastro “{ $template }” aceita em “{ $field }” só valores da lista oficial. Escolha um deles e tire o texto ou o endereço.
+form-source-wrong-kind = “{ $value }” não é de um tipo que o modelo de cadastro “{ $template }” aceita em “{ $field }”. Escolha outro tipo, ou outro nome entre as sugestões.
+form-source-several = O modelo de cadastro “{ $template }” aceita um valor só em “{ $field }”. Fique com um deles e tire os outros.
 edit-remove-row = Retirar
 edit-discard-question = Descartar suas alterações?
 edit-discard = Descartar
@@ -18481,7 +18489,7 @@ edit-default = valor padrão
 ## Modelos de cadastro (docs/specs/catalog/record-templates.md).
 form-templates-title = Modelos de cadastro
 form-templates-intro = Um modelo de cadastro diz o que o formulário de catalogação mostra para uma tese, um livro ou um disco: quais campos, em que seções e ordem, e quais são obrigatórios. Ele muda o que o formulário mostra, nunca o que o registro guarda.
-form-templates-not-yet = O formulário de catalogação segue os modelos que estão ligados. “Um valor só” fica guardado, e o formulário ainda não usa.
+form-templates-not-yet = O formulário de catalogação segue os modelos que estão ligados. O que se escolhe para os campos do exemplar fica guardado, e o formulário de exemplares ainda não usa.
 form-templates-back = Voltar aos modelos de cadastro
 form-templates-item = Exemplar
 form-templates-total = { $count ->
@@ -18542,9 +18550,16 @@ form-templates-required = Obrigatório
 form-templates-recommended = Recomendado
 form-templates-optional = Opcional
 form-templates-folded = Em “Mais campos”
-form-templates-more = Nome, ajuda e repetição
-form-templates-more-of = Nome, ajuda e repetição de “{ $name }”
+form-templates-more = Nome, ajuda e valores
+form-templates-more-of = Nome, ajuda e valores de “{ $name }”
 form-templates-single = Um valor só
+form-templates-source = De onde vem o valor
+form-templates-source-free = Tudo o que o campo aceita
+form-templates-source-official = Só a lista oficial
+form-templates-source-list = Lista da biblioteca: { $name }
+form-templates-source-refused = Nada foi salvo: o valor de “{ $name }” não pode vir daí. Abra a página de novo e escolha outra origem.
+form-templates-kinds = Tipos de autoridade que aceita
+form-templates-kinds-hint = Sem nenhum marcado, aceita todos.
 form-templates-label = Nome nesta biblioteca (vazio mantém o oficial)
 form-templates-help = Ajuda embaixo do campo
 form-templates-starting = Valor inicial em um registro novo
@@ -18586,6 +18601,38 @@ form-templates-title-missing = Nada foi salvo: o campo “{ $name }” precisa e
 form-templates-too-long = Nada foi salvo: o texto que começa com “{ $text }” passa de { $limit } caracteres. Encurte-o.
 form-templates-too-many = Nada foi salvo: um modelo tem no máximo { $limit } seções e se destina a no máximo { $limit } tipos de registro. Tire alguns.
 form-templates-unknown-use = Nada foi salvo: “{ $name }” não é um tipo de registro. Abra a página de novo e marque outro.
+value-lists-title = Listas de valores
+value-lists-hint = os valores que se pode escolher em um campo do modelo, como as editoras que a biblioteca usa.
+value-lists-intro = Uma lista guarda os valores que o formulário de catalogação oferece em um campo: as editoras da região, os cursos das teses. Escolha a lista no campo de um modelo de cadastro. O registro guarda o texto escolhido, aconteça o que acontecer com a lista depois.
+value-lists-back = Voltar às listas de valores
+value-lists-total = { $count ->
+    [0] A biblioteca ainda não tem nenhuma lista.
+    [one] { $count } lista
+   *[other] { $count } listas
+}
+value-lists-count = { $count ->
+    [one] { $count } valor
+   *[other] { $count } valores
+}
+value-lists-used = Usada por: { $names }
+value-lists-unused = Nenhum modelo de cadastro a usa ainda.
+value-lists-new = Lista nova
+value-lists-name = Nome da lista
+value-lists-values = Valores, um em cada linha
+value-lists-create = Criar lista
+value-lists-created = Lista criada. Para usá-la, escolha-a em um campo de um modelo de cadastro.
+value-lists-saved = Lista salva. Nenhum registro mudou.
+value-lists-change-hint = Mudar ou tirar um valor não muda nenhum registro. O registro que tem o antigo o mantém, e o formulário o mostra como “fora da lista”.
+value-lists-delete = Apagar esta lista
+value-lists-delete-warning = Nenhum registro muda, mas a lista não volta.
+value-lists-deleted = Lista apagada. Nenhum registro mudou.
+value-lists-stale = Nada foi salvo: alguém mudou ou apagou esta lista enquanto isso. Abra as listas de novo para ver como ela está agora e refaça a sua mudança.
+value-lists-taken = Nada foi salvo: já existe uma lista chamada “{ $name }”. Escolha outro nome.
+value-lists-full = Nada foi salvo: a biblioteca já tem { $limit } listas, o máximo possível. Apague uma que não seja usada.
+value-lists-in-use = A lista não foi apagada: estes modelos de cadastro a usam: { $names }. Escolha antes outra origem neles.
+value-lists-unnamed = Nada foi salvo: a lista está sem nome. Escreva um.
+value-lists-empty = Nada foi salvo: a lista está sem valores, e um campo que a usa não poderia ser preenchido. Escreva pelo menos um.
+value-lists-too-many = Nada foi salvo: uma lista tem no máximo { $limit } valores. Tire alguns ou faça duas listas.
 trail-form-template-add = Modelo “{ $name }” criado
 trail-form-template-save = Modelo “{ $name }” alterado
 trail-form-template-move-up = Modelo “{ $name }” subiu na lista
@@ -18593,6 +18640,9 @@ trail-form-template-move-down = Modelo “{ $name }” desceu na lista
 trail-form-template-turn-on = Modelo “{ $name }” ligado
 trail-form-template-turn-off = Modelo “{ $name }” desligado
 trail-form-template-delete = Modelo “{ $name }” apagado
+trail-form-template-add-list = Lista de valores “{ $name }” criada
+trail-form-template-save-list = Lista de valores “{ $name }” alterada
+trail-form-template-delete-list = Lista de valores “{ $name }” apagada
 
 ## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
 quality-rules-title = O que a biblioteca espera de um registro

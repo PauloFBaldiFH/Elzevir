@@ -23,7 +23,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ["desktop/**", ".github/workflows/desktop-bundle.yml", "rust-toolchain.toml"]
+    paths: ["desktop/**", ".github/workflows/desktop-bundle.yml", "rust-toolchain.toml", "tools/third-party-notices.py"]
   workflow_dispatch:
 
 permissions:

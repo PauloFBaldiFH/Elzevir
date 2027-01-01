@@ -1347,6 +1347,13 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .select-icon { flex: none; width: 18px; height: 18px; align-self: center; color: var(--text-muted); }
 .record-form .row-remove, .record-form .row-add { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .row-add { align-self: flex-start; margin-top: 4px; }
+/* What a record template leaves out of a field (record-templates.md, items 21 and 26): a second
+   value, the texts and addresses beside an official list, the terms of no authority. What a
+   record has of them shows. */
+.form-field[data-single] .form-rows:has(> .form-row) ~ .row-add { display: none; }
+.form-field[data-source="official"] .form-row > :is(.cell-text, .cell-iri)[value=""] { display: none; }
+.form-field[data-source="official"] .form-row > .cell-details:not(:has(.detail-line)) { display: none; }
+.form-field[data-source^="kinds:"] .cell-check:has([data-name="uncontrolled"]:not(:checked)) { display: none; }
 /* "Contained in" rows (parts-and-host.md, item 21): the host on the first line, its
    description and place under it; a chosen record hides the description. */
 .record-form .form-row:has(> .cell-host) { flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed var(--card-border); }

@@ -27,6 +27,7 @@ pub use untitled::{NoTitle, Untitled, UntitledCount, UntitledRow};
 pub mod clean;
 pub mod confirm;
 pub mod convert;
+pub mod copies;
 pub mod item_write;
 pub mod link_keys;
 pub mod link_values;

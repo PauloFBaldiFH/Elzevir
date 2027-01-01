@@ -1912,7 +1912,10 @@ const MIGRATIONS: &[&str] = &[
     // 517: what a provider does with who has no record, and what it brings of who has one (the
     // same, section 7), columns added by `patron_links::add_newcomer_columns`.
     "",
-    // 518: the Items kept in a kit (kits.md, items 14 to 22).
+    // 518: the lists of values of the record templates, and where the value of a field comes
+    // from, added by `form_templates::add_source_columns`.
+    include_str!("value_lists.sql"),
+    // 519: the Items kept in a kit (kits.md, items 14 to 22).
     include_str!("kit_items.sql"),
 ];
 
@@ -1921,6 +1924,8 @@ const MATCH_KEYS_VERSION: i64 = 5;
 
 /// The migration that adds what a record template demands and starts with.
 const FORM_DEMANDS_VERSION: i64 = 510;
+/// The migration that adds where the value of a template's field comes from.
+const FORM_SOURCES_VERSION: i64 = 518;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;
@@ -2272,7 +2277,7 @@ const OPENING_HOURS_VERSION: i64 = 501;
 /// The migration of the holds that ask for one volume.
 const VOLUME_HOLDS_VERSION: i64 = 513;
 /// The migration of the Items kept in a kit, and of the choice of who holds one.
-const KIT_ITEMS_VERSION: i64 = 518;
+const KIT_ITEMS_VERSION: i64 = 519;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.

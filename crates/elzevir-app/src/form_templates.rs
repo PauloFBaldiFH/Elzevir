@@ -3,13 +3,16 @@
 //! 15): how they are kept, ordered, turned on and off, and what one would find.
 
 use elzevir_domain::catalog::InstanceId;
-use elzevir_domain::form_template::{FormTemplate, RecordKinds, TemplateProblem};
+use elzevir_domain::form_template::{FormTemplate, RecordKinds, TemplateProblem, ValueSource};
+use elzevir_domain::value_list::{ListProblem, ValueList, ValueListId};
 use serde::{Deserialize, Serialize};
 
 use crate::staff::{Permission, StaffId};
 
 /// The most templates a library keeps.
 pub const MAX_TEMPLATES: usize = 100;
+/// The most lists of values a library keeps.
+pub const MAX_LISTS: usize = 100;
 
 /// The id of a template.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -24,6 +27,27 @@ pub struct KeptTemplate {
     pub template: FormTemplate,
     /// Whether it is on.
     pub on: bool,
+    /// The version, for a change.
+    pub row_version: i64,
+}
+
+impl KeptTemplate {
+    /// Whether one of its fields takes its values from `list`.
+    #[must_use]
+    pub fn uses_list(&self, list: ValueListId) -> bool {
+        self.template
+            .fields()
+            .any(|field| field.source == Some(ValueSource::List(list)))
+    }
+}
+
+/// A list of values as it is kept (item 22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptList {
+    /// Its id.
+    pub id: ValueListId,
+    /// What the library wrote.
+    pub list: ValueList,
     /// The version, for a change.
     pub row_version: i64,
 }
@@ -141,6 +165,26 @@ pub enum FormTemplateCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Adds a list of values.
+    AddList(ValueList),
+    /// Writes a list over the version the person read. No record changes.
+    SaveList {
+        /// Which one.
+        id: ValueListId,
+        /// What it says from now on.
+        list: ValueList,
+        /// The version the person read.
+        row_version: i64,
+    },
+    /// Deletes a list that no template uses; no record changes.
+    DeleteList {
+        /// Which one.
+        id: ValueListId,
+        /// Its name.
+        name: String,
+        /// The version the person read.
+        row_version: i64,
+    },
     /// Remembers what the form of a record is drawn by, or forgets it. The record does not
     /// change (item 1c).
     Choose {
@@ -163,18 +207,24 @@ impl FormTemplateCommand {
             Self::Switch { on: true, .. } => "form_template.turn_on",
             Self::Switch { on: false, .. } => "form_template.turn_off",
             Self::Delete { .. } => "form_template.delete",
+            Self::AddList(_) => "form_template.add_list",
+            Self::SaveList { .. } => "form_template.save_list",
+            Self::DeleteList { .. } => "form_template.delete_list",
             Self::Choose { .. } => "form_template.choose",
         }
     }
 
-    /// The name of the template it changes; none when it changes no template.
+    /// The name of the template or the list it changes; none for the choice of a record's
+    /// form.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         match self {
             Self::Add(template) | Self::Save { template, .. } => Some(&template.name),
-            Self::Move { name, .. } | Self::Switch { name, .. } | Self::Delete { name, .. } => {
-                Some(name)
-            }
+            Self::AddList(list) | Self::SaveList { list, .. } => Some(&list.name),
+            Self::Move { name, .. }
+            | Self::Switch { name, .. }
+            | Self::Delete { name, .. }
+            | Self::DeleteList { name, .. } => Some(name),
             Self::Choose { .. } => None,
         }
     }
@@ -204,6 +254,22 @@ pub enum FormTemplateRefusal {
     /// The library has as many templates as it may.
     #[error("a library keeps at most {MAX_TEMPLATES} templates")]
     Full,
+    /// Someone changed or deleted the list since it was read, or since the template's page
+    /// offered it.
+    #[error("the list changed meanwhile")]
+    StaleList,
+    /// Another list has the name.
+    #[error("another list is called {0}")]
+    ListNameTaken(String),
+    /// The library has as many lists as it may.
+    #[error("a library keeps at most {MAX_LISTS} lists")]
+    ListsFull,
+    /// These templates use the list.
+    #[error("the list is used by {0:?}")]
+    ListInUse(Vec<String>),
+    /// The list cannot be kept as written.
+    #[error(transparent)]
+    List(#[from] ListProblem),
     /// The template cannot be kept as written.
     #[error(transparent)]
     Written(#[from] TemplateProblem),
@@ -235,6 +301,13 @@ pub trait FormTemplates: Send + Sync {
     /// [`FormTemplateError::Unavailable`] when storage fails.
     fn form_templates(&self) -> Result<Vec<KeptTemplate>, FormTemplateError>;
 
+    /// Every list of values, by name.
+    ///
+    /// # Errors
+    ///
+    /// [`FormTemplateError::Unavailable`] when storage fails.
+    fn value_lists(&self) -> Result<Vec<KeptList>, FormTemplateError>;
+
     /// What was chosen for the form of `instance`; none when it goes by its kind.
     ///
     /// # Errors
@@ -251,7 +324,7 @@ pub trait FormTemplates: Send + Sync {
     -> Result<TemplateEffect, FormTemplateError>;
 
     /// Applies `command` as `actor` and says which template it changed or chose; none for
-    /// the choice of no template.
+    /// the choice of no template, and for a list.
     ///
     /// # Errors
     ///

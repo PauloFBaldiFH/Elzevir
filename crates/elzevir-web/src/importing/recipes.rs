@@ -2,6 +2,7 @@
 //! Authenticated review of an import recipe against one private source set.
 use super::recipe_links::{link_roles, links_view, page_links, refused_title};
 use super::recipe_patrons::part;
+use super::recipe_propose::places;
 use super::{AppState, ImportSession, tokens_match};
 use super::{recipe_columns, recipe_own};
 use axum::extract::{Form, Path, State};
@@ -66,6 +67,7 @@ fn submission(form: Vec<(String, String)>) -> Result<Review, String> {
             }
         }
     }
+    recipe_own::choose_copies(&mut recipe, &mut fields);
     recipe.mapping.untitled = match fields.remove("untitled").as_deref() {
         // The form shows the choice only when there is such a row.
         None => recipe.mapping.untitled,
@@ -108,7 +110,7 @@ pub(super) async fn review(
         ))
         .await
     {
-        Ok(BatchReply::Recipe(review)) => match present(*review) {
+        Ok(BatchReply::Recipe(review)) => match present(*review, places(&state).await) {
             Ok(view) => session.page(
                 &state,
                 ImportView::Recipe(Box::new(view)),
@@ -456,7 +458,10 @@ pub(super) async fn download(
     }
 }
 
-fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError> {
+fn present(
+    review: SourceReview<RecipeReview>,
+    places: (Vec<String>, Vec<String>),
+) -> Result<RecipeView, BatchError> {
     let canonical = review
         .report
         .recipe
@@ -474,7 +479,7 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         .unwrap_or_default();
     let columns = recipe_own::columns(recipe, headers);
     let key = recipe_own::keys(recipe);
-    let items = items_view(recipe, review.report.rehearsal.items.as_ref());
+    let items = items_view(recipe, review.report.rehearsal.items.as_ref(), places);
     let links = links_view(recipe, &review.report.rehearsal.links);
     // Taking sources needs the patrons permission, so whoever sees this
     // page may see the patron part of a mixed set (point 12).
@@ -540,7 +545,11 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
 /// The Items part of a recipe review: the item member's columns with their
 /// targets, or a note that the Items are on the subject, and the rehearsal's
 /// item row counts.
-fn items_view(recipe: &Recipe, counted: Option<&ItemCount>) -> Option<RecipeItemsView> {
+fn items_view(
+    recipe: &Recipe,
+    counted: Option<&ItemCount>,
+    (branches, policies): (Vec<String>, Vec<String>),
+) -> Option<RecipeItemsView> {
     let mapping = recipe.mapping.items.as_ref();
     let member = mapping
         .map(|items| items.member)
@@ -566,6 +575,7 @@ fn items_view(recipe: &Recipe, counted: Option<&ItemCount>) -> Option<RecipeItem
                 .collect()
         })
         .unwrap_or_default();
+    let choices = recipe.copy_choices().unwrap_or_default();
     Some(RecipeItemsView {
         member,
         on_subject: mapping.is_none(),
@@ -580,5 +590,8 @@ fn items_view(recipe: &Recipe, counted: Option<&ItemCount>) -> Option<RecipeItem
             .unwrap_or_default(),
         first_invalid: counted.and_then(|count| count.first_invalid),
         columns,
+        branch: recipe_own::copy_choice(choices.branch, branches),
+        policy: recipe_own::copy_choice(choices.policy, policies),
+        lack_place: recipe.copies_lack_place(),
     })
 }

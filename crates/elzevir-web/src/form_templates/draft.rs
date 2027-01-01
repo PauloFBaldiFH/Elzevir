@@ -7,8 +7,12 @@ use std::collections::BTreeSet;
 
 use elzevir_domain::form_template::{
     Demand, FieldName, FormTemplate, StartingValue, TemplateField, TemplateSection, TemplateUse,
+    ValueSource,
 };
 use elzevir_domain::statement::EntityKind;
+use elzevir_domain::value_list::ValueListId;
+
+use crate::record_form::subject_kind;
 
 /// How a post names each entity.
 const ENTITIES: [(EntityKind, &str); 3] = [
@@ -52,6 +56,24 @@ fn use_of(posted: &str) -> Option<TemplateUse> {
         _ => return None,
     };
     kind.is_known().then_some(kind)
+}
+
+/// The source a field takes, as a post names it: `oficial`, or `lista:3`.
+pub(super) fn posted_source(source: &ValueSource) -> String {
+    match source {
+        ValueSource::Official => "oficial".to_owned(),
+        ValueSource::List(id) => format!("lista:{}", id.0),
+        // The kinds of authority are marked one by one.
+        ValueSource::Authorities(_) => String::new(),
+    }
+}
+
+fn source_of(posted: &str) -> Option<ValueSource> {
+    if posted == "oficial" {
+        return Some(ValueSource::Official);
+    }
+    let list = posted.strip_prefix("lista:")?.parse().ok()?;
+    Some(ValueSource::List(ValueListId(list)))
 }
 
 /// What a button of the form does. A section goes by its place, from 0.
@@ -166,6 +188,16 @@ impl Draft {
                     let field = draft.last_field()?;
                     if field.starting.is_none() && !value.is_empty() {
                         field.starting = Some(StartingValue::Text(value));
+                    }
+                }
+                "fonte" if value.is_empty() => {}
+                "fonte" => draft.last_field()?.source = Some(source_of(&value)?),
+                "tipo" => {
+                    let kind = subject_kind(&value)?;
+                    let field = draft.last_field()?;
+                    match &mut field.source {
+                        Some(ValueSource::Authorities(kinds)) => kinds.push(kind),
+                        source => *source = Some(ValueSource::Authorities(vec![kind])),
                     }
                 }
                 "marcado" => {
@@ -348,6 +380,26 @@ mod tests {
         assert_eq!(author.help, None);
         let notes = draft.template.sections.last().unwrap();
         assert!(notes.folded && notes.fields.first().unwrap().single);
+    }
+
+    #[test]
+    fn a_post_says_where_the_value_of_a_field_comes_from() {
+        let source = |more: &[(&str, &str)]| {
+            let draft = draft(more);
+            let note = draft.template.fields().last();
+            note.and_then(|kept| kept.source.clone())
+        };
+        assert_eq!(source(&[("fonte", "")]), None);
+        assert_eq!(source(&[("fonte", "oficial")]), Some(ValueSource::Official));
+        let list = ValueSource::List(ValueListId(3));
+        assert_eq!(posted_source(&list), "lista:3");
+        assert_eq!(source(&[("fonte", "lista:3")]), Some(list));
+        let kinds = source(&[("tipo", "person"), ("tipo", "family")]);
+        assert!(matches!(kinds, Some(ValueSource::Authorities(kinds)) if kinds.len() == 2));
+        for (name, value) in [("fonte", "lista:x"), ("fonte", "outra"), ("tipo", "livro")] {
+            let form = [("secao", "A"), ("campo", "obra:title"), (name, value)];
+            assert!(Draft::read(posted(&form)).is_none(), "{value}");
+        }
     }
 
     #[test]

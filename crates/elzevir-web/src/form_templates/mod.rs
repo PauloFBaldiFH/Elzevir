@@ -5,6 +5,8 @@
 pub(crate) mod demands;
 mod draft;
 pub(crate) mod lens;
+mod lists;
+mod sources;
 mod starting;
 
 use std::collections::BTreeSet;
@@ -17,25 +19,28 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use elzevir_app::form_templates::{
     FormTemplateCommand, FormTemplateError, FormTemplateId, FormTemplateRefusal, FormTemplates,
-    KeptTemplate, MAX_TEMPLATES,
+    KeptList, KeptTemplate, MAX_LISTS, MAX_TEMPLATES,
 };
 use elzevir_app::listing::sort_key;
 use elzevir_app::staff::Permission;
 use elzevir_data::{bibframe, vocabulary};
 use elzevir_domain::form_template::{
     CONTENT_TYPES, Demand, FieldName, FormTemplate, ISSUANCE, MAX_NAME, StartingValue,
-    TemplateField, TemplateProblem, TemplateSection, TemplateUse,
+    TemplateField, TemplateProblem, TemplateSection, TemplateUse, ValueSource,
 };
 use elzevir_domain::statement::EntityKind;
+use elzevir_domain::value_list::{ListProblem, MAX_VALUES};
 use elzevir_web_templates::{
     FormTemplatePage, FormTemplateRow, FormTemplatesPage, I18n, TemplateChoice, TemplateChoices,
     TemplateFieldRow, TemplateSectionRow, TemplateStart, url_encode,
 };
 use serde::Deserialize;
 
-use self::draft::{Action, Draft, posted_field, posted_use};
+use self::draft::{Action, Draft, posted_field, posted_source, posted_use};
+use self::sources::{Takes, takes};
 use self::starting::{Blank, Start};
 use crate::form_sections::template_sections;
+use crate::record_form::subject_names;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -60,6 +65,11 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/admin/modelos-de-cadastro/{id}",
             get(edit).post(write),
+        )
+        .route(lists::PAGE, get(lists::list).post(lists::add))
+        .route(
+            "/equipe/admin/modelos-de-cadastro/listas/{id}",
+            get(lists::edit).post(lists::write),
         )
         .route("/equipe/acervo/instancia/{id}/modelo", post(lens::choose))
 }
@@ -97,6 +107,11 @@ async fn blocking<T: Send + 'static>(
 async fn kept(store: &Port) -> Result<Vec<KeptTemplate>, FormTemplateError> {
     let store = Arc::clone(store);
     blocking(move || store.form_templates()).await
+}
+
+async fn kept_lists(store: &Port) -> Result<Vec<KeptList>, FormTemplateError> {
+    let store = Arc::clone(store);
+    blocking(move || store.value_lists()).await
 }
 
 async fn send(
@@ -143,6 +158,14 @@ fn use_name(t: &I18n, kind: &TemplateUse) -> String {
     }
 }
 
+fn too_long(t: &I18n, text: &str, limit: usize) -> String {
+    t.get_numbers_and_texts(
+        "form-templates-too-long",
+        &[("limit", numbered(limit))],
+        &[("text", text)],
+    )
+}
+
 /// Why a change was refused, and what to do about it.
 fn refusal(t: &I18n, refusal: &FormTemplateRefusal) -> String {
     match refusal {
@@ -152,16 +175,33 @@ fn refusal(t: &I18n, refusal: &FormTemplateRefusal) -> String {
         FormTemplateRefusal::Full => {
             t.get_numbers("form-templates-full", &[("limit", numbered(MAX_TEMPLATES))])
         }
+        FormTemplateRefusal::StaleList => t.get("value-lists-stale"),
+        FormTemplateRefusal::ListNameTaken(name) => t.get_with("value-lists-taken", "name", name),
+        FormTemplateRefusal::ListsFull => {
+            t.get_numbers("value-lists-full", &[("limit", numbered(MAX_LISTS))])
+        }
+        FormTemplateRefusal::ListInUse(names) => {
+            t.get_with("value-lists-in-use", "names", &names.join(", "))
+        }
+        FormTemplateRefusal::List(problem) => match problem {
+            ListProblem::Unnamed => t.get("value-lists-unnamed"),
+            ListProblem::Empty => t.get("value-lists-empty"),
+            ListProblem::TooLong { text, limit } => too_long(t, text, *limit),
+            ListProblem::TooMany => {
+                t.get_numbers("value-lists-too-many", &[("limit", numbered(MAX_VALUES))])
+            }
+        },
         FormTemplateRefusal::Written(problem) => match problem {
             TemplateProblem::Unnamed => t.get("form-templates-unnamed"),
             TemplateProblem::UnnamedSection(number) => t.get_numbers(
                 "form-templates-section-unnamed",
                 &[("number", numbered(*number))],
             ),
-            TemplateProblem::TooLong { text, limit } => t.get_numbers_and_texts(
-                "form-templates-too-long",
-                &[("limit", numbered(*limit))],
-                &[("text", text)],
+            TemplateProblem::TooLong { text, limit } => too_long(t, text, *limit),
+            TemplateProblem::WrongAuthorities(field) => t.get_with(
+                "form-templates-source-refused",
+                "name",
+                &field_name(t, *field),
             ),
             TemplateProblem::SectionTwice(name) => {
                 t.get_with("form-templates-section-twice", "name", name)
@@ -506,13 +546,18 @@ const fn demand_key(demand: Demand) -> &'static str {
 }
 
 /// What the page offers for the starting value of `kept` (item 18b).
-fn start_row(t: &I18n, blank: &Blank, kept: &TemplateField) -> Option<TemplateStart> {
+fn start_row(
+    t: &I18n,
+    blank: &Blank,
+    kept: &TemplateField,
+    lists: &[KeptList],
+) -> Option<TemplateStart> {
     let set = kept.starting.as_ref();
     let text = match set {
         Some(StartingValue::Text(text)) => text.clone(),
         _ => String::new(),
     };
-    Some(match blank.start(kept.field)? {
+    Some(match blank.start_in(kept, lists)? {
         Start::Text => {
             let way = |value: &str, key: &str, chosen| TemplateChoice {
                 value: value.to_owned(),
@@ -548,24 +593,75 @@ fn start_row(t: &I18n, blank: &Blank, kept: &TemplateField) -> Option<TemplateSt
     })
 }
 
-fn section_rows(t: &I18n, template: &FormTemplate) -> Vec<TemplateSectionRow> {
+/// What the page offers for the source of `kept` (item 21), as choices of one, or as kinds
+/// to mark.
+fn source_rows(
+    t: &I18n,
+    blank: &Blank,
+    kept: &TemplateField,
+    lists: &[KeptList],
+) -> (Vec<TemplateChoice>, Vec<TemplateChoice>) {
+    let chosen = kept.source.as_ref().map(posted_source).unwrap_or_default();
+    let choice = |value: String, label| TemplateChoice {
+        chosen: value == chosen,
+        value,
+        label,
+    };
+    let free = || choice(String::new(), t.get("form-templates-source-free"));
+    match takes(blank, kept.field) {
+        Takes::Nothing => (Vec::new(), Vec::new()),
+        Takes::Official => {
+            let official = t.get("form-templates-source-official");
+            let choices = vec![free(), choice("oficial".to_owned(), official)];
+            (choices, Vec::new())
+        }
+        Takes::Lists => {
+            let named = lists.iter().map(|list| {
+                let label = t.get_with("form-templates-source-list", "name", &list.list.name);
+                choice(posted_source(&ValueSource::List(list.id)), label)
+            });
+            (std::iter::once(free()).chain(named).collect(), Vec::new())
+        }
+        Takes::Kinds(kinds) => {
+            let marked = |kind| matches!(&kept.source, Some(ValueSource::Authorities(kinds)) if kinds.contains(kind));
+            let kinds = kinds.iter().filter_map(|kind| {
+                let (value, key) = subject_names(*kind)?;
+                Some(TemplateChoice {
+                    value: value.to_owned(),
+                    label: t.get(key),
+                    chosen: marked(kind),
+                })
+            });
+            (Vec::new(), kinds.collect())
+        }
+    }
+}
+
+fn section_rows(t: &I18n, template: &FormTemplate, lists: &[KeptList]) -> Vec<TemplateSectionRow> {
     let blank = Blank::new(t);
-    let row = |kept: &TemplateField| TemplateFieldRow {
-        value: posted_field(kept.field),
-        name: field_name(t, kept.field),
-        fixed: kept.field.is_fixed(),
-        demands: Demand::ALL
-            .into_iter()
-            .map(|demand| TemplateChoice {
-                value: demand.code().to_owned(),
-                label: t.get(demand_key(demand)),
-                chosen: demand == kept.demand,
-            })
-            .collect(),
-        single: kept.single,
-        label: kept.label.clone().unwrap_or_default(),
-        help: kept.help.clone().unwrap_or_default(),
-        start: start_row(t, &blank, kept),
+    let row = |kept: &TemplateField| {
+        let (sources, kinds) = source_rows(t, &blank, kept, lists);
+        TemplateFieldRow {
+            sources,
+            kinds,
+            // What a copy takes waits for the form of copies.
+            repeats: blank.repeats(kept.field) || kept.field.entity() == EntityKind::Item,
+            value: posted_field(kept.field),
+            name: field_name(t, kept.field),
+            fixed: kept.field.is_fixed(),
+            demands: Demand::ALL
+                .into_iter()
+                .map(|demand| TemplateChoice {
+                    value: demand.code().to_owned(),
+                    label: t.get(demand_key(demand)),
+                    chosen: demand == kept.demand,
+                })
+                .collect(),
+            single: kept.single,
+            label: kept.label.clone().unwrap_or_default(),
+            help: kept.help.clone().unwrap_or_default(),
+            start: start_row(t, &blank, kept, lists),
+        }
     };
     template
         .sections
@@ -623,6 +719,7 @@ fn edit_page(
     state: &AppState,
     session: &ActiveSession,
     kept: &KeptTemplate,
+    lists: &[KeptList],
     answer: Answer,
 ) -> Response {
     let t = &state.inner.i18n;
@@ -638,7 +735,7 @@ fn edit_page(
         name: template.name.clone(),
         description: template.description.clone(),
         uses: use_choices(t, &template.uses),
-        sections: section_rows(t, template),
+        sections: section_rows(t, template, lists),
         hidden,
         counts: t.get_numbers(
             "form-templates-counts",
@@ -688,7 +785,10 @@ async fn edit(
         notice: done.map(|key| (state.inner.i18n.get(key), false)),
         ..Answer::default()
     };
-    edit_page(&state, &session, template, answer)
+    match kept_lists(&store).await {
+        Ok(lists) => edit_page(&state, &session, template, &lists, answer),
+        Err(error) => failed(&error),
+    }
 }
 
 /// `POST /equipe/admin/modelos-de-cadastro/{id}`: every button of the form. Only "Save" and
@@ -720,11 +820,31 @@ async fn write(
         };
         return list_page(&state, &session, &templates, said);
     };
-    match answer(&state.inner.i18n, &session, &store, template, draft).await {
-        Ok(Ok(answer)) => edit_page(&state, &session, template, answer),
+    let lists = match kept_lists(&store).await {
+        Ok(lists) => lists,
+        Err(error) => return failed(&error),
+    };
+    let t = &state.inner.i18n;
+    match answer(t, &session, &store, (template, &lists), draft).await {
+        Ok(Ok(answer)) => edit_page(&state, &session, template, &lists, answer),
         Ok(Err(place)) => Redirect::to(&place).into_response(),
         Err(error) => failed(&error),
     }
+}
+
+/// The first field of `template` with a source or a starting value it cannot have, and what
+/// is said of it.
+fn unfit(
+    t: &I18n,
+    template: &FormTemplate,
+    lists: &[KeptList],
+) -> Option<(FieldName, &'static str)> {
+    let source = sources::misplaced(t, template);
+    let source = source.map(|field| (field, "form-templates-source-refused"));
+    source.or_else(|| {
+        let start = starting::refused(t, template, lists)?;
+        Some((start, "form-templates-start-refused"))
+    })
 }
 
 /// What the page answers to a post, or where it goes once something was written.
@@ -732,21 +852,18 @@ async fn answer(
     t: &I18n,
     session: &ActiveSession,
     store: &Port,
-    kept: &KeptTemplate,
+    (kept, lists): (&KeptTemplate, &[KeptList]),
     mut draft: Draft,
 ) -> Result<Result<Answer, String>, FormTemplateError> {
     let (id, row_version) = (kept.id, draft.row_version);
     let (command, done) = match draft.action {
         Action::Save => {
-            if let Some(field) = starting::refused(t, &draft.template) {
+            if let Some((field, key)) = unfit(t, &draft.template, lists) {
                 let name = field_name(t, field);
                 return Ok(Ok(Answer {
                     template: Some(draft.template),
                     row_version: Some(row_version),
-                    notice: Some((
-                        t.get_with("form-templates-start-refused", "name", &name),
-                        true,
-                    )),
+                    notice: Some((t.get_with(key, "name", &name), true)),
                     ..Answer::default()
                 }));
             }

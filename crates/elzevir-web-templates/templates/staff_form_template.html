@@ -31,6 +31,7 @@
 
   <h2>{{ t.get("form-templates-shown") }}</h2>
   <p>{{ counts }}</p>
+  <p class="form-hint"><a href="/equipe/admin/modelos-de-cadastro/listas">{{ t.get("value-lists-title") }}</a>: {{ t.get("value-lists-hint") }}</p>
   {% for section in sections %}
   <fieldset class="form-template-section">
     <legend>{{ self.named("form-templates-section-of", section.name.as_str()) }}</legend>
@@ -55,7 +56,13 @@
         </div>
         <details{% if field.changed() %} open{% endif %}>
           <summary aria-label="{{ self.named("form-templates-more-of", field.name.as_str()) }}">{{ t.get("form-templates-more") }}</summary>
-          <label><input type="checkbox" name="unico" value="sim"{% if field.single %} checked{% endif %}> {{ t.get("form-templates-single") }}</label>
+          {% if field.repeats %}<label><input type="checkbox" name="unico" value="sim"{% if field.single %} checked{% endif %}> {{ t.get("form-templates-single") }}</label>{% endif %}
+          {% if !field.sources.is_empty() %}<label>{{ t.get("form-templates-source") }} <select name="fonte">{% for source in field.sources %}<option value="{{ source.value }}"{% if source.chosen %} selected{% endif %}>{{ source.label }}</option>{% endfor %}</select></label>{% endif %}
+          {% if !field.kinds.is_empty() %}<fieldset>
+            <legend>{{ t.get("form-templates-kinds") }}</legend>
+            <p class="form-hint">{{ t.get("form-templates-kinds-hint") }}</p>
+            {% for kind in field.kinds %}<label><input type="checkbox" name="tipo" value="{{ kind.value }}"{% if kind.chosen %} checked{% endif %}> {{ kind.label }}</label>{% endfor %}
+          </fieldset>{% endif %}
           <label>{{ t.get("form-templates-label") }} <input type="text" name="rotulo" value="{{ field.label }}" maxlength="80" autocomplete="off"></label>
           <label>{{ t.get("form-templates-help") }} <input type="text" name="ajuda" value="{{ field.help }}" maxlength="500" autocomplete="off"></label>
           {% if let Some(start) = &field.start %}{% if start.ways.is_empty() %}
