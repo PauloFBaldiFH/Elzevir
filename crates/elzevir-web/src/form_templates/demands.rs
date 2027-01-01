@@ -173,10 +173,10 @@ fn refusal(
             ),
         })
     };
-    let strays = strayed.iter().map(|(asked, why)| match why {
-        Strayed::NotListed(text) => said(asked, "form-source-not-listed", text),
+    let strays = strayed.into_iter().map(|(asked, why)| match why {
+        Strayed::NotListed(text) => said(asked, "form-source-not-listed", &text),
         Strayed::NotOfficial => said(asked, "form-source-not-official", ""),
-        Strayed::WrongKind(heading) => said(asked, "form-source-wrong-kind", heading),
+        Strayed::WrongKind(heading) => said(asked, "form-source-wrong-kind", &heading),
         Strayed::Several => said(asked, "form-source-several", ""),
     });
     let empty = empty.into_iter().map(|asked| said(asked, key, ""));
