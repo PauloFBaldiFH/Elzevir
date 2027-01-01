@@ -330,12 +330,14 @@ fn held_items(c: &Connection, instance: i64) -> Result<Vec<HeldItem>, ReadFailur
                 source: crate::gifts::source_at(row, 19)?,
                 status: status_at(row, 11)?,
                 description: Description::default(),
+                kept: Vec::new(),
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
     rows.into_iter()
         .map(|mut item| {
             item.description = read_description(c, subject(EntityKind::Item, item.id.0))?;
+            item.kept = crate::kit_pieces::kept_in(c, item.id)?;
             Ok(item)
         })
         .collect()

@@ -1914,6 +1914,7 @@ koha-switch-step-cash-registers = Lida pela troca para ligar o módulo Caixa.
 koha-switch-step-interlibrary = Lida na troca para trazer as bibliotecas parceiras e os pedidos, e ligar o módulo Empréstimo entre bibliotecas.
 koha-switch-step-course-reserves = Lida pela troca para ligar o módulo Reserva de curso.
 koha-switch-step-bookings = Lida pela troca para ligar o módulo Agendamentos, quando o Koha tinha o que agendar.
+koha-switch-step-kits = Lida pela troca para colocar cada exemplar no seu kit: aqui, estar em um kit ou faltar nele não é uma situação do exemplar.
 koha-switch-step-recalls = Lida pela troca para ligar o módulo Livros pedidos de volta e para gravar por quantos dias o livro aguarda como regra de circulação.
 koha-switch-step-new-items = Lida pela troca para a localização inicial dos exemplares novos de cada unidade.
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
@@ -2284,7 +2285,6 @@ koha-left-topic-ratings = notas em estrelas
 koha-left-topic-catalog-concerns = respostas aos problemas apontados no catálogo
 koha-left-topic-problem-reports = problemas relatados no portal
 koha-left-topic-item-groups = grupos de exemplares
-koha-left-topic-item-bundles = conjuntos de exemplares
 koha-left-topic-vendor-exchange = contas de EDIFACT e de troca de arquivos com fornecedores
 koha-left-topic-vendor-sites = sites e contas de fornecedores
 koha-left-topic-vendor-issues = ocorrências anotadas sobre fornecedores
@@ -2405,6 +2405,9 @@ choice-default-end-unit-years = Anos
 choice-default-end-unit-search = reserva, fila, encerrar, vencer, unidade, dias, semanas, meses, anos, DefaultHoldExpirationdateUnitOfTime
 choice-hold-by-volume = Uma reserva pode pedir um volume da obra?
 choice-hold-by-volume-search = reserva, volume, volumes, tomo, parte, número, numeração, grupo de exemplares, EnableItemGroups, EnableItemGroupHolds
+choice-hold-item-in-kit = Um exemplar que está em um kit pode ser reservado sozinho? Com "Sim", a reserva espera até o exemplar ser tirado do kit.
+choice-hold-item-in-kit-search = reserva, kit, peça, peças, exemplar, caixa, sozinho
+choice-hold-item-in-kit-no-origin = O Koha não tem preferência para isto. Ele sempre aceita a reserva, e o exemplar não é separado enquanto está no kit.
 choice-default-pickup = Com que unidade de retirada começa uma reserva feita pela equipe?
 choice-default-pickup-loggedinlibrary = A unidade onde a pessoa da equipe trabalha
 choice-default-pickup-homebranch = A unidade de origem do exemplar
@@ -6502,6 +6505,39 @@ pieces-list-label = Peças, uma por linha, com o número na frente
 pieces-list-hint = Por exemplo: 24 cartas. Uma linha sem número é uma peça só. Com a lista vazia, o exemplar deixa de ser contado.
 pieces-list-save = Salvar a lista
 pieces-list-saved = Lista de peças salva.
+kit-items = Exemplares do kit
+kit-items-change = Colocar um exemplar no kit ou tirar
+kit-item-in-label = Código de barras do exemplar que entra no kit
+kit-item-put = Colocar no kit
+kit-item-take-out = Tirar
+kit-item-take-out-label = Tirar do kit: { $item }
+kit-item-here = Está aqui
+kit-item-here-label = Está aqui agora: { $item }
+kit-item-missing-since = falta desde { $date }
+kit-item-in = O exemplar está no kit.
+kit-item-out = O exemplar saiu do kit e já pode ser emprestado sozinho.
+kit-read-label = Ou leia os códigos de barras, um por linha
+kit-read-hint = Para contar lendo os códigos, desmarque antes as caixas acima. O exemplar lido conta como presente.
+kit-count-strangers = Lidos, mas não são deste kit: { $barcodes }. Eles ficam como estão. Próximo passo: separar esses exemplares ou abrir o kit de onde são.
+kit-within = Este exemplar está no kit { $kit } e é emprestado junto com ele.
+kit-within-open = Abrir o kit
+kit-error-unknown-item = Nada mudou: nenhum exemplar tem este código de barras. Origem: o catálogo agora. Próximo passo: ler de novo.
+kit-error-itself = Nada mudou: este é o código de barras do próprio kit. Próximo passo: ler o exemplar que entra nele.
+kit-error-is-kit = Nada mudou: este exemplar tem outros dentro dele, e um kit não entra em outro. Origem: os exemplares de cada kit. Próximo passo: tirar antes os que estão nele.
+kit-error-kit-in-kit = Nada mudou: este exemplar está em um kit, por isso não pode ter outros. Origem: os exemplares de cada kit. Próximo passo: tirar antes do kit dele.
+kit-error-already-in-kit = Nada mudou: o exemplar está no kit { $kit }. Origem: os exemplares de cada kit. Próximo passo: tirar de lá antes.
+kit-error-kit-on-loan = Nada mudou: o kit está emprestado. Origem: o empréstimo dele. Próximo passo: esperar a devolução.
+kit-error-item-on-loan = Nada mudou: o exemplar está emprestado. Origem: o empréstimo dele. Próximo passo: devolver e depois colocar no kit.
+kit-error-item-on-hold = Nada mudou: há uma reserva para este exemplar. Origem: as reservas. Próximo passo: cancelar a reserva ou escolher outro exemplar.
+kit-error-full = Nada mudou: um kit tem no máximo 200 exemplares.
+kit-error-not-in-kit = Nada mudou: o exemplar não está mais neste kit. Origem: os exemplares do kit agora.
+checkout-error-in-kit = Este exemplar está em um kit e é emprestado junto com ele. Origem: os exemplares do kit. Próximo passo: emprestar o kit ou pedir a quem cataloga para tirar o exemplar.
+checkin-in-kit = O lugar dele é no kit { $kit }. Guarde-o lá.
+delete-block-open-kits = Ver os kits
+trail-kits-put = Exemplar colocado em um kit
+trail-kits-take-out = Exemplar tirado de um kit
+item-batches-refusal-in-kit = Está em um kit ou tem exemplares dentro dele: tire-os antes
+item-batches-refusals-in-kit = { $count } em um kit ou com exemplares dentro: tire-os antes
 pieces-incomplete = Kits com peça faltando
 pieces-incomplete-total = { $count ->
     [0] Nenhum kit tem peça faltando.
@@ -19570,6 +19606,7 @@ subscription-issues-done-kept = O exemplar { $barcode } ficou, sem o fascículo:
     [has-holds] uma reserva pede este exemplar.
     [linked] outro registro aponta para ele.
     [last-item-for-hold] é o último exemplar de um registro com reservas.
+    [in-kit] está em um kit ou tem exemplares dentro dele.
     [of-partner] é de uma biblioteca parceira.
    *[in-transit] está em trânsito.
 }

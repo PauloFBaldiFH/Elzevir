@@ -257,6 +257,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::Renew(_)
         | CirculationCommand::SetItemStatus(_)
         | CirculationCommand::CountPieces(_)
+        | CirculationCommand::Kit(_)
         | CirculationCommand::NotOnShelf(_)
         | CirculationCommand::Transfer(_)
         | CirculationCommand::CancelTransfer(_)

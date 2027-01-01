@@ -606,9 +606,7 @@ pub(crate) fn checkin_with(
     let lost_found =
         received(connection, &rules, (item.id, found), request, circulation).map_err(storage)?;
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
-    let back = (request.desk, returned);
-    let from_partner =
-        crate::interlibrary::came_back(connection, ItemId(item.id), back).map_err(storage)?;
+    let from_partner = back_from_partner(connection, item.id, late).map_err(storage)?;
     let in_house = done.loan == LoanOutcome::NotOnLoan && from_partner.is_none();
     let (repeats, local_use) =
         not_on_loan(connection, (item.id, in_house), late).map_err(storage)?;
@@ -618,7 +616,7 @@ pub(crate) fn checkin_with(
         .map_err(storage)?;
     let patron_has = told_of(connection, patron, request, circulation).map_err(storage)?;
     let set_aside = fill_hold(connection, hold.as_ref(), request, circulation)?;
-    let (course, partner_book, booked) =
+    let (course, partner_book, booked, in_kit) =
         wanted_elsewhere(connection, item.id, request).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
@@ -648,13 +646,23 @@ pub(crate) fn checkin_with(
             from_partner: from_partner.map(Box::new),
             patron_has,
             parts: parts.map(Box::new),
+            in_kit: in_kit.map(Box::new),
             booked,
         },
     )))
 }
 
-/// Where else the Item is wanted: the reading list of a course, the partner it came from, and
-/// the booking to set it aside for.
+/// The loan of a partner's book that ends with this check-in.
+fn back_from_partner(
+    connection: &Connection,
+    item: i64,
+    (returned, request, _): (&Zoned, &CheckinRequest, &CirculationPolicy),
+) -> rusqlite::Result<Option<elzevir_app::interlibrary::requests::CameBack>> {
+    crate::interlibrary::came_back(connection, ItemId(item), (request.desk, returned))
+}
+
+/// Where else the Item is wanted: the reading list of a course, the partner it came from, the
+/// booking to set it aside for, and the kit it is in.
 fn wanted_elsewhere(
     connection: &Connection,
     item: i64,
@@ -664,6 +672,7 @@ fn wanted_elsewhere(
         course_place(connection, item, request)?,
         crate::interlibrary::at_the_desk(connection, ItemId(item))?,
         crate::bookings::set_aside_for(connection, ItemId(item), request.at.date())?,
+        crate::kit_pieces::seen(connection, ItemId(item))?,
     ))
 }
 
@@ -672,6 +681,7 @@ type WantedElsewhere = (
     Option<elzevir_app::courses::CourseReturn>,
     Option<elzevir_app::interlibrary::requests::PartnerBook>,
     Option<(Date, BranchId)>,
+    Option<elzevir_app::kit_pieces::InKit>,
 );
 
 /// The parts of `item`, once the desk has looked at them where the library asks for it.

@@ -55,6 +55,7 @@ mod interlibrary;
 mod invoice_files;
 mod invoices;
 mod item_statuses;
+mod kits;
 mod label_batches;
 mod label_layouts;
 mod letters;
@@ -195,6 +196,7 @@ pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
     STATUS_DATES_PER_COMMAND, numbered_label,
 };
+pub use kits::{KohaKitItem, KohaKits};
 pub use label_batches::{KohaBatchOutcome, KohaBatchWritten, KohaLabelBatch, LabelBatchesRead};
 pub use label_layouts::{
     KohaDesign, KohaLayoutRow, KohaSplitSources, LayoutLeftOut, LayoutLeftOutRow, LayoutsRead,
@@ -742,6 +744,8 @@ pub struct KohaPlan {
     pub recalls: KohaRecalls,
     /// The bookings and what may be booked (items 30 to 34).
     pub bookings: KohaBookings,
+    /// The Items kept in others (items 35 to 37).
+    pub kits: KohaKits,
     /// The names of the `HOLD_CANCELLATION` values (item 20).
     pub cancellation_reasons: Vec<String>,
     /// `HOLD_CANCELLATION` values left out: a name repeated or too long.
@@ -1124,13 +1128,23 @@ pub fn plan_with(
     attributes::read(&tables.rows, &mut plan);
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
-    item_statuses::read(&tables.rows, zone, &mut plan);
-    place_names::read(&tables.rows, &mut plan);
+    items(&tables.rows, (today, zone), &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     long_overdue::read(&tables.rows, &mut plan);
     shelf_pickup::read(&tables.rows, &mut plan);
     opac_categories(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The statuses of the Items, the kits they are in and the names of their places.
+fn items(
+    tables: &BTreeMap<Table, Vec<Row>>,
+    (today, zone): (Date, &TimeZone),
+    plan: &mut KohaPlan,
+) {
+    item_statuses::read(tables, zone, plan);
+    kits::read(tables, today, plan);
+    place_names::read(tables, plan);
 }
 
 /// The holds that ended and, after them, the recalls: one that ended is one more hold. Then

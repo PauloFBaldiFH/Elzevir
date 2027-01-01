@@ -13,7 +13,6 @@
 //! Koha's defaults, which Elzevir applies today.
 
 use elzevir_data::policy_choice::ChoiceKey;
-use jiff::civil::Date;
 
 use self::groups::{
     AccountMessageChoices, EventNoticeChoices, HighHoldsChoices, LostItemChoices, PullLossChoices,
@@ -35,7 +34,7 @@ use crate::fine::{FineSettings, FinesCalendar};
 use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::{HoldPickup, HoldSettings, TerminalCancellation};
-use crate::hold_days::{HoldDaysRules, RequiredHoldDays, counted_until};
+use crate::hold_days::RequiredHoldDays;
 use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
 use crate::hold_fee::{HoldFeeMoment, TitleHoldFee};
 use crate::hold_pickup::MovableStatuses;
@@ -67,6 +66,8 @@ use crate::withdrawal::WithdrawalBlocks;
 
 #[path = "policy_exceptions.rs"]
 mod exceptions;
+#[path = "policy_hold_requests.rs"]
+mod hold_requests;
 #[path = "policy_koha_defaults.rs"]
 mod koha_defaults;
 #[path = "policy_pull.rs"]
@@ -366,6 +367,8 @@ pub struct CirculationRow {
     pub opening_hours: Option<ConsiderLibraryHours>,
     /// `circulation.holds.hold_by_volume` (Koha: `EnableItemGroupHolds`).
     pub hold_by_volume: Option<bool>,
+    /// `circulation.holds.hold_item_in_kit`, which Koha does not have.
+    pub hold_item_in_kit: Option<bool>,
     /// `circulation.recalls.recall_goes_first`, which Koha does not have.
     pub recall_goes_first: Option<bool>,
     /// `circulation.cash.difference_closed_alone`, which Koha does not have.
@@ -713,6 +716,7 @@ impl CirculationRow {
         offline_payments: None,
         opening_hours: None,
         hold_by_volume: None,
+        hold_item_in_kit: None,
         recall_goes_first: None,
         difference_closed_alone: None,
         require_cash_session: None,
@@ -953,6 +957,7 @@ pub struct CirculationPolicy {
     offline_payments: Resolved<bool>,
     opening_hours: Resolved<ConsiderLibraryHours>,
     hold_by_volume: Resolved<bool>,
+    hold_item_in_kit: Resolved<bool>,
     recall_goes_first: Resolved<bool>,
     difference_closed_alone: Resolved<MoneyLimit>,
     require_cash_session: Resolved<bool>,
@@ -1403,6 +1408,10 @@ impl CirculationPolicy {
             hold_by_volume: saved_or_koha(
                 row.saved(row.hold_by_volume),
                 koha_boolean(ChoiceKey::HoldByVolume),
+            ),
+            hold_item_in_kit: saved_or_koha(
+                row.saved(row.hold_item_in_kit),
+                koha_boolean(ChoiceKey::HoldItemInKit),
             ),
             recall_goes_first: saved_or_koha(
                 row.saved(row.recall_goes_first),
@@ -2545,91 +2554,6 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn offline_payments(&self) -> Resolved<bool> {
         self.offline_payments
-    }
-
-    /// Whether a hold may ask for one volume of a title (Koha: `EnableItemGroupHolds`, off;
-    /// docs/specs/circulation/volume-holds.md, item 2).
-    #[must_use]
-    pub const fn hold_by_volume(&self) -> Resolved<bool> {
-        self.hold_by_volume
-    }
-
-    /// Whether a recall puts its hold before the others of its queue, as Koha does
-    /// (docs/specs/circulation/recall.md, items 8 and 9).
-    #[must_use]
-    pub const fn recall_goes_first(&self) -> Resolved<bool> {
-        self.recall_goes_first
-    }
-
-    /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).
-    #[must_use]
-    pub const fn patrons_choose_later_day(&self) -> Resolved<bool> {
-        self.patrons_choose_later_day
-    }
-
-    /// The days a patron must give (Koha: `OPACMandatoryHoldDates`, none).
-    #[must_use]
-    pub const fn required_hold_days(&self) -> Resolved<RequiredHoldDays> {
-        self.required_hold_days
-    }
-
-    /// How many days before its first day a hold already counts at check-in, at the checkout
-    /// to its own patron and on the list of holds to pull (Koha: `ConfirmFutureHolds`, 0).
-    #[must_use]
-    pub const fn count_holds_days_ahead(&self) -> Resolved<u32> {
-        self.count_holds_days_ahead
-    }
-
-    /// Whether a hold on the very Item also stops its renewal that many days ahead (Koha:
-    /// `FutureHoldsBlockRenewals`, off).
-    #[must_use]
-    pub const fn later_day_blocks_renewal(&self) -> Resolved<bool> {
-        self.later_day_blocks_renewal
-    }
-
-    /// What `placer` may and must say about the days of a hold
-    /// (docs/specs/circulation/holds.md, items 3b and 9a).
-    #[must_use]
-    pub const fn hold_days(&self, placer: HoldPlacer) -> HoldDaysRules {
-        let staff = self.holds_for_later_day.value;
-        match placer {
-            // A terminal has no field for a later first day, and nowhere to ask for one.
-            HoldPlacer::Staff | HoldPlacer::Terminal => HoldDaysRules {
-                may_start_later: staff,
-                start_required: false,
-                end_required: false,
-            },
-            HoldPlacer::Patron => {
-                let may_start_later = staff && self.patrons_choose_later_day.value;
-                let required = self.required_hold_days.value;
-                HoldDaysRules {
-                    may_start_later,
-                    start_required: may_start_later
-                        && matches!(required, RequiredHoldDays::Start | RequiredHoldDays::Both),
-                    end_required: matches!(
-                        required,
-                        RequiredHoldDays::End | RequiredHoldDays::Both
-                    ),
-                }
-            }
-        }
-    }
-
-    /// The last first day a hold may have to count at the desk on `today`.
-    #[must_use]
-    pub fn holds_counted_until(&self, today: Date) -> Date {
-        counted_until(today, self.count_holds_days_ahead.value)
-    }
-
-    /// The same for a hold on the very Item being renewed. A hold on any Item of the record
-    /// counts from its first day on, whatever this choice, as in Koha.
-    #[must_use]
-    pub fn renewal_holds_until(&self, today: Date) -> Date {
-        if self.later_day_blocks_renewal.value {
-            self.holds_counted_until(today)
-        } else {
-            today
-        }
     }
 
     /// What a patron whose enrolment ended no longer does alone (Koha:

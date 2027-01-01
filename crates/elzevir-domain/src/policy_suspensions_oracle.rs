@@ -8,10 +8,11 @@
 //! closed day, around closed days, a loan due on a closed day, two closed days in a row,
 //! the grace and the turn of the year.
 
-use crate::calendar::Calendar;
 use elzevir_data::RuleKind;
+use jiff::civil::Date;
 
 use super::*;
+use crate::calendar::Calendar;
 use crate::calendar::DatedEntry;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey};
 use crate::suspension::{LateReturn, late_suspension};

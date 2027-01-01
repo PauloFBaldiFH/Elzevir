@@ -1352,6 +1352,13 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
         CirculationCommand::CountPieces(asked) => one(E::Item, asked.item.0),
+        CirculationCommand::Kit(command) => {
+            let item = as_variant!(output, CirculationOutput::KitChanged).map(|item| item.0);
+            Touches::default()
+                .id(E::Item, command.kit().0)
+                .maybe(E::Item, item)
+                .or(Untouched::Run)
+        }
         CirculationCommand::NotOnShelf(asked) => {
             let ended =
                 as_variant!(output, CirculationOutput::NotOnShelf).and_then(|done| done.ended);

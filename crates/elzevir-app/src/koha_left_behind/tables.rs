@@ -165,8 +165,6 @@ topics! {
         ProblemReports,
         /// Groups of Items inside a record.
         ItemGroups,
-        /// Items lent together as one.
-        ItemBundles,
         /// Accounts for orders by EDIFACT or files with vendors.
         VendorExchange,
         /// Addresses and passwords of vendors' sites.
@@ -376,6 +374,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "illrequests"
         | "recalls"
         | "bookings"
+        | "item_bundles"
         | "course_items"
         | "course_reserves"
         | "courses"
@@ -576,7 +575,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "ticket_updates" => counted(Topic::CatalogConcerns),
         "problem_reports" => counted(Topic::ProblemReports),
         "item_groups" => counted(Topic::ItemGroups),
-        "item_bundles" => counted(Topic::ItemBundles),
         "edifact_ean" | "file_transports" | "marc_order_accounts" | "vendor_edi_accounts" => {
             counted(Topic::VendorExchange)
         }

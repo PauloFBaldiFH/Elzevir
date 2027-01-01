@@ -97,11 +97,14 @@ pub enum DeleteRefusal {
     /// A partner library lent it, and it leaves by its request (docs/specs/circulation/
     /// interlibrary-loan.md, item 33). Elzevir only.
     OfPartner,
+    /// It is in a kit, or has others in it (docs/specs/circulation/kits.md, item 20).
+    InKit,
 }
 
 impl DeleteRefusal {
     /// Every reason, in the order the writer checks them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
+        Self::InKit,
         Self::OnLoan,
         Self::OtherBranch,
         Self::FillsHold,
@@ -126,6 +129,7 @@ impl DeleteRefusal {
             Self::InTransit => "in-transit",
             Self::Booked => "booked",
             Self::OfPartner => "of-partner",
+            Self::InKit => "in-kit",
         }
     }
 }

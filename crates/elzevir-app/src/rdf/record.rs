@@ -521,6 +521,7 @@ pub(super) mod tests {
             source: Some(elzevir_domain::acquisitions::gift::ItemSource::Gift),
             status: ItemStatus::default(),
             description: Description::default(),
+            kept: Vec::new(),
         };
         let lost = HeldItem {
             id: ItemId(12),
@@ -727,6 +728,21 @@ pub(super) mod tests {
             "bf:hasPart <https://biblioteca.example/bf/instances/92>",
         ] {
             assert!(text.contains(expected), "{expected} in {text}");
+        }
+    }
+
+    #[test]
+    fn a_kit_names_the_items_kept_in_it() {
+        // docs/specs/circulation/kits.md, item 22.
+        let mut kit = items();
+        kit.truncate(1);
+        kit[0].kept = vec![ItemId(12), ItemId(13)];
+        let base = IriBase::new("https://biblioteca.example/bf/");
+        let links = InstanceLinks::default();
+        let text = write_turtle(&record_graph(&record(), &kit, &[], None, &links, &base));
+        for kept in [12, 13] {
+            let expected = format!("bf:hasPart <https://biblioteca.example/bf/items/{kept}>");
+            assert!(text.contains(&expected), "{expected} in {text}");
         }
     }
 

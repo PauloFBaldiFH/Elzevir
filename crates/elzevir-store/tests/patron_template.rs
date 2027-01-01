@@ -213,7 +213,7 @@ fn the_category_of_each_field_survives_the_migration() {
          INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required, opac_shown,
              searchable, category_id)
          VALUES (1, 'Course', 1, 0, 0, 0, 0, 0, 7), (2, 'Shift', 1, 0, 0, 0, 0, 0, NULL);
-         PRAGMA user_version = 518;",
+         PRAGMA user_version = 519;",
     );
     let fields = library.store().fields().unwrap();
     let categories: Vec<_> = fields.iter().map(|line| &line.spec.categories).collect();

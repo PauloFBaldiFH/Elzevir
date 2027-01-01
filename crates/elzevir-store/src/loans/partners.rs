@@ -43,6 +43,7 @@ pub(crate) fn send(
     let mut item = find_item(connection, barcode, at.date())
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
+    super::not_in_kit(connection, ItemId(item.id))?;
     let who = Borrower {
         patron: None,
         on_site: false,
