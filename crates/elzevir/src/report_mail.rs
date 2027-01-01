@@ -8,8 +8,8 @@ use lettre::Message;
 use lettre::message::header::ContentType;
 use lettre::message::{Attachment, MultiPart, SinglePart};
 
-use crate::logging::{self, Event};
-use crate::notice_mail::{MailSettings, new_message};
+use crate::logging::Event;
+use crate::notice_mail::{MailSettings, Unsent, new_message};
 
 /// The library's mail server, when it has one.
 pub(crate) struct ReportMailer {
@@ -59,14 +59,15 @@ impl ReportMailer {
 
 impl ReportMail for ReportMailer {
     fn send_report(&self, message: &ReportMessage) -> Result<(), MailNowError> {
-        let sent = self.message(message).and_then(|message| {
-            let transport = self.settings.transport().map_err(|e| e.to_string())?;
-            (self.settings.send(&transport, &message)).map_err(|e| e.to_string())
-        });
-        sent.map_err(|reason: String| {
-            logging::emit(&self.instance, Event::ReportMailFailed);
-            MailNowError(reason)
-        })
+        let sent = self
+            .message(message)
+            .map_err(Unsent::from)
+            .and_then(|message| {
+                let transport = self.settings.transport()?;
+                self.settings.send(&transport, &message)?;
+                Ok(())
+            });
+        sent.map_err(|unsent: Unsent| unsent.logged(&self.instance, Event::ReportMailFailed))
     }
 }
 

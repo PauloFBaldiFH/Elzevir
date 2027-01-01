@@ -84,10 +84,14 @@ impl Bound {
         #[cfg(unix)]
         let directory = {
             use std::os::unix::fs::PermissionsExt;
-            tempfile::Builder::new()
+            let mut builder = tempfile::Builder::new();
+            builder
                 .prefix("elzevir-admin-")
-                .permissions(std::fs::Permissions::from_mode(0o700))
-                .tempdir()?
+                .permissions(std::fs::Permissions::from_mode(0o700));
+            // An administrator's own temporary folder is closed to the owner of the library,
+            // whose account this may have taken (docs/specs/operations/backup.md, "Run by
+            // the administrator").
+            (builder.tempdir()).or_else(|_| builder.tempdir_in("/tmp"))?
         };
         #[cfg(unix)]
         let endpoint = Endpoint::Unix {

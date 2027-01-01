@@ -28,6 +28,11 @@ pub(crate) enum Phase {
     Catalog,
 }
 impl Phase {
+    /// Its name in the log.
+    pub(crate) fn as_str(self) -> &'static str {
+        self.label().trim_start_matches("backup-phase-")
+    }
+
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Snapshot => "backup-phase-snapshot",
@@ -43,12 +48,12 @@ impl Phase {
 fn private_scratch(directory: &Path) -> Result<tempfile::TempDir, String> {
     #[cfg(target_os = "linux")]
     if !rustix::process::geteuid().is_root() {
-        return crate::private_temp::directory_in(directory)
+        return crate::private_temp::directory_named_in(directory, crate::backup_leftovers::PREFIX)
             .map_err(|_| "cannot prepare backup".to_owned());
     }
     #[cfg(windows)]
     if crate::service::require_operator().is_err() {
-        return crate::private_temp::directory_in(directory)
+        return crate::private_temp::directory_named_in(directory, crate::backup_leftovers::PREFIX)
             .map_err(|_| "cannot prepare private backup scratch".to_owned());
     }
     let _ = directory;
@@ -222,7 +227,7 @@ pub(crate) fn hash_reader(mut source: impl Read, control: &Control) -> Result<St
     Ok(format!("{:x}", digest.finalize()))
 }
 
-fn allowed(name: &str) -> bool {
+pub(crate) fn allowed(name: &str) -> bool {
     matches!(
         name,
         "database.sqlite"
@@ -370,6 +375,7 @@ pub(crate) fn create_selected(
     validate_manifest(&manifest)?;
     phase(Phase::Compress)?;
     let mut file = tempfile::Builder::new()
+        .prefix(crate::backup_leftovers::PREFIX)
         .suffix(if plain { ".zst" } else { ".age" })
         .tempfile_in(output.parent().ok_or("backup needs parent")?)
         .map_err(|_| "cannot prepare backup output")?;

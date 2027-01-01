@@ -106,11 +106,15 @@ pub trait ClockWatch: Send + Sync {
 }
 
 /// Whether `task` waits while the date is in doubt (item 4): every one that charges, tells,
-/// ends or deletes by the date. The covers and the copies hurt nobody on a wrong day.
+/// ends or deletes by the date. The covers, the copies and what only reads hurt nobody on a wrong day.
 #[must_use]
 pub const fn waits(task: Task) -> bool {
     !matches!(
         task,
-        Task::Covers | Task::RestoreRehearsal | Task::Backup | Task::RemoteCopy
+        Task::Covers
+            | Task::DatabaseCheck
+            | Task::RestoreRehearsal
+            | Task::Backup
+            | Task::RemoteCopy
     )
 }
