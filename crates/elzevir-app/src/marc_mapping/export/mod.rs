@@ -39,6 +39,7 @@ mod fields;
 mod fixed;
 mod form;
 mod hosts;
+mod languages;
 mod links;
 mod locators;
 mod national;
@@ -46,6 +47,7 @@ mod notes;
 mod numbering;
 mod physical;
 mod provision;
+mod publication;
 mod relations;
 mod renamed;
 mod summaries;
@@ -54,8 +56,7 @@ mod titles;
 
 pub use authority::authority_to_marc;
 use fields::{
-    data_field, first_index, insert_in_tag_order, set_008, set_indicator, set_subfield,
-    set_subfield_where,
+    data_field, first_index, insert_in_tag_order, set_indicator, set_subfield, set_subfield_where,
 };
 
 /// Writes a model record as MARC21, starting from `original` when there is one.
@@ -115,7 +116,7 @@ pub fn bibframe_to_marc(model: &NewRecord, original: Option<&Record>) -> Record 
         &model.work_description,
         before.as_ref().map(|before| &before.work_description),
     );
-    write_publication(&mut out, model, before.as_ref());
+    publication::write(&mut out, model, before.as_ref());
     provision::write(
         &mut out,
         &model.instance.description,
@@ -541,30 +542,6 @@ fn edit_first(subfields: &mut Vec<Subfield>, code: u8, value: Option<&str>) {
     }
 }
 
-/// The ISBD punctuation of the publication area, as the LC way back writes it: ` ;`
-/// between places, ` :` before a publisher, `,` before the date and a period at the end.
-fn with_publication_punctuation(subfields: Vec<(u8, String)>) -> Vec<(u8, String)> {
-    let next_codes: Vec<Option<u8>> = subfields
-        .iter()
-        .skip(1)
-        .map(|(code, _)| Some(*code))
-        .chain([None])
-        .collect();
-    subfields
-        .into_iter()
-        .zip(next_codes)
-        .map(|((code, value), next)| {
-            let value = match next {
-                Some(b'a') => format!("{value} ;"),
-                Some(b'b') => format!("{value} :"),
-                Some(_) => format!("{value},"),
-                None => closed(&value),
-            };
-            (code, value)
-        })
-        .collect()
-}
-
 /// `text` ending with a period, unless it already ends with one.
 fn closed(text: &str) -> String {
     if text.ends_with('.') {
@@ -574,79 +551,9 @@ fn closed(text: &str) -> String {
     }
 }
 
-fn write_publication(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>) {
-    let instance = &model.instance;
-    let parts = |r: &NewRecord| {
-        (
-            r.instance.place.clone(),
-            r.instance.publisher.clone(),
-            r.instance.date.clone(),
-        )
-    };
-    if before.is_some_and(|b| parts(b) == parts(model)) {
-        return;
-    }
-    // Several places and publishers were joined as ISBD does; each goes back to its own
-    // subfield, in the order `$a`, `$b`, `$c`, before the subfields the model does not hold.
-    let split = |text: &Option<String>, separator: &str| -> Vec<String> {
-        text.as_deref()
-            .map(|t| t.split(separator).map(str::to_owned).collect())
-            .unwrap_or_default()
-    };
-    let mut wanted: Vec<(u8, String)> = Vec::new();
-    wanted.extend(split(&instance.place, " ; ").into_iter().map(|v| (b'a', v)));
-    wanted.extend(
-        split(&instance.publisher, " : ")
-            .into_iter()
-            .map(|v| (b'b', v)),
-    );
-    wanted.extend(instance.date.iter().map(|v| (b'c', v.clone())));
-    let wanted = with_publication_punctuation(wanted);
-    let index = out
-        .fields
-        .iter()
-        .position(|f| {
-            matches!(f, Field::Data { tag, indicators, .. }
-                if tag.as_bytes() == b"264" && indicators[1] == b'1')
-        })
-        .or_else(|| first_index(out, *b"260"));
-    let Some(index) = index else {
-        if !wanted.is_empty() {
-            let subfields: Vec<(u8, &str)> = wanted.iter().map(|(c, v)| (*c, v.as_str())).collect();
-            // AACR 2 publishes in `260`; RDA, and the LC way back, in `264`.
-            let field = if admin::description_follows(&instance.description, "aacr") {
-                data_field(*b"260", *b"  ", &subfields)
-            } else {
-                data_field(*b"264", *b" 1", &subfields)
-            };
-            insert_in_tag_order(out, vec![field]);
-        }
-        return;
-    };
-    let Some(Field::Data { subfields, .. }) = out.fields.get_mut(index) else {
-        return;
-    };
-    let kept: Vec<Subfield> = subfields
-        .iter()
-        .filter(|s| !matches!(s.code, b'a' | b'b' | b'c'))
-        .cloned()
-        .collect();
-    *subfields = wanted
-        .into_iter()
-        .map(|(code, value)| Subfield {
-            code,
-            value: value.into_bytes(),
-        })
-        .chain(kept)
-        .collect();
-    if subfields.is_empty() {
-        out.fields.remove(index);
-    }
-}
-
 fn write_lists(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>) {
     if before.is_none_or(|b| b.languages != model.languages) {
-        write_languages(out, &model.languages);
+        languages::write(out, &model.languages);
     }
     if before.is_none_or(|b| b.contributions != model.contributions) {
         let current = mapped_many(out, &CONTRIBUTION_TAGS, |tag, field| {
@@ -673,10 +580,16 @@ fn write_lists(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>) 
     // A record stored with the punctuation before the price is the same number.
     let identifiers: Vec<NewIdentifier> = model.instance.identifiers.iter().map(tidy).collect();
     if before.is_none_or(|b| b.instance.identifiers != identifiers) {
-        let current = mapped(out, &IDENTIFIER_TAGS, |tag, field| {
-            identifier_of(tag, field)
+        let current = mapped_many(out, &IDENTIFIER_TAGS, |tag, field| {
+            identifier_of(tag, field).into_iter().collect()
         });
-        rebuild(out, &current, &identifiers, identifier_field, |_, _| None);
+        renamed::rebuild(
+            out,
+            &current,
+            &identifiers,
+            identifier_field,
+            renamed::identifier,
+        );
     }
     if before.is_none_or(|b| b.instance.notes != model.instance.notes) {
         let current = mapped(out, &NOTE_TAGS, note_of);
@@ -687,76 +600,23 @@ fn write_lists(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>) 
     if before.is_none_or(|b| b.items != model.items) {
         let defaults = defaults(&Marc(out));
         let mut position = 0;
-        let current = mapped(out, &[b"952"], |_, field| {
+        let current = mapped_many(out, &[b"952"], |_, field| {
             let item = item_of(position, field, &defaults).ok();
             position += 1;
-            item
+            item.into_iter().collect()
         });
-        rebuild(
+        let items = model.items.marc();
+        renamed::rebuild(
             out,
             &current,
-            model.items.marc(),
+            items,
             |item| item_field(item, None),
-            |item, current| {
-                // A changed Item keeps the subfields Koha maintains (`$9`, `$6`...) of the
-                // original field with the same barcode.
-                item.barcode.as_ref().and_then(|barcode| {
-                    current
-                        .iter()
-                        .find(|(_, original, _)| original.barcode.as_ref() == Some(barcode))
-                        .map(|(_, _, field)| item_field(item, Some(field)))
-                })
+            |was, item, field| {
+                // A changed Item keeps the subfields its `952` has and the model does not
+                // (`$9`, `$6`, the source in `$e`...).
+                renamed::is_the_item(was, item, items).then(|| item_field(item, Some(field)))
             },
         );
-    }
-}
-
-/// The languages of the Work to `008/35-37` and `041 $a`.
-fn write_languages(out: &mut Record, languages: &[String]) {
-    let first = first_index(out, *b"041");
-    let kept: Vec<Subfield> = first
-        .and_then(|index| match out.fields.get(index) {
-            Some(Field::Data { subfields, .. }) => Some(
-                subfields
-                    .iter()
-                    .filter(|s| s.code != b'a')
-                    .cloned()
-                    .collect(),
-            ),
-            _ => None,
-        })
-        .unwrap_or_default();
-    out.fields.retain(|field| field.tag().as_bytes() != b"041");
-    // `008/35-37` holds the first language, which a three-letter code fills.
-    let first_code = languages
-        .first()
-        .filter(|code| code.len() == 3)
-        .map_or("   ", String::as_str);
-    if !languages.is_empty() || first_index(out, *b"008").is_some() {
-        set_008(out, 35, first_code.as_bytes());
-    }
-    // As the LC way back, `041` is written only for more than one language; a single one
-    // is already in `008`. Other subfields of the field (the language of the original...)
-    // keep it.
-    if languages.len() < 2 && kept.is_empty() {
-        return;
-    }
-    let mut subfields: Vec<Subfield> = languages
-        .iter()
-        .map(|code| Subfield {
-            code: b'a',
-            value: code.as_bytes().to_vec(),
-        })
-        .collect();
-    subfields.extend(kept);
-    let field = Field::Data {
-        tag: Tag::new(*b"041"),
-        indicators: *b"0 ",
-        subfields,
-    };
-    match first {
-        Some(index) if index <= out.fields.len() => out.fields.insert(index, field),
-        _ => insert_in_tag_order(out, vec![field]),
     }
 }
 
@@ -863,14 +723,7 @@ fn contribution_field(contribution: &NewContribution) -> Field {
     };
     let tag = if contribution.primary { main } else { added };
     // `$e` the term, the identifiers, then `$4` the code, as the records write them.
-    let role = contribution.role.as_deref();
-    let term = contribution.role_term.as_deref();
-    let code = role.filter(|role| {
-        role.len() == 3
-            && role.bytes().all(|b| b.is_ascii_lowercase())
-            && term.is_none_or(|term| term.to_lowercase() != *role)
-    });
-    let term = term.or(role.filter(|_| code.is_none()));
+    let (term, code) = role_subfields(contribution);
     let mut name: Vec<(u8, Cow<'_, str>)> = name_subfields(
         contribution.kind,
         &contribution.heading,
@@ -891,6 +744,18 @@ fn contribution_field(contribution: &NewContribution) -> Field {
     subfields.extend(contribution.identifiers.iter().map(link_subfield));
     subfields.extend(code.map(|code| (b'4', code)));
     data_field(tag, [first_indicator, b' '], &subfields)
+}
+
+/// The role as its term in `$e` and its code in `$4`.
+fn role_subfields(contribution: &NewContribution) -> (Option<&str>, Option<&str>) {
+    let role = contribution.role.as_deref();
+    let term = contribution.role_term.as_deref();
+    let code = role.filter(|role| {
+        role.len() == 3
+            && role.bytes().all(|b| b.is_ascii_lowercase())
+            && term.is_none_or(|term| term.to_lowercase() != *role)
+    });
+    (term.or(role.filter(|_| code.is_none())), code)
 }
 
 /// The heading as `$a` and a subfield for each name part, cut where the part starts; a

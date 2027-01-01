@@ -617,6 +617,97 @@ fn a_contribution_list_edit_keeps_the_relator_terms_and_authority_links() {
     );
 }
 
+/// A contribution as the form sends it: the agent and the role alone.
+fn typed(kind: AgentKind, heading: &str, role: &str, primary: bool) -> NewContribution {
+    NewContribution {
+        kind,
+        heading: heading.to_owned(),
+        role: Some(role.to_owned()),
+        primary,
+        name_parts: Vec::new(),
+        role_term: None,
+        identifiers: Vec::new(),
+        authority: None,
+    }
+}
+
+#[test]
+fn a_corrected_name_or_another_role_keeps_what_the_form_does_not_show() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = imported(&dir);
+    let source = elzevir_marc::Record {
+        leader: *b"00000nam a2200000 i 4500",
+        fields: [
+            ("001", "  ", "ROLES1"),
+            (
+                "100",
+                "1 ",
+                "$aLemos, Teodora,$d1950-$eautora,$eilustradora.$4aut$4ill$0(x)1",
+            ),
+            ("245", "10", "$aO rio."),
+            ("700", "1 ", "$aReis, Ivo,$d1960-$etradutor$4trl$0(x)2"),
+            (
+                "710",
+                "2 ",
+                "$aEditora Farol.$bDepartamento de Arte$edesigner",
+            ),
+        ]
+        .map(|(tag, indicators, text)| {
+            let tag = elzevir_marc::Tag::new(tag.as_bytes().try_into().unwrap());
+            let Some(text) = text.strip_prefix('$') else {
+                let value = text.as_bytes().to_vec();
+                return elzevir_marc::Field::Control { tag, value };
+            };
+            let subfields = text.split('$').map(|part| elzevir_marc::Subfield {
+                code: part.as_bytes()[0],
+                value: part.as_bytes()[1..].to_vec(),
+            });
+            elzevir_marc::Field::Data {
+                tag,
+                indicators: indicators.as_bytes().try_into().unwrap(),
+                subfields: subfields.collect(),
+            }
+        })
+        .to_vec(),
+    };
+    let mut file = Vec::new();
+    source.write_iso2709(&mut file).unwrap();
+    import_marc21(file.as_slice(), &store, &ImportOptions::default()).unwrap();
+    let before = view(&store, 201);
+    let changes = vec![WorkChange::Contributions(vec![
+        typed(
+            AgentKind::Person,
+            "Lemos, Teodora Maria, 1950-",
+            "aut",
+            true,
+        ),
+        typed(AgentKind::Person, "Reis, Ivo, 1960-", "edt", false),
+        typed(
+            AgentKind::Organization,
+            "Editora Faróis. Departamento de Arte",
+            "designer",
+            false,
+        ),
+    ])];
+    run(&store, update_work(&before, changes)).unwrap();
+    let written = fields(&export(&store));
+    let names: Vec<String> = written[200]
+        .iter()
+        .filter(|field| ["100", "700", "710"].contains(&field.0.as_str()))
+        .map(|field| String::from_utf8_lossy(&field.1).replace('\u{1f}', "$"))
+        .map(|field| field.trim_end_matches('\u{1e}').to_owned())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            // The link is of the authority the name was; the corrected one may be another.
+            "1 $aLemos, Teodora Maria,$d1950-$eautora,$eilustradora.$4aut$4ill",
+            "1 $aReis, Ivo,$d1960-$4edt$0(x)2",
+            "2 $aEditora Faróis.$bDepartamento de Arte$edesigner",
+        ]
+    );
+}
+
 #[test]
 fn a_subject_list_edit_keeps_the_parts_and_links_of_a_name() {
     let dir = tempfile::tempdir().unwrap();
