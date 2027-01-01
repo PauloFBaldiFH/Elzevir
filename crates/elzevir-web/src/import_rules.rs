@@ -2,6 +2,7 @@
 //! The structured form of a prepared import's recipe (UI spec §21.1, steps 4 and 5):
 //! MARC edit rules, record exclusions and matching choices, without writing JSON.
 
+use elzevir_app::import::accents::FileCharset;
 use elzevir_app::import::edits::{Change, Edit, FieldValue, Recipe, TextSubfield};
 use elzevir_app::matching::{ItemAction, Matching, OnMatch, OnNoMatch};
 use elzevir_domain::catalog::MatchRule;
@@ -16,7 +17,8 @@ const MAX_FORM_TEXT: usize = 9_998;
 pub(crate) struct RuleForm {
     pub(crate) csrf: String,
     pub(crate) revision: u64,
-    /// `add`, `remove`, `exclude`, `include` or `matching`.
+    /// `add`, `remove`, `exclude`, `include`, `leave_out_unreadable`, `require_unreadable`,
+    /// `charset` or `matching`, among others.
     action: String,
     #[serde(default)]
     record: String,
@@ -37,6 +39,9 @@ pub(crate) struct RuleForm {
     #[serde(default)]
     subfields: String,
     index: Option<usize>,
+    /// The character set of the file, for `charset`.
+    #[serde(default)]
+    charset: String,
     #[serde(default)]
     origin: Option<String>,
     local_notes: Option<String>,
@@ -78,6 +83,17 @@ pub(crate) fn apply(recipe: &mut Recipe, form: &RuleForm) -> Result<(), &'static
             recipe
                 .exclude
                 .remove(&record(&form.record)?.ok_or("import-rule-record")?);
+        }
+        "leave_out_unreadable" => recipe.leave_out_unreadable = true,
+        "require_unreadable" => recipe.leave_out_unreadable = false,
+        "charset" => {
+            recipe.charset = match form.charset.as_str() {
+                "auto" => None,
+                "utf8" => Some(FileCharset::Utf8),
+                "marc8" => Some(FileCharset::Marc8),
+                "latin1" => Some(FileCharset::Latin1),
+                _ => return Err("import-charset-invalid"),
+            };
         }
         "biblivre" => {
             use elzevir_app::import::biblivre::Profile;
@@ -385,6 +401,7 @@ mod tests {
             indicators: String::new(),
             subfields: String::new(),
             index: None,
+            charset: String::new(),
             origin: None,
             local_notes: None,
             date: None,

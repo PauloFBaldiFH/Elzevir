@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Bounded MARC framing shared by independent class projections.
 use elzevir_marc::{
-    Limits, MarcReader, MarcTextReader, MarcXmlReader, MrkLimits, Record, XmlLimits,
+    Limits, MarcReader, MarcTextReader, MarcXmlReader, MrkLimits, ReadError, Record, XmlLimits,
 };
 use serde::{Deserialize, Serialize};
 use std::io::BufRead;
@@ -67,13 +67,13 @@ pub(super) fn visit(
         Transport::Iso => {
             let mut input = input.take(max_bytes as u64 + 1);
             let mut reader = MarcReader::new(&mut input, Limits::default());
-            loop {
-                let offset = reader.offset();
-                let Some(result) = reader.next_record() else {
-                    break;
-                };
-                let raw =
-                    result.map_err(|_| format!("invalid MARC ISO record at byte {offset}"))?;
+            while let Some(result) = reader.next_record() {
+                let raw = result.map_err(|error| match error {
+                    ReadError::Record { offset, .. } => {
+                        format!("invalid MARC ISO record at byte {offset}")
+                    }
+                    ReadError::Io(_) => "cannot read the MARC ISO input".to_owned(),
+                })?;
                 let mut record = Record::from_ref(&raw);
                 let encoding = if utf8_only {
                     for field in &record.fields {
@@ -94,10 +94,11 @@ pub(super) fn visit(
                 } else {
                     record.marc21_to_utf8()
                 };
+                let bytes = raw.as_bytes().to_vec();
                 append(
                     record,
-                    raw.as_bytes().to_vec(),
-                    offset,
+                    bytes,
+                    reader.record_offset(),
                     format!("{encoding:?}"),
                 )?;
             }

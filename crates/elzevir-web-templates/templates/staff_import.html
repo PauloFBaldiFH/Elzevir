@@ -841,6 +841,41 @@
         <p>{{ preview.evidence }}</p>
         <p>{{ preview.counts }}</p>
         {% if preview.replace_items %}<p>{{ t.get("import-replace-items-note") }}</p>{% endif %}
+        {% if let Some(text) = preview.uncompared.as_ref() %}<p class="form-alert" role="note">{{ text }}</p>{% endif %}
+        {% if let Some(unreadable) = preview.unreadable.as_ref() %}
+        <section id="import-unreadable" aria-labelledby="import-unreadable-heading">
+          <h3 id="import-unreadable-heading">{{ t.get("import-unreadable") }}</h3>
+          <p>{{ unreadable.text }}</p>
+          {% if !unreadable.records.is_empty() %}<ul>{% for record in unreadable.records %}<li>{{ record }}</li>{% endfor %}</ul>{% endif %}
+          {% if unreadable.more %}<p>{{ t.get("import-unreadable-more") }}</p>{% endif %}
+          {% if draft.editable %}<form action="/equipe/acervo/importar/{{ draft.link.id }}/regra" method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="revision" value="{{ draft.revision }}">
+            {% if unreadable.left_out %}<button type="submit" name="action" value="require_unreadable">{{ t.get("import-unreadable-require") }}</button>{% else %}<button type="submit" name="action" value="leave_out_unreadable">{{ t.get("import-unreadable-leave-out") }}</button>{% endif %}
+          </form>{% endif %}
+        </section>
+        {% endif %}
+        {% if let Some(accents) = preview.accents.as_ref() %}
+        <section id="import-accents" aria-labelledby="import-accents-heading">
+          <h3 id="import-accents-heading">{{ t.get("import-accents") }}</h3>
+          <p>{{ accents.text }}</p>
+          {% if let Some(warning) = accents.warning.as_ref() %}<p class="form-alert" role="alert">{{ warning }}</p>{% endif %}
+          {% if draft.editable %}<form action="/equipe/acervo/importar/{{ draft.link.id }}/regra" method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="revision" value="{{ draft.revision }}">
+            <input type="hidden" name="action" value="charset">
+            <label for="import-charset">{{ t.get("import-accents-label") }}</label>
+            <select id="import-charset" name="charset" aria-describedby="import-charset-help">
+              <option value="auto"{% if accents.chosen == "auto" %} selected{% endif %}>{{ t.get("import-accents-auto") }}</option>
+              <option value="utf8"{% if accents.chosen == "utf8" %} selected{% endif %}>UTF-8</option>
+              <option value="marc8"{% if accents.chosen == "marc8" %} selected{% endif %}>MARC-8</option>
+              <option value="latin1"{% if accents.chosen == "latin1" %} selected{% endif %}>{{ t.get("import-accents-latin1") }}</option>
+            </select>
+            <p id="import-charset-help" class="hint">{{ t.get("import-accents-help") }}</p>
+            <button type="submit">{{ t.get("import-accents-save") }}</button>
+          </form>{% endif %}
+        </section>
+        {% endif %}
         {% for entry in preview.records %}
         <article id="record-{{ entry.record }}">
           <h3>{{ t.get("import-record") }} {{ entry.record }}</h3>
@@ -894,7 +929,7 @@
         <h3 id="import-diagnostics">{{ t.get("import-diagnostics") }}</h3>
         <ul>{% for diagnostic in preview.diagnostics %}
           <li>
-            <a href="{{ diagnostic.0 }}">{{ diagnostic.1 }}</a>
+            {% if let Some(url) = diagnostic.0.as_ref() %}<a href="{{ url }}">{{ diagnostic.1 }}</a>{% else %}{{ diagnostic.1 }}{% endif %}
             {% if let Some(text) = diagnostic.2 %}<details><summary>{{ t.get("import-details") }}</summary><pre>{{ text }}</pre></details>{% endif %}
           </li>
         {% endfor %}</ul>
@@ -911,6 +946,18 @@
         <input type="hidden" name="revision" value="{{ draft.revision }}">
         <button type="submit">{{ t.get("import-confirm") }}</button>
       </form>
+    {% endif %}
+    {% if let Some(stopped) = draft.stopped.as_ref() %}
+      <section id="import-stopped" aria-labelledby="import-stopped-heading">
+        <h2 id="import-stopped-heading">{{ t.get("import-interrupted") }}</h2>
+        <p role="alert">{{ stopped.text }}</p>
+        {% if let Some((text, url)) = stopped.undo.as_ref() %}<p><a href="{{ url }}">{{ text }}</a></p>{% else %}
+        <form action="/equipe/acervo/importar/{{ draft.link.id }}/revisar" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="revision" value="{{ draft.revision }}">
+          <button type="submit">{{ t.get("import-stopped-review") }}</button>
+        </form>{% endif %}
+      </section>
     {% endif %}
     <details>
       <summary>{{ t.get("import-cancel") }}</summary>

@@ -8,12 +8,13 @@ use std::io::{BufRead, Write};
 use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield, Tag};
 use serde::{Deserialize, Serialize};
 
+use super::accents::{AccentReport, FileCharset};
 use super::preview::{
     IssueKind, MAX_IMPORT_FILE_BYTES, MAX_IMPORT_RECORDS, MAX_PREVIEW_RECORDS, PreviewError,
-    PreviewReport, batch_match_reason, scan_as,
+    PreviewIssue, PreviewReport, batch_match_reason, scan_as,
 };
 use super::sheet::{PreparedTable, TableSettings};
-use super::{ImportError, RawPlace, RecordFailure};
+use super::{FailedRecord, ImportError, RawPlace, RecordFailure};
 use crate::import_detection::{Detection, ImportFormat};
 use crate::matching::Matching;
 
@@ -27,6 +28,12 @@ const RECORD_OVERHEAD: usize = 26;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Recipe {
+    /// The character set of an ISO 2709 file; without one, each record says its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub charset: Option<FileCharset>,
+    /// Whether the records that cannot be read are left out. Without it, they stop the batch.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub leave_out_unreadable: bool,
     /// Opt-in interpretation of local Biblivre holdings.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub biblivre: Option<Box<super::biblivre::Profile>>,
@@ -511,6 +518,10 @@ pub struct RenderReport {
     pub samples: Vec<ChangedSample>,
     /// The selected page of source records.
     pub source: Vec<SourceSample>,
+    /// Records that cannot be read, in source order, but for those excluded by number.
+    pub unreadable: Vec<FailedRecord>,
+    /// The character sets the records of an ISO 2709 file were read in.
+    pub accents: AccentReport,
     /// Decoding evidence for originals that were edited by this recipe, by rendered index.
     pub originals: std::collections::BTreeMap<u64, crate::catalog::OriginalRecord>,
     positions: Vec<RawPlace>,
@@ -560,6 +571,8 @@ impl RenderReport {
             read: table.read,
             excluded: table.excluded,
             changed: 0,
+            unreadable: Vec::new(),
+            accents: AccentReport::default(),
             originals: std::collections::BTreeMap::new(),
             samples: Vec::new(),
             source,
@@ -612,6 +625,26 @@ impl RenderReport {
                 _ => true,
             }
         });
+        // With nothing left to enter, leaving them out would end in an empty import.
+        if !recipe.leave_out_unreadable || self.positions.is_empty() {
+            report
+                .issues
+                .extend(self.unreadable.iter().map(PreviewIssue::refused));
+            report.issues.sort_by_key(|issue| issue.index);
+        }
+    }
+}
+
+impl Recipe {
+    /// Whether it names a record after the last of the `read` ones.
+    fn names_past(&self, read: u64) -> bool {
+        let past = |position: &u64| *position > read;
+        self.exclude.last().is_some_and(past)
+            || self.accept_missing_barcodes.last().is_some_and(past)
+            || self
+                .edits
+                .iter()
+                .any(|edit| edit.record.as_ref().is_some_and(past))
     }
 }
 
@@ -645,6 +678,7 @@ pub fn render_page(
     let mut remaining = max_bytes.min(MAX_IMPORT_FILE_BYTES);
     let (mut read, mut excluded, mut changed) = (0, 0, 0);
     let mut samples = Vec::new();
+    let (mut unreadable, mut accents) = (Vec::new(), AccentReport::default());
     let mut source = Vec::new();
     let mut originals = std::collections::BTreeMap::new();
     let mut positions = Vec::new();
@@ -658,35 +692,55 @@ pub fn render_page(
             excluded += 1;
             return Ok(());
         }
-        let raw = raw.map_err(|error| {
-            PreviewError::Edit(format!(
-                "record {} at byte {}: {}",
-                error.index + 1,
-                error.offset,
-                error.failure
-            ))
-        })?;
+        let raw = match raw {
+            Ok(raw) => raw,
+            Err(error) => {
+                unreadable.push(error);
+                return Ok(());
+            }
+        };
+        let place = RawPlace {
+            index: raw.index,
+            offset: raw.offset,
+        };
+        let converted = if raw.text.is_some() {
+            None
+        } else {
+            match accents.read(&raw.bytes, recipe.charset, limits, position) {
+                Ok(converted) => converted,
+                Err(failure) => {
+                    unreadable.push(place.failed(failure));
+                    return Ok(());
+                }
+            }
+        };
+        let (arrived, original) = match converted {
+            Some(converted) => (converted.bytes, Some(converted.original)),
+            None => (raw.bytes, None),
+        };
         let rules = recipe
             .edits
             .iter()
             .filter(|edit| edit.record.is_none_or(|index| index == position));
-        let edited = edit_bytes(&raw.bytes, rules, limits, position, &mut samples)?;
+        let edited = edit_bytes(&arrived, rules, limits, position, &mut samples)?;
         if edited.is_some() {
             changed += 1;
         }
-        if edited.is_some() || raw.text.is_some() {
+        if let Some(original) = original {
+            originals.insert(positions.len() as u64, original);
+        } else if edited.is_some() || raw.text.is_some() {
             originals.insert(
                 positions.len() as u64,
-                original_record(&raw.bytes, raw.text, limits)?,
+                original_record(&arrived, raw.text, limits)?,
             );
         }
-        let bytes = edited.as_deref().unwrap_or(&raw.bytes);
+        let bytes = edited.as_deref().unwrap_or(&arrived);
         if from.is_some_and(|from| positions.len() as u64 >= from)
             && source.len() < MAX_PREVIEW_RECORDS
         {
             source.push(SourceSample {
                 record: position,
-                before: display_record(&raw.bytes, limits)?,
+                before: display_record(&arrived, limits)?,
                 after: edited
                     .as_deref()
                     .map(|bytes| display_record(bytes, limits))
@@ -697,25 +751,10 @@ pub fn render_page(
             .checked_sub(bytes.len())
             .ok_or(PreviewError::Limit("rendered bytes"))?;
         output.write_all(bytes).map_err(ImportError::Io)?;
-        positions.push(RawPlace {
-            index: raw.index,
-            offset: raw.offset,
-        });
+        positions.push(place);
         Ok(())
     })?;
-    if recipe
-        .exclude
-        .last()
-        .is_some_and(|position| *position > read)
-        || recipe
-            .accept_missing_barcodes
-            .last()
-            .is_some_and(|position| *position > read)
-        || recipe
-            .edits
-            .iter()
-            .any(|edit| edit.record.is_some_and(|position| position > read))
-    {
+    if recipe.names_past(read) {
         return Err(PreviewError::Edit(
             "recipe refers to a record outside the source".into(),
         ));
@@ -727,6 +766,8 @@ pub fn render_page(
         changed,
         samples,
         source,
+        unreadable,
+        accents,
         originals,
         positions,
     })

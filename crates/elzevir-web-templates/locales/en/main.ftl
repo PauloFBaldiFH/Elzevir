@@ -2724,6 +2724,14 @@ import-refused-size = The recipe is too large to save.
 import-refused-format = Choose a format from the list.
 import-refused-columns = Choose a destination for each spreadsheet column in Spreadsheet columns, then preview again.
 import-refused-cell = A row of the spreadsheet was refused. Fix it and preview again.
+import-refused-already-in = This batch is in the catalog already. Nothing enters twice.
+import-refused-partly-in = Part of this batch is in the catalog. Undo that import before reviewing the batch again.
+import-refused-number = It is import { $number }, in the list of imports already made.
+import-refused-namespace = The file looks like MARCXML but does not say so: its first element lacks xmlns="http://www.loc.gov/MARC21/slim". Export it again from the system it came from with that option, or add this to the beginning of the file.
+import-stopped-partly = The import stopped midway: { $entered } of { $of } records entered. Undo what entered and come back here to review and confirm again, so that nothing is repeated.
+import-stopped-empty = The import stopped before anything entered: 0 of { $of } records are in the catalog. You can review and confirm it again.
+import-stopped-undo = Open import { $number } to undo it
+import-stopped-review = Review again
 import-refused-operator = Your staff account cannot write what this batch confirms: it is disabled or lacks the Cataloging permission. Ask whoever manages staff accounts to check it in Staff profiles, then confirm again. Nothing was stored.
 import-cell-place = Row { $row }, column { $column }:
 import-cell-out-of-order = the rows are not in the order of the file.
@@ -3039,6 +3047,40 @@ import-problem-missing-barcode = Missing barcode.
 import-problem-repeated-barcode = This barcode appears more than once in the batch.
 import-problem-used-barcode = This barcode is already in the catalog.
 import-problem-match = Possible match with record { $record } in this batch.
+import-defect-length = The record is damaged in the file: the length noted in it is not the one it has. If the mark of its end is missing, the next record goes with it.
+import-defect-cut = The file ends in the middle of this record.
+import-defect-size = The record, or one of its fields, is larger than an import accepts.
+import-defect-characters = The text of the record is not in UTF-8.
+import-defect-charset = The record is not in the character set chosen for the file.
+import-defect-authority = It is an authority record, not one of a book.
+import-defect-structure = The record is damaged in the file: its leader is missing, or a field is malformed.
+import-unreadable = Damaged records in the file
+import-unreadable-found = { $records ->
+    [one] 1 record could not be read.
+   *[other] { $records } records could not be read.
+  } The problems below say which. The others can enter without them.
+import-unreadable-left-out = { $records ->
+    [0] No damaged record. If there is one, it is left out.
+    [one] 1 record could not be read and is left out of the import.
+   *[other] { $records } records could not be read and are left out of the import.
+  }
+import-unreadable-more = There are others. The report at the end of the import has them all.
+import-unreadable-leave-out = Leave them out and go on
+import-unreadable-require = Do not leave them out
+import-uncompared = { $records ->
+    [one] 1 record was not compared with the catalog: it lacks the control number (001) or the code of the library that gave it (003). It enters as new, even if it is there already.
+   *[other] { $records } records were not compared with the catalog: they lack the control number (001) or the code of the library that gave it (003). They enter as new, even if they are there already.
+  }
+import-not-compared = Records not compared by control number
+import-accents = Accents of the file
+import-accents-found = Records read as UTF-8 or without accents: { $utf8 } · as MARC-8: { $marc8 } · as Latin-1: { $latin1 }.
+import-accents-warning = Some texts came out with letters Portuguese does not have, such as “{ $word }” in record { $record } (records like that: { $records }). The file may be in Latin-1. Choose the accents below and check again.
+import-accents-label = How the file was written
+import-accents-auto = Find out
+import-accents-latin1 = Latin-1 (Windows)
+import-accents-help = If accents look wrong in the preview, choose another option. Older Brazilian systems usually write Latin-1.
+import-accents-save = Use it and check again
+import-charset-invalid = Choose one of the options for the accents.
 import-replace-items-note = The selected matching action can replace catalog items with the same barcode.
 import-table = Import CSV or TSV
 import-table-limit = CSV or TSV in UTF-8 or Latin-1, up to 512 MiB.

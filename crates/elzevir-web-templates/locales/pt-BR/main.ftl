@@ -651,6 +651,14 @@ import-refused-size = A receita é grande demais para salvar.
 import-refused-format = Escolha um formato da lista.
 import-refused-columns = Escolha o destino de cada coluna em Colunas da planilha e gere a prévia de novo.
 import-refused-cell = Uma linha da planilha foi recusada. Corrija e gere a prévia de novo.
+import-refused-already-in = Este lote já entrou no acervo. Nada entra duas vezes.
+import-refused-partly-in = Parte deste lote está no acervo. Desfaça essa importação antes de revisar o lote de novo.
+import-refused-number = É a importação { $number }, na lista das importações já feitas.
+import-refused-namespace = O arquivo parece MARCXML, mas não diz que é: falta xmlns="http://www.loc.gov/MARC21/slim" no primeiro elemento. Exporte de novo do sistema de origem com essa opção, ou acrescente isso ao começo do arquivo.
+import-stopped-partly = A importação parou no meio: entraram { $entered } de { $of } registros. Desfaça o que entrou e volte aqui para revisar e confirmar de novo. Assim nada se repete.
+import-stopped-empty = A importação parou antes de entrar alguma coisa: 0 de { $of } registros estão no acervo. Pode revisar e confirmar de novo.
+import-stopped-undo = Abrir a importação { $number } para desfazer
+import-stopped-review = Revisar de novo
 import-refused-operator = Sua conta da equipe não pode gravar o que este lote confirma: ela está desativada ou não tem a permissão Catalogação. Peça a quem cuida das contas da equipe que a confira em Perfis da equipe e confirme de novo. Nada foi gravado.
 import-cell-place = Linha { $row }, coluna { $column }:
 import-cell-out-of-order = as linhas não estão na ordem do arquivo.
@@ -966,6 +974,40 @@ import-problem-missing-barcode = Código de barras ausente.
 import-problem-repeated-barcode = Este código de barras aparece mais de uma vez no lote.
 import-problem-used-barcode = Este código de barras já está no catálogo.
 import-problem-match = Possível casamento com o registro { $record } deste lote.
+import-defect-length = O registro está com defeito no arquivo: o tamanho anotado nele não é o que ele tem. Se faltou a marca do fim, o registro seguinte vai junto.
+import-defect-cut = O arquivo termina no meio deste registro.
+import-defect-size = O registro, ou um campo dele, é maior do que a importação aceita.
+import-defect-characters = O texto do registro não está em UTF-8.
+import-defect-charset = O registro não está nos acentos escolhidos para o arquivo.
+import-defect-authority = É um registro de autoridade, não de um livro.
+import-defect-structure = O registro está com defeito no arquivo: falta o líder, ou um campo está malformado.
+import-unreadable = Registros com defeito no arquivo
+import-unreadable-found = { $records ->
+    [one] 1 registro não pôde ser lido.
+   *[other] { $records } registros não puderam ser lidos.
+  } Os problemas abaixo dizem quais são. Os outros podem entrar sem eles.
+import-unreadable-left-out = { $records ->
+    [0] Nenhum registro com defeito. Se houver, fica de fora.
+    [one] 1 registro não pôde ser lido e fica de fora da importação.
+   *[other] { $records } registros não puderam ser lidos e ficam de fora da importação.
+  }
+import-unreadable-more = Há outros. O relatório do fim da importação traz todos.
+import-unreadable-leave-out = Deixar de fora e continuar
+import-unreadable-require = Não deixar de fora
+import-uncompared = { $records ->
+    [one] 1 registro não foi comparado com o acervo: falta o número de controle (001) ou a sigla da biblioteca que o deu (003). Ele entra como novo, mesmo que já exista.
+   *[other] { $records } registros não foram comparados com o acervo: falta o número de controle (001) ou a sigla da biblioteca que o deu (003). Eles entram como novos, mesmo que já existam.
+  }
+import-not-compared = Registros não comparados por número de controle
+import-accents = Acentos do arquivo
+import-accents-found = Registros lidos em UTF-8 ou sem acento: { $utf8 } · em MARC-8: { $marc8 } · em Latin-1: { $latin1 }.
+import-accents-warning = Alguns textos ficaram com letras que não existem em português, como “{ $word }”, no registro { $record } (registros assim: { $records }). O arquivo pode estar em Latin-1. Escolha os acentos abaixo e confira de novo.
+import-accents-label = Como o arquivo foi gravado
+import-accents-auto = Descobrir sozinho
+import-accents-latin1 = Latin-1 (Windows)
+import-accents-help = Se os acentos aparecem trocados na prévia, escolha outra opção. Sistemas brasileiros antigos costumam gravar em Latin-1.
+import-accents-save = Usar e conferir de novo
+import-charset-invalid = Escolha uma das opções de acentos.
 import-replace-items-note = A ação de casamento selecionada pode substituir exemplares do catálogo com o mesmo código de barras.
 import-table = Importar CSV ou TSV
 import-table-limit = CSV ou TSV em UTF-8 ou Latin-1, até 512 MiB.

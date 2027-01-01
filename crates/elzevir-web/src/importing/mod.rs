@@ -14,22 +14,24 @@ use axum::routing::{get, post};
 use axum::{Form, Json, Router};
 use elzevir_app::catalog::{CodeLists, NewRecord, RecordItem};
 use elzevir_app::description::whole_title;
+use elzevir_app::import::accents::FileCharset;
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchPort, BatchPreview, BatchRefusal, BatchReply, BatchState,
-    BatchSummary, BatchView, Completion, FormatChoice, MAX_BATCH_MANIFEST_BYTES, MatchedRecord,
+    BatchSummary, BatchView, Completion, FormatChoice, InterruptedBatch, MAX_BATCH_MANIFEST_BYTES,
+    MatchedRecord,
 };
 use elzevir_app::import::containers::{Inventory, Kind, Selection};
-use elzevir_app::import::edits::Recipe;
+use elzevir_app::import::edits::{Recipe, RenderReport};
 use elzevir_app::import::independent::Class;
-use elzevir_app::import::preview::{IssueKind, MAX_IMPORT_FILE_BYTES, MAX_PREVIEW_RECORDS};
+use elzevir_app::import::preview::{Defect, IssueKind, MAX_IMPORT_FILE_BYTES, MAX_PREVIEW_RECORDS};
 use elzevir_app::import_detection::{Evidence, ImportFormat};
 use elzevir_app::listing::sort_key;
-use elzevir_app::matching::{ItemAction, Matching, OnMatch};
+use elzevir_app::matching::{ItemAction, OnMatch};
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_web_templates::{
-    I18n, I18nError, ImportBatchLink, ImportChoice, ImportDetail, ImportDraft, ImportMatch,
-    ImportPage, ImportPreview, ImportReceipt, ImportSample, ImportUpload, ImportView, RecordBlocks,
-    RecordFields, UnfinishedImport,
+    I18n, I18nError, ImportAccents, ImportBatchLink, ImportChoice, ImportDetail, ImportDraft,
+    ImportMatch, ImportPage, ImportPreview, ImportReceipt, ImportSample, ImportStopped,
+    ImportUnreadable, ImportUpload, ImportView, RecordBlocks, RecordFields, UnfinishedImport,
 };
 use serde::Deserialize;
 use tokio::sync::mpsc;
@@ -302,7 +304,12 @@ fn error_view(t: &I18n, error: BatchError) -> (StatusCode, &'static str, Option<
         BatchError::Missing(_) => (StatusCode::NOT_FOUND, "import-missing", None),
         BatchError::Conflict(_) => (StatusCode::CONFLICT, "import-stale", None),
         BatchError::Refused(refusal) => (
-            StatusCode::UNPROCESSABLE_ENTITY,
+            match refusal {
+                BatchRefusal::AlreadyIn { .. } | BatchRefusal::PartlyIn { .. } => {
+                    StatusCode::CONFLICT
+                }
+                _ => StatusCode::UNPROCESSABLE_ENTITY,
+            },
             refusal_key(&refusal),
             crate::import_cells::explain(t, &refusal).map(ImportDetail::Explained),
         ),
@@ -327,6 +334,9 @@ fn refusal_key(refusal: &BatchRefusal) -> &'static str {
         BatchRefusal::ColumnMapping { .. } => "import-refused-columns",
         BatchRefusal::Cell { .. } | BatchRefusal::RepeatedBarcode { .. } => "import-refused-cell",
         BatchRefusal::OperatorNotPermitted { .. } => "import-refused-operator",
+        BatchRefusal::AlreadyIn { .. } => "import-refused-already-in",
+        BatchRefusal::PartlyIn { .. } => "import-refused-partly-in",
+        BatchRefusal::XmlWithoutNamespace => "import-refused-namespace",
     }
 }
 
@@ -837,6 +847,7 @@ async fn change(
         },
         "prever" => BatchCommand::Preview(id.clone(), Some(form.revision), Some(0)),
         "confirmar" => return confirm(&state, &session, id, form.revision).await,
+        "revisar" => BatchCommand::Reopen(id.clone(), form.revision),
         "cancelar" => BatchCommand::Cancel(
             id.clone(),
             Some(form.revision),
@@ -1111,6 +1122,7 @@ fn show_batch(
         archive,
         table,
         sources,
+        interrupted: far,
     } = view;
     // A source set has its own page; here it is a change that does not fit one.
     if sources.is_some() {
@@ -1129,8 +1141,7 @@ fn show_batch(
             .is_some_and(|preview| preview.report.issues.is_empty());
     let interrupted = batch.state == BatchState::Confirming;
     let biblivre = preview.as_ref().and_then(|p| biblivre_form(p, &recipe));
-    let preview =
-        preview.map(|preview| preview_page(t, &batch.id, page, &preview, recipe.matching));
+    let preview = preview.map(|preview| preview_page(t, &batch.id, page, &preview, &recipe));
     let revision = batch.revision;
     let format = draft_format(&batch);
     let archive_members = source_sets::member_choices(
@@ -1180,6 +1191,7 @@ fn show_batch(
             editable,
             ready,
             interrupted,
+            stopped: far.map(|far| stopped_view(t, far)),
             preview,
             archive,
             archive_members,
@@ -1195,6 +1207,28 @@ fn show_batch(
         notice,
         detail,
     )
+}
+
+/// How far a confirmation that stopped midway went, and what comes next.
+fn stopped_view(t: &I18n, far: InterruptedBatch) -> ImportStopped {
+    let numbers = [("entered", far.entered), ("of", far.of)];
+    ImportStopped {
+        text: t.get_numbers(
+            if far.import.is_some() {
+                "import-stopped-partly"
+            } else {
+                "import-stopped-empty"
+            },
+            &numbers,
+        ),
+        undo: far.import.map(|import| {
+            let number = import.0.to_string();
+            (
+                t.get_with("import-stopped-undo", "number", &number),
+                format!("{}/{number}", crate::past_imports::PATH),
+            )
+        }),
+    }
 }
 
 /// One choice per plain member and per worksheet of a workbook, in inventory order.
@@ -1373,8 +1407,9 @@ fn preview_page(
     id: &str,
     page: &Page,
     preview: &BatchPreview,
-    matching: Option<Matching>,
+    recipe: &Recipe,
 ) -> ImportPreview {
+    let matching = recipe.matching;
     let BatchPreview {
         rendered, report, ..
     } = preview;
@@ -1391,11 +1426,14 @@ fn preview_page(
     };
     let diagnose = |issue: &elzevir_app::import::preview::PreviewIssue| {
         let index = rendered.selected_index(issue.index).unwrap_or_default();
-        let url = format!(
-            "{ROOT}/{id}?from={index}&problems={}#record-{}",
-            page.problems,
-            issue.index + 1
-        );
+        // One that cannot be read is in no page of records to go to.
+        let url = (!matches!(issue.kind, IssueKind::Unreadable(_))).then(|| {
+            format!(
+                "{ROOT}/{id}?from={index}&problems={}#record-{}",
+                page.problems,
+                issue.index + 1
+            )
+        });
         let where_ = location(
             t,
             issue.index + 1,
@@ -1404,7 +1442,10 @@ fn preview_page(
         );
         let detail = matches!(
             issue.kind,
-            IssueKind::InvalidRecord | IssueKind::InvalidDescription | IssueKind::ItemRegistry
+            IssueKind::Unreadable(_)
+                | IssueKind::InvalidRecord
+                | IssueKind::InvalidDescription
+                | IssueKind::ItemRegistry
         )
         .then(|| issue.reason.clone());
         (
@@ -1458,7 +1499,82 @@ fn preview_page(
         record_pages,
         diagnostic_pages,
         left: left_view(t, &report.left, |index| (index + 1).to_string()),
+        unreadable: unreadable_view(t, rendered, recipe),
+        uncompared: (report.uncompared > 0)
+            .then(|| t.get_numbers("import-uncompared", &[("records", report.uncompared)])),
+        accents: accents_view(t, rendered, recipe),
     }
+}
+
+/// The records that cannot be read: how many, and, once they are left out, which.
+fn unreadable_view(t: &I18n, rendered: &RenderReport, recipe: &Recipe) -> Option<ImportUnreadable> {
+    let found = &rendered.unreadable;
+    if found.is_empty() && !recipe.leave_out_unreadable {
+        return None;
+    }
+    let left_out = recipe.leave_out_unreadable;
+    let number = [("records", found.len() as u64)];
+    let shown = if left_out { DIAGNOSTICS_PER_PAGE } else { 0 };
+    Some(ImportUnreadable {
+        text: t.get_numbers(
+            if left_out {
+                "import-unreadable-left-out"
+            } else {
+                "import-unreadable-found"
+            },
+            &number,
+        ),
+        left_out,
+        records: found
+            .iter()
+            .take(shown)
+            .map(|failed| {
+                let why = Defect::of(&failed.failure).map_or("import-problem-record", defect_key);
+                format!(
+                    "{} · {}",
+                    location(t, failed.index + 1, failed.offset, None),
+                    t.get(why)
+                )
+            })
+            .collect(),
+        more: left_out && found.len() > shown,
+    })
+}
+
+/// The character set of an ISO 2709 file: what was found in it, the choice, and the warning
+/// that it was read wrong.
+fn accents_view(t: &I18n, rendered: &RenderReport, recipe: &Recipe) -> Option<ImportAccents> {
+    if rendered.detection.format != ImportFormat::Iso2709 {
+        return None;
+    }
+    let found = &rendered.accents;
+    let warning = found.sample.as_ref().map(|(record, word)| {
+        t.get_texts(
+            "import-accents-warning",
+            &[
+                ("records", &found.unusual.to_string()),
+                ("record", &record.to_string()),
+                ("word", word),
+            ],
+        )
+    });
+    Some(ImportAccents {
+        text: t.get_numbers(
+            "import-accents-found",
+            &[
+                ("utf8", found.utf8),
+                ("marc8", found.marc8),
+                ("latin1", found.latin1),
+            ],
+        ),
+        warning,
+        chosen: match recipe.charset {
+            None => "auto",
+            Some(FileCharset::Utf8) => "utf8",
+            Some(FileCharset::Marc8) => "marc8",
+            Some(FileCharset::Latin1) => "latin1",
+        },
+    })
 }
 
 fn record_samples(t: &I18n, preview: &BatchPreview) -> Vec<ImportSample> {
@@ -1585,6 +1701,7 @@ fn pages(
 
 fn problem(t: &I18n, kind: IssueKind) -> String {
     t.get(match kind {
+        IssueKind::Unreadable(defect) => defect_key(defect),
         IssueKind::InvalidRecord => "import-problem-record",
         IssueKind::InvalidDescription => "import-problem-description",
         IssueKind::UnknownBranch => "import-problem-branch",
@@ -1597,6 +1714,19 @@ fn problem(t: &I18n, kind: IssueKind) -> String {
             return t.get_numbers("import-problem-match", &[("record", index + 1)]);
         }
     })
+}
+
+/// What is wrong with a record that cannot be read, in words of who has the file.
+const fn defect_key(defect: Defect) -> &'static str {
+    match defect {
+        Defect::Length => "import-defect-length",
+        Defect::Cut => "import-defect-cut",
+        Defect::TooLarge => "import-defect-size",
+        Defect::Characters => "import-defect-characters",
+        Defect::Charset => "import-defect-charset",
+        Defect::Authority => "import-defect-authority",
+        Defect::Structure => "import-defect-structure",
+    }
 }
 
 fn location(t: &I18n, record: u64, byte: u64, item: Option<usize>) -> String {
@@ -1637,6 +1767,8 @@ async fn result(
             ("import-read", receipt.read),
             ("import-prepared", receipt.prepared),
             ("import-excluded", receipt.excluded),
+            ("import-unreadable", receipt.unreadable as u64),
+            ("import-not-compared", receipt.uncompared),
             ("import-stored", receipt.stored),
             ("import-matched", receipt.matched as u64),
             ("import-replaced", receipt.replaced),

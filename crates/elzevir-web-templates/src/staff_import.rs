@@ -1077,6 +1077,8 @@ pub struct ImportDraft {
     pub ready: bool,
     /// Whether cancellation requires checking the catalog.
     pub interrupted: bool,
+    /// How far a confirmation that stopped midway went, when that was noted.
+    pub stopped: Option<ImportStopped>,
     /// Validation of the whole batch and the selected page.
     pub preview: Option<ImportPreview>,
     /// Selectable archive members and worksheets, for an archive source.
@@ -1181,13 +1183,50 @@ pub struct ImportPreview {
     /// Selected source records and their prepared descriptions.
     pub records: Vec<ImportSample>,
     /// Diagnostics for this page with their destination.
-    pub diagnostics: Vec<(String, String, Option<String>)>,
+    pub diagnostics: Vec<(Option<String>, String, Option<String>)>,
     /// Previous and next links for records.
     pub record_pages: (Option<String>, Option<String>),
     /// Previous and next links for diagnostics.
     pub diagnostic_pages: (Option<String>, Option<String>),
     /// What will stay only in the source records, when they are MARC.
     pub left: Option<ImportLeft>,
+    /// The records that cannot be read.
+    pub unreadable: Option<ImportUnreadable>,
+    /// How many records were not looked for in the catalog by their control number.
+    pub uncompared: Option<String>,
+    /// The character set of an ISO 2709 file.
+    pub accents: Option<ImportAccents>,
+}
+
+/// The records of the file that cannot be read.
+pub struct ImportUnreadable {
+    /// How many there are, and what becomes of them.
+    pub text: String,
+    /// Whether they are left out.
+    pub left_out: bool,
+    /// The first ones left out, each with its reason.
+    pub records: Vec<String>,
+    /// Whether there are others.
+    pub more: bool,
+}
+
+/// How the accents of an ISO 2709 file were read.
+pub struct ImportAccents {
+    /// How many records were read in each character set.
+    pub text: String,
+    /// That some words came out with letters Portuguese does not have.
+    pub warning: Option<String>,
+    /// `auto`, `utf8`, `marc8` or `latin1`.
+    pub chosen: &'static str,
+}
+
+/// How far a confirmation that stopped midway went.
+pub struct ImportStopped {
+    /// How many records entered, of how many.
+    pub text: String,
+    /// The import to undo before the batch is reviewed again, by name and address; `None`
+    /// when nothing entered.
+    pub undo: Option<(String, String)>,
 }
 
 /// One record on the review screen.

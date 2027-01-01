@@ -1505,3 +1505,40 @@ fn cli_catalog_confirmation_by_an_id_with_no_staff_account_records_it() {
     assert!(success(confirm(data, "9", &id)).contains("\"stored\":1"));
     assert_eq!(catalog_actors(data), [Some(9)]);
 }
+
+#[test]
+fn the_terminal_names_what_is_damaged_and_takes_an_interrupted_batch_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let input = data.join("input");
+    let mut damaged = record("Damaged");
+    damaged.truncate(60);
+    let file = [record("First"), b"\r\n".to_vec(), record("Second"), damaged].concat();
+    fs::write(&input, file).unwrap();
+    let id = stage(data, &input);
+    let output = run(data, &["preview", &id]);
+    refusal(&output, "1 records cannot be read");
+    let path = recipe(data, r#"{"leave_out_unreadable":true}"#);
+    success(run(data, &["edit", &id, "1", &path]));
+    let output = run(data, &["preview", &id]);
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("record 3 (byte"),
+        "{output:?}"
+    );
+    let preview = success(output);
+    assert!(preview.contains("character sets: 2 UTF-8"), "{preview}");
+
+    // Not interrupted: there is nothing to take back.
+    refusal(&run(data, &["reopen", &id, "2"]), "not interrupted");
+    let manifest = data.join("imports").join(&id).join("manifest.json");
+    let mut stopped: serde_json::Value =
+        serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
+    stopped["state"] = "confirming".into();
+    stopped["sent"] = 2.into();
+    fs::write(&manifest, serde_json::to_vec(&stopped).unwrap()).unwrap();
+    success(run(data, &["reopen", &id, "2"]));
+    success(run(data, &["preview", &id]));
+    let receipt = success(run(data, &["confirm", &id, "2"]));
+    assert!(receipt.contains("\"stored\":2"), "{receipt}");
+    refusal(&run(data, &["confirm", &id, "2"]), "import 1");
+}
