@@ -384,8 +384,8 @@ mod tests {
             [vec!["phone", "extra:4"], vec!["cardnumber", "surname"]]
         );
         let all = vec!["cardnumber", "surname", "phone", "extra:4"];
-        assert_eq!(after(&[("acao", "secao-tira/0")]), [all.clone()]);
-        assert_eq!(after(&[("acao", "secao-tira/1")]), [all]);
+        assert_eq!(after(&[("acao", "secao-tira/0")]), std::slice::from_ref(&all));
+        assert_eq!(after(&[("acao", "secao-tira/1")]), std::slice::from_ref(&all));
         let marked = [("marcado", "phone"), ("levar_para", "0"), ("acao", "levar")];
         assert_eq!(
             after(&marked),
