@@ -706,8 +706,13 @@ fn a_personal_column_is_not_even_copied_unless_the_statement_reads_it() {
             DEADLINE,
         )
     };
-    // Everything an account that does not see patrons can read.
-    for entity in EntityId::ALL {
+    // What is sensitive is closed to both (patron-attributes.md, item 30).
+    let sensitive = EntityId::PatronSensitiveValue;
+    for operator in [EAST, DESK] {
+        assert!(run(operator, "SELECT id FROM patron_sensitive_value").is_err());
+    }
+    // Everything else an account that does not see patrons can read.
+    for entity in (EntityId::ALL.into_iter()).filter(|entity| *entity != sensitive) {
         let open = |column: &&str| {
             (entity.entity().field(column)).is_none_or(|field| field.exposure == Exposure::Open)
         };

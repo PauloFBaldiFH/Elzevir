@@ -459,12 +459,13 @@ fn ours(entity: &Entity, alias: &str) -> Option<String> {
 /// it (docs/specs/circulation/patron-attributes.md, item 30).
 fn covered(entity: &Entity, alias: &str) -> Option<String> {
     let which = match entity.name {
-        "patron_field_value" => "NOT IN",
-        "patron_sensitive_value" => "IN",
+        "patron_field_value" => "NOT EXISTS",
+        "patron_sensitive_value" => "EXISTS",
         _ => return None,
     };
     Some(format!(
-        "{alias}.field_id {which} (SELECT id FROM patron_fields WHERE purpose IS NOT NULL)"
+        "{which} (SELECT 1 FROM patron_fields marked
+         WHERE marked.id = {alias}.field_id AND marked.purpose IS NOT NULL)"
     ))
 }
 

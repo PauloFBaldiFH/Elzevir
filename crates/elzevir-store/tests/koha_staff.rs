@@ -129,12 +129,16 @@ fn koha_staff_become_accounts_that_follow_profiles() {
         .wait()
         .unwrap();
     // A profile the library made, with the permissions of the superlibrarian.
+    // Koha has no sensitive data, so nobody comes with the permission to see it.
+    let of_superlibrarian: BTreeSet<_> = (Permission::ALL.into_iter())
+        .filter(|one| *one != Permission::SensitivePatronData)
+        .collect();
     store
         .submit(WriteCommand::Staff(StaffCommand::Profile(
             ProfileCommand::Save {
                 profile: None,
                 name: ProfileName::new("Gestão").unwrap(),
-                permissions: Permission::ALL.into(),
+                permissions: of_superlibrarian.clone(),
                 read: None,
                 second_factor: None,
             },
@@ -195,7 +199,7 @@ fn koha_staff_become_accounts_that_follow_profiles() {
 
     // Item 19: Koha's password works at the staff login; a missing one does not.
     let chefe = log_in(&store, "chefe", "Senha fictícia 1").unwrap();
-    assert_eq!(chefe.permissions, Permission::ALL.into());
+    assert_eq!(chefe.permissions, of_superlibrarian);
     assert_eq!(
         log_in(&store, "balcao.um", "Senha fictícia 2"),
         Err(LoginRefused::InvalidCredentials)

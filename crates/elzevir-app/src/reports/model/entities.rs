@@ -1292,7 +1292,8 @@ const PATRON_FIELD_VALUE_BASE: Entity = Entity {
 pub(super) static PATRON_SENSITIVE_VALUE: Entity = Entity {
     name: "patron_sensitive_value",
     label: "studio-entity-patron-sensitive-value",
-    needs: &[Permission::SeePatrons, Permission::SensitivePatronData],
+    // One of several would do, so only this one: the value asks for the patrons too.
+    needs: &[Permission::SensitivePatronData],
     ..PATRON_FIELD_VALUE_BASE
 };
 

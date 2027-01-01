@@ -397,7 +397,7 @@ fn each_report_reads_the_loans_first_and_finds_the_rest_by_an_index() {
         // found. The branches and the texts of one patron are read from the list they are in.
         let of_the_report = |step: &String| {
             let loans = ["loans", "returned_loans", "loan_renewals", "local_uses"];
-            let others = ["t1", "json_each", "(subquery-3)"];
+            let others = ["t1", "json_each", "(subquery-4)"];
             step.split(' ')
                 .any(|word| loans.contains(&word) || others.contains(&word))
         };
