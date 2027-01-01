@@ -47,6 +47,9 @@ pub(crate) enum Kept {
     /// For the page of one's own sign-in: recovery codes just made, told once
     /// (docs/specs/operations/second-factor.md, item 7).
     RecoveryCodes(Vec<elzevir_app::second_factor::RecoveryCode>),
+    /// For the page of an account of another system: the identifier and the secret of a key
+    /// just made, told once (docs/specs/operations/staff-api.md, item 5).
+    SystemKey(String, String),
 }
 
 /// The address of a patron's record.

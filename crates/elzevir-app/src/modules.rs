@@ -188,6 +188,17 @@ pub enum ModuleUse {
     Bookings(u64),
     /// The electronic resources.
     ElectronicResources(ElectronicResourcesUse),
+    /// The staff API.
+    StaffApi(StaffApiUse),
+}
+
+/// What the library keeps of its staff API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct StaffApiUse {
+    /// The enabled accounts of other systems.
+    pub accounts: u64,
+    /// Their keys in force.
+    pub keys: u64,
 }
 
 /// What the library keeps of its electronic resources.

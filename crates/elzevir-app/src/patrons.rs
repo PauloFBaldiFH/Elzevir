@@ -103,6 +103,12 @@ pub enum PatronCommand {
         /// The patrons named on the page shown.
         patrons: Vec<PatronId>,
     },
+    /// Records that another system read a page of the list of patrons; changes nothing else
+    /// (docs/specs/operations/staff-api.md, item 27).
+    ViewListed {
+        /// The patrons on the page.
+        patrons: Vec<PatronId>,
+    },
     /// Records that a staff member opened the notice center; changes nothing else
     /// (docs/specs/circulation/notices.md, item 50).
     ViewNotices {
@@ -622,6 +628,8 @@ pub enum PatronOutput {
     HoldQueueViewed,
     /// The opening of the notice center was logged.
     NoticesViewed,
+    /// The reading of a page of the list was recorded.
+    ListedViewed,
     /// The patron's OPAC password was set or taken away.
     PasswordSet(PatronId),
     /// The patron's choice about the reading history was recorded.

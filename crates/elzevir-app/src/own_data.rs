@@ -45,6 +45,7 @@ pub const SECTIONS: &[&str] = &[
     "message_preferences",
     "telegram_links",
     "sign_in_links",
+    "system_access",
     "suggestions",
     "interlibrary_requests",
     "record_reports",
@@ -165,7 +166,12 @@ pub fn openings(document: &Value, zone: &TimeZone) -> Vec<MonthOpenings> {
             continue;
         };
         match entry.get("kind").and_then(Value::as_str) {
-            Some("patrons.view" | "patrons.view_reading_history" | "patrons.consult") => {
+            Some(
+                "patrons.view"
+                | "patrons.view_listed"
+                | "patrons.view_reading_history"
+                | "patrons.consult",
+            ) => {
                 month.opened += 1;
             }
             Some("patrons.reveal_cpf") => month.id_number_shown += 1,

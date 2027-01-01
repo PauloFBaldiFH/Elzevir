@@ -280,7 +280,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     authority_hierarchy, related_terms_in_search,
                     consider_heading_use, show_heading_use,
                     import_protected, import_fills, import_joins, import_keeps_missing,
-                    online_notice_days, player_sites
+                    online_notice_days, player_sites, staff_api_call_days
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -318,6 +318,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     online_notice_days: row.get(30)?,
                     // The writer keeps only what is read; another text is no site.
                     player_sites: text(row, 31)?.as_deref().and_then(PlayerSites::parse),
+                    staff_api_call_days: row.get(32)?,
                 })
             },
         )

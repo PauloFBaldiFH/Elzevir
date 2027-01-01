@@ -42,24 +42,48 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
         Standing::Disabled => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
             Permission::StaffInterface,
         ))),
-        Standing::Active(granted) if command.allowed(&granted) => match command.branch() {
-            Some(branch) if !read_reach(tx.connection(), actor)?.covers(branch) => {
-                Err(CommandFailed::Rejected(WriteRefusal::OutOfReach {
-                    permission: command.permission(),
-                    branch,
-                }))
+        Standing::Active(granted) if allowed(tx.connection(), actor, &granted, command)? => {
+            match command.branch() {
+                Some(branch) if !read_reach(tx.connection(), actor)?.covers(branch) => {
+                    Err(CommandFailed::Rejected(WriteRefusal::OutOfReach {
+                        permission: command.permission(),
+                        branch,
+                    }))
+                }
+                _ => {
+                    crate::patron_sight::check(tx, actor, &granted, command)?;
+                    crate::items_apart::check(tx, command)?;
+                    crate::branch_work::check(tx, command)?;
+                    check_transfer(tx.connection(), actor, command)
+                }
             }
-            _ => {
-                crate::patron_sight::check(tx, actor, &granted, command)?;
-                crate::items_apart::check(tx, command)?;
-                crate::branch_work::check(tx, command)?;
-                check_transfer(tx.connection(), actor, command)
-            }
-        },
+        }
         Standing::Active(granted) => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
             command.lacking(&granted),
         ))),
     }
+}
+
+/// Whether `granted` lets `actor` send `command`. Every command asks for the staff interface,
+/// which another system never opens: its profile does not need to have it
+/// (docs/specs/operations/staff-api.md, item 2).
+fn allowed(
+    connection: &Connection,
+    actor: i64,
+    granted: &BTreeSet<Permission>,
+    command: &WriteCommand,
+) -> Result<bool, StoreError> {
+    if command.allowed(granted) {
+        return Ok(true);
+    }
+    if granted.contains(&Permission::StaffInterface)
+        || !crate::system_accounts::is_one(connection, StaffId(actor))?
+    {
+        return Ok(false);
+    }
+    let mut granted = granted.clone();
+    granted.insert(Permission::StaffInterface);
+    Ok(command.allowed(&granted))
 }
 
 /// Refuses a transfer sent by an account that works at some branches only, when the library
@@ -185,16 +209,24 @@ pub(crate) fn standing(connection: &Connection, actor: i64) -> Result<Standing, 
     if !active {
         return Ok(Standing::Disabled);
     }
+    Ok(Standing::Active(granted(connection, actor)?))
+}
+
+/// The permissions of staff ID `staff`, enabled or not.
+pub(crate) fn granted(
+    connection: &Connection,
+    staff: i64,
+) -> Result<BTreeSet<Permission>, StoreError> {
     let mut statement = connection
         .prepare_cached("SELECT permission FROM staff_permissions WHERE staff_id = ?1")?;
     let granted = statement
-        .query_map(params![actor], |row| row.get::<_, String>(0))
+        .query_map(params![staff], |row| row.get::<_, String>(0))
         .and_then(|names| {
             names
                 .map(|name| name.and_then(|name| permission(&name)))
                 .collect::<Result<BTreeSet<_>, _>>()
         })?;
-    Ok(Standing::Active(granted))
+    Ok(granted)
 }
 
 /// Applies a profile command.
@@ -364,6 +396,20 @@ fn is_guarded(tx: &WriteTx<'_>) -> Result<bool, Failed> {
     }
     let row = crate::policy::staff_row(tx.connection()).map_err(StoreError::from)?;
     Ok(StaffPolicy::resolve(&row).protect_system_accounts().value)
+}
+
+/// The same for the profile that a new account of another system follows.
+pub(crate) fn guards_profile(tx: &WriteTx<'_>, profile: ProfileId) -> Result<bool, Failed> {
+    let held: bool = tx
+        .connection()
+        .query_row_cached(
+            "SELECT EXISTS(SELECT 1 FROM staff_profile_permissions
+                           WHERE profile_id = ?1 AND permission = ?2)",
+            params![profile.0, Permission::System.as_str()],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    Ok(held && is_guarded(tx)?)
 }
 
 /// Whether `staff` holds the system permission and is closed to whoever sends this command.
@@ -549,7 +595,8 @@ pub(crate) fn permission(name: &str) -> Result<Permission, rusqlite::Error> {
 }
 
 /// Every account's permissions, even an account with none; only the enabled accounts when
-/// `only_active`.
+/// `only_active`, and then only those of people: the account of another system manages
+/// nothing.
 fn account_permissions(
     connection: &Connection,
     only_active: bool,
@@ -557,7 +604,8 @@ fn account_permissions(
     let mut statement = connection.prepare_cached(
         "SELECT a.id, p.permission FROM staff_accounts a
          LEFT JOIN staff_permissions p ON p.staff_id = a.id
-         WHERE NOT ?1 OR a.id NOT IN (SELECT staff_id FROM disabled_staff)",
+         WHERE NOT ?1 OR (a.id NOT IN (SELECT staff_id FROM disabled_staff)
+                          AND a.id NOT IN (SELECT staff_id FROM system_accounts))",
     )?;
     let mut accounts: BTreeMap<StaffId, BTreeSet<Permission>> = BTreeMap::new();
     let rows = statement.query_map([only_active], |row| {
@@ -646,7 +694,8 @@ fn read_members(connection: &Connection) -> Result<Vec<StaffMember>, StoreError>
                 NOT EXISTS(SELECT 1 FROM disabled_staff d WHERE d.staff_id = a.id),
                 EXISTS(SELECT 1 FROM emergency_staff e WHERE e.staff_id = a.id)
          FROM staff_accounts a
-         LEFT JOIN staff_profile_members m ON m.staff_id = a.id ORDER BY a.login",
+         LEFT JOIN staff_profile_members m ON m.staff_id = a.id
+         WHERE a.id NOT IN (SELECT staff_id FROM system_accounts) ORDER BY a.login",
     )?;
     let members = statement
         .query_map([], |row| {

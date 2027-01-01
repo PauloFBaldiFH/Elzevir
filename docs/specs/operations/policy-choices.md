@@ -1906,6 +1906,11 @@
     code and how many would have to turn it on first. Neither has a key in the
     file. Their effect is in [second factor](second-factor.md), items 1 to 3
     and 13.
+161. **How long the calls of other systems stay on record** (card `U-04`), of the
+    domain `technical`, while the module `staff_api` is on. Migration 522 adds
+    `technical.staff_api.staff_api_call_days` to `technical_settings`, empty at
+    first: from 30 to 730 days (90). Koha has no preference for it. It has no
+    key in the file. Its effect is in [staff API](staff-api.md), item 29.
 
 ## 2. Koha origins
 

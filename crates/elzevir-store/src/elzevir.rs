@@ -69,6 +69,10 @@ impl CommandHandler for ElzevirHandler {
         command.audit_payload()
     }
 
+    fn listed(command: &WriteCommand) -> bool {
+        !matches!(command, WriteCommand::Staff(StaffCommand::SystemCall(_)))
+    }
+
     fn alone(command: &WriteCommand) -> bool {
         command.writes_a_page()
     }
@@ -320,6 +324,8 @@ fn staff(
         }
         StaffCommand::Link(command) => crate::staff_links::apply(tx, command),
         StaffCommand::SecondFactor(command) => crate::second_factor::apply(tx, command),
+        StaffCommand::SystemAccount(command) => crate::system_accounts::apply(tx, command),
+        StaffCommand::SystemCall(call) => crate::system_accounts::keep(tx.connection(), call),
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
         StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),
@@ -457,7 +463,8 @@ impl StaffDirectory for ElzevirStore {
                     .query_row(
                         "SELECT id, password_hash,
                                 NOT EXISTS(SELECT 1 FROM disabled_staff d WHERE d.staff_id = a.id)
-                         FROM staff_accounts a WHERE login = ?1",
+                         FROM staff_accounts a
+                         WHERE login = ?1 AND id NOT IN (SELECT staff_id FROM system_accounts)",
                         params![login],
                         |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get(2)?)),
                     )

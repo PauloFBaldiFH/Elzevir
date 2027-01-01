@@ -22,6 +22,8 @@ use elzevir_app::online_collection::OnlineCollection;
 use elzevir_app::online_collection::title_search::LooseTitleIndex;
 use elzevir_app::reading_lists::ReadingLists;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
+use elzevir_app::staff_api_reads::StaffApiReads;
+use elzevir_app::system_accounts::SystemAccounts;
 use elzevir_data::module::Module;
 use jiff::civil::Date;
 
@@ -45,6 +47,7 @@ pub(crate) struct Modules {
     own_requests: Option<Arc<dyn OwnRequests>>,
     online_collection: Option<Arc<dyn OnlineCollection>>,
     loose_titles: Option<Arc<dyn LooseTitleIndex>>,
+    staff_api: Option<crate::staff_api::StaffApi>,
     /// The day the bar of the OPAC was last told whether a reading list is open.
     bar_told: Arc<Mutex<Option<Date>>>,
     /// Where the library switches them.
@@ -131,6 +134,12 @@ impl Modules {
     /// The search of the titles of packages without a record.
     pub(crate) fn loose_titles(&self) -> Option<&Arc<dyn LooseTitleIndex>> {
         self.loose_titles.as_ref()
+    }
+
+    /// The API of the other systems of the institution.
+    pub(crate) fn staff_api(&self) -> Option<&crate::staff_api::StaffApi> {
+        let on = self.switches.is_on(Module::StaffApi);
+        self.staff_api.as_ref().filter(|_| on)
     }
 
     /// Whether the library lends and borrows between libraries.
@@ -284,6 +293,18 @@ impl AppState {
     #[must_use]
     pub fn with_loose_titles(mut self, index: Arc<dyn LooseTitleIndex>) -> Self {
         self.modules.loose_titles = Some(index);
+        self
+    }
+
+    /// Lets other systems of the institution call the staff API
+    /// (docs/specs/operations/staff-api.md).
+    #[must_use]
+    pub fn with_staff_api(
+        mut self,
+        accounts: Arc<dyn SystemAccounts>,
+        reads: Arc<dyn StaffApiReads>,
+    ) -> Self {
+        self.modules.staff_api = Some(crate::staff_api::StaffApi::new(accounts, reads));
         self
     }
 

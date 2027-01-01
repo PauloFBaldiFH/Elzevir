@@ -1,0 +1,30 @@
+{# A new account of another system (docs/specs/operations/staff-api.md, item 3). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("system-account-new") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers staff-account">
+<p class="vendors-back"><a class="currency-link" href="{{ list }}">{{ t.get("system-accounts-back") }}</a></p>
+<h1>{{ t.get("system-account-new") }}</h1>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert" tabindex="-1"{% if form.refused.is_none() %} autofocus{% endif %}>{{ text }}</p>{% endif %}
+<form class="vendor-form server-form" method="post" action="{{ url }}" data-unsaved="{{ refused.is_some() }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="currency-form" aria-labelledby="system-what-title">
+    <h2 id="system-what-title">{{ t.get("system-account-what") }}</h2>
+    <label class="currency-field vendor-name-field"><span>{{ t.get("system-account-name") }}</span><input type="text" name="nome" value="{{ form.name }}" maxlength="64" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="system-name-hint"{% if form.wrong("nome") %} aria-invalid="true"{% endif %}{% if refused.is_none() || form.wrong("nome") %} autofocus{% endif %}></label>
+    <p class="form-hint" id="system-name-hint">{{ t.get("system-account-name-hint") }}</p>
+    {% include "staff_system_fields.html" %}
+  </section>
+  <section class="currency-form" aria-labelledby="system-may-title">
+    <h2 id="system-may-title">{{ t.get("system-account-may") }}</h2>
+    <label class="currency-field"><span>{{ t.get("system-account-profile") }}</span><select name="perfil" required aria-describedby="system-profile-hint"><option value="">{{ t.get("system-account-choose") }}</option>{% for profile in profiles %}<option value="{{ profile.id }}"{% if profile.selected %} selected{% endif %}>{{ profile.name }}</option>{% endfor %}</select></label>
+    <p class="form-hint" id="system-profile-hint">{{ t.get("system-account-profile-hint") }}</p>
+    {% include "staff_system_reach.html" %}
+  </section>
+  <div class="currency-buttons">
+    <button type="submit">{{ t.get("system-account-create") }}</button>
+    <a class="currency-link" href="{{ list }}">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+</div>
+{% endblock %}

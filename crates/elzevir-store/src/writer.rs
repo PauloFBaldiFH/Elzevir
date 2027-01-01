@@ -37,6 +37,12 @@ pub trait CommandHandler: Send + 'static {
     /// The safe payload to store with the actor and action in `audit_log`.
     fn audit_payload(command: &Self::Command) -> impl Serialize;
 
+    /// Whether the command gets its line in `audit_log`. One that is a record itself, of
+    /// something that changed nothing, does not: the log would keep it twice, and for ever.
+    fn listed(_command: &Self::Command) -> bool {
+        true
+    }
+
     /// Whether the command writes so much that it gets a transaction of its own. Inside a
     /// savepoint, SQLite keeps a copy of every page the command changes and walks through
     /// those copies after each statement, so a page of an import would cost more the larger
@@ -138,7 +144,7 @@ impl WriteTx<'_> {
         self.actor
     }
 
-    /// The `audit_log.seq` of the command being applied.
+    /// The `audit_log.seq` of the command being applied; zero when it has no line there.
     #[must_use]
     pub fn audit_seq(&self) -> i64 {
         self.audit_seq
@@ -578,7 +584,7 @@ fn apply_one<H: CommandHandler>(
     // On any `?` above, dropping `savepoint` rolls it back.
 }
 
-/// Applies one command, with its entry in `audit_log`. The caller undoes a failed one.
+/// Applies one command, with its entry in `audit_log` when it has one. The caller undoes a failed one.
 fn apply_in<H: CommandHandler>(
     tx: &Transaction<'_>,
     handler: &mut H,
@@ -586,22 +592,36 @@ fn apply_in<H: CommandHandler>(
     command: &H::Command,
 ) -> Outcome<H> {
     guard_command(|| {
-        let json = serde_json::to_string(&H::audit_payload(command)).map_err(StoreError::from)?;
-        tx.execute_cached(
-            // The time is the database's, in UTC: the history shows when (migration 37).
-            "INSERT INTO audit_log (kind, command, actor, at)
-         VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
-            params![H::kind(command), json, actor],
-        )
-        .map_err(StoreError::from)?;
+        let audit_seq = if H::listed(command) {
+            log(tx, H::kind(command), &H::audit_payload(command), actor)?
+        } else {
+            0
+        };
         let write = WriteTx {
             connection: tx,
             library,
-            audit_seq: tx.last_insert_rowid(),
+            audit_seq,
             actor,
         };
         handler.apply(&write, command)
     })?
+}
+
+/// Writes the line of one command in `audit_log`, and says its number.
+fn log(
+    tx: &Transaction<'_>,
+    kind: &str,
+    payload: &impl Serialize,
+    actor: Option<i64>,
+) -> Result<i64, StoreError> {
+    let json = serde_json::to_string(payload)?;
+    tx.execute_cached(
+        // The time is the database's, in UTC: the history shows when (migration 37).
+        "INSERT INTO audit_log (kind, command, actor, at)
+         VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
+        params![kind, json, actor],
+    )?;
+    Ok(tx.last_insert_rowid())
 }
 
 /// The savepoint around one command. Its statements come from the connection's statement

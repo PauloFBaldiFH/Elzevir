@@ -59,6 +59,7 @@ pub(crate) fn set_password(
     staff: StaffId,
     password_hash: &str,
 ) -> Result<(), Failed> {
+    crate::system_accounts::refuse_one(connection, staff)?;
     let changed = connection
         .execute(
             "UPDATE staff_accounts SET password_hash = ?1, row_version = row_version + 1
@@ -78,6 +79,7 @@ pub(crate) fn set_emergency(
     staff: StaffId,
     emergency: bool,
 ) -> Result<(), Failed> {
+    crate::system_accounts::refuse_one(connection, staff)?;
     let changed = connection
         .execute(
             "UPDATE staff_accounts SET row_version = row_version + 1 WHERE id = ?1",

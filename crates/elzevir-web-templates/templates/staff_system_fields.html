@@ -1,0 +1,6 @@
+<label class="currency-field vendor-name-field"><span>{{ t.get("system-account-purpose") }}</span><input type="text" name="para" value="{{ form.purpose }}" maxlength="200" required autocomplete="off" aria-describedby="system-purpose-hint"{% if form.wrong("para") %} aria-invalid="true" autofocus{% endif %}></label>
+<p class="form-hint" id="system-purpose-hint">{{ t.get("system-account-purpose-hint") }}</p>
+<label class="currency-field vendor-name-field"><span>{{ t.get("system-account-responsible") }}</span><input type="text" name="responsavel" value="{{ form.responsible }}" maxlength="200" required autocomplete="off" aria-describedby="system-responsible-hint"{% if form.wrong("responsavel") %} aria-invalid="true" autofocus{% endif %}></label>
+<p class="form-hint" id="system-responsible-hint">{{ t.get("system-account-responsible-hint") }}</p>
+<label class="currency-field vendor-name-field"><span>{{ t.get("system-account-networks") }}</span><input type="text" name="enderecos" value="{{ form.networks }}" maxlength="1000" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="system-networks-hint"{% if form.wrong("enderecos") %} aria-invalid="true" autofocus{% endif %}></label>
+<p class="form-hint" id="system-networks-hint">{{ t.get("system-account-networks-hint") }}</p>
