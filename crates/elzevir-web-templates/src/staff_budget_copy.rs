@@ -23,6 +23,8 @@ pub struct BudgetCopyForm {
     pub zero_funds: bool,
     /// Whether the original becomes inactive.
     pub retire_original: bool,
+    /// The form's sending, so that the same one sent twice makes one copy.
+    pub send: String,
 }
 
 /// The copy page (item 24).

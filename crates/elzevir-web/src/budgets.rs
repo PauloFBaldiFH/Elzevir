@@ -208,7 +208,8 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         BudgetChangeRefusal::Budget(BudgetRefusal::HasFunds) => t.get("budgets-error-has-funds"),
         BudgetChangeRefusal::Stale => t.get("budgets-error-stale"),
         // The fund page names the fund refusals; this page sends no fund command.
-        BudgetChangeRefusal::UnknownBudget(_)
+        BudgetChangeRefusal::AlreadySent(_)
+        | BudgetChangeRefusal::UnknownBudget(_)
         | BudgetChangeRefusal::Fund(_)
         | BudgetChangeRefusal::UnknownFund(_)
         | BudgetChangeRefusal::Locked

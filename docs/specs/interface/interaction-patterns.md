@@ -97,6 +97,7 @@ Item: `W1-2`.
 3. It offers "keep mine", "take theirs" and, when the fields do not collide, "join".
 4. When the "other person" is the same account sending the same request again, the screen says the operation was already done.
 5. An operation that was done answers with a redirect to its page, so reloading never sends it again ([operating by code](../catalog/barcode-scan.md), items 30 and 31).
+6. A form of the staff interface leaves once. While it is on its way, a second click or a second `Enter` with the same content is not sent; a form that says something else by then is another operation and goes. The button is marked busy meanwhile. The form may be sent again when the page comes back, on `Esc`, when the answer was a file, and after half a minute whatever happened, so that a failure of the network never leaves a screen that does not answer. `assets/prefetch.js` does it for every form that posts: a new screen has nothing to add. A desk that reads codes keeps each reading instead ([operating by code](../catalog/barcode-scan.md)), and what must not be doubled even by a page sent again hours later also names its sending ([orders](../acquisitions/orders.md), item 29).
 
 Items: `W1-2` (the repeated confirmation), `W2-07`.
 

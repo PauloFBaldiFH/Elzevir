@@ -232,7 +232,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
         }
-        CirculationCommand::StaffRestriction(command) => restrict(connection, command, tx.actor()),
+        CirculationCommand::StaffRestriction(command) => restrict(tx, command),
         CirculationCommand::QueueOverdueNotices { at } => {
             notices::queue_overdue_notices(connection, at, &policy)
         }

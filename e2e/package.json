@@ -24,6 +24,7 @@
     "subscription-batch": "node subscription-batch.mjs",
     "order-sheets": "node order-sheets.mjs",
     "subscription-panel": "node subscription-panel.mjs",
+    "double-send": "node double-send.mjs",
     "gift-of-twenty": "node gift-of-twenty.mjs",
     "catalog-block-keys": "node catalog-block-keys.mjs",
     "catalog-cords": "node catalog-cords.mjs",

@@ -58,6 +58,7 @@
 {% endif %}
 <form class="vendor-form gift-form" method="post" action="{{ action }}" data-unsaved{% if unsaved %}="true"{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if !send.is_empty() %}<input type="hidden" name="send" value="{{ send }}">{% endif %}
   {% if let Some(row_version) = row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
   <section class="currency-form" aria-labelledby="gift-entry-title">
     <h2 id="gift-entry-title">{{ t.get("gift-entry-part") }}</h2>

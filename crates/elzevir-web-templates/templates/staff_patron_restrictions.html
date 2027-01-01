@@ -33,6 +33,7 @@
   <p class="form-hint">{{ t.get("restrictions-hint") }}</p>
   <form method="post" action="/equipe/leitores/{{ id }}/restricoes/nova" class="registry-contact" data-warn-unsaved{% if !typed.reason.is_empty() || !typed.until.is_empty() || !typed.patron_text.is_empty() %}="typed"{% endif %}>
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if !typed.send.is_empty() %}<input type="hidden" name="send" value="{{ typed.send }}">{% endif %}
     {% if !types.is_empty() %}<p><label for="restriction-type">{{ t.get("restrictions-type") }}</label>
     <select id="restriction-type" name="kind"><option value="">{{ t.get("restrictions-type-none") }}</option>{% for (type_id, type_name) in types %}<option value="{{ type_id }}"{% if typed.kind.as_ref() == Some(type_id) %} selected{% endif %}>{{ type_name }}</option>{% endfor %}</select></p>{% endif %}
     <p><label for="restriction-reason">{{ t.get("restrictions-reason") }}</label>

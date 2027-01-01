@@ -347,6 +347,7 @@ fn restrictions_and_debts_stop_it() {
                 patron_text: None,
                 until: None,
                 at: at(TODAY),
+                send: None,
             }),
         )),
     )

@@ -123,6 +123,7 @@ impl Library {
         self.change(GiftCommand::Create {
             entry,
             today: TODAY,
+            send: None,
         })
         .unwrap()
         .entry()
@@ -393,6 +394,7 @@ fn an_entry_names_who_and_where_or_is_refused() {
         library.change(GiftCommand::Create {
             entry,
             today: TODAY,
+            send: None,
         })
     };
     let exchange = GiftEntry {
@@ -727,6 +729,7 @@ fn a_period_counts_from_the_last_gift_and_a_merge_keeps_the_gifts() {
                 ..gift(Some(ana))
             },
             today: date(2027, 6, 1),
+            send: None,
         })
         .unwrap();
     assert_eq!(retained(date(2028, 5, 31)), 0);
@@ -753,4 +756,31 @@ fn a_title_sent_twice_is_one_title() {
     assert_eq!(send("first"), Err(GiftChangeRefusal::AlreadySent));
     send("second").unwrap();
     assert_eq!(library.entry(entry).titles.len(), 2);
+}
+
+/// A double click on "Save" of a new entry (orders.md, item 29; audit of the code, B4).
+#[test]
+fn an_entry_sent_twice_is_one_entry() {
+    let library = Library::open();
+    let send = |word: &str| {
+        library.change(GiftCommand::Create {
+            entry: gift(None),
+            today: TODAY,
+            send: Some(SendId::of_terminal(&[word])),
+        })
+    };
+    let GiftOutput::Saved(id) = send("first").unwrap() else {
+        panic!("expected an entry")
+    };
+    assert_eq!(send("first"), Err(GiftChangeRefusal::AlreadyOpened(id)));
+    // Another form with the same content is another box.
+    assert_ne!(send("second").unwrap().entry(), id);
+    // Deleted since, the first is opened again when it is sent again.
+    library
+        .change(GiftCommand::Delete {
+            id,
+            row_version: library.entry(id).row_version,
+        })
+        .unwrap();
+    assert_ne!(send("first").unwrap().entry(), id);
 }

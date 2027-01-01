@@ -369,6 +369,10 @@ jobs:
         if: matrix.part == 3
         working-directory: e2e
         run: npm run bar-suggestions -- ../target/debug/elzevir chromium firefox
+      - name: Check that a form of the staff interface leaves once, in Chromium and Firefox
+        if: matrix.part == 3
+        working-directory: e2e
+        run: npm run double-send -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         if: matrix.part == 3
         env:

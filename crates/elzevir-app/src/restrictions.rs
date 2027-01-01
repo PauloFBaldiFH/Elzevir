@@ -9,6 +9,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::SendId;
 use crate::discharges::DischargeId;
 
 /// Most characters of a restriction type's name.
@@ -102,6 +103,10 @@ pub struct RestrictPatron {
     pub until: Option<Date>,
     /// When, in the library's time zone.
     pub at: Zoned,
+    /// The sending of the form, so that the same one sent twice restricts once
+    /// (docs/specs/circulation/suspension.md, item 15a).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send: Option<SendId>,
 }
 
 impl RestrictPatron {
@@ -190,6 +195,9 @@ fn checked_text(text: &str) -> Result<String, RestrictionRefusal> {
 /// Why a restriction, its lifting or a change of the types was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum RestrictionRefusal {
+    /// The form was already sent, and the restriction it placed is still there.
+    #[error("the form was already sent")]
+    AlreadySent,
     /// No reason was written.
     #[error("a restriction, and lifting one, needs a reason")]
     ReasonRequired,
@@ -233,6 +241,7 @@ impl RestrictionRefusal {
     #[must_use]
     pub const fn message_key(self) -> &'static str {
         match self {
+            Self::AlreadySent => "form-already-sent",
             Self::ReasonRequired => "restriction-error-reason",
             Self::TextTooLong { .. } => "restriction-error-long",
             Self::EndsAlready { .. } => "restriction-error-ended",

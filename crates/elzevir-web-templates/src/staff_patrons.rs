@@ -709,6 +709,8 @@ pub struct RestrictionTyped {
     pub until: String,
     /// The text for the patron.
     pub patron_text: String,
+    /// The form's sending, so that the same one sent twice restricts once.
+    pub send: String,
 }
 
 /// The request to another library a charge is about

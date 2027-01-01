@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::accounts::SendId;
 use elzevir_app::budgets::{
     BudgetChangeRefusal, BudgetCommand, BudgetCopy, BudgetOutput, Budgets, BudgetsError, FundDraft,
     FundLine,
@@ -167,6 +168,7 @@ impl Library {
                 first_day: date(2028, 1, 1),
                 last_day: date(2028, 12, 31),
                 options,
+                send: None,
             }),
         )
     }
@@ -303,6 +305,7 @@ fn a_refused_copy_writes_nothing() {
             first_day: date(2028, 12, 31),
             last_day: date(2028, 1, 1),
             options: CopyOptions::default(),
+            send: None,
         }),
     );
     assert_eq!(
@@ -317,6 +320,7 @@ fn a_refused_copy_writes_nothing() {
             first_day: date(2028, 1, 1),
             last_day: date(2028, 12, 31),
             options: CopyOptions::default(),
+            send: None,
         }),
     );
     assert_eq!(
@@ -362,4 +366,33 @@ fn the_audit_log_names_the_copy() {
         )
         .unwrap();
     assert_eq!(kind, "acquisitions.copy_budget");
+}
+
+/// A double click on "Copy" (item 29; audit of the code, B4): one copy, and the second sending
+/// is told which.
+#[test]
+fn a_copy_sent_twice_is_one_copy() {
+    let library = library();
+    let send = |word: &str| {
+        library.store.change_budgets(
+            library.admin,
+            BudgetCommand::CopyBudget(BudgetCopy {
+                from: library.budget,
+                description: "Livros 2028".to_owned(),
+                first_day: date(2028, 1, 1),
+                last_day: date(2028, 12, 31),
+                options: CopyOptions::default(),
+                send: Some(SendId::of_terminal(&[word])),
+            }),
+        )
+    };
+    let before = library.store.budgets().unwrap().len();
+    let Ok(BudgetOutput::Copied { id, .. }) = send("first") else {
+        panic!("expected a copy")
+    };
+    assert_eq!(refusal(send("first")), BudgetChangeRefusal::AlreadySent(id));
+    assert_eq!(library.store.budgets().unwrap().len(), before + 1);
+    // Another form is another copy.
+    send("second").unwrap();
+    assert_eq!(library.store.budgets().unwrap().len(), before + 2);
 }

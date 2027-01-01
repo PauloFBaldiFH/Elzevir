@@ -126,6 +126,12 @@ impl RouteClass {
     }
 }
 
+/// Says to the page that asked that a file came in place of the next page. A browser tells a
+/// page nothing of what it saves, and the page would go on waiting for the answer of the form,
+/// refusing to send it again (`assets/prefetch.js`; docs/specs/interface/interaction-patterns.md,
+/// 1.10, item 6). It holds no data and lasts seconds.
+const FILE_CAME: &str = "elzevir_file_came=1; Path=/equipe; Max-Age=30; SameSite=Strict";
+
 /// The addresses that end a session (docs/specs/circulation/lgpd.md, item 18).
 const SIGN_OUT: [&str; 2] = ["/equipe/logout", "/conta/sair"];
 
@@ -135,13 +141,17 @@ const SIGN_OUT: [&str; 2] = ["/equipe/logout", "/conta/sair"];
 pub(crate) async fn keep_private(request: Request, next: Next) -> Response {
     let class = RouteClass::of(request.uri().path());
     let shows_patron_data = crate::screens::shows_patron_data(request.uri().path());
-    let leaving = request.method() == Method::POST && SIGN_OUT.contains(&request.uri().path());
+    let posted = request.method() == Method::POST;
+    let leaving = posted && SIGN_OUT.contains(&request.uri().path());
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     if class == RouteClass::Private {
         headers
             .entry(header::CACHE_CONTROL)
             .or_insert(HeaderValue::from_static("no-store"));
+    }
+    if posted && headers.contains_key(header::CONTENT_DISPOSITION) {
+        headers.append(header::SET_COOKIE, HeaderValue::from_static(FILE_CAME));
     }
     // A route the registry marks as showing patron data keeps nothing, whatever its handler
     // said (lgpd.md, item 29).

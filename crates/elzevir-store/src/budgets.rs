@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::budgets::{
     BudgetChangeRefusal, BudgetCommand, BudgetCopy, BudgetLine, BudgetOutput, Budgets,
     BudgetsError, FundLine,
@@ -46,7 +47,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
             edit_budget(connection, *id, budget)?
         }
         BudgetCommand::DeleteBudget(id) => delete_budget(connection, *id)?,
-        BudgetCommand::CopyBudget(copy) => copy_budget(connection, copy)?,
+        BudgetCommand::CopyBudget(copy) => {
+            copied_before(tx, command.kind(), copy)?;
+            copy_budget(connection, copy)?
+        }
         BudgetCommand::MoveLines(change) => {
             crate::budget_line_move::move_lines(connection, change)?
         }
@@ -196,6 +200,23 @@ fn copy_budget(connection: &Connection, copy: &BudgetCopy) -> Checked<BudgetOutp
         id,
         funds: copied.len(),
     })
+}
+
+/// Refuses a copy already sent, naming the budget it made, while that one is there (item 29).
+fn copied_before(tx: &WriteTx<'_>, kind: &str, copy: &BudgetCopy) -> Checked<()> {
+    let at = (kind, "$.Budgets.CopyBudget.send");
+    let Some(entry) = crate::sent_once::earlier(tx, at, copy.send.as_ref()).map_err(storage)?
+    else {
+        return Ok(());
+    };
+    let made = crate::sent_once::newest_touched(tx, entry, AuditEntity::Budget).map_err(storage)?;
+    let budgets = read_budgets(tx.connection()).map_err(storage)?;
+    match budgets.iter().find(|line| Some(line.id.0) == made) {
+        Some(line) if line.id != copy.from => {
+            Err(refused(BudgetChangeRefusal::AlreadySent(line.id)))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Refuses an edit of budget `id` when it is not as `read` any more (item 28).
