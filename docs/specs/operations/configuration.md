@@ -23,7 +23,9 @@
    whole number from 1 to 512, `--blocking-threads` takes precedence, and
    without either the server uses two per logical core, never fewer than 4
    or more than 16. Requests beyond the limit wait for a free thread. See
-   the [performance report](../../performance/2026-12-otimizacao.md), step 1).
+   the [performance report](../../performance/2026-12-otimizacao.md), step 1), and `trusted_proxies` (the servers of the library in front of
+   this one that say who each visitor is; see
+   [access-addresses.md](access-addresses.md), §9).
    The example file is `elzevir.example.toml`.
 3. Precedence is explicit CLI options, then the file, then internal defaults.
    `listen` defaults to `127.0.0.1:7390` (an available IANA

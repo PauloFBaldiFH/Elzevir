@@ -12,7 +12,7 @@ ports are nonzero. Without the option, the rejections described in
 - The path and query are preserved. The destination uses the port that was bound.
 - Hostname mode uses the configured names. Separate listeners use the
   destination's specific IP. For a wildcard bind, use the request's validated
-  Host. IPv6 keeps its brackets. Forwarded headers are ignored.
+  Host. IPv6 keeps its brackets. Forwarded headers are ignored, except from a server that the library named ([access-addresses.md](access-addresses.md), §9), whose visitors get a destination with no port.
 - The protocol-relative destination preserves the browser's HTTP or HTTPS scheme.
 - POST and staff subroutes on the catalog are still rejected. Staff handlers
   never run on the catalog. Authentication, the staff listener ACL, and
