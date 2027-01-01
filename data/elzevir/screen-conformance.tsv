@@ -390,6 +390,8 @@
 /equipe/admin/catalogo	yes	yes	yes	n/a	n/a:one form of settings	yes	yes	yes	yes	yes
 /equipe/admin/qualidade	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/modelos-de-cadastro	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/modelos-de-cadastro/listas	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/modelos-de-cadastro/listas/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/modelos-de-cadastro/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/valores-padrao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/visibilidade	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes

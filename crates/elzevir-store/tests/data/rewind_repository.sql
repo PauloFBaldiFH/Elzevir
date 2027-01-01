@@ -1,3 +1,8 @@
+-- Undo migration 518 (the lists of values and the sources of the record templates).
+ALTER TABLE form_template_fields DROP COLUMN list_id;
+ALTER TABLE form_template_fields DROP COLUMN source;
+DROP TABLE value_list_values;
+DROP TABLE value_lists;
 -- Undo migration 517 (who has no record at the library).
 ALTER TABLE patron_sign_in_providers DROP COLUMN newcomers;
 ALTER TABLE patron_sign_in_providers DROP COLUMN newcomer_branch;

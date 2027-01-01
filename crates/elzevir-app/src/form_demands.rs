@@ -89,73 +89,87 @@ fn required(template: &FormTemplate, entity: EntityKind) -> impl Iterator<Item =
 /// it says nothing, so it is taken as filled (item 8c).
 #[must_use]
 pub fn has_value(left: Left<'_>, field: FieldName) -> bool {
+    field.entity() == EntityKind::Item || values(left, field) > 0
+}
+
+/// How many values the record has in `field`, in its own place and as statements; none for
+/// an Item.
+#[must_use]
+pub(crate) fn values(left: Left<'_>, field: FieldName) -> usize {
     let Left { record, host } = left;
     let related = |kind| {
-        record
-            .relations
-            .iter()
-            .any(|relation| relation.kind == kind)
+        let relations = record.relations.iter();
+        relations.filter(|relation| relation.kind == kind).count()
     };
     let (own, description) = match field.entity() {
         EntityKind::Work => (
             match field.property() {
-                "title" => !record.work_title.trim().is_empty(),
-                "contribution" => !record.contributions.is_empty(),
-                "subject" => !record.subjects.is_empty(),
-                "language" => !record.languages.is_empty(),
-                "classification" => typed(record.classification.as_deref()),
-                "summary" => typed(record.summary.as_deref()),
-                "intendedAudience" => typed(record.audience.as_deref()),
+                "title" => one(Some(&record.work_title)),
+                "contribution" => record.contributions.len(),
+                "subject" => record.subjects.len(),
+                "language" => record.languages.len(),
+                "classification" => one(record.classification.as_deref()),
+                "summary" => one(record.summary.as_deref()),
+                "intendedAudience" => one(record.audience.as_deref()),
                 "translationOf" => related(WorkRelationKind::TranslationOf),
                 "derivativeOf" => related(WorkRelationKind::AdaptationOf),
                 "partOf" => related(WorkRelationKind::PartOf),
                 "supplementTo" => related(WorkRelationKind::SupplementTo),
                 "continues" => related(WorkRelationKind::ContinuationOf),
-                _ => false,
+                _ => 0,
             },
             &record.work_description,
         ),
         EntityKind::Instance => {
             let instance = &record.instance;
             let noted = |contents: bool| {
-                let mut notes = instance.notes.iter();
-                notes.any(|note| (note.kind == NoteKind::Contents) == contents)
+                let notes = instance.notes.iter();
+                notes
+                    .filter(|note| (note.kind == NoteKind::Contents) == contents)
+                    .count()
             };
             (
                 match field.property() {
-                    "title" => !instance.title.trim().is_empty(),
-                    "editionStatement" => typed(instance.edition.as_deref()),
-                    "provisionActivity.place" => typed(instance.place.as_deref()),
-                    "provisionActivity.agent" => typed(instance.publisher.as_deref()),
-                    "provisionActivity.date" => typed(instance.date.as_deref()),
-                    "extent" => typed(instance.extent.as_deref()),
-                    "seriesStatement" => typed(instance.series.as_deref()),
-                    "identifiedBy" => !instance.identifiers.is_empty(),
+                    "title" => one(Some(&instance.title)),
+                    "editionStatement" => one(instance.edition.as_deref()),
+                    "provisionActivity.place" => one(instance.place.as_deref()),
+                    "provisionActivity.agent" => one(instance.publisher.as_deref()),
+                    "provisionActivity.date" => one(instance.date.as_deref()),
+                    "extent" => one(instance.extent.as_deref()),
+                    "seriesStatement" => one(instance.series.as_deref()),
+                    "identifiedBy" => instance.identifiers.len(),
                     "note" => noted(false),
                     "tableOfContents" => noted(true),
-                    "partOf" => host,
-                    _ => false,
+                    "partOf" => usize::from(host),
+                    _ => 0,
                 },
                 &instance.description,
             )
         }
-        EntityKind::Hub | EntityKind::Item => return true,
+        EntityKind::Hub | EntityKind::Item => return 0,
     };
-    own || stated(description, field.property())
+    own + stated(description, field.property()).count()
 }
 
-fn typed(text: Option<&str>) -> bool {
-    text.is_some_and(|text| !text.trim().is_empty())
+/// One for a text that says something.
+fn one(text: Option<&str>) -> usize {
+    usize::from(text.is_some_and(|text| !text.trim().is_empty()))
 }
 
-fn stated(description: &Description, property: &str) -> bool {
-    description.statements.iter().any(|statement| {
-        statement.property == property
-            && match &statement.value {
-                Value::Literal { text, .. } => !text.trim().is_empty(),
-                _ => true,
-            }
-    })
+/// The values that the statements of `property` say.
+pub(crate) fn stated<'a>(
+    description: &'a Description,
+    property: &str,
+) -> impl Iterator<Item = &'a Value> {
+    description
+        .statements
+        .iter()
+        .filter(move |statement| statement.property == property)
+        .map(|statement| &statement.value)
+        .filter(|value| match value {
+            Value::Literal { text, .. } => !text.trim().is_empty(),
+            _ => true,
+        })
 }
 
 #[cfg(test)]

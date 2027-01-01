@@ -501,7 +501,8 @@ pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_form_templates::{
     FormTemplatePage, FormTemplateRow, FormTemplatesPage, TemplateChoice, TemplateChoices,
-    TemplateFieldRow, TemplateSectionRow, TemplateStart,
+    TemplateFieldRow, TemplateSectionRow, TemplateStart, ValueListForm, ValueListPage,
+    ValueListRow, ValueListsPage,
 };
 pub use staff_gifts::{
     GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftPapers,

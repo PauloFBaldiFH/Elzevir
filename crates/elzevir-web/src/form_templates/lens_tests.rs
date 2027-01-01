@@ -148,7 +148,7 @@ fn the_choice_says_what_the_kind_of_record_opens() {
         Lenses {
             templates,
             choice,
-            fresh: None,
+            ..Lenses::default()
         }
         .bar(&t, &kinds, 255, None)
     };
@@ -209,8 +209,7 @@ fn a_new_record_draws_both_blocks_by_one_template() {
     ];
     let lenses = Lenses {
         templates: vec![kept(1, thesis())],
-        choice: None,
-        fresh: None,
+        ..Lenses::default()
     };
     let bar = lenses.draw(
         &t,

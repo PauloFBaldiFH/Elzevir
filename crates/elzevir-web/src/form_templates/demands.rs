@@ -9,33 +9,42 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::{InstanceChange, WorkChange};
 use elzevir_app::creating::{with_instance_changes, with_work_changes};
 use elzevir_app::form_demands::{Left, emptied, missing_in_new};
+use elzevir_app::form_sources::{Strayed, strayed};
 use elzevir_app::form_templates::KeptTemplate;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::form_template::{RecordKinds, TemplateField};
 use elzevir_domain::statement::{EntityKind, EntityRef};
-use elzevir_web_templates::FormField;
 
 use super::lens::Lenses;
 use super::starting::Blank;
 use crate::AppState;
 use crate::editing::{Demanded, invalid_demands};
-use crate::new_record::read;
+use crate::new_record::{drafted, read};
 
 /// The refusal of a new record that lacks what its template requires; none when it may be
-/// created. `template` is the choice of its form, and `parts` are the blocks it has.
+/// created. `template` is the choice of its form, `parts` are the blocks it has, and `draft`
+/// is the key of the draft it comes from, whose values are not refused (item 24).
 pub(crate) async fn refused_new(
     state: &AppState,
     template: Option<String>,
     kinds: &RecordKinds,
     parts: &[EntityKind],
     left: Left<'_>,
+    draft: Option<&str>,
 ) -> Option<Response> {
     let lenses = Lenses::load(state, None, template).await;
     let kept = lenses.in_force(kinds)?;
+    // A draft that is gone is refused by the creation itself.
+    let draft = draft.and_then(|key| drafted(state, key).ok());
+    let before = draft.as_ref().map(|draft| Left::stored(&draft.start));
     let missing = parts
         .iter()
         .flat_map(|entity| missing_in_new(&kept.template, *entity, left));
-    refusal(state, kept, missing.collect(), "form-demand-missing")
+    let strayed = parts
+        .iter()
+        .flat_map(|entity| strayed(&kept.template, *entity, lenses.lists(), before, left));
+    let (missing, strayed) = (missing.collect(), strayed.collect());
+    refusal(state, kept, missing, "form-demand-missing", strayed)
 }
 
 /// The same for a new Instance of the stored `work`.
@@ -44,6 +53,7 @@ pub(crate) async fn refused_new_instance(
     template: Option<String>,
     work: WorkId,
     left: Left<'_>,
+    draft: Option<&str>,
 ) -> Option<Response> {
     if Lenses::load(state, None, None).await.is_empty() {
         return None;
@@ -58,7 +68,15 @@ pub(crate) async fn refused_new_instance(
         return Some(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };
     let kinds = RecordKinds::of(&work, &left.record.instance.description);
-    refused_new(state, template, &kinds, &[EntityKind::Instance], left).await
+    refused_new(
+        state,
+        template,
+        &kinds,
+        &[EntityKind::Instance],
+        left,
+        draft,
+    )
+    .await
 }
 
 /// The refusal of an edit of the Work of `instance` that empties what its template requires.
@@ -88,8 +106,10 @@ pub(crate) async fn refused_work(
     let kinds = RecordKinds::of(&before.work_description, &before.instance.description);
     let kept = lenses.in_force(&kinds)?;
     let (before, after) = (Left::stored(&before), Left::stored(&after));
-    let emptied = emptied(&kept.template, EntityKind::Work, before, after);
-    refusal(state, kept, emptied, "form-demand-emptied")
+    let (template, entity) = (&kept.template, EntityKind::Work);
+    let emptied = emptied(template, entity, before, after);
+    let strayed = strayed(template, entity, lenses.lists(), Some(before), after);
+    refusal(state, kept, emptied, "form-demand-emptied", strayed)
 }
 
 /// The same for an edit of `instance`.
@@ -119,34 +139,47 @@ pub(crate) async fn refused_instance(
         record: &after,
         host,
     };
-    let emptied = emptied(&kept.template, EntityKind::Instance, stored, left);
-    refusal(state, kept, emptied, "form-demand-emptied")
+    let (template, entity) = (&kept.template, EntityKind::Instance);
+    let emptied = emptied(template, entity, stored, left);
+    let strayed = strayed(template, entity, lenses.lists(), Some(stored), left);
+    refusal(state, kept, emptied, "form-demand-emptied", strayed)
 }
 
-/// What is said of the fields `of` the template `kept`, each beside its own on the form.
+/// What is said of the fields `empty` of the template `kept`, by the message `key`, and of
+/// the `strayed` ones, each beside its own on the form.
 fn refusal(
     state: &AppState,
     kept: &KeptTemplate,
-    of: Vec<&TemplateField>,
+    empty: Vec<&TemplateField>,
     key: &'static str,
+    strayed: Vec<(&TemplateField, Strayed)>,
 ) -> Option<Response> {
-    if of.is_empty() {
+    if empty.is_empty() && strayed.is_empty() {
         return None;
     }
     let t = &state.inner.i18n;
     let blank = Blank::new(t);
-    let said = |asked: &TemplateField, field: &FormField| {
+    let said = |asked: &TemplateField, key: &'static str, value: &str| {
+        let field = blank.field(asked.field)?;
         let name = asked.label.clone().unwrap_or_else(|| field.label(t));
-        Demanded {
+        let template = kept.template.name.as_str();
+        Some(Demanded {
             field: field.error,
             part: asked.field.entity(),
             key,
-            message: t.get_texts(key, &[("field", &name), ("template", &kept.template.name)]),
-        }
+            message: t.get_texts(
+                key,
+                &[("field", &name), ("template", template), ("value", value)],
+            ),
+        })
     };
-    let errors: Vec<_> = of
-        .into_iter()
-        .filter_map(|asked| Some(said(asked, blank.field(asked.field)?)))
-        .collect();
+    let strays = strayed.into_iter().map(|(asked, why)| match why {
+        Strayed::NotListed(text) => said(asked, "form-source-not-listed", &text),
+        Strayed::NotOfficial => said(asked, "form-source-not-official", ""),
+        Strayed::WrongKind(heading) => said(asked, "form-source-wrong-kind", &heading),
+        Strayed::Several => said(asked, "form-source-several", ""),
+    });
+    let empty = empty.into_iter().map(|asked| said(asked, key, ""));
+    let errors: Vec<_> = empty.chain(strays).flatten().collect();
     (!errors.is_empty()).then(|| invalid_demands(errors))
 }

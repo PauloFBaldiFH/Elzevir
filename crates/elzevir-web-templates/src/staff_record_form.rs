@@ -270,6 +270,11 @@ pub struct FieldAsked {
     pub demand: Option<&'static str>,
     /// Whether the value it has is the template's starting one.
     pub started: bool,
+    /// Where its value comes from, when the template says: `official`, `list:3`, or
+    /// `kinds:person,family`.
+    pub source: Option<String>,
+    /// Whether it takes one value only.
+    pub single: bool,
 }
 
 impl FormSection {

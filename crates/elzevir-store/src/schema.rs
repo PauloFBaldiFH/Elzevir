@@ -1911,6 +1911,9 @@ const MIGRATIONS: &[&str] = &[
     // 517: what a provider does with who has no record, and what it brings of who has one (the
     // same, section 7), columns added by `patron_links::add_newcomer_columns`.
     "",
+    // 518: the lists of values of the record templates, and where the value of a field comes
+    // from, added by `form_templates::add_source_columns`.
+    include_str!("value_lists.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1918,6 +1921,8 @@ const MATCH_KEYS_VERSION: i64 = 5;
 
 /// The migration that adds what a record template demands and starts with.
 const FORM_DEMANDS_VERSION: i64 = 510;
+/// The migration that adds where the value of a template's field comes from.
+const FORM_SOURCES_VERSION: i64 = 518;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;
