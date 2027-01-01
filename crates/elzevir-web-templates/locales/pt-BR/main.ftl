@@ -6241,6 +6241,124 @@ module-recalls-open = { $open ->
    *[other] Ainda não dá para desligar: { $open } livros estão pedidos de volta. Espere as devoluções ou retire os pedidos.
 }
 module-recalls-way = Ver os livros pedidos de volta
+bookings-title = Agendamentos
+bookings-hint = Exemplares guardados para um leitor entre dois dias. O agendamento é feito na página do título.
+bookings-begin = Começam
+bookings-begin-today = até hoje
+bookings-begin-week = nos próximos 7 dias
+bookings-begin-month = nos próximos 30 dias
+bookings-begin-any = em qualquer dia
+bookings-only-without-copy = Só os que estão sem exemplar
+bookings-total = { $count ->
+    [0] Nenhum agendamento aberto aqui
+    [one] { $count } agendamento aberto
+   *[other] { $count } agendamentos abertos
+}
+bookings-order = Primeiro os que estão sem exemplar, depois os que começam antes
+bookings-column-patron = Leitor
+booking-title = Agendamento
+booking-of-title = Agendamentos do título
+booking-record = Abrir o registro
+booking-new = Agendar um exemplar
+booking-first-day = Primeiro dia
+booking-last-day = Último dia
+booking-pickup = Retirada
+booking-copy = Exemplar
+booking-any-copy = Qualquer exemplar
+booking-for = Para quem é o agendamento
+booking-make = Agendar
+booking-nothing-to-book = Nenhum exemplar deste título pode ser agendado agora. Quem cuida da política de circulação escolhe o que pode, em “O que pode ser agendado”.
+booking-open-ones = Agendamentos abertos
+booking-none = Nenhum agendamento aberto para este título.
+booking-copies = Exemplares
+booking-copy-state = Pode ser agendado
+booking-copy-yes = Sim
+booking-copy-no = Não
+booking-copy-out = emprestado até { $date }
+booking-without-copy = sem exemplar
+booking-without-copy-hint = Nenhum exemplar está mais livre nesses dias. Mude os dias ou escolha outro exemplar.
+booking-has-copy = Exemplar: { $barcode }
+booking-days = De { $first } a { $last }
+booking-change = Alterar o agendamento
+booking-save = Salvar a alteração
+booking-cancel = Cancelar o agendamento
+booking-reason = Motivo
+booking-no-reason = Sem motivo
+booking-made = O agendamento foi feito.
+booking-changed = O agendamento foi alterado.
+booking-cancelled = O agendamento foi cancelado.
+booking-of-patron = Agendamentos
+bookable-title = O que pode ser agendado
+bookable-hint = Marque as políticas de circulação cujos exemplares podem ser agendados. Um exemplar pode dizer o contrário por si. Um exemplar perdido, baixado, não emprestável ou danificado não é agendado enquanto estiver assim.
+bookable-policies = Políticas de circulação
+bookable-save = Salvar as políticas
+bookable-item = Exemplares que dizem o contrário
+bookable-says = Pode ser agendado
+bookable-yes = Sim
+bookable-no = Não
+bookable-as-policy = Como a política dele diz
+bookable-save-item = Salvar o exemplar
+bookable-saved = Foi salvo.
+bookable-no-item = Nenhum exemplar tem este código de barras. Confira o número e tente de novo.
+bookable-left-without = { $count ->
+    [one] { $count } agendamento aberto ficou sem exemplar. Ele aparece primeiro na lista de agendamentos.
+   *[other] { $count } agendamentos abertos ficaram sem exemplar. Eles aparecem primeiro na lista de agendamentos.
+}
+booking-error-turned-around = O último dia vem antes do primeiro. Corrija os dias.
+booking-error-past = O primeiro dia já passou. Escolha hoje ou um dia depois.
+booking-error-not-for-booking = Nenhum exemplar deste título pode ser agendado, ou o escolhido não pode. Escolha outro exemplar ou fale com quem cuida da política de circulação.
+booking-error-taken = Nenhum exemplar está livre em todos esses dias: estão emprestados ou agendados. Escolha menos dias ou outros dias.
+booking-error-taken-until = Nenhum exemplar está livre em todos esses dias: estão emprestados ou agendados. A mesma quantidade de dias está livre a partir de { $date }.
+booking-error-no-patron = Este leitor não está mais cadastrado.
+booking-error-no-item = Este exemplar não é mais deste título. Abra a página de novo e escolha outro.
+booking-error-no-pickup = Nada é retirado nesta unidade. Escolha outra.
+booking-error-not-open = Este agendamento não está mais aberto: foi retirado, cancelado ou o último dia passou.
+booking-error-changed = Alguém alterou este agendamento depois que você o abriu, e nada foi salvo. Veja como ele está agora e altere de novo.
+booking-error-no-reason = Este motivo não está mais na lista. Escolha outro.
+booking-error-days-missing = Faltam o primeiro dia, o último dia ou a unidade de retirada.
+checkout-confirm-booked = Alguém agendou este exemplar a partir de { $date }.
+checkout-confirm-booked-until = Alguém agendou este exemplar a partir de { $from }. Dá para emprestar até { $until }.
+checkout-confirm-own-booking = Este leitor agendou o exemplar só a partir de { $date }.
+checkout-alert-before-booking = O prazo ficou menor porque alguém agendou o exemplar a partir de { $date }.
+checkout-alert-booking-collected = O agendamento do leitor foi retirado com este empréstimo.
+checkin-booked = Este exemplar está agendado a partir de { $date }, com retirada em { $branch }.
+checkin-next-booked = Separe-o para o agendamento.
+loan-source-booking = Origem: os agendamentos do título.
+loan-next-confirm-own-booking = Próximo passo: confirmar para entregar agora, ou deixar para o primeiro dia do agendamento.
+loan-next-open-exception-booked = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar mesmo assim, ou oferecer outro exemplar.
+loan-next-ask-exception-booked = Próximo passo: oferecer outro exemplar, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
+renew-error-booked = Alguém agendou este exemplar para esses dias; ele não pode ser renovado.
+renew-why-booked = Alguém agendou este exemplar a partir de { $date }; ele não pode ser renovado.
+opac-renew-booked = Outra pessoa agendou este exemplar para os próximos dias, então ele não pode ser renovado.
+notice-renewal-booked = outro leitor o agendou para os próximos dias.
+offline-passed-booked = Alguém tinha agendado o exemplar para esses dias
+task-name-bookings = Agendamentos
+task-about-bookings = Encerra os agendamentos que ninguém retirou até o último dia e dá outro exemplar aos que perderam o seu por perda, baixa ou atraso.
+past-import-why-item-booked = Um exemplar está agendado
+item-batches-refusal-booked = Alguém agendou este exemplar
+item-batches-refusals-booked = { $count ->
+    [0] 0 agendado
+    [one] 1 que alguém agendou
+   *[other] { $count } que alguém agendou
+}
+delete-block-open-bookings = Ver os agendamentos
+trail-bookings-make = Agendado
+trail-bookings-change = Agendamento alterado
+trail-bookings-cancel = Agendamento cancelado
+trail-bookings-close = Agendamento encerrado, ou com outro exemplar, pela tarefa diária
+trail-bookings-set-policies = Mudou quais políticas de circulação podem ser agendadas
+trail-bookings-set-item = Mudou se o exemplar pode ser agendado
+staff-permission-manage_bookings = Guardar exemplares para leitores entre dois dias
+staff-permission-about-manage_bookings = Agenda, altera e cancela agendamentos, e vê a lista com quem agendou. Anda junto com o balcão de empréstimo. Risco: um exemplar agendado não é emprestado nem renovado para outros nesses dias.
+module-bookings = Agendamentos
+module-bookings-about = Guarda um exemplar para um leitor entre dois dias, como um projetor para uma aula. Os outros só o levam até a véspera.
+module-bookings-on = A Circulação ganha a lista de agendamentos, cada título ganha “Agendamentos do título”, e há uma permissão e um grupo de regras de circulação. Nada pode ser agendado até alguém escolher o quê.
+module-bookings-off = A lista, o botão nos títulos, a permissão e o grupo de regras de circulação saem das páginas. O que pode ser agendado continua guardado.
+module-bookings-open = { $open ->
+    [one] Ainda não dá para desligar: { $open } agendamento está aberto. Espere a retirada ou cancele-o.
+   *[other] Ainda não dá para desligar: { $open } agendamentos estão abertos. Espere as retiradas ou cancele-os.
+}
+module-bookings-way = Ver os agendamentos
 choice-group-recalls = Livros pedidos de volta
 choice-recall-goes-first = A reserva que pede o livro de volta passa para a frente da fila?
 choice-recall-goes-first-search = pedido de volta, devolução antecipada, chamada, reserva, fila, primeiro, prioridade, posição, recall
@@ -18831,6 +18949,7 @@ subscription-issues-done-items-deleted = { $count ->
 subscription-issues-done-kept = O exemplar { $barcode } ficou, sem o fascículo: { $reason ->
     [on-loan] está emprestado.
     [fills-hold] está separado para uma reserva.
+    [booked] alguém agendou este exemplar.
     [has-holds] uma reserva pede este exemplar.
     [linked] outro registro aponta para ele.
     [last-item-for-hold] é o último exemplar de um registro com reservas.

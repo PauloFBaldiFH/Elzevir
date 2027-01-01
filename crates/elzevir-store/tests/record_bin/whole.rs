@@ -283,6 +283,20 @@ const FATES: &[(&str, Fate)] = &[
     ),
     ("ended_holds", Elsewhere("history, which keeps the number")),
     (
+        "bookings",
+        Elsewhere("an Item with a booking is not deleted (bookings.md, item 9a)"),
+    ),
+    (
+        "ended_bookings",
+        Elsewhere("history, which keeps the number"),
+    ),
+    (
+        "booking_items",
+        Elsewhere(
+            "an Item that comes back is for booking as its policy says (bookings.md, item 9a)",
+        ),
+    ),
+    (
         "returned_loans",
         Elsewhere("history, which keeps the number"),
     ),

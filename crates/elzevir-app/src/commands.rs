@@ -2217,6 +2217,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::MoveHold(_) => Permission::ReorderHolds,
         // Koha: `recalls.manage_recalls`.
         CirculationCommand::Recall(_) => Permission::ManageRecalls,
+        CirculationCommand::Booking(booking) => booking.permission(),
         // Koha: `updatecharges.writeoff` to write off, and to void a credit, which takes
         // back what was received.
         CirculationCommand::Pay(PaymentRequest {

@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{CashChoice, I18n, PatronSection};
+use crate::{CashChoice, I18n, PatronBookingRow, PatronSection};
 
 /// The patron search.
 #[derive(Template)]
@@ -167,6 +167,9 @@ pub struct StaffPatron<'a> {
     pub may_charge: bool,
     /// The patron's holds, oldest first.
     pub holds: Vec<HoldRow>,
+    /// The Items kept for them between two days, by the first day
+    /// (docs/specs/circulation/bookings.md, item 20).
+    pub bookings: Vec<PatronBookingRow>,
     /// How many they count as: the holds of a request for any edition are one.
     pub held: u64,
     /// Whether the library takes holds on any edition of a Work.
@@ -244,6 +247,8 @@ pub struct StaffPatron<'a> {
     /// Whether that confirmation may keep the loan period although many patrons wait
     /// (docs/specs/circulation/high-holds.md, item 13).
     pub keep_offer: bool,
+    /// Whether that was chosen already.
+    pub keeps_period: bool,
     /// The marks of what the page asks to confirm, sent back with the answer (checkout.md,
     /// item 24a).
     pub asked: Option<String>,

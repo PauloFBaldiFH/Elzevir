@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::harvest_sources::{HarvestSource, HarvestSources as _};
+use elzevir_app::modules::Module;
 use elzevir_app::patrons::Retention;
 use elzevir_app::search::SearchIndex;
 use elzevir_app::serial_issues::LateNumbering;
@@ -54,10 +55,11 @@ const PATIENCE: Duration = Duration::from_secs(5);
 /// that ended today stops no renewal.
 ///
 /// Koha: `debian/koha-common.cron.daily`.
-const ROUND: [Task; 16] = [
+const ROUND: [Task; 17] = [
     Task::ExpiredHolds,
     Task::SuspendedHolds,
     Task::AnyEditionRequests,
+    Task::Bookings,
     Task::AutoRenewals,
     Task::Fines,
     Task::OverdueNotices,
@@ -259,6 +261,7 @@ impl Works {
             Task::ExpiredHolds => overdue_run::expire_holds(store, at, instance).await,
             Task::SuspendedHolds => overdue_run::resume_holds(store, at, instance).await,
             Task::AnyEditionRequests => overdue_run::follow_requests(store, at, instance).await,
+            Task::Bookings => overdue_run::close_bookings(store, at, instance).await,
             Task::AutoRenewals => overdue_run::auto_renew(store, at, instance).await,
             Task::OverdueNotices => overdue_run::overdue_notices(store, at, instance).await,
             Task::DueNotices => overdue_run::due_notices(store, at, instance).await,
@@ -361,6 +364,7 @@ fn switch(store: &ElzevirStore, set: Set, task: Task, now: Timestamp) -> TaskSwi
             .map_or(TaskSwitch::Unread, |sources| {
                 on(sources.iter().any(HarvestSource::is_daily))
             }),
+        Task::Bookings => on(store.module_switches().is_on(Module::Bookings)),
         Task::Covers => on(set.covers),
         Task::RestoreRehearsal => on(set.backup),
         Task::OnlineAccess => online_access_run::asked(store),

@@ -133,6 +133,7 @@ mod staff_baskets;
 mod staff_bin;
 mod staff_bin_period;
 mod staff_block_deletion;
+mod staff_bookings;
 mod staff_budget_copy;
 mod staff_budget_funds;
 mod staff_budget_move;
@@ -415,6 +416,10 @@ pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine, RecordDeletionPage,
     RecordsDeletedPage,
+};
+pub use staff_bookings::{
+    BookableItemRow, BookablePolicyRow, BookingCopyRow, BookingForm, BookingRow, BookingView,
+    PatronBookingRow, StaffBookable, StaffBooking, StaffBookingTitle, StaffBookings,
 };
 pub use staff_branch_desks::{BranchDeskForm, StaffBranchDesks};
 pub use staff_branch_shipments::{

@@ -214,6 +214,7 @@ pub fn koha_permissions(
             // (staff-profiles.md, item 41).
             Permission::ChooseDueDate => chooses_due_date && desk(),
             Permission::ManageRecalls => sub(RECALLS, "manage_recalls"),
+            Permission::ManageBookings => sub(CIRCULATE, "manage_bookings"),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
             Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
             Permission::ReceivePayments => account("remaining_permissions"),
@@ -388,6 +389,7 @@ mod tests {
                 Permission::CirculationBackOffice,
                 Permission::DeskException,
                 Permission::OfflineOperations,
+                Permission::ManageBookings,
                 Permission::SeePatrons,
                 Permission::SeeOtherBranchPatrons,
                 Permission::EditPatrons,

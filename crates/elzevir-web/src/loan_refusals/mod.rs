@@ -23,6 +23,7 @@ use elzevir_domain::renewal::{RenewalExceptions, RenewalRefusal};
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{I18n, Notice};
 use jiff::Zoned;
+use jiff::civil::Date;
 
 use crate::AppState;
 use crate::circulation::{due_text, money, refusal_notices, refused};
@@ -157,6 +158,9 @@ pub(crate) fn loan_refusal_notices(
             vec![format!("{} {next}", t.get(refusal.message_key()))]
         }
         CirculationRefusal::Recall(refusal) => vec![recall::explained(t, refusal, sources)],
+        CirculationRefusal::Booking(refusal) => {
+            vec![crate::bookings::refusal_text(t, refusal)]
+        }
         CirculationRefusal::Checkin(refusal @ CheckinRefusal::PartsToCheck(parts)) => {
             let next = t.get("checkin-next-parts-elsewhere");
             vec![format!(
@@ -476,6 +480,8 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             ),
             next_for_choice(t, "loan-next-confirm-shortened", sources),
         ),
+        Confirm::Booked { from, until } => booked(t, (*from, *until), sources),
+        Confirm::OwnBookingLater { from } => own_booking(t, *from),
         Confirm::DuePast(chosen) => line(
             t.get_with("checkout-confirm-due-past", "chosen", &due_text(t, chosen)),
             t.get("loan-source-chosen-date"),
@@ -491,6 +497,46 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get(held_key(*held)),
             t.get("loan-source-hold"),
             t.get("loan-next-confirm-or-leave"),
+        ),
+    }
+}
+
+/// The parts of a loan to who booked the Item, before the first day of the booking.
+fn own_booking(t: &I18n, from: Date) -> Explained {
+    let next = "loan-next-confirm-own-booking";
+    by_booking(t, from, "checkout-confirm-own-booking", next)
+}
+
+/// The parts of a reason that is a booking from `from`.
+fn by_booking(t: &I18n, from: Date, why: &str, next: &str) -> Explained {
+    line(
+        t.get_with(why, "date", &shown(t, from)),
+        t.get("loan-source-booking"),
+        t.get(next),
+    )
+}
+
+/// The parts of a loan that reaches the days somebody else booked
+/// (docs/specs/circulation/bookings.md, items 11 and 12).
+fn booked(t: &I18n, (from, until): (Date, Option<Date>), sources: &Sources<'_>) -> Explained {
+    let from = shown(t, from);
+    match until {
+        Some(until) => line(
+            t.get_texts(
+                "checkout-confirm-booked-until",
+                &[("from", &from), ("until", &shown(t, until))],
+            ),
+            t.get("loan-source-booking"),
+            t.get("loan-next-confirm-shortened"),
+        ),
+        None => line(
+            t.get_with("checkout-confirm-booked", "date", &from),
+            t.get("loan-source-booking"),
+            t.get(by_exception(
+                sources,
+                "loan-next-open-exception-booked",
+                "loan-next-ask-exception-booked",
+            )),
         ),
     }
 }
@@ -595,6 +641,9 @@ fn why_not_renewed(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> 
             t.get("loan-source-recall"),
             t.get("loan-next-recalled"),
         ),
+        RenewalRefusal::Booked { from } => {
+            by_booking(t, *from, "renew-why-booked", "loan-next-return-by-due")
+        }
         RenewalRefusal::OnHold => line(
             t.get("renew-error-on-hold"),
             t.get("loan-source-hold"),

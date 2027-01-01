@@ -237,6 +237,7 @@ fn close(
             },
         )?;
     }
+    crate::bookings::cancel_all(connection, issue.patron, &issue.at).map_err(storage)?;
     let id = write(tx, issue, DischargeKind::Closing).map_err(storage)?;
     shut(tx, issue, id).map_err(storage)?;
     Ok(id)

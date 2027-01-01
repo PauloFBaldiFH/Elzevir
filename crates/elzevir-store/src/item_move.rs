@@ -66,6 +66,8 @@ pub(crate) fn move_item(
             params![movement.item.0, movement.to.0],
         )
         .map_err(StoreError::from)?;
+    crate::bookings::follow(connection, movement.item, (InstanceId(from), movement.to))
+        .map_err(StoreError::from)?;
     let from = InstanceId(from);
     record_changed(tx, from)?;
     record_changed(tx, movement.to)?;

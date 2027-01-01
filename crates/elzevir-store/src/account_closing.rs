@@ -161,6 +161,7 @@ fn shut(connection: &Connection, close: &CloseAccount) -> rusqlite::Result<Vec<H
         crate::hold_cancellation_notice::cancel(connection, *hold, None, &close.at)?;
         crate::holds::fix_priority(connection, *instance)?;
     }
+    crate::bookings::cancel_all(connection, PatronId(patron), &close.at)?;
     let mark = match close.cause {
         ClosingCause::PolicyRefused => {
             "UPDATE patron_policy_answers SET closed_at = ?2 WHERE patron_id = ?1"

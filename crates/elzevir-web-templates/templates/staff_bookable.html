@@ -1,0 +1,32 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("bookable-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+{% if let Some(url) = list_url %}<p><a href="{{ url }}">{{ t.get("bookings-title") }}</a></p>{% endif %}
+<h1>{{ t.get("bookable-title") }}</h1>
+<p>{{ t.get("bookable-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form method="post" action="{{ address }}" class="registry-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <fieldset>
+    <legend>{{ t.get("bookable-policies") }}</legend>
+    {% for policy in policies %}<label><input type="checkbox" name="politica" value="{{ policy.id }}"{% if policy.bookable %} checked{% endif %}{% if loop.first %} autofocus{% endif %}> {{ policy.name }}</label>
+    {% endfor %}
+  </fieldset>
+  <button type="submit" name="op" value="politicas">{{ t.get("bookable-save") }}</button>
+</form>
+<h2 id="bookable-item">{{ t.get("bookable-item") }}</h2>
+<form method="post" action="{{ address }}" class="registry-form" aria-labelledby="bookable-item">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("checkout-barcode") }} <input type="text" name="codigo" value="{{ barcode }}" maxlength="64" autocomplete="off" required></label>
+  <label>{{ t.get("bookable-says") }} <select name="diz"><option value="sim">{{ t.get("bookable-yes") }}</option><option value="nao">{{ t.get("bookable-no") }}</option><option value="politica">{{ t.get("bookable-as-policy") }}</option></select></label>
+  <button type="submit" name="op" value="exemplar">{{ t.get("bookable-save-item") }}</button>
+</form>
+{% if !items.is_empty() %}<table class="codes-table">
+<thead><tr><th scope="col">{{ t.get("not-found-column-title") }}</th><th scope="col">{{ t.get("pull-barcode") }}</th><th scope="col">{{ t.get("bookable-says") }}</th></tr></thead>
+<tbody>
+{% for item in items %}<tr><th scope="row">{{ item.title }}</th><td>{{ item.barcode }}</td><td>{% if item.bookable %}{{ t.get("bookable-yes") }}{% else %}{{ t.get("bookable-no") }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>{% endif %}
+</div>
+{% endblock %}

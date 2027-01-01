@@ -131,6 +131,11 @@ impl Modules {
         self.switches.is_on(Module::InterlibraryLoan)
     }
 
+    /// Whether Items are kept for patrons between two days.
+    pub(crate) fn has_bookings(&self) -> bool {
+        self.switches.is_on(Module::Bookings)
+    }
+
     /// Whether a hold may ask for a loan to be returned sooner.
     pub(crate) fn has_recalls(&self) -> bool {
         self.switches.is_on(Module::Recalls)

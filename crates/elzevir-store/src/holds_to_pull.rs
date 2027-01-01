@@ -269,6 +269,27 @@ fn row(
     })
 }
 
+/// Whether a booking keeps the Item from every hold it could answer
+/// (docs/specs/circulation/bookings.md, item 16).
+fn booked_from_all(
+    connection: &Connection,
+    holds: &[PullHold],
+    item: &PullItem,
+    when: (Date, &CirculationPolicy),
+) -> rusqlite::Result<bool> {
+    let mut booked = false;
+    for hold in holds {
+        if hold.instance != item.instance || hold.item.is_some_and(|asked| asked != item.id) {
+            continue;
+        }
+        if !crate::holds::kept_for_booking(connection, hold.id, (item.id, item.policy), when)? {
+            return Ok(false);
+        }
+        booked = true;
+    }
+    Ok(booked)
+}
+
 /// The entries of the list, by whom the library has pull for a hold (item 16).
 fn entries(
     connection: &Connection,
@@ -277,7 +298,14 @@ fn entries(
 ) -> rusqlite::Result<Vec<PullEntry>> {
     let rules = read_rules(connection)?;
     let holds = queued_holds(connection)?;
-    let items = items_of_held_instances(connection, (today, policy))?;
+    let mut items = items_of_held_instances(connection, (today, policy))?;
+    if crate::bookings::any(connection)? {
+        for item in items.iter_mut().filter(|item| item.shelf == Shelf::OnShelf) {
+            if booked_from_all(connection, &holds, item, (today, policy))? {
+                item.shelf = Shelf::OutOfCirculation;
+            }
+        }
+    }
     Ok(match policy.pull_by().value {
         PullBy::EveryBranch => holds_to_pull(&holds, &items, &rules, filter),
         PullBy::OneBranch => {

@@ -113,7 +113,7 @@
 </details>
 {# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
 {% if let Some(asked) = asked %}<input type="hidden" name="asked" value="{{ asked }}">{% endif %}
-{% if confirm %}<p class="codes-alert codes-refused pending-code"><span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
+{% if confirm %}<p class="codes-alert codes-refused pending-code"><span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"{% if keeps_period %} checked{% endif %}> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
 {# What the block matrix sends to an exception passes only with its reason (desk-exceptions.md, items 10, 21 and 22). #}
 {% if let Some(fields) = exception %}<fieldset class="codes-alert codes-refused pending-code desk-exception">
   <legend>{% if exception_op == "undo" %}{{ t.get("undo-checkout-why") }}{% else %}{{ t.get("desk-exception-title") }}{% endif %}</legend>
@@ -121,7 +121,7 @@
   {% call asking::exception_fields("", fields, exception_focus) %}{% endcall %}
   {% if exception_op == "renew-except" && chosen_due.is_some() %}<p class="form-hint">{{ t.get("desk-exception-renew-due") }}</p>{% endif %}
   <input type="hidden" name="exception_for" value="{{ exception_op }}:{{ barcode }}">
-  {% if keep_offer %}<label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %}
+  {% if keep_offer %}<label><input type="checkbox" name="keep_loan_period" value="1"{% if keeps_period %} checked{% endif %}> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %}
   <button type="submit"{% if exception_op == "undo" %} formaction="/equipe/leitores/{{ id }}/desfazer"{% endif %} name="op" value="{{ exception_op }}:{{ barcode }}">{% if exception_op == "undo" %}{{ t.get("undo-checkout") }}{% else if exception_op == "renew-except" %}{{ t.get("desk-exception-renew") }}{% else %}{{ t.get("desk-exception-open") }}{% endif %}</button>
 </fieldset>{% endif %}
 {# What this service lent, to undo a mistake while the patron is still here (checkout.md, items 38 to 45). #}
@@ -232,6 +232,15 @@
     <textarea form="patron-holds-form" id="hold-note" name="note" rows="2" maxlength="1000">{{ hold_note }}</textarea>
     <button form="patron-holds-form" type="submit" name="op" value="place">{{ t.get("holds-place") }}</button>
   </fieldset>{% endif %}
+  {% if !bookings.is_empty() %}<h3 id="bookings-of-patron">{{ t.get("booking-of-patron") }}</h3>
+  <ol class="hold-list" aria-labelledby="bookings-of-patron">
+  {% for booking in bookings %}
+    <li class="hold">
+      <span class="hold-title">{% if let Some(url) = booking.url %}<a href="{{ url }}">{{ booking.title }}</a>{% else %}{{ booking.title }}{% endif %}</span>
+      <span class="hold-meta">{{ booking.days }} · {% if let Some(barcode) = booking.barcode %}<code>{{ barcode }}</code>{% else %}{{ t.get("booking-without-copy") }}{% endif %} · {{ t.get_with("holds-pickup", "branch", booking.pickup) }}</span>
+    </li>
+  {% endfor %}
+  </ol>{% endif %}
 </section>
 </div>{% endif %}
 {% if sections.contains(&PatronSection::Account) %}<div class="patron-panel z-full" data-section="conta"{% if section != PatronSection::Account %} hidden{% endif %}>

@@ -101,6 +101,12 @@ pub(crate) fn apply(
             return refused(ModuleRefusal::OpenRecalls(open));
         }
     }
+    if module == Module::Bookings && !on {
+        let open = crate::bookings::count(connection).map_err(StoreError::from)?;
+        if open > 0 {
+            return refused(ModuleRefusal::OpenBookings(open));
+        }
+    }
     let write = || {
         connection.execute(
             "INSERT INTO module_settings (module, is_on, row_version) VALUES (?1, ?2, 1)
@@ -114,7 +120,8 @@ pub(crate) fn apply(
         | Module::Cash
         | Module::CourseReserves
         | Module::InterlibraryLoan
-        | Module::Recalls => write(),
+        | Module::Recalls
+        | Module::Bookings => write(),
         // What the search says can be read online follows the module (item 41).
         Module::ElectronicResources => {
             write().and_then(|_| crate::online_collection::tell_all(connection))
@@ -233,6 +240,7 @@ impl ModuleSettings for ElzevirStore {
                 Module::Cash => cash(connection).map(ModuleUse::Cash),
                 Module::CourseReserves => courses(connection, today).map(ModuleUse::Courses),
                 Module::Recalls => crate::recalls::count(connection).map(ModuleUse::Recalls),
+                Module::Bookings => crate::bookings::count(connection).map(ModuleUse::Bookings),
                 Module::InterlibraryLoan => {
                     crate::interlibrary::in_use(connection).map(ModuleUse::Interlibrary)
                 }

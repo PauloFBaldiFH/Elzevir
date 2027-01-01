@@ -588,6 +588,34 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn bookings(
+        &self,
+        filter: &elzevir_app::bookings::BookingFilter,
+    ) -> Result<Vec<elzevir_app::bookings::BookingLine>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::bookings::lists::open(c, filter))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn title_bookings(
+        &self,
+        instance: InstanceId,
+        now: &Zoned,
+    ) -> Result<Option<elzevir_app::bookings::TitleBookings>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::bookings::lists::of_title(c, instance, (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn bookable(&self) -> Result<elzevir_app::bookings::Bookable, CirculationDeskError> {
+        self.readers()
+            .read(crate::bookings::lists::bookable)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn hold_slip(
         &self,
         hold: elzevir_app::holds::HoldId,

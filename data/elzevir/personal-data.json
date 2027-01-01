@@ -77,6 +77,25 @@
       "anonymize": "unlink"
     },
     {
+      "table": "bookings",
+      "links": ["patron_id"],
+      "personal": [],
+      "other": ["id", "instance_id", "asked_item_id", "item_id", "pickup_id", "starts", "ends", "made_at", "row_version"],
+      "export": ["bookings"],
+      "movement": {"patron_id": "holds"},
+      "anonymize": "refused",
+      "why": "A patron with an open booking is not anonymized, as with a hold (bookings.md, section 5)."
+    },
+    {
+      "table": "ended_bookings",
+      "links": ["patron_id"],
+      "personal": [],
+      "other": ["id", "instance_id", "item_id", "asked_item", "pickup_id", "starts", "ends", "made_at", "ended_at", "outcome", "reason", "loan_id"],
+      "export": ["ended_bookings"],
+      "movement": {"patron_id": "holds"},
+      "anonymize": "unlink"
+    },
+    {
       "table": "ended_holds",
       "links": ["patron_id"],
       "personal": [],

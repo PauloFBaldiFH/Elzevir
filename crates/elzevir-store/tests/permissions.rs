@@ -388,6 +388,13 @@ fn catalog_policy_command() -> WriteCommand {
     })
 }
 
+fn list_command(at: jiff::Timestamp) -> WriteCommand {
+    WriteCommand::LibraryLists(LibraryListCommand {
+        change: LibraryListChange::Delete { list: ListId(1) },
+        at,
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at = morning();
@@ -407,10 +414,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::StaffAccounts => profile_command(author),
         Permission::Cataloguing => branch_command(author),
         Permission::FastCataloging => desk_record_command(at.date()),
-        Permission::PublicLists => WriteCommand::LibraryLists(LibraryListCommand {
-            change: LibraryListChange::Delete { list: ListId(1) },
-            at: at.timestamp(),
-        }),
+        Permission::PublicLists => list_command(at.timestamp()),
         Permission::LabelsAndCards => labels_command(),
         Permission::OperateDesk
         | Permission::CirculationBackOffice
@@ -486,6 +490,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         // Their modules are off here, and the tests of each module ask for them.
         | Permission::CashSessions
         | Permission::ManageRecalls
+        | Permission::ManageBookings
         | Permission::CloseCashOfOthers
         | Permission::CashRegisters
         | Permission::CourseReserves

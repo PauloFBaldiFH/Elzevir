@@ -691,8 +691,7 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             // Marked for automatic renewal, with Koha's last result.
             "B100|A0001|2026-12-10T23:59:00-03:00[America/Sao_Paulo]|1|0|1|on_reserve",
             // Found by its barcode, lent on site at the other branch.
-            // A result the Elzevir does not have comes without one.
-            "B120|A0006|2026-11-27T18:00:00-03:00[America/Sao_Paulo]|0|1|1|-",
+            "B120|A0006|2026-11-27T18:00:00-03:00[America/Sao_Paulo]|0|1|1|booked",
         ]
     );
     // `autorenew_checkouts` 0 turns the patron's automatic renewal off.
