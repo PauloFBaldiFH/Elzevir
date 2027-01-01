@@ -13,20 +13,46 @@
 <section aria-labelledby="pieces-kit">
   <h2 id="pieces-kit">{{ kit.title }}</h2>
   <p>{{ kit.barcode }} · {{ kit.holding }}{% if let Some(url) = kit.status_url %} · <a href="{{ url }}">{{ t.get("item-status-title") }}</a>{% endif %}</p>
-  {% if kit.pieces.is_empty() %}<p>{{ t.get("pieces-none") }}</p>{% else %}
+  {% if let Some((name, url)) = kit.within %}<p class="codes-alert" role="status">{{ t.get_with("kit-within", "kit", name) }} <a href="{{ url }}">{{ t.get("kit-within-open") }}</a></p>{% endif %}
+  {% if kit.pieces.is_empty() && kit.items.is_empty() %}<p>{{ t.get("pieces-none") }}</p>{% else %}
   <form method="post" action="/equipe/circulacao/pecas" class="registry-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="codigo" value="{{ kit.barcode }}">
-    <table class="codes-table">
+    {% if !kit.pieces.is_empty() %}<table class="codes-table">
       <thead><tr><th scope="col">{{ t.get("pieces-column-piece") }}</th><th scope="col">{{ t.get("pieces-column-count") }}</th><th scope="col">{{ t.get("pieces-column-here") }}</th><th scope="col">{{ t.get("pieces-column-missing") }}</th></tr></thead>
       <tbody>
       {% for piece in kit.pieces %}<tr><th scope="row">{{ piece.name }}</th><td>{{ piece.count }}</td><td>{% if kit.counts %}<input type="hidden" name="nome" value="{{ piece.name }}"><input type="hidden" name="tem" value="{{ piece.count }}"><input type="number" name="aqui" min="0" max="{{ piece.count }}" step="1" required value="{{ piece.here }}" aria-label="{{ piece.label }}">{% else %}{{ piece.here }}{% endif %}</td><td>{{ piece.missing }}</td></tr>
       {% endfor %}</tbody>
+    </table>{% endif %}
+    {% if !kit.items.is_empty() %}<table class="codes-table">
+      <caption>{{ t.get("kit-items") }}</caption>
+      <thead><tr><th scope="col">{{ t.get("pull-barcode") }}</th><th scope="col">{{ t.get("not-found-column-title") }}</th><th scope="col">{{ t.get("kit-item-here") }}</th><th scope="col">{{ t.get("pieces-column-missing") }}</th></tr></thead>
+      <tbody>
+      {% for item in kit.items %}<tr><th scope="row">{{ item.barcode }}</th><td>{{ item.title }}</td><td>{% if kit.counts %}<input type="hidden" name="exemplar" value="{{ item.item }}"><input type="checkbox" name="presente" value="{{ item.item }}"{% if item.here %} checked{% endif %} aria-label="{{ item.label }}">{% endif %}</td><td>{{ item.missing }}</td></tr>
+      {% endfor %}</tbody>
     </table>
+    {% if kit.counts %}<label for="kit-read">{{ t.get("kit-read-label") }}</label>
+    <textarea id="kit-read" name="lidos" rows="4" maxlength="24000" autocomplete="off" aria-describedby="kit-read-hint"></textarea>
+    <p class="form-hint" id="kit-read-hint">{{ t.get("kit-read-hint") }}</p>{% endif %}{% endif %}
     {% if kit.counts %}<p class="form-hint">{{ t.get("pieces-count-hint") }}</p>
     <button type="submit">{{ t.get("pieces-save-count") }}</button>
     <button type="submit" name="tudo" value="sim" formnovalidate>{{ t.get("pieces-all-here") }}</button>{% endif %}
   </form>{% endif %}
+  {% if kit.list.is_some() && kit.within.is_none() %}<details{% if !kit.items.is_empty() %} open{% endif %}>
+    <summary>{{ t.get("kit-items-change") }}</summary>
+    <form method="post" action="/equipe/circulacao/pecas/exemplares" class="registry-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="codigo" value="{{ kit.barcode }}">
+      <label for="kit-item-in">{{ t.get("kit-item-in-label") }}</label>
+      <input type="text" id="kit-item-in" name="entra" maxlength="64" autocomplete="off" required>
+      <button type="submit">{{ t.get("kit-item-put") }}</button>
+    </form>
+    {% if !kit.items.is_empty() %}<form method="post" action="/equipe/circulacao/pecas/exemplares">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="codigo" value="{{ kit.barcode }}">
+      <ul>{% for item in kit.items %}<li>{{ item.barcode }} · {{ item.title }} <button type="submit" name="sai" value="{{ item.item }}" class="secondary" aria-label="{{ item.take_out }}">{{ t.get("kit-item-take-out") }}</button></li>{% endfor %}</ul>
+    </form>{% endif %}
+  </details>{% endif %}
   {% if let Some(list) = kit.list %}<details{% if kit.list_open %} open{% endif %}>
     <summary>{{ t.get("pieces-list") }}</summary>
     <form method="post" action="/equipe/circulacao/pecas/lista" class="registry-form">

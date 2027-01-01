@@ -1420,6 +1420,22 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.holds.hold_item_in_kit",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-hold-item-in-kit-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-hold-item-in-kit",
+      "search_words": "choice-hold-item-in-kit-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
       "key": "circulation.holds.default_end",
       "type": "boolean",
       "koha_default": false,

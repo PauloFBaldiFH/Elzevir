@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use super::differences::OnlyItems;
 use super::dump::{Row, Table};
 use super::{
-    KohaBooking, KohaClaim, KohaPlan, KohaRecall, KohaTransfer, TransferLeftover, date, number,
-    text,
+    KohaBooking, KohaClaim, KohaKitItem, KohaPlan, KohaRecall, KohaTransfer, TransferLeftover,
+    date, number, text,
 };
 use crate::holds::Suspension;
 
@@ -159,6 +159,9 @@ pub struct KohaCirculationBatch {
     /// Items that say so for themselves.
     #[serde(default)]
     pub bookable_items: Vec<(KohaItem, bool)>,
+    /// Items to put in their kits (item 35).
+    #[serde(default)]
+    pub kits: Vec<KohaKitItem>,
 }
 
 /// Why a loan or a hold does not come.
@@ -233,6 +236,12 @@ pub struct KohaCirculationMigrated {
     pub bookings_left: Vec<(u64, CirculationLeftover)>,
     /// Item types and Items said to be for booking, or not.
     pub bookable: usize,
+    /// Items put in their kits.
+    pub kits: usize,
+    /// Items a former run already put there.
+    pub kits_existing: usize,
+    /// Items left out of their kit, by `item`.
+    pub kits_left: Vec<(u64, CirculationLeftover)>,
 }
 
 impl KohaCirculationMigrated {
@@ -262,6 +271,9 @@ impl KohaCirculationMigrated {
         self.bookings_existing += other.bookings_existing;
         self.bookings_left.extend(other.bookings_left);
         self.bookable += other.bookable;
+        self.kits += other.kits;
+        self.kits_existing += other.kits_existing;
+        self.kits_left.extend(other.kits_left);
     }
 }
 
@@ -577,6 +589,11 @@ impl KohaPlan {
         let rows = bookings.rows.chunks(CIRCULATION_PER_COMMAND);
         batches.extend(rows.map(|rows| KohaCirculationBatch {
             bookings: rows.to_vec(),
+            ..KohaCirculationBatch::default()
+        }));
+        let kits = self.kits.rows.chunks(CIRCULATION_PER_COMMAND);
+        batches.extend(kits.map(|kits| KohaCirculationBatch {
+            kits: kits.to_vec(),
             ..KohaCirculationBatch::default()
         }));
         batches

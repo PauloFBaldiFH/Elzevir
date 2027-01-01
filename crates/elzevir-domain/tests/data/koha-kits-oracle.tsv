@@ -1,0 +1,24 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/item_bundles.pl
+# enter	case	answer
+enter	an Item of another record	made
+enter	itself	Koha::Exceptions::Item::Bundle::IsBundle
+enter	another bundle	Koha::Exceptions::Item::Bundle::IsBundle
+enter	a piece of another bundle	Koha::Exceptions::Object::DuplicateID
+enter	into a piece	Koha::Exceptions::Item::Bundle::IsBundle
+enter	an Item on loan	Koha::Exceptions::Item::Bundle::ItemIsCheckedOut
+enter	an Item on hold	Koha::Exceptions::Item::Bundle::ItemHasHolds
+enter	into a bundle on loan	Koha::Exceptions::Item::Bundle::BundleIsCheckedOut
+enter	out of a bundle on loan	Koha::Exceptions::Item::Bundle::BundleIsCheckedOut
+# piece	case	not for loan	lost	on loan	due
+piece	in the bundle	3	0	no	no
+piece	the bundle is lent	3	0	no	no
+piece	the bundle is returned	3	0	no	no
+return	the bundle	yes	WasReturned
+return	a piece by itself	no	InBundle NotIssued
+piece	taken out	0	0	no	no
+# loan	case	refused	asks
+loan	the bundle	-	-
+hold	the bundle	OK
+loan	a piece by itself	NOT_FOR_LOAN item_notforloan	-
+hold	a piece by itself	OK
+loan	the bundle with a lost piece	-	-	-	-

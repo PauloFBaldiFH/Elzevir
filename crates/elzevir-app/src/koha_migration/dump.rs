@@ -96,6 +96,9 @@ const RECALLS: &[&str] = &[
     "item_level",
 ];
 
+/// The columns kept of `item_bundles`.
+const ITEM_BUNDLES: &[&str] = &["item", "host"];
+
 /// The columns kept of `bookings`.
 const BOOKINGS: &[&str] = &[
     "booking_id",
@@ -463,6 +466,8 @@ pub(super) enum Table {
     OldReserves,
     /// `recalls` (koha-circulation.md, item 24).
     Recalls,
+    /// `item_bundles` (koha-circulation.md, item 35).
+    ItemBundles,
     /// `bookings` (koha-circulation.md, item 30).
     Bookings,
     /// `statistics`, only its `localuse` rows (koha-circulation.md, item 22).
@@ -1006,6 +1011,8 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "UseCourseReserves",
     "UseRecalls",
     "EnableBooking",
+    "BundleNotLoanValue",
+    "BundleLostValue",
     "RecallsMaxPickUpDelay",
     "ERMModule",
     "ILLModule",
@@ -1250,6 +1257,7 @@ impl Table {
             Self::OldReserves => OLD_RESERVES,
             Self::Recalls => RECALLS,
             Self::Bookings => BOOKINGS,
+            Self::ItemBundles => ITEM_BUNDLES,
             Self::Statistics => &["datetime", "branch", "type", "itemnumber"],
             Self::Rules => &[
                 "id",
@@ -1579,6 +1587,7 @@ impl Table {
             Self::HoldCancellationRequests => "hold_id",
             Self::Recalls => "recall_id",
             Self::Bookings => "booking_id",
+            Self::ItemBundles => "item",
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
             Self::ItemTypes => "itemtype",
@@ -1873,6 +1882,7 @@ fn module_table(name: &str) -> Option<Table> {
         "illbatch_statuses" => Some(Table::RequestBatchStatuses),
         "recalls" => Some(Table::Recalls),
         "bookings" => Some(Table::Bookings),
+        "item_bundles" => Some(Table::ItemBundles),
         "courses" => Some(Table::Courses),
         "course_instructors" => Some(Table::CourseInstructors),
         "course_items" => Some(Table::CourseItems),

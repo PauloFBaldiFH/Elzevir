@@ -330,6 +330,14 @@ fn title_on_loan(connection: &Connection, item: &Item, patron: PatronId) -> rusq
     )
 }
 
+/// Refuses an Item that goes with the kit it is in (docs/specs/circulation/kits.md, item 17).
+fn not_in_kit(connection: &Connection, item: ItemId) -> Result<(), CommandFailed<WriteRefusal>> {
+    match crate::kit_pieces::kit_of(connection, item).map_err(storage)? {
+        Some(kit) => Err(refused(CheckoutRefusal::InKit(kit))),
+        None => Ok(()),
+    }
+}
+
 /// The loan of the same title the patron has or had, when the library asks about it and the
 /// patron keeps a reading history: without that agreement nothing is read
 /// (docs/specs/circulation/checkout.md, items 23g to 23i). A copy no longer in the
@@ -1204,6 +1212,7 @@ fn checked(
     let mut item = find_item(connection, barcode, request.at.date())
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
+    not_in_kit(connection, ItemId(item.id))?;
     let (category, expires) = find_patron(connection, request.patron)
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))?;
