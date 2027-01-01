@@ -511,7 +511,7 @@ fn ask_zone(
     Ok(None)
 }
 
-fn read_password_line(reader: impl BufRead) -> Result<String, String> {
+pub(crate) fn read_password_line(reader: impl BufRead) -> Result<String, String> {
     let mut line = String::new();
     let count = reader
         .take(1027)

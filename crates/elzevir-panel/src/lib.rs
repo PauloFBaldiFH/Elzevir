@@ -72,9 +72,9 @@ pub use live::{
 pub use messages::Messages;
 pub use network_view::reach as network_reach;
 pub use operations::{
-    BackupArtifact, BackupFormat, DailyRun, FailedBackup, Form, Job, LocalBackup, Operation,
-    Operations, PlanAttempt, ProgramState, RestoreReview, ServerAction, UpdateStep, WebdavAttempt,
-    WebdavRecovery,
+    BackupArtifact, BackupFormat, COPY_PASSWORD_LENGTH, DailyRun, FailedBackup, Form, Job,
+    LocalBackup, Operation, Operations, PlanAttempt, ProgramState, RestoreReview, ServerAction,
+    UpdateStep, WebdavAttempt, WebdavRecovery,
 };
 pub use runtime::{RestoreSource, inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
@@ -889,9 +889,18 @@ impl Panel {
                 form.notice = Some("storage-pick-folder");
                 return;
             }
+            if let Some((index, notice)) = form.refused_password() {
+                form.field = index;
+                form.notice = Some(notice);
+                return;
+            }
             if matches!(form.operation, Operation::Restore { .. }) && form.restore_files().is_none()
             {
-                form.notice = Some("restore-check-paths");
+                form.notice = Some(if form.restores_protected() {
+                    "restore-password-needed"
+                } else {
+                    "restore-check-paths"
+                });
                 return;
             }
 

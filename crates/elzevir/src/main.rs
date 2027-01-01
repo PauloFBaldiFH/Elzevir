@@ -139,6 +139,7 @@ mod previous_copies;
 mod private_record;
 mod private_temp;
 mod process_runner;
+mod protected_copy;
 mod provider_directory;
 mod publish_cli;
 mod publishing;

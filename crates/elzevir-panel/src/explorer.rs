@@ -629,18 +629,7 @@ impl Explorer {
             Control::Submit if self.purpose.field() => {
                 self.outcome = self.choice().map(Outcome::Chosen);
             }
-            Control::Submit if self.ready(panel) => {
-                if let Some(f) = &mut panel.form
-                    && let Some(v) = f.values.last_mut()
-                {
-                    if here == self.managed {
-                        v.clear();
-                    } else {
-                        self.path.clone_into(v);
-                    }
-                    panel.submit_form();
-                }
-            }
+            Control::Submit if self.ready(panel) => self.submit(panel, &here),
             Control::Submit
             | Control::Cancel
             | Control::Filter
@@ -648,6 +637,43 @@ impl Explorer {
             | Control::Scroll(_) => {}
         }
     }
+    /// Takes the folder shown and goes on: to the question of the password, or to the work.
+    fn submit(&self, panel: &mut Panel, here: &Path) {
+        if let Some(form) = &mut panel.form
+            && let Some(folder) = form.values.last_mut()
+        {
+            if here == self.managed {
+                folder.clear();
+            } else {
+                self.path.clone_into(folder);
+            }
+            if !Self::asks_password(panel) {
+                panel.submit_form();
+            }
+        }
+    }
+
+    /// Whether the folder of a copy leads to the question of its password. A backup of the
+    /// older format is already closed by the key of the library.
+    fn asks_password(panel: &mut Panel) -> bool {
+        if !matches!(archive(panel), Archive::Export(item, _) if item.format == BackupFormat::Zstandard)
+        {
+            return false;
+        }
+        let Some(form) = panel.form.take() else {
+            return false;
+        };
+        panel.form = match form.operation {
+            Operation::ExportArtifact { id, .. } => Some(crate::Form::new(Operation::ExportCopy {
+                id,
+                folder: form.values.last().cloned().unwrap_or_default(),
+                password: zeroize::Zeroizing::default(),
+            })),
+            _ => return false,
+        };
+        true
+    }
+
     /// Opens the folder, or takes the file.
     fn open_entry(&mut self, i: usize, here: &Path) {
         let Some(entry) = self.listing.as_ref().and_then(|l| l.entries.get(i)) else {
@@ -1905,6 +1931,83 @@ mod destination_tests {
         let (screen, _) = render(&panel, &picker, &m, 80, 18);
         assert!(screen.contains(&m.get("bc-missing")));
         assert!(!screen.contains("Zstandard"));
+    }
+
+    #[test]
+    fn a_copy_says_what_it_holds_and_asks_for_an_optional_password() {
+        let id = format!("{:032x}", 1);
+        let chosen = |format| {
+            let (mut panel, mut picker) = fixture();
+            panel.form = Some(Form::new(Operation::ExportArtifact {
+                id: id.clone(),
+                folder: String::new(),
+            }));
+            picker.purpose = Purpose::Copy;
+            if let Mode::Live(state) = &mut panel.mode {
+                state.snapshot.as_mut().unwrap().operations.artifacts = vec![BackupArtifact {
+                    id: id.clone(),
+                    format,
+                    bytes: Some(2048),
+                    ..BackupArtifact::default()
+                }];
+            }
+            picker.activate(Control::Submit, &mut panel, &mut Actions::default());
+            panel
+        };
+        // The older format is already closed by the key of the library.
+        let old = chosen(BackupFormat::Age);
+        assert!(old.form.is_none() && old.diagnostics.requested.is_some());
+
+        for (typed, notice) in [
+            (["", ""], None),
+            (["fictional phrase", "fictional phrase"], None),
+            (["short", "short"], Some("copy-password-short")),
+            (["", "fictional phrase"], Some("copy-password-short")),
+            (
+                ["fictional phrase", "another phrase"],
+                Some("copy-password-differs"),
+            ),
+        ] {
+            let mut panel = chosen(BackupFormat::Zstandard);
+            assert!(!Explorer::active(&panel) && panel.diagnostics.requested.is_none());
+            let form = panel.form.as_mut().unwrap();
+            assert_eq!(form.labels, ["copy-password", "copy-password-again"]);
+            form.values = typed.map(str::to_owned).to_vec();
+            for language in ["pt-BR", "en"] {
+                let m = Messages::new(language).unwrap();
+                let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+                terminal
+                    .draw(|frame| crate::view::draw(frame, &panel, &m, true))
+                    .unwrap();
+                let screen = terminal.backend().to_string();
+                let effect = m.get("bc-copy-protect");
+                let effect = effect.split_once(" — ").unwrap().1.to_owned();
+                for text in [
+                    effect,
+                    m.get("copy-password-help"),
+                    m.get("copy-password-lost"),
+                ] {
+                    assert!(screen.contains(&text), "{text}\n{screen}");
+                }
+                assert!(
+                    !screen.contains("phrase") && !screen.contains("short"),
+                    "{screen}"
+                );
+            }
+            panel.submit_form();
+            assert_eq!(panel.form.as_ref().and_then(|form| form.notice), notice);
+            let sent = panel.diagnostics.requested.is_some();
+            assert_eq!(sent, notice.is_none());
+            assert!(!format!("{:?}", panel.diagnostics.requested).contains("phrase"));
+            if sent {
+                assert!(matches!(
+                    &panel.diagnostics.requested,
+                    Some(crate::ObservationRequest::Operate(Operation::ExportCopy {
+                        id: sent, password, ..
+                    })) if *sent == id && password.as_str() == typed[0]
+                ));
+            }
+        }
     }
 
     fn send(panel: &mut Panel, picker: &mut Explorer, event: &Event) {

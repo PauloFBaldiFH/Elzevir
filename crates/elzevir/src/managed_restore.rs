@@ -50,7 +50,7 @@ struct Native<'a> {
     reviewed: &'a str,
     prepared: RefCell<Option<crate::backup_cli::Prepared>>,
     input: &'a Path,
-    key: &'a Path,
+    key: &'a crate::protected_copy::Unlock,
     config: &'a Path,
     service: String,
     journal: RefCell<Option<crate::restore_journal::Journal>>,
@@ -99,7 +99,7 @@ impl Backend for Native<'_> {
 pub(crate) fn execute(
     directory: &Path,
     input: &Path,
-    key: &Path,
+    key: &crate::protected_copy::Unlock,
     config: Option<&Path>,
     reviewed: &str,
 ) -> Result<(), String> {

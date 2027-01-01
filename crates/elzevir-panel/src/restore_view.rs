@@ -208,6 +208,8 @@ fn source_notice(pending: bool, result: Option<&str>) -> &str {
             | "restore-temp-full"
             | "restore-newer"
             | "restore-checksum"
+            | "restore-password-needed"
+            | "restore-password-wrong"
             | "storage-recovered-changed"
             | "restore-invalid-key"
             | "restore-private-key"
