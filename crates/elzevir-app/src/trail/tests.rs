@@ -573,3 +573,139 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
         })
     );
 }
+
+/// docs/specs/catalog/history.md, section 7, item 4.
+#[test]
+fn what_changes_a_debt_says_how_much_and_why() {
+    use elzevir_domain::account::{ManualKind, Reduction, RefundTo};
+    use elzevir_domain::catalog::Money;
+
+    use crate::accounts::{AccountLineId, ManualEntry, ReduceCharge, SendId, VoidRequest};
+
+    let at: jiff::Zoned = "2026-03-05T10:00:00[America/Sao_Paulo]".parse().unwrap();
+    let send = || SendId::try_from("a".repeat(64)).unwrap();
+    let reduce = |reduction| {
+        CirculationCommand::ReduceCharge(ReduceCharge {
+            patron: PatronId(5),
+            line: AccountLineId(9),
+            reduction,
+            amount: Money(1250),
+            reason: "Livro devolvido".to_owned(),
+            desk: BranchId(2),
+            at: at.clone(),
+            send: send(),
+            method: None,
+            register: None,
+        })
+    };
+    let manual = |kind| {
+        CirculationCommand::PostManual(ManualEntry {
+            patron: PatronId(5),
+            kind,
+            amount: Money(1250),
+            reason: "Livro devolvido".to_owned(),
+            barcode: None,
+            desk: BranchId(2),
+            at: at.clone(),
+            send: send(),
+        })
+    };
+    for command in [
+        reduce(Reduction::Discount),
+        reduce(Reduction::Refund(RefundTo::Patron)),
+        manual(ManualKind::Charge),
+        manual(ManualKind::Credit),
+    ] {
+        let logged = entry(1, &WriteCommand::Circulation(command));
+        assert_eq!(
+            describe(&logged, None),
+            What::Charged {
+                amount: Money(1250),
+                reason: "Livro devolvido".to_owned()
+            },
+            "{}",
+            logged.kind
+        );
+        assert_eq!(logged.desk(), Some(BranchId(2)), "{}", logged.kind);
+    }
+    let void = WriteCommand::Circulation(CirculationCommand::VoidCredit(VoidRequest {
+        patron: PatronId(5),
+        line: AccountLineId(9),
+        note: Some("Pago duas vezes".to_owned()),
+        desk: BranchId(2),
+        at,
+        register: None,
+        no_money_left: true,
+    }));
+    assert_eq!(
+        describe(&entry(2, &void), None),
+        What::Voided {
+            line: AccountLineId(9),
+            no_money_left: true,
+            note: "Pago duas vezes".to_owned()
+        }
+    );
+}
+
+/// docs/specs/catalog/history.md, section 10, item 4.
+#[test]
+fn a_save_of_a_profile_says_each_permission_given_and_taken_away() {
+    use std::collections::BTreeSet;
+
+    use crate::commands::StaffCommand;
+    use crate::staff::Permission;
+    use crate::staff_profiles::{ProfileCommand, ProfileId, ProfileName};
+
+    let save = |seq, name: &str, permissions: &[Permission], second_factor| {
+        entry(
+            seq,
+            &WriteCommand::Staff(StaffCommand::Profile(ProfileCommand::Save {
+                profile: Some(ProfileId(3)),
+                name: ProfileName::new(name).unwrap(),
+                permissions: permissions.iter().copied().collect(),
+                read: None,
+                second_factor,
+            })),
+        )
+    };
+    let first = save(
+        1,
+        "Balcão",
+        &[Permission::OperateDesk, Permission::Cataloguing],
+        Some(false),
+    );
+    assert_eq!(
+        describe(&first, None),
+        What::ProfileSaved {
+            permissions: BTreeSet::from([Permission::OperateDesk, Permission::Cataloguing])
+        }
+    );
+    let second = save(
+        2,
+        "Atendimento",
+        &[Permission::OperateDesk, Permission::System],
+        Some(true),
+    );
+    let What::Changed(changes) = describe(&second, Some(&first)) else {
+        panic!("a second save says what changed");
+    };
+    let said = |part, from: &str, to: &str| {
+        changes.contains(&PartChange {
+            part: Part::Profile(part),
+            values: Some((from.to_owned(), to.to_owned())),
+        })
+    };
+    assert_eq!(changes.len(), 4, "{changes:?}");
+    assert!(said(ProfilePart::Name, "Balcão", "Atendimento"));
+    assert!(said(
+        ProfilePart::Permission(Permission::Cataloguing),
+        "on",
+        "off"
+    ));
+    assert!(said(
+        ProfilePart::Permission(Permission::System),
+        "off",
+        "on"
+    ));
+    assert!(said(ProfilePart::SecondFactor, "off", "on"));
+}

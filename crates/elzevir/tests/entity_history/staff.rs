@@ -66,6 +66,16 @@ fn changed(data: &Path) -> Ids {
         panic!("no profile");
     };
     let ProfileId(profile) = saved.created.unwrap();
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Profile(ProfileCommand::Save {
+            profile: Some(ProfileId(profile)),
+            name: ProfileName::new("Balcão").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::Cataloguing].into(),
+            read: None,
+            second_factor: None,
+        })),
+    );
     for command in [
         ProfileCommand::Give {
             staff: StaffId(account),
@@ -159,8 +169,11 @@ fn staff_accounts_profiles_branches_and_policies_each_have_a_history() {
         &get(&profile),
         &[
             "Staff profile Balcão",
-            "2 entries",
-            "Profile saved",
+            "3 entries",
+            // What it allowed at first, and what the second save took away and gave.
+            "Profile saved with these permissions: ",
+            "Operate the desk: lend, take back and renew",
+            "Cataloging",
             "Profile given to an account",
         ],
     );

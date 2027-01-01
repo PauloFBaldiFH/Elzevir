@@ -22,7 +22,7 @@ use serde::Deserialize;
 use crate::circulation::open;
 use crate::patron_batch_change::{Names, PatronBatchHistory};
 use crate::patrons::{failed, full_name};
-use crate::trail_lines::{Words, desks};
+use crate::trail_lines::{Words, desks, voided};
 use crate::{AppState, render};
 
 /// Query string of the page.
@@ -50,6 +50,8 @@ struct Read {
     fields: BTreeMap<i64, String>,
     /// The branches where the operations were made.
     desks: BTreeMap<i64, String>,
+    /// How much each voided credit was of.
+    amounts: BTreeMap<i64, elzevir_domain::catalog::Money>,
 }
 
 /// `GET /equipe/leitores/{id}/historico`: the patron's History, for staff who may open
@@ -90,6 +92,7 @@ pub(crate) async fn history(
                 .into_iter()
                 .map(|line| (line.id.0, line.spec.name))
                 .collect(),
+            amounts: voided(trail.as_ref(), &read.entries).map_err(unavailable)?,
             desks: desks(trail.as_ref(), &read.entries).map_err(unavailable)?,
             page: read,
             earlier,
@@ -195,11 +198,13 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
         batches,
         fields,
         desks,
+        amounts,
     } = read;
     let pages = trail.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     // The patron's own History: lines need not name them.
     let words = Words::plain(t)
         .naming_branches(desks)
+        .with_amounts(amounts)
         .with_batches(batches.lines(t))
         .naming_patron_fields(fields);
     let lines = trail

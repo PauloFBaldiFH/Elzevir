@@ -11,10 +11,11 @@ use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::offline::ActKind;
 use elzevir_app::reports::delivery::Outcome;
+use elzevir_app::staff::Permission;
 use elzevir_app::trail::registers::Act;
 use elzevir_app::trail::{
-    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ProviderPart, ReadHow, ServerPart,
-    TrailEntry, TrailReader, VendorPart, What, describe,
+    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ProfilePart, ProviderPart,
+    ReadHow, ServerPart, TrailEntry, TrailReader, VendorPart, What, describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -41,6 +42,22 @@ pub(crate) fn desks(
         }
     }
     Ok(names)
+}
+
+/// How much each credit that `entries` void was of, by its line; one that is gone has none.
+pub(crate) fn voided(
+    trail: &dyn TrailReader,
+    entries: &[TrailEntry],
+) -> Result<BTreeMap<i64, Money>, CatalogReadError> {
+    let mut amounts = BTreeMap::new();
+    for entry in entries {
+        if let What::Voided { line, .. } = describe(entry, None)
+            && let Some(amount) = trail.account_amount(line)?
+        {
+            amounts.insert(line.0, Money(amount.0.abs()));
+        }
+    }
+    Ok(amounts)
 }
 
 /// The names of the periods of courses `whats` set Items aside for, by id, or of the partner
@@ -75,6 +92,8 @@ pub(crate) struct Words<'a> {
     own: Option<&'static str>,
     /// The patrons a line may name, by id; any other is "a patron".
     patrons: BTreeMap<i64, String>,
+    /// How much each voided credit was of.
+    amounts: BTreeMap<i64, Money>,
     /// The library's names of the status numbers.
     statuses: Vec<StatusName>,
     /// The branches a line may name, by id; any other is named by its number.
@@ -118,6 +137,7 @@ impl<'a> Words<'a> {
             t,
             own: None,
             patrons: BTreeMap::new(),
+            amounts: BTreeMap::new(),
             statuses: Vec::new(),
             branches: BTreeMap::new(),
             courses: BTreeMap::new(),
@@ -141,6 +161,11 @@ impl<'a> Words<'a> {
     /// The same words, naming these branches.
     pub(crate) fn naming_branches(self, branches: BTreeMap<i64, String>) -> Self {
         Self { branches, ..self }
+    }
+
+    /// The same words, with how much each voided credit was of.
+    pub(crate) fn with_amounts(self, amounts: BTreeMap<i64, Money>) -> Self {
+        Self { amounts, ..self }
     }
 
     /// The same words, naming these periods of courses.
@@ -187,6 +212,7 @@ impl<'a> Words<'a> {
             t,
             own: Some(own),
             patrons,
+            amounts: BTreeMap::new(),
             statuses,
             branches: BTreeMap::new(),
             courses: BTreeMap::new(),
@@ -288,6 +314,26 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
+            What::Charged { amount, reason } => {
+                (money_text(t, said(&[]), Some(amount), &reason), Vec::new())
+            }
+            What::Voided {
+                line,
+                no_money_left,
+                note,
+            } => {
+                let said = said(&[("state", if no_money_left { "on" } else { "off" })]);
+                let amount = self.amounts.get(&line.0).copied();
+                (money_text(t, said, amount, &note), Vec::new())
+            }
+            What::ProfileSaved { permissions } => {
+                let names: Vec<String> = permissions
+                    .iter()
+                    .map(|permission| t.get(&permission_label(*permission)))
+                    .collect();
+                let allows = t.get_with("trail-profile-allows", "permissions", &names.join("; "));
+                (format!("{} {allows}", said(&[])), Vec::new())
+            }
             What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
             What::Offline {
                 act,
@@ -585,6 +631,12 @@ pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {
     let said = |text: &str| match (change.part, text) {
         (Part::Vendor(VendorPart::Active), "on") => t.get("trail-yes"),
         (Part::Vendor(VendorPart::Active), "off") => t.get("trail-no"),
+        (Part::Profile(ProfilePart::Permission(_) | ProfilePart::SecondFactor), "on") => {
+            t.get("trail-yes")
+        }
+        (Part::Profile(ProfilePart::Permission(_) | ProfilePart::SecondFactor), "off") => {
+            t.get("trail-no")
+        }
         (Part::Server(part), text) => {
             crate::source_servers::part_value(t, part, text).unwrap_or_else(|| blank(text))
         }
@@ -594,7 +646,12 @@ pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {
         _ => blank(text),
     };
     TrailChange {
-        part: t.get(part_label(change.part)),
+        part: match change.part {
+            Part::Profile(ProfilePart::Permission(permission)) => {
+                t.get(&permission_label(permission))
+            }
+            part => t.get(part_label(part)),
+        },
         values: change
             .values
             .as_ref()
@@ -607,6 +664,9 @@ fn part_label(part: Part) -> &'static str {
     match part {
         Part::Patron(part) => patron_part_label(part),
         Part::PatronField(_) => "trail-additional-fields",
+        Part::Profile(ProfilePart::Name) => "trail-part-profile-name",
+        Part::Profile(ProfilePart::Permission(_)) => "trail-part-profile-permission",
+        Part::Profile(ProfilePart::SecondFactor) => "staff-profiles-second-factor",
         Part::Vendor(part) => match part {
             VendorPart::Name => "trail-part-vendor-name",
             VendorPart::Active => "trail-part-vendor-active",
@@ -680,6 +740,32 @@ fn registered_text(t: &I18n, act: Act, name: Option<String>) -> String {
         Some(name) => t.get_texts("trail-register-named", &[("act", &done), ("name", &name)]),
         None => done,
     }
+}
+
+/// What was done to what a patron owes, how much and why (history.md, section 7, item 4).
+fn money_text(t: &I18n, said: String, amount: Option<Money>, reason: &str) -> String {
+    let said = match amount {
+        Some(amount) => t.get_texts(
+            "trail-of-amount",
+            &[
+                ("what", &said),
+                ("amount", &crate::circulation::money(t, amount)),
+            ],
+        ),
+        None => said,
+    };
+    if reason.is_empty() {
+        return said;
+    }
+    format!(
+        "{said} {}",
+        t.get_with("choice-reason-said", "reason", reason)
+    )
+}
+
+/// The name of a permission, as the staff profiles page has it.
+fn permission_label(permission: Permission) -> String {
+    format!("staff-permission-{}", permission.as_str())
 }
 
 /// What was received, forgiven or charged back, and how much.
