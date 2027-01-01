@@ -100,12 +100,6 @@ pub fn checked_name(name: &str) -> Result<&str, BranchDeskRefusal> {
     Ok(name)
 }
 
-/// Whether two names are the same to who reads them (item 1).
-#[must_use]
-pub fn same_name(one: &str, other: &str) -> bool {
-    one.to_lowercase() == other.to_lowercase()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,7 +113,5 @@ mod tests {
         for name in ["", "  ", "a\nb", long.as_str()] {
             assert_eq!(checked_name(name), Err(BranchDeskRefusal::BadName));
         }
-        assert!(same_name("TÉRREO", "Térreo"));
-        assert!(!same_name("Terreo", "Térreo"));
     }
 }

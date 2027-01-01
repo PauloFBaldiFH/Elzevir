@@ -262,7 +262,7 @@ pub(crate) fn desk_duplicates(
         "SELECT id, cardnumber, surname, first_name, date_of_birth, preferred_name, branch_id
          FROM patrons
          WHERE anonymized_at IS NULL
-         ORDER BY surname, coalesce(preferred_name, first_name), cardnumber",
+         ORDER BY surname COLLATE NAMES, coalesce(preferred_name, first_name) COLLATE NAMES, cardnumber",
     )?;
     let mut rows = statement.query([])?;
     let mut found = PossibleDuplicates::default();
@@ -417,7 +417,8 @@ impl ElzevirStore {
                     |row| row.get(0),
                 )
                 .optional()?;
-            let mut statement = c.prepare("SELECT id, name FROM branches ORDER BY name")?;
+            let mut statement =
+                c.prepare("SELECT id, name FROM branches ORDER BY name COLLATE NAMES, id")?;
             let offered = statement
                 .query_map([], |row| Ok((BranchId(row.get(0)?), row.get(1)?)))?
                 .filter(|row: &rusqlite::Result<(BranchId, String)>| {
@@ -490,7 +491,7 @@ impl SelfRegistrations for ElzevirStore {
                         "SELECT id, name FROM branches
                          WHERE registration_offered = 1
                             OR NOT EXISTS (SELECT 1 FROM branches WHERE registration_offered = 1)
-                         ORDER BY name",
+                         ORDER BY name COLLATE NAMES, id",
                     )?
                     .query_map([], |row| Ok((BranchId(row.get(0)?), row.get(1)?)))?
                     .collect::<rusqlite::Result<Vec<_>>>()?;

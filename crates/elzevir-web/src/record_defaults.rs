@@ -127,7 +127,7 @@ pub(crate) fn starts(t: &I18n, sets: &[RecordDefaults], chosen: &str) -> Vec<Sta
             chosen: *code == chosen,
         })
         .collect();
-    options.sort_by(|a, b| a.label.cmp(&b.label));
+    options.sort_by(|a, b| elzevir_domain::names::compare(&a.label, &b.label));
     options
 }
 

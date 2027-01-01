@@ -90,7 +90,7 @@ fn reviewed(state: &AppState, list: &ItemList, profile: &str) -> Result<Review, 
     // Read by the title, as the batch is shown afterwards.
     review
         .changes
-        .sort_by(|(a, ..), (b, ..)| a.title.cmp(&b.title));
+        .sort_by(|(a, ..), (b, ..)| elzevir_domain::names::compare(&a.title, &b.title));
     Ok(review)
 }
 

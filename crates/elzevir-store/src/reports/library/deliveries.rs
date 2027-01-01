@@ -156,13 +156,8 @@ fn change(
     }
     let told = |why: ReportRefusal| Err(CommandFailed::Rejected(why.into()));
     let taken = |fields: &DestinationFields, but: Option<i64>| {
-        db.query_row(
-            "SELECT EXISTS (SELECT 1 FROM report_destinations
-                            WHERE name = ?1 AND id IS NOT ?2)",
-            params![fields.name, but],
-            |row| row.get::<_, bool>(0),
-        )
-        .map_err(StoreError::from)
+        let register = "SELECT id, name FROM report_destinations";
+        crate::names::taken(db, register, [], &fields.name, but).map_err(StoreError::from)
     };
     let done = match change {
         DestinationChange::Make(fields) => {
@@ -344,7 +339,7 @@ impl ReportDeliveries for ElzevirStore {
                 db.prepare_cached(
                     "SELECT d.id, d.name, d.email, d.personal, a.login
                      FROM report_destinations d LEFT JOIN staff_accounts a ON a.id = d.marked_by
-                     ORDER BY d.name, d.id",
+                     ORDER BY d.name COLLATE NAMES, d.id",
                 )?
                 .query_map([], |row| {
                     Ok(Destination {

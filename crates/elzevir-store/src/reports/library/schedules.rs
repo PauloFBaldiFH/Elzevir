@@ -347,7 +347,7 @@ impl ReportSchedules for ElzevirStore {
                 let all = minds(db, operator, report)?;
                 let mut listed = db.prepare_cached(&format!(
                     "{LISTED} WHERE s.report_id = ?1 AND (s.staff_id = ?2 OR ?3)
-                     ORDER BY s.name COLLATE NOCASE, s.id"
+                     ORDER BY s.name COLLATE NAMES, s.id"
                 ))?;
                 let every = listed
                     .query_map(params![report, operator.0, all], schedule)?
@@ -380,7 +380,7 @@ impl ReportSchedules for ElzevirStore {
         self.readers()
             .read(|db| {
                 let mut listed = db.prepare_cached(&format!(
-                    "{LISTED} ORDER BY a.login COLLATE NOCASE, s.name COLLATE NOCASE, s.id"
+                    "{LISTED} ORDER BY a.login COLLATE NOCASE, s.name COLLATE NAMES, s.id"
                 ))?;
                 let every = listed
                     .query_map([], schedule)?

@@ -54,16 +54,17 @@ fn current(
     }
 }
 
-/// Refuses a name another design has, ignoring case.
+/// Refuses a name another design has (names.md, item 3).
 fn name_free(connection: &Connection, name: Option<&str>, except: Option<DesignId>) -> Checked<()> {
     let Some(name) = name else { return Ok(()) };
-    let taken: bool = connection
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM label_designs WHERE name = ?1 AND id IS NOT ?2)",
-            params![name, except.map(|id| id.0)],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM label_designs WHERE name IS NOT NULL",
+        [],
+        name,
+        except.map(|id| id.0),
+    )
+    .map_err(storage)?;
     if taken {
         Err(refused(PrintSettingsRefusal::NameTaken))
     } else {
@@ -248,7 +249,7 @@ fn design_row(row: &Row<'_>) -> Result<StoredDesign, rusqlite::Error> {
 pub(crate) fn read_all(connection: &Connection) -> Result<Vec<StoredDesign>, rusqlite::Error> {
     let mut statement = connection.prepare(&format!(
         "SELECT {COLUMNS} FROM label_designs
-         ORDER BY coalesce(name, factory) COLLATE NOCASE, id"
+         ORDER BY coalesce(name, factory) COLLATE NAMES, id"
     ))?;
     statement.query_map([], design_row)?.collect()
 }

@@ -127,7 +127,7 @@ const CIRCULATION: &str = "WITH desks AS (
      FROM desks b LEFT JOIN totals t ON t.branch=b.id
      LEFT JOIN patron_categories c ON c.id=t.patron_category
      WHERE ?4 IS NOT NULL OR t.branch IS NOT NULL
-     ORDER BY b.name, b.id, c.name IS NULL, c.name, c.id";
+     ORDER BY b.name COLLATE NAMES, b.id, c.name IS NULL, c.name COLLATE NAMES, c.id";
 
 /// Items 8 and 9: the patrons, and the ones whose latest checkout is on the day or after.
 /// Only a comparison binds the operator. In that mode group by home alone
@@ -147,7 +147,7 @@ const PATRONS: &str = "WITH homes AS (
      FROM homes b LEFT JOIN counts n ON n.branch_id=b.id
      LEFT JOIN patron_categories c ON c.id=n.category
      WHERE ?3 IS NOT NULL OR c.id IS NOT NULL
-     ORDER BY b.name, b.id, c.name, c.id";
+     ORDER BY b.name COLLATE NAMES, b.id, c.name COLLATE NAMES, c.id";
 
 /// Items 9a to 9c: the payments not voided and the refunds handed to the patron, by the branch
 /// of the entry and the method it kept.
@@ -158,8 +158,8 @@ const PAYMENTS: &str = "SELECT b.name, a.debit_type IS NOT NULL AS handed,
      WHERE (a.credit_type = 'PAYMENT' OR a.debit_type = 'PAYOUT')
        AND a.status IS NOT 'VOID' AND substr(a.created_at, 1, 10) BETWEEN ?1 AND ?2
      GROUP BY a.branch_id, handed, method
-     ORDER BY b.name IS NULL, b.name, a.branch_id, handed, method IS NULL,
-              method COLLATE NOCASE, method";
+     ORDER BY b.name IS NULL, b.name COLLATE NAMES, a.branch_id, handed, method IS NULL,
+              method COLLATE NAMES, method";
 
 /// Items 5 to 7: every Item not withdrawn, with its Instance and Work.
 const ITEMS: &str = "SELECT instance_id, call_number FROM items WHERE withdrawn = 0";
@@ -856,6 +856,7 @@ mod studio_tests {
     #[test]
     fn converted_boolean_chains_and_presence_filters_preserve_work_rows() {
         let db = Connection::open_in_memory().unwrap();
+        crate::names::teach_order(&db).unwrap();
         db.execute_batch(
             "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id INTEGER);
             CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id INTEGER);
@@ -982,6 +983,7 @@ mod studio_tests {
     #[test]
     fn bibliographic_inventory_counts_entities_and_preserves_optional_hubs() {
         let db = Connection::open_in_memory().unwrap();
+        crate::names::teach_order(&db).unwrap();
         db.execute_batch("CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id INTEGER);
             CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id INTEGER NOT NULL);
             CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
@@ -1092,6 +1094,7 @@ mod studio_tests {
     #[test]
     fn preview_groups_only_the_copied_items_and_binds_the_threshold() {
         let source = Connection::open_in_memory().unwrap();
+        crate::names::teach_order(&source).unwrap();
         source
             .execute_batch(
                 "CREATE TABLE items(id, instance_id, home_branch, holding_branch, withdrawn);
@@ -1143,6 +1146,7 @@ mod studio_tests {
     #[test]
     fn fixed_withdrawal_and_parameterized_owning_branch_survive_reopening() {
         let source = Connection::open_in_memory().unwrap();
+        crate::names::teach_order(&source).unwrap();
         source.execute_batch(
             "CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
              INSERT INTO items VALUES (1,30,4,7,0),(2,30,4,4,1),(3,32,7,4,0),(4,33,7,7,8);"

@@ -39,7 +39,7 @@ const CANDIDATES: &str = "SELECT i.id, v.vendor_id
        AND i.status IN ('expected', 'late', 'claimed', 'missing', 'missing_never_received',
                         'missing_sold_out', 'missing_damaged', 'missing_lost')
        AND (?1 IS NULL OR v.vendor_id = ?1)
-     ORDER BY w.sort_key, n.title, i.planned IS NULL, i.planned, i.id";
+     ORDER BY w.sort_key, n.title COLLATE NAMES, i.planned IS NULL, i.planned, i.id";
 
 /// One candidate issue with what the page shows of it and its subscription.
 fn line(connection: &Connection, id: IssueId) -> rusqlite::Result<ClaimLine> {
@@ -97,7 +97,7 @@ fn claimable_lines(
 fn claim_vendors(connection: &Connection, today: Date) -> rusqlite::Result<Vec<ClaimVendor>> {
     let lines = claimable_lines(connection, None, today)?;
     let mut statement = connection
-        .prepare_cached("SELECT id, name FROM vendors ORDER BY name COLLATE NOCASE, id")?;
+        .prepare_cached("SELECT id, name FROM vendors ORDER BY name COLLATE NAMES, id")?;
     let vendors = statement
         .query_map([], |row| {
             Ok((VendorId(row.get(0)?), row.get::<_, String>(1)?))

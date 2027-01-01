@@ -133,7 +133,7 @@ pub(crate) fn read_contracts(
 ) -> Result<Vec<StoredContract>, rusqlite::Error> {
     let mut statement = connection.prepare(
         "SELECT id, vendor_id, name, description, start_day, end_day FROM vendor_contracts
-         WHERE vendor_id = ?1 ORDER BY start_day, name COLLATE NOCASE, id",
+         WHERE vendor_id = ?1 ORDER BY start_day, name COLLATE NAMES, id",
     )?;
     statement.query_map([vendor.0], contract_row)?.collect()
 }

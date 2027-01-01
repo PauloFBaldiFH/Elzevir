@@ -235,7 +235,7 @@ pub(crate) fn read(connection: &Connection, patron: PatronId) -> rusqlite::Resul
             "SELECT p.id, p.cardnumber, coalesce(p.preferred_name, p.first_name), p.surname, g.name, g.relationship
              FROM patron_guarantors g LEFT JOIN patrons p ON p.id = g.guarantor_id
              WHERE g.guarantee_id = ?1
-             ORDER BY g.guarantor_id IS NULL, p.surname, coalesce(p.preferred_name, p.first_name), g.id",
+             ORDER BY g.guarantor_id IS NULL, p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, g.id",
         )?
         .query_map([patron.0], line)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -244,7 +244,7 @@ pub(crate) fn read(connection: &Connection, patron: PatronId) -> rusqlite::Resul
             "SELECT p.id, p.cardnumber, coalesce(p.preferred_name, p.first_name), p.surname, NULL, g.relationship
              FROM patron_guarantors g JOIN patrons p ON p.id = g.guarantee_id
              WHERE g.guarantor_id = ?1
-             ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id",
+             ORDER BY p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, p.id",
         )?
         .query_map([patron.0], line)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -322,7 +322,7 @@ pub(crate) fn shared(
              FROM patron_guarantors g JOIN patrons p ON p.id = g.guarantee_id
              WHERE g.guarantor_id = ?1 AND p.anonymized_at IS NULL
                AND (p.guarantor_sees_checkouts <> 0 OR p.guarantor_sees_fines <> 0)
-             ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id",
+             ORDER BY p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, p.id",
         )?
         .query_map([guarantor.0], |row| {
             let first: Option<String> = row.get(1)?;

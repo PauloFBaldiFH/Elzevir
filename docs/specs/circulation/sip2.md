@@ -176,7 +176,7 @@ These items say what Koha does, recorded before the code. `tools/koha-parity/sip
 ### The terminals (`W4-16`)
 
 35. **The register.** The terminals are data of the library, as the servers records are copied from are ([ADR 0032](../../adr/0032-copying-records-from-other-catalogs.md)): `listen`, `timeout_seconds` and `currency` stay in `elzevir.toml`, because they belong to the installation. A terminal has:
-    - a **name** of 1 to 80 characters, unique whatever the case of the letters A to Z;
+    - a **name** of 1 to 80 characters, unique ([names](../interface/names.md), item 3);
     - its **account**, a staff account, which gives it its login, its password and its permissions. An account is of one terminal, as in Koha (`sip_accounts.login_id`), so that the log and the History say which one did what. Two machines may still connect with it at the same time;
     - its **branch**, used as both transaction desk and response `AO`. A branch with a terminal is in use and is not deleted;
     - how its responses end (CR LF, or CR alone) and how their text becomes bytes (Latin-1 or UTF-8, item 16a);

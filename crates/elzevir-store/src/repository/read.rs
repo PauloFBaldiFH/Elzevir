@@ -276,7 +276,7 @@ impl r::DiscoveryReader for crate::ElzevirStore {
                 LEFT JOIN repo_collection_members m ON m.deposit_id=d.id
                 LEFT JOIN repo_collections k ON k.id=m.collection_id
                 WHERE d.instance_id IN (SELECT value FROM json_each(?1))
-                AND d.state='published' AND i.opac_hidden=0 ORDER BY d.instance_id,k.name,k.id",
+                AND d.state='published' AND i.opac_hidden=0 ORDER BY d.instance_id,k.name COLLATE NAMES,k.id",
                 )
                 .map_err(db)?;
             let mut rows = statement.query([&ids]).map_err(db)?;
@@ -392,7 +392,9 @@ impl r::DiscoveryReader for crate::ElzevirStore {
     fn collections(&self) -> r::Result<Vec<(r::DigitalCollectionId, String)>> {
         self.readers().read(|c| {
             let mut statement = c
-                .prepare_cached("SELECT id, name FROM repo_collections ORDER BY name, id")
+                .prepare_cached(
+                    "SELECT id, name FROM repo_collections ORDER BY name COLLATE NAMES, id",
+                )
                 .map_err(db)?;
             let rows = statement
                 .query_map([], |row| {
@@ -493,8 +495,8 @@ impl MetadataStore {
                     (SELECT collection_id FROM repo_collection_members WHERE deposit_id=?1)
                  OR id IN
                     (SELECT id FROM repo_collections WHERE instr(lower(name),lower(?2))>0
-                     ORDER BY name,id LIMIT 100)
-                 ORDER BY name,id",
+                     ORDER BY name COLLATE NAMES,id LIMIT 100)
+                 ORDER BY name COLLATE NAMES,id",
                 )
                 .map_err(db)?;
             let rows = stmt

@@ -182,17 +182,14 @@ fn checked(
         .clone()
         .checked()
         .map_err(|problem| refused(problem.into()))?;
-    // Compared here: SQLite's `lower` leaves accented letters as they are.
-    let name = template.name.to_lowercase();
-    let taken = connection
-        .prepare_cached("SELECT id, name FROM form_templates")
-        .and_then(|mut statement| {
-            let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-            rows.collect::<Result<Vec<(i64, String)>, _>>()
-        })
-        .map_err(StoreError::from)?
-        .into_iter()
-        .any(|(id, other)| own != Some(FormTemplateId(id)) && other.to_lowercase() == name);
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM form_templates",
+        [],
+        &template.name,
+        own.map(|own| own.0),
+    )
+    .map_err(StoreError::from)?;
     if taken {
         return Err(refused(FormTemplateRefusal::NameTaken(template.name)));
     }

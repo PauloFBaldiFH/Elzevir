@@ -64,21 +64,18 @@ fn current(connection: &Connection, id: LibraryImageId, row_version: i64) -> Che
     }
 }
 
-/// Refuses a name another image has, ignoring case. `SQLite`'s `NOCASE` folds only ASCII
-/// letters, so names are compared here, with every letter folded ("Brasão" and "BRASÃO"
-/// are one name); a library keeps at most 50 images, so reading them all is cheap.
+/// Refuses a name another image has (names.md, item 3).
 fn name_free(connection: &Connection, name: &str, except: Option<LibraryImageId>) -> Checked<()> {
-    let folded = name.to_lowercase();
-    let mut statement = connection
-        .prepare("SELECT name FROM print_images WHERE id IS NOT ?1")
-        .map_err(storage)?;
-    let names = statement
-        .query_map([except.map(|id| id.0)], |row| row.get::<_, String>(0))
-        .map_err(storage)?;
-    for other in names {
-        if other.map_err(storage)?.to_lowercase() == folded {
-            return Err(refused(PrintSettingsRefusal::NameTaken));
-        }
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM print_images",
+        [],
+        name,
+        except.map(|id| id.0),
+    )
+    .map_err(storage)?;
+    if taken {
+        return Err(refused(PrintSettingsRefusal::NameTaken));
     }
     Ok(())
 }
@@ -218,7 +215,7 @@ macro_rules! image_columns {
     };
 }
 
-const ALL: &str = concat!(image_columns!(), " ORDER BY i.name, i.id");
+const ALL: &str = concat!(image_columns!(), " ORDER BY i.name COLLATE NAMES, i.id");
 
 const ONE: &str = concat!(image_columns!(), " WHERE i.id = ?1");
 

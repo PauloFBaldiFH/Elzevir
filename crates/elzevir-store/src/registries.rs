@@ -30,9 +30,9 @@ type Changed = Result<CatalogOutput, CommandFailed<WriteRefusal>>;
 struct Table {
     coded: Coded,
     exists: &'static str,
-    /// Another row of the same list with the name: `?1` the name, `?2` the row (0 for a
-    /// new one), `?3` the branch of a per-branch list.
-    taken: &'static str,
+    /// The id and the name of each row of the same list: `?1` the row (null for a new one),
+    /// `?2` the branch of a per-branch list.
+    names: &'static str,
     rename: &'static str,
     /// Counts what uses the row. What names it by a foreign key may be left out: the
     /// database refuses to delete the row, and [`delete_unused`] says it is in use.
@@ -43,7 +43,7 @@ struct Table {
 const BRANCHES: Table = Table {
     coded: Coded::Branch,
     exists: "SELECT 1 FROM branches WHERE id = ?1",
-    taken: "SELECT 1 FROM branches WHERE name = ?1 AND id <> ?2 AND ?3 IS NULL",
+    names: "SELECT id, name FROM branches WHERE ?1 IS ?1 AND ?2 IS NULL",
     rename: "UPDATE branches SET name = ?2, row_version = row_version + 1 WHERE id = ?1",
     users: "SELECT (SELECT count(*) FROM items WHERE home_branch = ?1 OR holding_branch = ?1)
                  + (SELECT count(*) FROM sublocations WHERE branch_id = ?1)
@@ -68,8 +68,8 @@ const BRANCHES: Table = Table {
 const SUBLOCATIONS: Table = Table {
     coded: Coded::Sublocation,
     exists: "SELECT 1 FROM sublocations WHERE id = ?1",
-    taken: "SELECT 1 FROM sublocations WHERE name = ?1 AND id <> ?2
-             AND branch_id = coalesce(?3, (SELECT branch_id FROM sublocations WHERE id = ?2))",
+    names: "SELECT id, name FROM sublocations
+             WHERE branch_id = coalesce(?2, (SELECT branch_id FROM sublocations WHERE id = ?1))",
     rename: "UPDATE sublocations SET name = ?2, row_version = row_version + 1 WHERE id = ?1",
     users: "SELECT (SELECT count(*) FROM items WHERE sublocation_id = ?1)
                  + (SELECT count(*) FROM items_in_passing p JOIN items i
@@ -87,8 +87,8 @@ const SUBLOCATIONS: Table = Table {
 const COLLECTIONS: Table = Table {
     coded: Coded::Collection,
     exists: "SELECT 1 FROM collections WHERE id = ?1",
-    taken: "SELECT 1 FROM collections WHERE name = ?1 AND id <> ?2
-             AND branch_id = coalesce(?3, (SELECT branch_id FROM collections WHERE id = ?2))",
+    names: "SELECT id, name FROM collections
+             WHERE branch_id = coalesce(?2, (SELECT branch_id FROM collections WHERE id = ?1))",
     rename: "UPDATE collections SET name = ?2, row_version = row_version + 1 WHERE id = ?1",
     users: "SELECT (SELECT count(*) FROM items WHERE collection_id = ?1)
                  + (SELECT count(*) FROM items_without_renewal WHERE collection_id = ?1)
@@ -103,7 +103,7 @@ const COLLECTIONS: Table = Table {
 const POLICIES: Table = Table {
     coded: Coded::Policy,
     exists: "SELECT 1 FROM circulation_policies WHERE id = ?1",
-    taken: "SELECT 1 FROM circulation_policies WHERE name = ?1 AND id <> ?2 AND ?3 IS NULL",
+    names: "SELECT id, name FROM circulation_policies WHERE ?1 IS ?1 AND ?2 IS NULL",
     rename: "UPDATE circulation_policies SET name = ?2, row_version = row_version + 1
              WHERE id = ?1",
     users: "SELECT (SELECT count(*) FROM items WHERE policy_id = ?1)
@@ -140,6 +140,17 @@ fn found(
         .is_some())
 }
 
+/// Whether another row than `row` has the name in its list, that of `branch` when it is new.
+fn name_taken(
+    connection: &Connection,
+    table: &Table,
+    name: &str,
+    (row, branch): (Option<i64>, Option<i64>),
+) -> Result<bool, StoreError> {
+    let taken = crate::names::taken(connection, table.names, params![row, branch], name, row)?;
+    Ok(taken)
+}
+
 /// `catalog.change_registry`.
 pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Changed {
     let connection = tx.connection();
@@ -149,7 +160,7 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
         RegistryChange::Rename { entry, name } => {
             let (table, id) = table_of(entry);
             exists(connection, table, id)?;
-            if found(connection, table.taken, params![name, id, None::<i64>])? {
+            if name_taken(connection, table, &name, (Some(id), None))? {
                 return Err(refuse(RegistryRefusal::NameTaken));
             }
             connection
@@ -309,7 +320,7 @@ fn create(
         exists(connection, &BRANCHES, branch.0)?;
     }
     let branch = branch.map(|branch| branch.0);
-    if found(connection, table.taken, params![name, 0_i64, branch])? {
+    if name_taken(connection, table, name, (None, branch))? {
         return Err(refuse(RegistryRefusal::NameTaken));
     }
     match branch {
@@ -613,7 +624,7 @@ pub(crate) fn barcode_prefixes(
     let mut statement = c.prepare(
         "SELECT p.branch_id, p.prefix FROM branch_barcode_prefixes p
          JOIN branches b ON b.id = p.branch_id
-         ORDER BY b.name, b.id",
+         ORDER BY b.name COLLATE NAMES, b.id",
     )?;
     let rows = statement.query_map([], |row| {
         Ok((BranchId(row.get(0)?), row.get::<_, String>(1)?))

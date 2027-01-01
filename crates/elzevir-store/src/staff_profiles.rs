@@ -446,25 +446,21 @@ fn save(
     Ok(ProfileId(id))
 }
 
-/// Whether another profile has `name`, without regard to case. SQLite's `NOCASE` folds
-/// only ASCII letters, so the comparison is made here, for names such as "Balcão".
+/// Whether another profile than `profile` has `name` (names.md, item 3).
 fn name_taken(
     connection: &Connection,
     profile: Option<ProfileId>,
     name: &ProfileName,
 ) -> Result<bool, StoreError> {
-    let wanted = name.as_str().to_lowercase();
-    let mut statement = connection.prepare_cached("SELECT id, name FROM staff_profiles")?;
-    let names = statement.query_map([], |row| {
-        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-    })?;
-    for row in names {
-        let (id, stored) = row?;
-        if Some(ProfileId(id)) != profile && stored.to_lowercase() == wanted {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    let register = "SELECT id, name FROM staff_profiles";
+    let own = profile.map(|profile| profile.0);
+    Ok(crate::names::taken(
+        connection,
+        register,
+        [],
+        name.as_str(),
+        own,
+    )?)
 }
 
 fn remove(connection: &Connection, profile: ProfileId) -> Result<(), Failed> {
@@ -581,7 +577,7 @@ pub(crate) fn read_profiles(connection: &Connection) -> Result<Vec<StaffProfile>
     let mut statement = connection.prepare_cached(
         "SELECT id, name, (SELECT count(*) FROM staff_profile_members m WHERE m.profile_id = p.id),
                 EXISTS(SELECT 1 FROM profiles_with_second_factor r WHERE r.profile_id = p.id)
-         FROM staff_profiles p ORDER BY name COLLATE NOCASE, id",
+         FROM staff_profiles p ORDER BY name COLLATE NAMES, id",
     )?;
     let mut profiles = statement
         .query_map([], |row| {
@@ -739,7 +735,7 @@ impl StaffProfiles for ElzevirStore {
                 let mut statement = connection.prepare_cached(
                     "SELECT b.id, b.name, EXISTS(SELECT 1 FROM report_branch_grants g
                          WHERE g.staff_id = ?1 AND g.branch_id = b.id)
-                     FROM branches b ORDER BY b.name, b.id",
+                     FROM branches b ORDER BY b.name COLLATE NAMES, b.id",
                 )?;
                 let branches = statement
                     .query_map([staff.0], |row| {

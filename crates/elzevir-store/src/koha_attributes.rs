@@ -11,7 +11,7 @@ use elzevir_app::koha_migration::{
     KohaAttributeValue, KohaAttributesBatch, KohaAttributesMigrated, KohaFieldType, ValueLeftover,
 };
 use elzevir_app::patron_fields::{
-    FieldChange, FieldKind, MAX_TEXT_VALUE, MAX_VALUES_PER_FIELD, PatronFieldSpec,
+    FieldKind, MAX_TEXT_VALUE, MAX_VALUES_PER_FIELD, PatronFieldSpec,
 };
 use elzevir_app::patrons::{PatronOutput, checked_external_id};
 use elzevir_domain::patron::PatronCategoryId;
@@ -191,7 +191,7 @@ fn save_type(
         ..field_type.spec.clone()
     };
     let Ok(PatronOutput::FieldChanged(Some(field))) =
-        crate::patron_fields::change(connection, &FieldChange::Create(spec))
+        crate::patron_fields::create(connection, &spec)
     else {
         // A type the registry refuses (a name it reads as empty) stays out, like a taken name.
         done.names_taken.push(field_type.code.clone());

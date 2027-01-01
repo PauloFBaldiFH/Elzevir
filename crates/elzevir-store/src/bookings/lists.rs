@@ -125,7 +125,7 @@ pub(crate) fn bookable(connection: &Connection) -> rusqlite::Result<Bookable> {
             .prepare_cached(
                 "SELECT p.id, p.name, b.policy_id IS NOT NULL
                  FROM circulation_policies p LEFT JOIN booking_policies b ON b.policy_id = p.id
-                 ORDER BY p.name, p.id",
+                 ORDER BY p.name COLLATE NAMES, p.id",
             )?
             .query_map([], |row| {
                 Ok((PolicyId(row.get(0)?), row.get(1)?, row.get(2)?))
@@ -136,7 +136,7 @@ pub(crate) fn bookable(connection: &Connection) -> rusqlite::Result<Bookable> {
                 "SELECT i.id, coalesce(i.barcode, ''), n.title, b.bookable
                  FROM booking_items b JOIN items i ON i.id = b.item_id
                                       JOIN instances n ON n.id = i.instance_id
-                 ORDER BY n.title, i.id",
+                 ORDER BY n.title COLLATE NAMES, i.id",
             )?
             .query_map([], |row| {
                 Ok(BookableException {

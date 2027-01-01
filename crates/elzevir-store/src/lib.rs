@@ -274,6 +274,7 @@ mod matching;
 mod missed_searches;
 mod module_settings;
 mod movement_import;
+mod names;
 mod native_items;
 mod next_id;
 mod next_shelf;

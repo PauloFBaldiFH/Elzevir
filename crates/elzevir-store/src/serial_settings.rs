@@ -136,8 +136,7 @@ fn kept_name(
     Ok(name)
 }
 
-/// Refuses `name` when another row of `table` than `except` has it, ignoring case in any
-/// script (SQLite's `NOCASE` folds only ASCII, so "Verão" and "VERÃO" are compared here).
+/// Refuses `name` when another row of `table` than `except` has it (names.md, item 3).
 fn check_free(
     connection: &Connection,
     table: &str,
@@ -145,14 +144,9 @@ fn check_free(
     except: Option<i64>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let Some(name) = name else { return Ok(()) };
-    let wanted = name.to_lowercase();
     // The table name is one of two constants of this module, never outside text.
-    let sql = format!("SELECT name FROM {table} WHERE name IS NOT NULL AND id IS NOT ?1");
-    let names: Vec<String> = connection
-        .prepare(&sql)
-        .and_then(|mut statement| statement.query_map([except], |row| row.get(0))?.collect())
-        .map_err(storage)?;
-    if names.iter().any(|other| other.to_lowercase() == wanted) {
+    let register = format!("SELECT id, name FROM {table} WHERE name IS NOT NULL");
+    if crate::names::taken(connection, &register, [], name, except).map_err(storage)? {
         return Err(refused(SerialRefusal::NameTaken));
     }
     Ok(())

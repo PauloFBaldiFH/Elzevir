@@ -24,32 +24,12 @@ const LIST: i64 = 3;
 pub(crate) fn change(connection: &Connection, change: &FieldChange) -> Changed {
     match change {
         FieldChange::Create(spec) => {
-            let spec = checked_field(spec.clone()).map_err(refused)?;
-            check_shared(connection, &spec, 0)?;
-            connection
-                .execute(
-                    "INSERT INTO patron_fields (name, kind, repeatable, is_unique, required,
-                         opac_shown, searchable)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                    params![
-                        spec.name,
-                        kind_number(&spec.kind),
-                        spec.repeatable,
-                        spec.unique,
-                        spec.required,
-                        spec.opac_shown,
-                        spec.searchable
-                    ],
-                )
-                .map_err(StoreError::from)?;
-            let field = PatronFieldId(connection.last_insert_rowid());
-            write_categories(connection, field, &spec.categories)?;
-            write_options(connection, field, &spec.kind)?;
-            write_printed(connection, field, spec.printed_on_cards)?;
-            Ok(PatronOutput::FieldChanged(Some(field)))
+            name_free(connection, &spec.name, None)?;
+            create(connection, spec)
         }
         FieldChange::Update { field, spec } => {
             let spec = checked_field(spec.clone()).map_err(refused)?;
+            name_free(connection, &spec.name, Some(*field))?;
             update(connection, *field, &spec)?;
             Ok(PatronOutput::FieldChanged(Some(*field)))
         }
@@ -78,6 +58,48 @@ pub(crate) fn change(connection: &Connection, change: &FieldChange) -> Changed {
             Ok(PatronOutput::FieldChanged(None))
         }
     }
+}
+
+/// Writes a new field. The switch from Koha comes straight here, so two types whose names differ
+/// only in accents come as the two they are (names.md, item 4).
+pub(crate) fn create(connection: &Connection, spec: &PatronFieldSpec) -> Changed {
+    let spec = checked_field(spec.clone()).map_err(refused)?;
+    check_shared(connection, &spec, 0)?;
+    connection
+        .execute(
+            "INSERT INTO patron_fields (name, kind, repeatable, is_unique, required,
+                 opac_shown, searchable)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                spec.name,
+                kind_number(&spec.kind),
+                spec.repeatable,
+                spec.unique,
+                spec.required,
+                spec.opac_shown,
+                spec.searchable
+            ],
+        )
+        .map_err(StoreError::from)?;
+    let field = PatronFieldId(connection.last_insert_rowid());
+    write_categories(connection, field, &spec.categories)?;
+    write_options(connection, field, &spec.kind)?;
+    write_printed(connection, field, spec.printed_on_cards)?;
+    Ok(PatronOutput::FieldChanged(Some(field)))
+}
+
+/// Refuses a name another field than `own` has to who reads it.
+fn name_free(
+    connection: &Connection,
+    name: &str,
+    own: Option<PatronFieldId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let register = "SELECT id, name FROM patron_fields";
+    let own = own.map(|field| field.0);
+    if crate::names::taken(connection, register, [], name, own).map_err(StoreError::from)? {
+        return Err(refused(PatronRefusal::FieldNameTaken));
+    }
+    Ok(())
 }
 
 /// Refuses a name another field has, or a category that does not exist.
@@ -340,7 +362,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
                 (SELECT count(DISTINCT v.patron_id) FROM patron_field_values v
                  WHERE v.field_id = f.id),
                 EXISTS (SELECT 1 FROM card_printed_fields c WHERE c.field_id = f.id)
-         FROM patron_fields f ORDER BY f.name, f.id",
+         FROM patron_fields f ORDER BY f.name COLLATE NAMES, f.id",
     )?;
     let rows = statement.query_map([], |row| {
         Ok((
@@ -612,7 +634,7 @@ pub(crate) fn values_of(
     let mut statement = connection.prepare_cached(
         "SELECT v.field_id, f.kind, v.option_id, v.text FROM patron_field_values v
          JOIN patron_fields f ON f.id = v.field_id
-         WHERE v.patron_id = ?1 ORDER BY f.name, v.id",
+         WHERE v.patron_id = ?1 ORDER BY f.name COLLATE NAMES, v.id",
     )?;
     let rows = statement.query_map([patron], |row| {
         let value = match (
@@ -651,7 +673,7 @@ pub(crate) fn lines_of(
                 CASE WHEN NOT EXISTS (SELECT 1 FROM patron_field_categories own
                                       WHERE own.field_id = f.id
                                         AND own.category_id = p.category_id)
-                THEN (SELECT group_concat(c.name, ', ' ORDER BY c.name)
+                THEN (SELECT group_concat(c.name, ', ' ORDER BY c.name COLLATE NAMES)
                       FROM patron_field_categories l
                       JOIN patron_categories c ON c.id = l.category_id
                       WHERE l.field_id = f.id) END
@@ -660,7 +682,7 @@ pub(crate) fn lines_of(
          JOIN patrons p ON p.id = v.patron_id
          LEFT JOIN patron_field_options o ON o.id = v.option_id
          WHERE v.patron_id = ?1 AND (?2 = 0 OR f.opac_shown = 1)
-         ORDER BY f.name, v.id",
+         ORDER BY f.name COLLATE NAMES, v.id",
     )?;
     let rows = statement.query_map(params![patron, opac], |row| {
         Ok(ExtraLine {

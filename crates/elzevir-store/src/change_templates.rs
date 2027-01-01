@@ -138,9 +138,8 @@ fn as_read(connection: &Connection, template: SeenTemplate) -> Result<(), Failed
     }
 }
 
-/// Refuses the name of a template other than `own`, case aside in any script (item 42).
+/// Refuses the name of a template other than `own` (item 42; names.md, item 3).
 fn free(connection: &Connection, name: &str, own: Option<TemplateId>) -> Result<(), Failed> {
-    let wanted = name.to_lowercase();
     let names: Vec<(i64, String)> = connection
         .prepare_cached("SELECT id, name FROM change_templates")
         .and_then(|mut statement| {
@@ -149,10 +148,15 @@ fn free(connection: &Connection, name: &str, own: Option<TemplateId>) -> Result<
                 .collect()
         })
         .map_err(StoreError::from)?;
+    let stored = (names.iter())
+        .find(|(id, _)| Some(TemplateId(*id)) == own)
+        .map(|(_, name)| name.clone());
     let other = names
         .into_iter()
         .map(|(id, name)| (TemplateId(id), name))
-        .find(|(id, stored)| Some(*id) != own && stored.to_lowercase() == wanted);
+        .find(|(id, other)| {
+            Some(*id) != own && elzevir_domain::names::taken(name, stored.as_deref(), [other])
+        });
     match other {
         Some((id, _)) => Err(refuse(TemplateRefusal::NameTaken(id))),
         None => Ok(()),

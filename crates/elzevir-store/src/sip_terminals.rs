@@ -111,13 +111,8 @@ fn checked(
     if let Some(other) = other {
         return Err(refused(TerminalRefusal::AccountTaken(other)));
     }
-    let named: bool = db
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM sip_terminals WHERE name = ?1 AND id IS NOT ?2)",
-            params![entry.name, id],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
+    let register = "SELECT id, name FROM sip_terminals";
+    let named = crate::names::taken(db, register, [], &entry.name, id).map_err(storage)?;
     if named {
         return Err(refused(TerminalRefusal::NameTaken(entry.name)));
     }
@@ -274,7 +269,7 @@ impl SipTerminals for ElzevirStore {
     fn terminals(&self) -> Result<Vec<SipTerminal>, TerminalError> {
         self.readers()
             .read(|c| {
-                c.prepare_cached(&format!("{SELECT} ORDER BY t.name"))?
+                c.prepare_cached(&format!("{SELECT} ORDER BY t.name COLLATE NAMES, t.id"))?
                     .query_map([], terminal)?
                     .collect::<rusqlite::Result<_>>()
             })

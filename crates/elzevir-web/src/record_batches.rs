@@ -341,7 +341,7 @@ fn choices(t: &I18n, entity: EntityKind, chosen: &str) -> Vec<RecordBatchChoice>
             chosen: chosen == SHOWN,
         });
     }
-    choices.sort_by_cached_key(|choice| choice.label.to_lowercase());
+    choices.sort_by_cached_key(|choice| elzevir_domain::names::plain(&choice.label));
     choices
 }
 

@@ -163,14 +163,14 @@ pub(super) fn is_free(
     id: i64,
     name: &str,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    let taken: bool = db
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM report_definitions
-              WHERE owner IS ?1 AND name = ?2 AND id <> ?3)",
-            params![owner.map(|owner| owner.0), name, id],
-            |row| row.get(0),
-        )
-        .map_err(StoreError::from)?;
+    let taken = crate::names::taken(
+        db,
+        "SELECT id, name FROM report_definitions WHERE owner IS ?1",
+        [owner.map(|owner| owner.0)],
+        name,
+        Some(id),
+    )
+    .map_err(StoreError::from)?;
     if taken {
         return Err(CommandFailed::Rejected(ReportRefusal::Taken.into()));
     }

@@ -44,7 +44,7 @@ fn items_in(c: &Connection, kit: ItemId) -> rusqlite::Result<Vec<KitItem>> {
     c.prepare_cached(
         "SELECT k.item_id, i.barcode, n.title, k.missing_since
          FROM kit_items k JOIN items i ON i.id = k.item_id JOIN instances n ON n.id = i.instance_id
-         WHERE k.kit_id = ?1 ORDER BY n.title, i.barcode, i.id",
+         WHERE k.kit_id = ?1 ORDER BY n.title COLLATE NAMES, i.barcode, i.id",
     )?
     .query_map([kit.0], |row| {
         Ok(KitItem {
@@ -342,7 +342,7 @@ pub(crate) fn incomplete(c: &Connection, asked: KitsAsked) -> Result<IncompleteK
         .prepare_cached(&format!(
             "SELECT i.id, i.barcode, n.title,
                     (SELECT name FROM branches b WHERE b.id = i.holding_branch)
-             {INCOMPLETE} ORDER BY n.title, i.id LIMIT ?2 OFFSET ?3"
+             {INCOMPLETE} ORDER BY n.title COLLATE NAMES, i.id LIMIT ?2 OFFSET ?3"
         ))?
         .query_map(
             params![

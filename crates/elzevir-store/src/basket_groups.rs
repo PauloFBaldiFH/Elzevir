@@ -355,7 +355,7 @@ fn with_baskets(connection: &Connection, mut group: StoredGroup) -> rusqlite::Re
 /// The groups of vendor `vendor`, open ones first, then by name.
 fn read_groups(connection: &Connection, vendor: VendorId) -> rusqlite::Result<Vec<StoredGroup>> {
     let mut statement = connection.prepare(&format!(
-        "{COLUMNS} WHERE vendor_id = ?1 ORDER BY closed, name COLLATE NOCASE, id"
+        "{COLUMNS} WHERE vendor_id = ?1 ORDER BY closed, name COLLATE NAMES, id"
     ))?;
     let groups = statement
         .query_map([vendor.0], group_of)?
