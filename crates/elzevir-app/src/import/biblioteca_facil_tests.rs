@@ -188,13 +188,13 @@ fn refusal(dump: &[u8]) -> String {
 }
 
 fn written(dump: &[u8], table: &str, leave_out: &[&str]) -> Result<String, String> {
-    let listed = list(dump, DumpReader::of(dump))?;
+    let listed = list(dump, DumpReader::of(dump), None)?;
     let choices = [TableChoice {
         table: table.into(),
         leave_out: leave_out.iter().map(ToString::to_string).collect(),
     }];
     let mut output = Vec::new();
-    extract(dump, &listed, &choices, vec![&mut output], 1 << 20)?;
+    extract(dump, (&listed, None), &choices, vec![&mut output], 1 << 20)?;
     Ok(String::from_utf8(output).unwrap())
 }
 
@@ -202,7 +202,7 @@ fn written(dump: &[u8], table: &str, leave_out: &[&str]) -> Result<String, Strin
 fn the_listing_counts_rows_and_deleted_rows_and_names_the_keys() {
     let dump = whole();
     assert_eq!(DumpReader::of(&dump), DumpReader::BibliotecaFacil);
-    let listed = list(dump.as_slice(), DumpReader::BibliotecaFacil).unwrap();
+    let listed = list(dump.as_slice(), DumpReader::BibliotecaFacil, None).unwrap();
     let counts: Vec<_> = listed
         .tables
         .iter()

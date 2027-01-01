@@ -9,6 +9,7 @@ use elzevir_app::online_collection::agreements::{
     Agreement, AgreementCommand, AgreementDetails, AgreementId, AgreementLine, AgreementRefusal,
     Allowed, Period, PersonRole, RelatedAgreement, RelationKind, Terms, TermsKind, TermsRole,
 };
+use elzevir_app::purchase_files::FileOwner;
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::{ContractId, VendorId};
 use elzevir_domain::acquisitions::agreement::{
@@ -108,6 +109,11 @@ fn delete(connection: &Connection, read: (AgreementId, i64)) -> Result<Agreement
     .map_err(storage)?;
     if packages > 0 {
         return Err(refused(AgreementRefusal::HasPackages(packages)));
+    }
+    let documents =
+        crate::purchase_files::count(connection, FileOwner::Agreement(id)).map_err(storage)?;
+    if documents > 0 {
+        return Err(refused(AgreementRefusal::HasDocuments(documents.into())));
     }
     connection
         .execute_cached("DELETE FROM online_agreements WHERE id = ?1", [id.0])

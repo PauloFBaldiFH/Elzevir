@@ -9,8 +9,7 @@ use std::sync::Arc;
 
 use axum::response::Response;
 use elzevir_app::invoices::{InvoiceId, StoredInvoice};
-use elzevir_app::order_receipts::{InvoiceLine, ReceiptCount, invoice_line_totals};
-use elzevir_domain::acquisitions::amount::Amount;
+use elzevir_app::order_receipts::{InvoiceLine, ReceiptCount, invoice_extra, invoice_line_totals};
 use elzevir_domain::acquisitions::basket_totals::{Sums, line_total};
 use elzevir_domain::acquisitions::currency::CurrencyState;
 use elzevir_domain::acquisitions::totals::{Balance, PriceRounding};
@@ -56,17 +55,8 @@ pub(crate) async fn view(
     };
     let t = &state.inner.i18n;
     let rounding = state.technical().price_rounding().value;
-    let shipping = Balance::from(stored.invoice.shipping.unwrap_or(Amount::ZERO)).millionths();
-    let extra = adjustments.iter().fold(shipping, |sum, adjustment| {
-        sum + i128::from(adjustment.adjustment.adjustment.amount)
-    });
-    Ok(lines_view(
-        t,
-        &lines,
-        rounding,
-        currency,
-        Balance::from_millionths(extra),
-    ))
+    let extra = invoice_extra(stored.invoice.shipping, &adjustments);
+    Ok(lines_view(t, &lines, rounding, currency, extra))
 }
 
 /// The view of `lines` in `currency`, `extra` (the adjustments and the shipping cost)

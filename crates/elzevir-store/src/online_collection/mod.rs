@@ -4,9 +4,11 @@
 
 mod access;
 mod agreements;
+mod costs;
 mod packages;
 mod platforms;
 mod titles;
+mod usage;
 
 use std::collections::BTreeSet;
 
@@ -16,10 +18,14 @@ use elzevir_app::online_collection::access::HeldTitle;
 use elzevir_app::online_collection::agreements::{
     Agreement, AgreementId, AgreementPage, AgreementQuery, RelatedAgreement,
 };
+use elzevir_app::online_collection::costs::PackageCost;
 use elzevir_app::online_collection::packages::{Package, PackageId, PackagePage, PackageQuery};
 use elzevir_app::online_collection::platforms::{Platform, PlatformId, PlatformPage};
 use elzevir_app::online_collection::titles::{
     ListSample, LoadedList, PackageTitle, TitleCounts, TitleId, TitlePage, TitleQuery,
+};
+use elzevir_app::online_collection::usage::{
+    UsageLoad, UsagePage, UsageQuery, UsageYear, UsedTitleId, UsedTitleSheet,
 };
 use elzevir_app::online_collection::{
     OnlineCollection, OnlineCommand, OnlineCounts, OnlineError, OnlineOutput, OnlineRefusal,
@@ -33,6 +39,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, Row};
 
 pub(crate) use access::{open_among, tell_all};
+pub(crate) use costs::{move_payments, packages_paid_by};
 
 use crate::cached::CachedStatements as _;
 use crate::{
@@ -61,6 +68,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &OnlineCommand) -> Result<WriteOu
         }
         OnlineCommand::Package(command) => OnlineOutput::Package(packages::apply(tx, command)?),
         OnlineCommand::Titles(command) => OnlineOutput::Titles(titles::apply(connection, command)?),
+        OnlineCommand::Usage(command) => OnlineOutput::Usage(usage::apply(connection, command)?),
+        OnlineCommand::Cost(command) => OnlineOutput::Cost(costs::apply(tx, command)?),
         OnlineCommand::Refresh { today, instances } => {
             OnlineOutput::Refreshed(access::refresh(connection, *today, instances)?)
         }
@@ -285,6 +294,36 @@ impl OnlineCollection for ElzevirStore {
     fn title_list_sample(&self, list: &LoadedList) -> Result<ListSample, OnlineError> {
         self.readers()
             .read(|connection| titles::sample(connection, list))
+            .map_err(unavailable)
+    }
+
+    fn last_usage_load(&self, platform: PlatformId) -> Result<Option<UsageLoad>, OnlineError> {
+        self.readers()
+            .read(|connection| usage::last_load(connection, platform))
+            .map_err(unavailable)
+    }
+
+    fn usage_years(&self, platform: PlatformId) -> Result<Vec<UsageYear>, OnlineError> {
+        self.readers()
+            .read(|connection| usage::years(connection, platform))
+            .map_err(unavailable)
+    }
+
+    fn usage(&self, platform: PlatformId, query: &UsageQuery) -> Result<UsagePage, OnlineError> {
+        self.readers()
+            .read(|connection| usage::usage(connection, platform, query))
+            .map_err(unavailable)
+    }
+
+    fn package_cost(&self, id: PackageId) -> Result<Option<PackageCost>, OnlineError> {
+        self.readers()
+            .read(|connection| costs::cost(connection, id))
+            .map_err(unavailable)
+    }
+
+    fn used_title(&self, id: UsedTitleId) -> Result<Option<UsedTitleSheet>, OnlineError> {
+        self.readers()
+            .read(|connection| usage::used_title(connection, id))
             .map_err(unavailable)
     }
 

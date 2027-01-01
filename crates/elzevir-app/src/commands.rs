@@ -1250,12 +1250,14 @@ impl WriteCommand {
         match self {
             // Logins and password hashes stay out of the audit log (item 20).
             Self::Staff(StaffCommand::MigrateKoha(batch)) => Some(batch.accounts.len()),
-            // The texts and images are the library's own, already in the contents
-            // (news-and-pages.md, item 24).
             // The rows of a file are the vendor's (electronic-resources.md, item 33).
             Self::Online(crate::online_collection::OnlineCommand::Titles(command)) => {
                 command.rows()
             }
+            // The same, of a report of usage (item 51).
+            Self::Online(crate::online_collection::OnlineCommand::Usage(command)) => command.rows(),
+            // The texts and images are the library's own, already in the contents
+            // (news-and-pages.md, item 24).
             Self::Content(ContentCommand::MigrateKoha { batch, .. }) => Some(batch.contents.len()),
             // Koha's numbers stay at the edge (frequencies-and-patterns.md, item 21).
             Self::Serials(SerialCommand::MigrateKoha { batch }) => {

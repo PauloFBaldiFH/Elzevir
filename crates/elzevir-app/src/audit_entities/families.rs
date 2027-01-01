@@ -15,7 +15,9 @@ use crate::invoice_adjustments::AdjustmentChange;
 use crate::invoices::{InvoiceCommand, InvoiceOutput};
 use crate::late_orders::LateOrderCommand;
 use crate::online_collection::agreements::AgreementCommand;
+use crate::online_collection::costs::CostCommand;
 use crate::online_collection::titles::TitleCommand;
+use crate::online_collection::usage::UsageCommand;
 use crate::online_collection::{OnlineCommand, OnlineOutput};
 use crate::order_lines::{LineCommand, LineOutput};
 use crate::password_recovery::{RecoveryCommand, RecoveryOutput};
@@ -23,7 +25,7 @@ use crate::patron_details::DetailsCommand;
 use crate::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
 use crate::patrons::{CategoryChange, PatronOutput};
 use crate::purchase_fields::PurchaseFieldCommand;
-use crate::purchase_files::{PurchaseFileCommand, PurchaseOwner};
+use crate::purchase_files::{FileOwner, PurchaseFileCommand, PurchaseOwner};
 use crate::registries::{RegistryChange, RegistryEntry};
 use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
 use crate::serial_issues::IssueCommand;
@@ -156,6 +158,8 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
                 | OnlineCommand::Platform(_)
                 | OnlineCommand::Package(_)
                 | OnlineCommand::Titles(_)
+                | OnlineCommand::Usage(_)
+                | OnlineCommand::Cost(_)
                 | OnlineCommand::Refresh { .. } => None,
             };
             Touches::default()
@@ -165,7 +169,34 @@ pub(super) fn online(command: &OnlineCommand, output: &WriteOutput) -> Touched {
         }
         OnlineOutput::Platform(id) => one(E::OnlinePlatform, id.0),
         OnlineOutput::Package(id) => one(E::OnlinePackage, id.0),
+        OnlineOutput::Cost(id) => {
+            let invoice = if let OnlineCommand::Cost(CostCommand::Add { invoice, .. }) = command {
+                Some(invoice.0)
+            } else {
+                None
+            };
+            Touches::default()
+                .id(E::OnlinePackage, id.0)
+                .maybe(E::Invoice, invoice)
+                .or(Untouched::Run)
+        }
         OnlineOutput::Refreshed(_) => Touched::Nothing(Untouched::Run),
+        // What was put to use or discarded: never each slice, nor the cleaning.
+        OnlineOutput::Usage(done) => {
+            let shows = matches!(
+                command,
+                OnlineCommand::Usage(
+                    UsageCommand::Begin(_)
+                        | UsageCommand::Use { .. }
+                        | UsageCommand::Discard { .. }
+                )
+            );
+            if shows {
+                one(E::OnlinePlatform, done.platform.0)
+            } else {
+                Touched::Nothing(Untouched::Run)
+            }
+        }
         // The beginning and the end of a file, and what was done by hand: never each slice.
         OnlineOutput::Titles(done) => {
             let is_read = matches!(command, OnlineCommand::Titles(TitleCommand::Read { .. }));
@@ -317,9 +348,13 @@ fn purchase(owner: PurchaseOwner) -> Touched {
     }
 }
 
-/// A document of a purchase, in the history of the basket or invoice it is attached to.
+/// A document, in the history of the basket, invoice or agreement it is attached to.
 pub(super) fn purchase_file(command: &PurchaseFileCommand) -> Touched {
-    purchase(command.owner())
+    match command.owner() {
+        FileOwner::Basket(id) => one(E::Basket, id.0),
+        FileOwner::Invoice(id) => one(E::Invoice, id.0),
+        FileOwner::Agreement(id) => one(E::OnlineAgreement, id.0),
+    }
 }
 
 /// The library's own fields: filling them is in the history of the basket or invoice.

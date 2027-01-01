@@ -71,6 +71,16 @@ INSERT INTO online_titles (id, package_id, key, place, folded, print_number, onl
   SELECT i, 1, 't:' || i, 0, 'fictional title ' || i, '', '', '{"title":"Fictional title ' || i || '","print_number":"","online_number":"","first":{"day":{"Year":1998},"volume":"","number":""},"last":{"day":null,"volume":"","number":""},"address":"https://platform.example.org","author":"","vendor_id":"","embargo":[],"depth":"FullText","notes":"","publisher":"","is_book":false,"edition":"","is_free":false}' FROM n WHERE i <= 60;
 INSERT INTO online_title_lists (id, package_id, file, state, total, new, changed, same, gone, problems, problem_count, sent_on)
   VALUES (1, 1, 'fictional.txt', 'waiting', 60, 0, 0, 0, 60, '[]', 0, '2026-12-10');
+INSERT INTO online_usage_loads (id, platform_id, file, report, release, institution, months, state, titles, problems, problem_count, sent_on)
+  VALUES (1, 1, 'january.csv', 'TR_J1', '5.1', 'Fictional library', '["2025-01"]', 'used', 60, '[]', 0, '2026-12-10'),
+         (2, 1, 'february.csv', 'TR_J1', '5.1', 'Fictional library', '["2025-02"]', 'waiting', 60, '[]', 0, '2026-12-11');
+INSERT INTO online_usage_months (platform_id, report, month, load_id) VALUES (1, 'TR_J1', '2025-01', 1);
+INSERT INTO online_usage_titles (id, platform_id, key, folded, title, print_issn, online_issn, isbn, vendor_id)
+  SELECT i, 1, 't:' || i, 'fictional title ' || i, 'Fictional title ' || i, '', '', '', '' FROM n WHERE i <= 60;
+INSERT INTO online_usage (load_id, month, metric, title_id, uses)
+  SELECT 1, '2025-01', 'unique_item_requests', i, i FROM n WHERE i <= 60;
+INSERT INTO online_usage (load_id, month, metric, title_id, uses)
+  SELECT 2, '2025-02', 'unique_item_requests', i, i FROM n WHERE i <= 60;
 INSERT INTO interlibrary_batches (id, name, branch_id) VALUES (1, 'Fictional batch of requests', 1);
 UPDATE interlibrary_requests SET batch_id = 1 WHERE id BETWEEN 10 AND 12;
 INSERT INTO interlibrary_asks (request_id, position, partner_id, asked_on, answered_on, accepted, reason, system_number)

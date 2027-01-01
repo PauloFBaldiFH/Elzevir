@@ -9,9 +9,12 @@ use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchReply, BatchSummary, BatchView, MAX_SOURCE_MEMBERS, SourceSet,
 };
 use elzevir_app::import::dump_tables::{DumpTable, TableChoice};
+use elzevir_app::import::isis;
+use elzevir_app::import::isis_text::TextCode;
 use elzevir_app::import_detection::ImportFormat;
 use elzevir_web_templates::{
-    DumpColumnRow, DumpOffer, DumpSources, DumpTableRow, DumpTablesView, ImportDetail, ImportView,
+    DumpColumnRow, DumpOffer, DumpSources, DumpTableRow, DumpTablesView, DumpText, DumpTextChoice,
+    ImportDetail, ImportView,
 };
 use serde::Deserialize;
 
@@ -41,7 +44,9 @@ pub(super) async fn sources(
         .members
         .iter()
         .filter(|member| {
+            let names = set.members.iter().map(|other| other.name.as_str());
             member.extraction.is_none()
+                && !isis::is_companion(&member.name, names)
                 && matches!(
                     member.format,
                     ImportFormat::Unknown
@@ -100,7 +105,7 @@ pub(super) async fn show(
     Path(id): Path<String>,
     Query(choice): Query<Choice>,
 ) -> Response {
-    listing(&state, &session, id, choice.member, &[], None).await
+    listing(&state, &session, id, choice.member, (&[], None), None).await
 }
 
 /// `POST /equipe/acervo/importar/{id}/tabelas`: the chosen tables as a set.
@@ -116,6 +121,15 @@ pub(super) async fn extract(
     }
     let (Ok(revision), Ok(member)) = (field("revision").parse(), field("member").parse()) else {
         return session.error(&state, StatusCode::BAD_REQUEST, "import-invalid", None);
+    };
+    let text = match field("text") {
+        "" => None,
+        name => match name.parse() {
+            Ok(code) => Some(code),
+            Err(_) => {
+                return session.error(&state, StatusCode::BAD_REQUEST, "import-invalid", None);
+            }
+        },
     };
     let picks = picks(&form);
     let choices: Vec<TableChoice> = picks
@@ -137,19 +151,27 @@ pub(super) async fn extract(
             &session,
             id,
             Some(member),
-            &picks,
+            (&picks, text),
             Some((key, None)),
         )
         .await;
     }
-    let command = BatchCommand::TableSet(id.clone(), revision, Some(member), choices);
+    let command = BatchCommand::TableSet(id.clone(), revision, Some(member), choices, text);
     match session.run(command).await {
         Ok(BatchReply::Batch(view)) => {
             Redirect::to(&format!("{}?dump={id}", page_of(&view.batch))).into_response()
         }
         Err(BatchError::Invalid(detail)) => {
             let refusal = ("import-dump-refused", Some(ImportDetail::Technical(detail)));
-            listing(&state, &session, id, Some(member), &picks, Some(refusal)).await
+            listing(
+                &state,
+                &session,
+                id,
+                Some(member),
+                (&picks, text),
+                Some(refusal),
+            )
+            .await
         }
         Err(error) => session.failure(&state, error),
         Ok(_) => unavailable(&state, &session),
@@ -195,13 +217,14 @@ fn picks(form: &[(String, String)]) -> Vec<Pick<'_>> {
     picks
 }
 
-/// Reads the dump and shows its tables, with `picks` marked.
+/// Reads the dump and shows its tables, with `picks` marked and the
+/// text of a base of ISIS as `chosen`, or else as proposed.
 async fn listing(
     state: &AppState,
     session: &ImportSession,
     id: String,
     member: Option<usize>,
-    picks: &[Pick<'_>],
+    (picks, chosen): (&[Pick<'_>], Option<TextCode>),
     refusal: Option<(&'static str, Option<ImportDetail>)>,
 ) -> Response {
     let batch = match session.run(BatchCommand::View(id.clone(), None)).await {
@@ -238,6 +261,17 @@ async fn listing(
         .map(|member| member.name)
         .unwrap_or_default();
     let tables = review.report.dump.tables;
+    let text = review.report.dump.text.map(|text| {
+        let codes = TextCode::ALL.map(|code| DumpTextChoice {
+            name: code.name(),
+            label: text_label(code),
+            chosen: code == chosen.unwrap_or(text.code),
+        });
+        DumpText {
+            codes: codes.into(),
+            separator: text.separator,
+        }
+    });
     let view = DumpTablesView {
         action: format!("{ROOT}/{}/tabelas", batch.id),
         back: page_of(&batch),
@@ -246,6 +280,7 @@ async fn listing(
         name,
         typed: !picks.is_empty(),
         large_objects: review.report.dump.large_objects,
+        text,
         tables: tables.into_iter().map(|table| row(table, picks)).collect(),
     };
     let status = refusal
@@ -256,6 +291,15 @@ async fn listing(
     session.page(state, view, status, notice, detail)
 }
 
+const fn text_label(code: TextCode) -> &'static str {
+    match code {
+        TextCode::Cp850 => "import-isis-text-cp850",
+        TextCode::Windows1252 => "import-isis-text-windows1252",
+        TextCode::Utf8 => "import-isis-text-utf8",
+        TextCode::Cp852 => "import-isis-text-cp852",
+    }
+}
+
 fn row(table: DumpTable, picks: &[Pick<'_>]) -> DumpTableRow {
     let pick = picks.iter().find(|pick| pick.table == table.name);
     let columns: Vec<_> = table
@@ -264,6 +308,7 @@ fn row(table: DumpTable, picks: &[Pick<'_>]) -> DumpTableRow {
         .map(|name| DumpColumnRow {
             left_out: pick.is_some_and(|pick| pick.leave_out.contains(&name.as_str())),
             partial: table.partial.contains(&name),
+            list: table.lists.contains(&name),
             name,
         })
         .collect();

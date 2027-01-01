@@ -36,11 +36,11 @@
 {% endif %}
 {% endif %}
 {% if sends %}
-<h2 id="online-file-new">{{ t.get("online-file-send") }}</h2>
-<p class="form-hint" id="online-file-hint">{{ t.get("online-file-hint") }}</p>
+<h2 id="online-file-new">{{ send }}</h2>
+<p class="form-hint" id="online-file-hint">{{ hint }}</p>
 <form method="post" enctype="multipart/form-data" action="{{ url }}" class="content-form" aria-labelledby="online-file-new">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>{{ t.get("online-file") }} <input type="file" id="file" name="file" required accept=".txt,.tsv,.kbart,text/plain,text/tab-separated-values" aria-describedby="online-file-hint"{% if has_focus() %} autofocus{% endif %}></label>
+  <label>{{ t.get("online-file") }} <input type="file" id="file" name="file" required accept="{{ accepts }}" aria-describedby="online-file-hint"{% if has_focus() %} autofocus{% endif %}></label>
   <div class="form-actions"><button type="submit">{{ t.get("online-file-read-it") }}</button></div>
 </form>
 {% endif %}

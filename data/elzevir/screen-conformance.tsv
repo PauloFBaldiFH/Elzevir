@@ -75,12 +75,16 @@
 /equipe/acervo-online/pacotes/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo-online/pacotes/{package}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo-online/pacotes/{package}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/pacotes/{package}/custo	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo-online/pacotes/{package}/titulos	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/acervo-online/pacotes/{package}/titulos/arquivo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo-online/plataformas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo-online/plataformas/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo-online/plataformas/{platform}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo-online/plataformas/{platform}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/plataformas/{platform}/uso	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/acervo-online/plataformas/{platform}/uso/arquivo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo-online/uso/{title}	yes	yes	yes	n/a	n/a:the months of one title, always whole	n/a	yes	n/a	n/a	yes
 /equipe/acervo-online/titulos/{title}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/fornecedores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/periodicos/assinaturas/{id}/alteracoes	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -309,6 +313,7 @@
 /equipe/aquisicao/cestas/{id}/linhas/nova	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/cestas/{id}/linhas/arquivo	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/cestas/{id}/planilha/trazer	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo-online/acordos/{agreement}/documentos	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/cestas/{id}/documentos	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/notas-fiscais/{id}/documentos	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/cestas/{id}/campos	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
