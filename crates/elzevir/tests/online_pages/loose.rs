@@ -3,7 +3,6 @@
 //! (docs/specs/acquisitions/electronic-resources.md, section 12).
 
 use std::fmt::Write as _;
-use std::time::{Duration, Instant};
 
 use super::*;
 
@@ -14,19 +13,6 @@ const BLOCK: &str = "Also to read online";
 /// What an anonymous visitor reads at `path`.
 fn visit(all: &Person, path: &str) -> String {
     plain(&super::super::send(all.address, "GET", path, "", ""))
-}
-
-/// The page of `path` once it has `said`: the search follows in its own time.
-fn once(all: &Person, path: &str, said: &str) -> String {
-    let deadline = Instant::now() + Duration::from_mins(1);
-    loop {
-        let page = visit(all, path);
-        if page.contains(said) {
-            return page;
-        }
-        assert!(Instant::now() < deadline, "{said}: {page}");
-        std::thread::sleep(Duration::from_millis(100));
-    }
 }
 
 #[test]
