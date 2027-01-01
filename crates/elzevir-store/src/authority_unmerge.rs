@@ -59,11 +59,11 @@ struct Class {
 /// built from input.
 struct Links {
     /// `?1` the owner: position, authority, relator, relator term, main-entry mark.
-    links: &'static str,
+    read: &'static str,
     /// `?1` the owner: link, kind and value of the identifiers of its links, in order.
     identifiers: &'static str,
     /// `?1` the owner; the identifiers go by `ON DELETE CASCADE`.
-    forget_links: &'static str,
+    forget: &'static str,
     /// `?1` the owner, `?2` position, `?3` authority, `?4` relator, `?5` relator term, `?6`
     /// main-entry mark.
     add_link: &'static str,
@@ -104,11 +104,11 @@ const EDITIONS_KEPT: [&str; 3] = kept_links!("authority_merge_instances", "insta
 
 /// The links of an Instance to agents; none is a main entry (authorities.md, item 91).
 const OF_EDITION: Links = Links {
-    links: "SELECT position, agent_id, role, role_term, 0 FROM instance_contributions
+    read: "SELECT position, agent_id, role, role_term, 0 FROM instance_contributions
             WHERE instance_id = ?1 ORDER BY position",
     identifiers: "SELECT contribution, kind, value FROM instance_contribution_identifiers
                   WHERE instance_id = ?1 ORDER BY contribution, position",
-    forget_links: "DELETE FROM instance_contributions WHERE instance_id = ?1",
+    forget: "DELETE FROM instance_contributions WHERE instance_id = ?1",
     add_link:
         "INSERT INTO instance_contributions (instance_id, position, agent_id, role, role_term)
                SELECT ?1, ?2, ?3, ?4, ?5 WHERE ?6 = 0",
@@ -138,11 +138,11 @@ const AGENT: Class = Class {
     move_record: "UPDATE authority_nodes SET agent_id = ?3, agent_version = ?4
                   WHERE id = ?1 AND agent_id = ?2",
     of_work: Links {
-        links: "SELECT position, agent_id, role, role_term, is_primary FROM contributions
+        read: "SELECT position, agent_id, role, role_term, is_primary FROM contributions
                 WHERE work_id = ?1 ORDER BY position",
         identifiers: "SELECT contribution, kind, value FROM contribution_identifiers
                       WHERE work_id = ?1 ORDER BY contribution, position",
-        forget_links: "DELETE FROM contributions WHERE work_id = ?1",
+        forget: "DELETE FROM contributions WHERE work_id = ?1",
         add_link:
             "INSERT INTO contributions (work_id, position, agent_id, role, role_term, is_primary)
                    VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -177,11 +177,11 @@ const SUBJECT: Class = Class {
     move_record: "UPDATE authority_nodes SET subject_id = ?3, subject_version = ?4
                   WHERE id = ?1 AND subject_id = ?2",
     of_work: Links {
-        links: "SELECT position, subject_id, NULL, NULL, 0 FROM work_subjects
+        read: "SELECT position, subject_id, NULL, NULL, 0 FROM work_subjects
                 WHERE work_id = ?1 ORDER BY position",
         identifiers: "SELECT subject, kind, value FROM subject_identifiers
                       WHERE work_id = ?1 ORDER BY subject, position",
-        forget_links: "DELETE FROM work_subjects WHERE work_id = ?1",
+        forget: "DELETE FROM work_subjects WHERE work_id = ?1",
         add_link: "INSERT INTO work_subjects (work_id, position, subject_id)
                    SELECT ?1, ?2, ?3 WHERE ?4 IS NULL AND ?5 IS NULL AND ?6 = 0",
         add_identifier: "INSERT INTO subject_identifiers (work_id, subject, position, kind, value)
@@ -432,7 +432,7 @@ fn links(
     (removed, kept): (i64, i64),
 ) -> Result<Vec<WorkLink>, StoreError> {
     let mut links: Vec<WorkLink> = connection
-        .prepare_cached(sql.links)?
+        .prepare_cached(sql.read)?
         .query_map(params![owner], |row| {
             let authority: i64 = row.get(1)?;
             Ok(WorkLink {
@@ -471,7 +471,7 @@ fn write_links(
     links: &[WorkLink],
     (removed, kept): (i64, i64),
 ) -> Result<(), StoreError> {
-    connection.execute_cached(sql.forget_links, params![owner])?;
+    connection.execute_cached(sql.forget, params![owner])?;
     for link in links {
         let authority = match link.names {
             Names::Removed => removed,

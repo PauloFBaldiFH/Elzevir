@@ -716,7 +716,7 @@ fn unlink_read(
     use elzevir_app::catalog::CatalogRefusal;
     use elzevir_app::editing::EditFailed;
     if let ([], Some(first)) = (unlink.works.as_slice(), unlink.editions.first()) {
-        return Ok(if first.version == 4 { 1 } else { 0 });
+        return Ok(i64::from(first.version == 4));
     }
     let Some(first) = unlink.works.first() else {
         return Err(EditFailed::Refused(CatalogRefusal::NothingToUnlink));

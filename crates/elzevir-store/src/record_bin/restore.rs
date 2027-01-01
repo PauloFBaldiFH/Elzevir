@@ -250,7 +250,7 @@ fn all_back(tx: &WriteTx<'_>, gone: Vec<EntityRef>) -> Checked<Restored> {
             EntityImage::Hub(hub) => restore_hub(connection, &hub, &mut progress)?,
             EntityImage::Work(work) => restore_work(connection, &work, since, &mut progress)?,
             EntityImage::Instance(instance) => {
-                restore_instance(tx, &instance, since, &mut progress)?
+                restore_instance(tx, &instance, since, &mut progress)?;
             }
             EntityImage::Item(mut item) => {
                 item.instance = standing(connection, item.instance)?;
