@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use super::project::CopyNumbers;
 use super::untitled::{TitleCheck, Untitled, UntitledCount, UntitledRow};
 use super::{
     Column, Decision, Member, Orphans, PRESERVE, Recipe, RecipeError, Status, item_field,
@@ -135,6 +136,10 @@ pub struct ItemCount {
     /// recipe confirms it (ADR 0022). Their cells are still checked.
     #[serde(skip_serializing_if = "is_zero")]
     pub left_out: u64,
+    /// Copies the valid rows describe, when a column of the titles numbers
+    /// several in a cell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copies: Option<u64>,
 }
 
 #[expect(
@@ -154,6 +159,7 @@ impl ItemCount {
             first_invalid: None,
             blank: 0,
             left_out: 0,
+            copies: None,
         }
     }
 }
@@ -472,8 +478,8 @@ fn side(recipe: &Recipe, number: usize) -> Side<'_> {
         .as_ref()
         .filter(|patrons| patrons.member == number);
     match (items, patrons) {
-        _ if number == mapping.subject => Side::Catalog(&mapping.columns),
-        (Some(items), _) => Side::Catalog(&items.columns),
+        _ if number == mapping.subject => Side::Titles(&mapping.columns),
+        (Some(items), _) => Side::Copies(&items.columns),
         (None, Some(patrons)) => Side::Patrons(patrons),
         (None, None) => Side::Keys,
     }
@@ -598,10 +604,15 @@ struct ItemSide<'a> {
 impl ItemSide<'_> {
     /// Counts one row of the member that describes Items.
     fn observe(&mut self, row: u64, columns: &[Column], cells: &[String]) {
+        let numbers = (!self.plan.whole_row)
+            .then(|| CopyNumbers::of(&self.plan.fields, columns, cells))
+            .flatten();
+        let numbering = numbers.as_ref().map(|found| found.index);
         let lists: Vec<(&'static str, Vec<String>)> = self
             .plan
             .fields
             .iter()
+            .filter(|&&(index, _)| Some(index) != numbering)
             .filter_map(|&(index, field)| {
                 Some((field, values(columns.get(index)?, cells.get(index)?)))
             })
@@ -613,6 +624,9 @@ impl ItemSide<'_> {
                 .all(|(column, cell)| values(column, cell).is_empty())
         } else {
             lists.iter().all(|(_, list)| list.is_empty())
+                && numbers
+                    .as_ref()
+                    .is_none_or(|found| found.numbers.is_empty())
         };
         if blank {
             self.count.blank += 1;
@@ -629,6 +643,12 @@ impl ItemSide<'_> {
             .all(|(field, list)| item_values_fit(field, list))
         {
             self.count.valid += 1;
+            if let Some(found) = &numbers {
+                // A copy without a number is still one.
+                let copies = u64::try_from(found.numbers.len().max(1)).unwrap_or(u64::MAX);
+                let total = self.count.copies.get_or_insert(0);
+                *total = total.saturating_add(copies);
+            }
         } else {
             self.count.invalid += 1;
             self.count.first_invalid.get_or_insert(row);

@@ -89,8 +89,15 @@ pub struct TemplateFieldRow {
     pub fixed: bool,
     /// How much it is asked for.
     pub demands: Vec<TemplateChoice>,
+    /// Whether it may have several values, and the template may leave it one.
+    pub repeats: bool,
     /// Whether it takes one value only.
     pub single: bool,
+    /// Where its value may come from, the first being anywhere; none for a field without the
+    /// choice.
+    pub sources: Vec<TemplateChoice>,
+    /// The kinds of authority it may be limited to; none for a field that names no authority.
+    pub kinds: Vec<TemplateChoice>,
     /// The library's own name.
     pub label: String,
     /// The library's help.
@@ -121,6 +128,8 @@ impl TemplateFieldRow {
     /// Whether the library changed more than how much it is asked for.
     fn changed(&self) -> bool {
         self.single
+            || self.sources.iter().skip(1).any(|source| source.chosen)
+            || self.kinds.iter().any(|kind| kind.chosen)
             || !self.label.is_empty()
             || !self.help.is_empty()
             || self.start.as_ref().is_some_and(TemplateStart::is_set)
@@ -189,4 +198,67 @@ impl FormTemplatePage<'_> {
             && self.preview.is_none()
             && self.focus.as_deref() == Some(format!("{name}/{on}").as_str())
     }
+}
+
+/// A list of values on the page that lists them.
+pub struct ValueListRow {
+    /// Its page.
+    pub url: String,
+    /// Its name.
+    pub name: String,
+    /// How many values it has, in words.
+    pub values: String,
+    /// The templates that use it, in words.
+    pub users: String,
+}
+
+/// What the form of a list holds.
+#[derive(Debug, Clone, Default)]
+pub struct ValueListForm {
+    /// Its name.
+    pub name: String,
+    /// Its values, one on each line.
+    pub values: String,
+}
+
+/// `GET /equipe/admin/modelos-de-cadastro/listas`.
+#[derive(Template)]
+#[template(path = "staff_value_lists.html")]
+pub struct ValueListsPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// How many there are, in words.
+    pub total: String,
+    /// The lists, by name.
+    pub rows: Vec<ValueListRow>,
+    /// What the last command did, or why it was refused.
+    pub notice: Option<(String, bool)>,
+    /// What was typed for a new list, when it was refused.
+    pub typed: ValueListForm,
+}
+
+/// `GET /equipe/admin/modelos-de-cadastro/listas/{id}`.
+#[derive(Template)]
+#[template(path = "staff_value_list.html")]
+pub struct ValueListPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The list's own page.
+    pub url: String,
+    /// The version the form edits.
+    pub row_version: i64,
+    /// Its name as kept, for the heading.
+    pub kept_name: String,
+    /// What the form holds.
+    pub form: ValueListForm,
+    /// The templates that use it, in words.
+    pub users: String,
+    /// Whether it may be deleted: no template uses it.
+    pub deletable: bool,
+    /// What the last command did, or why it was refused.
+    pub notice: Option<(String, bool)>,
 }

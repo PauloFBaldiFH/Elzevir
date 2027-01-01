@@ -136,9 +136,26 @@ fn recipe() -> Recipe {
     }
 }
 
+/// The recipe with a separator in its barcode column.
+fn numbering() -> Recipe {
+    let mut plan = recipe();
+    let columns = plan
+        .source
+        .members
+        .iter_mut()
+        .flat_map(|one| &mut one.columns);
+    for column in columns.filter(|one| one.header == "barcode") {
+        column.separator = Some('/');
+    }
+    plan
+}
+
 fn rows(lines: &[&str]) -> Vec<ProjectedRow> {
-    let plan = recipe();
-    let projector = Projector::new(&plan).unwrap();
+    rows_of(&recipe(), lines)
+}
+
+fn rows_of(plan: &Recipe, lines: &[&str]) -> Vec<ProjectedRow> {
+    let projector = Projector::new(plan).unwrap();
     lines
         .iter()
         .zip(2..)
@@ -174,8 +191,18 @@ impl Library {
         lines: &[&str],
         allow_missing_barcode: bool,
     ) -> (Review, Page) {
-        let plan = recipe();
-        let projector = Projector::new(&plan).unwrap();
+        self.review_of(&recipe(), origin, choice, lines, allow_missing_barcode)
+    }
+
+    fn review_of(
+        &self,
+        plan: &Recipe,
+        origin: &str,
+        choice: Choice,
+        lines: &[&str],
+        allow_missing_barcode: bool,
+    ) -> (Review, Page) {
+        let projector = Projector::new(plan).unwrap();
         let items = ItemChoice {
             mapped: projector.item_fields(),
             allow_missing_barcode,
@@ -187,7 +214,7 @@ impl Library {
             // A `#` names another batch of the same source set.
             origin.split('#').next().unwrap_or(origin),
             (choice, projector.targets().to_vec(), Some(items)),
-            rows(lines),
+            rows_of(plan, lines),
             checkpoint(origin, lines.len()),
             Lineage {
                 kind: "source_set".to_owned(),
@@ -269,6 +296,35 @@ fn subject_items_are_written_with_their_titles_and_found_again() {
     let (again, _) = library.review("origin-a#2", keep(), &BOOKS, false);
     assert_eq!(again.counts.imported, 2);
     assert_eq!(again.items.unwrap().counts.imported, 2);
+}
+
+/// Spec `import-recipe.md`, "Values for every copy and rows left out",
+/// point 4: each number of a cell is a copy, found again one by one.
+#[test]
+fn each_barcode_of_a_cell_is_an_item_and_is_not_doubled() {
+    const SEVERAL: [&str; 2] = [
+        "1,Dom Casmurro,9780306406157,CA-001/CA-003,Central,Central,Normal",
+        "2,Iracema,9781234567897,CA-002,Central,Central,Normal",
+    ];
+    let library = library();
+    let plan = numbering();
+    let (_, page) = library.review_of(&plan, "origin-a", keep(), &SEVERAL, false);
+    assert_eq!(library.write(page).unwrap(), imported(2, 3, 0));
+    let stored = library.items();
+    let barcodes: Vec<_> = stored.iter().map(|(_, code)| code.as_deref()).collect();
+    assert_eq!(barcodes, [Some("CA-001"), Some("CA-003"), Some("CA-002")]);
+    assert_eq!(stored[0].0, stored[1].0, "both are of the same title");
+    assert_eq!(library.origins(), 3);
+    let (again, _) = library.review_of(&plan, "origin-a#2", keep(), &SEVERAL, false);
+    assert_eq!(again.items.unwrap().counts.imported, 3);
+
+    // A catalog imported whole, before its column had a separator.
+    let lines = ["3,Ubirajara,,X-1/X-2,Central,Central,Normal"];
+    let (_, page) = library.review("origin-b", keep(), &lines, false);
+    library.write(page).unwrap();
+    let (later, _) = library.review_of(&plan, "origin-b#2", keep(), &lines, false);
+    let items = later.items.unwrap();
+    assert_eq!((items.counts.differs, items.counts.new), (1, 1));
 }
 
 /// Spec `import-recipe.md`, Writing items, point 3: a stored barcode on

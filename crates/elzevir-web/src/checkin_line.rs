@@ -40,7 +40,7 @@ impl ItemRead {
         let read = tokio::task::spawn_blocking(move || {
             let item = statuses.item_at_the_desk(&barcode).ok().flatten()?;
             let kit = statuses.item_pieces(item.item).ok().flatten();
-            Some((item, kit.is_some_and(|kit| !kit.pieces().is_empty())))
+            Some((item, kit.is_some_and(|kit| kit.is_kit())))
         })
         .await;
         let Ok(Some((item, is_kit))) = read else {
@@ -141,6 +141,9 @@ pub(crate) fn facts(
         notices
             .extend(missing.map(|pieces| refused(t.get_with("checkin-missing", "pieces", pieces))));
     }
+    notices.extend(
+        (done.in_kit.as_deref()).map(|kit| refused(t.get_with("checkin-in-kit", "kit", &kit.name))),
+    );
     notices.extend(patron_note(t, done, zone));
     notices.extend(fined(t, (done.fine, done.fine_owed, done.overpaid)));
     match done.suspended_until() {

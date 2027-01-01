@@ -104,7 +104,9 @@ pub(crate) async fn create_family(
         record: &record,
         host: !hosts.is_empty(),
     };
-    if let Some(refused) = refused_new(&state, template, &kinds, &BOTH, left).await {
+    if let Some(refused) =
+        refused_new(&state, template, &kinds, &BOTH, left, draft.as_deref()).await
+    {
         return refused;
     }
     if let Some(key) = draft {
@@ -163,7 +165,8 @@ pub(crate) async fn create_work(
     };
     let kinds = RecordKinds::of(&record.work_description, &record.instance.description);
     let (parts, left) = ([EntityKind::Work], Left::stored(&record));
-    if let Some(refused) = refused_new(&state, body.template, &kinds, &parts, left).await {
+    let draft = body.draft.as_deref();
+    if let Some(refused) = refused_new(&state, body.template, &kinds, &parts, left, draft).await {
         return refused;
     }
     if !body.confirmed
@@ -229,7 +232,13 @@ pub(crate) async fn create_instance(
                 record: &record,
                 host,
             };
-            let refused = refused_new_instance(&state, body.template, WorkId(id), left);
+            let refused = refused_new_instance(
+                &state,
+                body.template,
+                WorkId(id),
+                left,
+                body.draft.as_deref(),
+            );
             if let Some(refused) = refused.await {
                 return refused;
             }

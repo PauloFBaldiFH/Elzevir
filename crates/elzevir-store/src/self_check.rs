@@ -30,7 +30,9 @@ fn conversion(
 }
 
 const ITEM: &str = "SELECT i.id, coalesce(i.barcode, ''), n.title, home.name, holding.name,
-        i.call_number, (SELECT o.due FROM items_out o WHERE o.item_id = i.id), i.lost, i.damaged, i.not_for_loan,
+        i.call_number, (SELECT o.due FROM items_out o WHERE o.item_id = i.id), i.lost, i.damaged,
+        CASE WHEN i.not_for_loan = 0 AND EXISTS (SELECT 1 FROM kit_items k WHERE k.item_id = i.id)
+            THEN 1 ELSE i.not_for_loan END,
         EXISTS (SELECT 1 FROM transfers t WHERE t.item_id = i.id AND t.arrived_at IS NULL),
         (SELECT count(*) FROM holds h WHERE h.instance_id = i.instance_id
             AND (h.found IS NOT NULL OR h.starts_on IS NULL OR h.starts_on <= ?2)),

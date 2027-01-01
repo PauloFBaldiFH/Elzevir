@@ -1455,10 +1455,36 @@ date: 2027-01-01
 
 Koha's renewal desk renews at each reading, so a book read twice by mistake takes two periods from the patron's renewals and, where the library charges for a loan, two fees. At the staff's desk Elzevir answers that the loan had already been renewed, and writes nothing, when the staff renewed it in the last 5 minutes, as it answers a checkout or a return read twice (DEV-0015; [operating by code](specs/catalog/barcode-scan.md), item 30). The button of the loan on the patron's record renews each time, the patron's own renewal is not counted as the desk's, and self-service terminals keep the 60 seconds of DEV-0086.
 
-## DEV-0108: What ends a loan closes the fine of that loan
+## DEV-0108: A hold for an Item kept in a kit is refused, unless the library accepts it
 
 ```deviation
 id: DEV-0108
+area: circulacao
+koha: C4::Reserves::CanItemBeReserved, Koha::Item::add_to_bundle
+scenarios: crates/elzevir-domain/tests/data/koha-kits-oracle.tsv
+decided_by: Paulo
+date: 2026-12-31
+```
+
+Koha accepts a hold for a piece of a bundle, and the hold waits for as long as the piece is in it. In Elzevir such a hold is refused by default, and the library may accept it, as in Koha, with `circulation.holds.hold_item_in_kit` ([kits](specs/circulation/kits.md), item 17a).
+
+## DEV-0109: A patron's wrong passwords at a terminal make the card wait, and the wait ends by itself
+
+```deviation
+id: DEV-0109
+area: sip2
+koha: C4::SIP::ILS::Patron::check_password, C4::Auth::checkpw, Koha::Patron::account_locked
+scenarios: crates/elzevir/tests/sip2_patron_passwords/mod.rs, crates/elzevir/tests/data/koha-sip2-patron-passwords-oracle.tsv
+decided_by: Paulo
+date: 2027-01-01
+```
+
+Koha counts the wrong passwords of a patron on the OPAC and at the terminals together and, when the library sets `FailedLoginAttempts`, locks the card everywhere until the staff unlock it, so that anyone who knows a card number can lock its owner out. The preference comes empty, and then nothing ever locks. In Elzevir they are also counted together, but always, with the same limit as the OPAC: the card waits 15 minutes at the address the wrong passwords came from, or everywhere after four times as many, and the wait ends by itself. What the terminal is told is the same as in Koha, `CQN`, also for the right password while the card waits. Two counts of Koha are not copied: a `25` with a wrong password counts twice there, because it checks the password twice, and an empty password in a `63` counts as a wrong one, although some terminals always send it. Here the first counts once and the second does not count ([SIP2](specs/circulation/sip2.md), item 21b).
+
+## DEV-0110: What ends a loan closes the fine of that loan
+
+```deviation
+id: DEV-0110
 area: multas
 koha: C4::Circulation::_FixOverduesOnReturn
 scenarios: crates/elzevir-store/tests/data/koha-audit-code-cases.tsv, crates/elzevir-store/tests/checkout_policy_choices/fine_of_the_loan.rs

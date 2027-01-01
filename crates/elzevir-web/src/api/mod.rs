@@ -439,7 +439,7 @@ fn item_json(item: &ItemView, codes: &CodeLists, note: Option<String>) -> ItemJs
 ///
 /// Koha: the order of `item-status.inc` in the OPAC.
 fn item_status(item: &ItemView) -> &'static str {
-    let status = item.status;
+    let status = item.status_shown();
     if status.lost != 0 {
         return "lost";
     }
@@ -447,7 +447,7 @@ fn item_status(item: &ItemView) -> &'static str {
         (Some(_), _) => "on_loan",
         (None, Movement::InTransit) => "in_transit",
         (None, Movement::OnHoldShelf) => "on_hold_shelf",
-        (None, Movement::Shelved) => {
+        (None, Movement::Shelved | Movement::InKit) => {
             if status.withdrawn != 0 {
                 "withdrawn"
             } else if status.damaged != 0 {

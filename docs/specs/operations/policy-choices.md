@@ -869,8 +869,10 @@
       without a number; here zero, which is what empty means, is the usual
       five, because a door that never slows a guess is not offered. It
       decides for the staff sign-in ([staff profiles](staff-profiles.md),
-      item 22) and for the patron's, in the OPAC and in the API
-      ([patron account](../opac/patron-account.md), item 7).
+      item 22) and for the patron's, in the OPAC, in the API
+      ([patron account](../opac/patron-account.md), item 7) and at the
+      self-check terminals ([SIP2](../circulation/sip2.md), items 18a and
+      21b).
     - `staff.accounts.session_minutes` (Koha: `timeout`, one day), in minutes.
       The registry entry has `"unit": "minutes"`, and Koha's text is read as
       Koha reads it: `1d`, `8h`, or seconds, rounded up to the minute. Its
@@ -1890,6 +1892,11 @@
     refused while no account counts as an emergency access. The preview of each
     says how many passwords stop opening. Neither has a key in the file. Their
     effect is in [institution's login](institutional-login.md), items 33 to 35.
+159. **Holds for an Item in a kit, in the group "Holds"** (evolution roadmap item
+    `W7-13`). Migration 517 adds `circulation.holds.hold_item_in_kit`, off,
+    empty at first. It has no Koha preference: Koha always accepts such a hold
+    (DEV-0108). It has no key in the file. Its effect is in
+    [kits](../circulation/kits.md), item 17a.
 
 ## 2. Koha origins
 

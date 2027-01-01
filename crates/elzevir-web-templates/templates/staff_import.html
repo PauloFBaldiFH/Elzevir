@@ -309,7 +309,7 @@
       {% if let Some(items) = recipe.items %}<section class="import-recipe-items"><h2>{{ t.get("import-recipe-items") }}</h2>
       <dl><dt>{{ t.get("import-source-position") }}</dt><dd>{{ items.member }}</dd>{% for (key, count) in items.counts %}<dt>{{ t.get(key) }}</dt><dd>{{ count }}</dd>{% endfor %}
       {% if let Some(row) = items.first_invalid %}<dt>{{ t.get("import-recipe-first-invalid") }}</dt><dd>{{ row }}</dd>{% endif %}</dl>
-      {% if items.on_subject %}<p>{{ t.get("import-recipe-items-on-subject") }}</p>{% else %}
+      {% if items.on_subject %}<p>{{ t.get("import-recipe-items-on-subject") }} {{ t.get("import-recipe-copies-several") }}</p>{% else %}
       <datalist id="recipe-item-targets">
         <option value="pending">{{ t.get("import-fields-wait") }}</option><option value="preserve">{{ t.get("import-fields-keep") }}</option><option value="ignore">{{ t.get("import-recipe-ignore") }}</option>
         {% for target in recipe.item_targets %}<option value="{{ target }}"></option>{% endfor %}

@@ -59,9 +59,11 @@ impl AppState {
     /// Lets the staff keep the self-check terminals and see what they are doing.
     #[must_use]
     pub fn with_self_check(mut self, terminals: SelfCheckTerminals) -> Self {
-        // The number of wrong passwords the library chose goes on (item 18a).
+        // The number of wrong passwords the library chose goes on (items 18a and 21b).
         terminals.sign_ins.wait_as(&self.sign_ins);
         self.sign_ins = Arc::clone(&terminals.sign_ins);
+        terminals.attempts.wait_as(&self.attempts);
+        self.attempts = Arc::clone(&terminals.attempts);
         self.protocols.self_check = Some(terminals);
         self
     }

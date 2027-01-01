@@ -2,7 +2,11 @@
 //! What the empty fields of a new record start with
 //! (docs/specs/catalog/record-templates.md, items 18 to 18b).
 
-use elzevir_domain::form_template::{FieldName, FormTemplate, StartingValue};
+use elzevir_app::form_templates::KeptList;
+use elzevir_data::bibframe::Entity;
+use elzevir_domain::form_template::{
+    FieldName, FormTemplate, StartingValue, TemplateField, ValueSource,
+};
 use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{
     ColumnKind, FormCell, FormField, FormInput, FormOption, FormSection, I18n,
@@ -10,7 +14,8 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 
 use super::lens::is_of;
-use crate::form_sections::{instance_sections, work_sections};
+use super::sources;
+use crate::form_sections::{described_sections, instance_sections, work_sections};
 use crate::new_record::blank;
 
 /// What a value of a new record that the library chose says of itself.
@@ -28,6 +33,7 @@ pub(super) enum Start {
 pub(super) struct Blank {
     work: Vec<FormSection>,
     instance: Vec<FormSection>,
+    item: Vec<FormSection>,
 }
 
 impl Blank {
@@ -36,27 +42,61 @@ impl Blank {
         Self {
             work: work_sections(t, &record),
             instance: instance_sections(t, &record),
+            item: described_sections(t, Entity::Item, &[]),
         }
     }
 
-    /// The field of the form that `named` brings first; none for a copy, whose form is not
-    /// drawn by a template yet.
+    /// The field of the form that `named` brings first; none for what the item grid keeps
+    /// of a copy.
     pub(super) fn field(&self, named: FieldName) -> Option<&FormField> {
         let sections = match named.entity() {
             EntityKind::Work => &self.work,
             EntityKind::Instance => &self.instance,
-            EntityKind::Hub | EntityKind::Item => return None,
+            EntityKind::Item => &self.item,
+            EntityKind::Hub => return None,
         };
         let mut fields = sections.iter().flat_map(|section| &section.fields);
         fields.find(|field| is_of(named.entity(), field, named))
     }
 
-    /// How `named` may start; none for a field that cannot (item 18b).
+    /// Whether `named` may have several values on the form.
+    pub(super) fn repeats(&self, named: FieldName) -> bool {
+        let sections = match named.entity() {
+            EntityKind::Work => &self.work,
+            EntityKind::Instance => &self.instance,
+            EntityKind::Item => &self.item,
+            EntityKind::Hub => return false,
+        };
+        let mut fields = sections.iter().flat_map(|section| &section.fields);
+        // The numbers of a copy are in the columns of the grid too, each with its own.
+        let numbers = named.entity() == EntityKind::Item && named.property() == "identifiedBy";
+        !named.is_fixed()
+            && !numbers
+            && fields.any(|field| is_of(named.entity(), field, named) && sources::repeats(field))
+    }
+
+    /// How `named` may start; none for a field that cannot (item 18b), nor for a copy,
+    /// which the grid starts (item 32).
     pub(super) fn start(&self, named: FieldName) -> Option<Start> {
-        if named.is_fixed() {
+        if named.is_fixed() || named.entity() == EntityKind::Item {
             return None;
         }
         start_of(&self.field(named)?.input)
+    }
+
+    /// The same for a field of a template, whose text may come from one of `lists`.
+    pub(super) fn start_in(&self, kept: &TemplateField, lists: &[KeptList]) -> Option<Start> {
+        let start = self.start(kept.field)?;
+        let Some(ValueSource::List(id)) = kept.source else {
+            return Some(start);
+        };
+        let list = sources::list(lists, id)?;
+        let options = list.values.iter().map(|value| FormOption {
+            value: value.clone(),
+            label: value.clone(),
+            icon: None,
+        });
+        Some(Start::List(options.collect()))
     }
 }
 
@@ -160,19 +200,20 @@ pub(super) fn fill(
 }
 
 /// The first field of `template` whose starting value it cannot have.
-pub(super) fn refused(t: &I18n, template: &FormTemplate) -> Option<FieldName> {
+pub(super) fn refused(t: &I18n, template: &FormTemplate, lists: &[KeptList]) -> Option<FieldName> {
     let blank = Blank::new(t);
-    let refuses = |named: FieldName, value: &StartingValue| match (blank.start(named), value) {
-        (Some(Start::Text), _) => false,
-        (Some(Start::List(options)), StartingValue::Text(text)) => {
-            !options.iter().any(|option| option.value == *text)
-        }
-        _ => true,
-    };
+    let refuses =
+        |kept: &TemplateField, value: &StartingValue| match (blank.start_in(kept, lists), value) {
+            (Some(Start::Text), _) => false,
+            (Some(Start::List(options)), StartingValue::Text(text)) => {
+                !options.iter().any(|option| option.value == *text)
+            }
+            _ => true,
+        };
     let mut fields = template.fields();
     fields.find_map(|kept| {
         let value = kept.starting.as_ref()?;
-        refuses(kept.field, value).then_some(kept.field)
+        refuses(kept, value).then_some(kept.field)
     })
 }
 

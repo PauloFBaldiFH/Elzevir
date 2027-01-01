@@ -169,6 +169,8 @@ pub(crate) fn shelved_items(
         "SELECT i.id, i.home_branch, i.holding_branch, i.policy_id,
                 CASE
                     WHEN i.lost <> 0 OR i.withdrawn <> 0 OR i.not_for_loan > 0 THEN 2
+                    WHEN EXISTS (SELECT 1 FROM kit_items k WHERE k.item_id = i.id)
+                         THEN CASE WHEN ?3 THEN 1 ELSE 2 END
                     WHEN i.not_for_loan < 0
                          OR EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)
                          OR EXISTS (SELECT 1 FROM holds h
@@ -180,8 +182,9 @@ pub(crate) fn shelved_items(
          WHERE i.instance_id = ?1 ORDER BY i.id",
     )?;
     let on_damaged = policy.holds_on_damaged_items().value;
+    let in_kit = policy.hold_item_in_kit().value;
     statement
-        .query_map(params![instance, on_damaged], |row| {
+        .query_map(params![instance, on_damaged, in_kit], |row| {
             let shelf = match row.get::<_, i64>(4)? {
                 0 => HoldShelf::OnShelf,
                 1 => HoldShelf::Out,
@@ -263,7 +266,8 @@ fn answered_by(
     Ok(queue)
 }
 
-/// Whether the Item fills no hold at all, by its statuses and the library's choice.
+/// Whether the Item fills no hold at all, by its statuses, the library's choice, and the kit it
+/// is kept in (docs/specs/circulation/kits.md, item 17).
 fn kept_out(
     connection: &Connection,
     item: ItemId,
@@ -272,15 +276,13 @@ fn kept_out(
     let on_damaged = policy.holds_on_damaged_items().value;
     let left_out = crate::desk_statuses::without_holds(connection)?;
     connection.query_row(
-        "SELECT not_for_loan, damaged <> 0 FROM items WHERE id = ?1",
+        "SELECT not_for_loan, damaged <> 0,
+                EXISTS (SELECT 1 FROM kit_items WHERE item_id = items.id)
+         FROM items WHERE id = ?1",
         [item.0],
         |row| {
-            Ok(kept_from_holds(
-                row.get(0)?,
-                &left_out,
-                row.get(1)?,
-                on_damaged,
-            ))
+            let by_status = kept_from_holds(row.get(0)?, &left_out, row.get(1)?, on_damaged);
+            Ok(by_status || row.get(2)?)
         },
     )
 }
@@ -1546,7 +1548,8 @@ pub(crate) fn high_holds_record(
     };
     let mut statement = connection.prepare_cached(
         "SELECT id, home_branch, holding_branch, policy_id, damaged, lost, withdrawn,
-                not_for_loan
+                CASE WHEN EXISTS (SELECT 1 FROM kit_items k WHERE k.item_id = items.id)
+                     THEN 1 ELSE not_for_loan END
          FROM items WHERE instance_id = ?1 ORDER BY id",
     )?;
     let items = statement

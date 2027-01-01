@@ -2026,14 +2026,15 @@ impl CatalogReader for ElzevirStore {
     }
 }
 
-/// The column that says whether an Item of `items` is in transit (1) or on the hold shelf
-/// (2): a hold waiting with it wins over its transfer. Only constants, no outside data.
+/// The column that says whether an Item of `items` is in transit (1), on the hold shelf
+/// (2) or in a kit (3): a hold waiting with it wins over its transfer. Only constants, no outside data.
 pub(crate) const MOVEMENT: &str = "CASE
         WHEN EXISTS (SELECT 1 FROM holds WHERE holds.item_id = items.id AND holds.found = 'W')
             THEN 2
         WHEN EXISTS (SELECT 1 FROM transfers
                      WHERE transfers.item_id = items.id AND transfers.arrived_at IS NULL)
             THEN 1
+        WHEN EXISTS (SELECT 1 FROM kit_items WHERE kit_items.item_id = items.id) THEN 3
         ELSE 0 END";
 
 /// Until when somebody has the Item of `items`: a patron, or a partner library
@@ -2045,6 +2046,7 @@ pub(crate) fn movement_at(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Re
     Ok(match row.get::<_, i64>(index)? {
         2 => Movement::OnHoldShelf,
         1 => Movement::InTransit,
+        3 => Movement::InKit,
         _ => Movement::Shelved,
     })
 }

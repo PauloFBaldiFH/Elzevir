@@ -86,6 +86,7 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::Loans => ("loans", "issue_id"),
         Table::Holds => ("holds", "reserve_id"),
         Table::Bookings => ("bookings", "booking_id"),
+        Table::ItemBundles => ("Items in a kit", "item"),
         Table::Recalls => ("recalls, which are holds", "recall_id"),
         Table::Accounts => ("patron accounts", "borrowernumber"),
         Table::Returned => ("returned loans", "issue_id"),

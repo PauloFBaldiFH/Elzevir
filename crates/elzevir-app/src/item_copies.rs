@@ -196,6 +196,10 @@ mod tests {
             Ok(None)
         }
 
+        fn instance_of(&self, _: ItemId) -> Result<Option<InstanceId>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn kept_numbers(&self, _: InstanceId) -> Result<HashSet<ItemId>, CatalogReadError> {
             Ok(HashSet::new())
         }

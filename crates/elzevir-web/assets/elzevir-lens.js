@@ -58,6 +58,52 @@ function tieHelps(form) {
   }
 }
 
+/** Puts a copy of `model` in the place of `old`, with the value `old` has. */
+function swap(old, model, outside) {
+  const next = model.cloneNode(true);
+  const value = old.value;
+  if (next instanceof HTMLSelectElement) {
+    if (value && ![...next.options].some((option) => option.value === value)) {
+      next.add(new Option(outside ? `${value} (${outside})` : (old.selectedOptions?.[0]?.textContent ?? value), value));
+    }
+  } else next.setAttribute("value", value);
+  next.value = value;
+  old.replaceWith(next);
+}
+
+/**
+ * Makes `typed` take its value from where the new template says (record-templates.md, item
+ * 25): the same values, in the inputs of `drawn`. One that is not on the new list stays and
+ * says so.
+ */
+function takeSource(typed, drawn) {
+  typed.toggleAttribute("data-single", drawn.hasAttribute("data-single"));
+  if (typed.dataset.source === drawn.dataset.source) return;
+  for (const name of ["source", "outside"]) {
+    if (drawn.dataset[name] === undefined) delete typed.dataset[name];
+    else typed.dataset[name] = drawn.dataset[name];
+  }
+  const [part, fresh] = [typed, drawn].map((field) => field.querySelector("[data-shape]"));
+  const outside = drawn.dataset.source?.startsWith("list:") ? drawn.dataset.outside : "";
+  part.dataset.shape = fresh.dataset.shape;
+  const [old, blank] = [part, fresh].map((one) => one.querySelector(":scope > template"));
+  if (!old || !blank) {
+    const [input, model] = [part, fresh].map((one) => one.querySelector("input, select, textarea"));
+    if (input && model) swap(input, model, outside);
+    return;
+  }
+  const named = fresh.dataset.shape === "rows" ? ['[data-name="text"]', '[data-name="kind"]'] : ["input, select"];
+  for (const row of part.querySelectorAll(":scope > .form-rows > .form-row")) {
+    for (const name of named) {
+      const [input, model] = [row.querySelector(name), blank.content.querySelector(name)];
+      if (input && model) swap(input, model, name.includes("kind") ? "" : outside);
+    }
+    // A text or an address that somebody wrote shows also where only the list is taken.
+    for (const cell of row.querySelectorAll("input[data-name]")) if (cell.type === "text") cell.setAttribute("value", cell.value);
+  }
+  old.replaceWith(blank.cloneNode(true));
+}
+
 /** Gives `typed` the name, the help and the demand that the new template has for it. */
 function rename(typed, drawn) {
   const [old, name] = [typed.dataset.name, drawn.dataset.name];
@@ -72,6 +118,7 @@ function rename(typed, drawn) {
   typed.querySelector(".form-help")?.remove();
   typed.querySelector("[aria-describedby^=form-help-]")?.removeAttribute("aria-describedby");
   if (help) typed.querySelector(".field-error").before(help);
+  takeSource(typed, drawn);
 }
 
 /**

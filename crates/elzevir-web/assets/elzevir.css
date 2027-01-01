@@ -1249,7 +1249,7 @@ a.chip-identifier:hover { text-decoration: underline; }
 .col-header.glance, .col-header.rail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .col-header.rail { visibility: hidden; }
 /* Every filled field of the focused block (listagem.md, items 42 to 45). */
-.card:not(.focused) .all-fields-box { display: none; }
+.card:not(.focused, .item-describe) .all-fields-box { display: none; }
 .card.focused[data-fields-state="loaded"] .field-row ~ .field-row { display: none; }
 .card.focused[data-fields-state="loaded"] .card-summary { display: none; }
 /* The filled fields of a block in the overview (listagem.md, items 45a to 45e). */
@@ -1347,6 +1347,13 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .select-icon { flex: none; width: 18px; height: 18px; align-self: center; color: var(--text-muted); }
 .record-form .row-remove, .record-form .row-add { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .row-add { align-self: flex-start; margin-top: 4px; }
+/* What a record template leaves out of a field (record-templates.md, items 21 and 26): a second
+   value, the texts and addresses beside an official list, the terms of no authority. What a
+   record has of them shows. */
+.form-field[data-single] .form-rows:has(> .form-row) ~ .row-add { display: none; }
+.form-field[data-source="official"] .form-row > :is(.cell-text, .cell-iri)[value=""] { display: none; }
+.form-field[data-source="official"] .form-row > .cell-details:not(:has(.detail-line)) { display: none; }
+.form-field[data-source^="kinds:"] .cell-check:has([data-name="uncontrolled"]:not(:checked)) { display: none; }
 /* "Contained in" rows (parts-and-host.md, item 21): the host on the first line, its
    description and place under it; a chosen record hides the description. */
 .record-form .form-row:has(> .cell-host) { flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed var(--card-border); }
@@ -1819,6 +1826,9 @@ a.card-works { text-decoration: none; }
 .item-grid .grid-alert, .item-grid .form-discard { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--card-border); font-size: 0.85rem; }
 .item-grid .form-discard { display: flex; gap: 10px; align-items: center; border-color: var(--elzevir-color-signal-out); background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
 .item-grid .form-discard[hidden], .item-grid .grid-alert[hidden] { display: none; }
+.item-grid:not(.shows-all) [data-out], .item-grid .grid-outside[hidden] { display: none; }
+.item-grid .grid-outside { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--card-border); font-size: 0.85rem; }
+.item-grid th .form-demand { text-transform: none; letter-spacing: normal; }
 .item-grid .grid-alert { white-space: pre-line; }
 .item-grid .grid-not-lent { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--warning, #c9a227); font-size: 0.85rem; }
 .item-grid .grid-not-lent[hidden] { display: none; }

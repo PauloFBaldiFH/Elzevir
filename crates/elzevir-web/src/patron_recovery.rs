@@ -95,10 +95,7 @@ pub(crate) async fn ask(
         let from = peer.map_or_else(String::new, |peer| peer.0.0.ip().to_canonical().to_string());
         let asked = &state.inner.recoveries_asked;
         if asked.begin(&from, now)
-            && state
-                .inner
-                .attempts
-                .begin_from(&counted, Place::Recovery, now)
+            && state.attempts.begin_from(&counted, Place::Recovery, now)
             && let Ok(secret) = random_token()
         {
             let t = &state.inner.i18n;
@@ -277,7 +274,6 @@ pub(crate) async fn choose(
             password_replaced(&state, Some(patron), None);
             tell(&state, patron, AccountMessage::PasswordChange).await;
             state
-                .inner
                 .attempts
                 .succeeded_from(&link.cardnumber, Place::Recovery);
             new_page(&state, NewPasswordStep::Done, StatusCode::OK)

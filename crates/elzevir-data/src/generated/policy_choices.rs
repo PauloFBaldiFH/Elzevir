@@ -2897,6 +2897,28 @@ const HOLD_FOR_SUGGESTER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.hold_item_in_kit`.
+const HOLD_ITEM_IN_KIT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_item_in_kit",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_item_in_kit",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-hold-item-in-kit-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-item-in-kit",
+    search_words: "choice-hold-item-in-kit-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.holds_on_damaged_items`.
 const HOLDS_ON_DAMAGED_ITEMS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.holds_on_damaged_items",
@@ -6283,7 +6305,7 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
     search_words: "choice-wrong-passwords-before-wait-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
 /// `staff.catalog.organization_code`.
@@ -7564,6 +7586,8 @@ pub enum ChoiceKey {
     HoldFeeMode,
     /// `circulation.holds.hold_for_suggester`.
     HoldForSuggester,
+    /// `circulation.holds.hold_item_in_kit`.
+    HoldItemInKit,
     /// `circulation.holds.holds_on_damaged_items`.
     HoldsOnDamagedItems,
     /// `circulation.holds.holds_on_own_loans`.
@@ -7948,7 +7972,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 305] = [
+    pub const ALL: [Self; 306] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8064,6 +8088,7 @@ impl ChoiceKey {
         Self::HoldByVolume,
         Self::HoldFeeMode,
         Self::HoldForSuggester,
+        Self::HoldItemInKit,
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
         Self::HoldsPerItem,
@@ -8378,6 +8403,7 @@ impl ChoiceKey {
             Self::HoldByVolume => &HOLD_BY_VOLUME,
             Self::HoldFeeMode => &HOLD_FEE_MODE,
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
+            Self::HoldItemInKit => &HOLD_ITEM_IN_KIT,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
             Self::HoldsPerItem => &HOLDS_PER_ITEM,

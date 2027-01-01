@@ -5,15 +5,16 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::form_templates::{
     FormChoice, FormTemplateCommand, FormTemplateError, FormTemplateId, FormTemplateRefusal,
-    FormTemplates, KeptTemplate, MAX_TEMPLATES, TemplateEffect,
+    FormTemplates, KeptList, KeptTemplate, MAX_TEMPLATES, TemplateEffect,
 };
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, SubjectKind};
 use elzevir_domain::form_template::{
     Demand, FieldName, FormTemplate, StartingValue, TemplateField, TemplateSection, TemplateUse,
-    offered,
+    ValueSource, offered,
 };
 use elzevir_domain::statement::EntityKind;
+use elzevir_domain::value_list::ValueListId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::quality_rules::{counted, demands_changed, own_place, reread};
@@ -23,9 +24,9 @@ use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 /// The entities a template has fields of.
 const ENTITIES: [EntityKind; 3] = [EntityKind::Work, EntityKind::Instance, EntityKind::Item];
 
-type Outcome<T> = Result<T, CommandFailed<WriteRefusal>>;
+pub(crate) type Outcome<T> = Result<T, CommandFailed<WriteRefusal>>;
 
-fn refused(refusal: FormTemplateRefusal) -> CommandFailed<WriteRefusal> {
+pub(crate) fn refused(refusal: FormTemplateRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::FormTemplates(refusal))
 }
 
@@ -92,6 +93,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &FormTemplateCommand) -> Outcome<
                 demands_changed(connection)?;
             }
             *id
+        }
+        FormTemplateCommand::AddList(_)
+        | FormTemplateCommand::SaveList { .. }
+        | FormTemplateCommand::DeleteList { .. } => {
+            crate::value_lists::apply(connection, command)?;
+            return Ok(WriteOutput::FormTemplates(None));
         }
         FormTemplateCommand::Choose { instance, choice } => {
             let chosen = choose(connection, *instance, *choice)?;
@@ -189,6 +196,13 @@ fn checked(
     if taken {
         return Err(refused(FormTemplateRefusal::NameTaken(template.name)));
     }
+    for field in template.fields() {
+        if let Some(ValueSource::List(list)) = field.source
+            && !crate::value_lists::is_there(connection, list)?
+        {
+            return Err(refused(FormTemplateRefusal::StaleList));
+        }
+    }
     Ok(template)
 }
 
@@ -250,8 +264,8 @@ fn write(
         for (field, position) in section.fields.iter().zip(1_i64..) {
             connection.execute(
                 "INSERT INTO form_template_fields (template_id, section, position, entity,
-                     property, demand, is_single, label, help, starting)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                     property, demand, is_single, label, help, starting, source, list_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![
                     id.0,
                     place,
@@ -263,6 +277,8 @@ fn write(
                     field.label,
                     field.help,
                     starting_code(field.starting.as_ref()),
+                    source_code(field.source.as_ref()),
+                    list_of(field.source.as_ref()),
                 ],
             )?;
         }
@@ -290,6 +306,61 @@ pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
                  CHECK (for_all IN (0, 1))",
         )],
     )
+}
+
+/// The columns of migration 518: where the value of a field comes from.
+pub(crate) fn add_source_columns(connection: &Connection) -> rusqlite::Result<()> {
+    crate::circulation_columns::add_missing_to(
+        connection,
+        "form_template_fields",
+        &[
+            (
+                "source",
+                "ALTER TABLE form_template_fields ADD COLUMN source TEXT CHECK (source <> '')",
+            ),
+            (
+                "list_id",
+                "ALTER TABLE form_template_fields ADD COLUMN list_id INTEGER
+                     REFERENCES value_lists (id)",
+            ),
+        ],
+    )
+}
+
+/// How a source that is no list is kept: `official`, or the numbers of the kinds of
+/// authority after `kinds:`.
+fn source_code(source: Option<&ValueSource>) -> Option<String> {
+    match source? {
+        ValueSource::Official => Some("official".to_owned()),
+        ValueSource::List(_) => None,
+        ValueSource::Authorities(kinds) => {
+            let codes: Vec<_> = kinds.iter().map(|kind| kind.code().to_string()).collect();
+            Some(format!("kinds:{}", codes.join(",")))
+        }
+    }
+}
+
+const fn list_of(source: Option<&ValueSource>) -> Option<i64> {
+    match source {
+        Some(ValueSource::List(id)) => Some(id.0),
+        _ => None,
+    }
+}
+
+/// The source kept; none for one this build does not know, which limits nothing.
+fn source_of(code: Option<&str>, list: Option<i64>) -> Option<ValueSource> {
+    if let Some(id) = list {
+        return Some(ValueSource::List(ValueListId(id)));
+    }
+    let code = code?;
+    if code == "official" {
+        return Some(ValueSource::Official);
+    }
+    let kinds = code.strip_prefix("kinds:")?.split(',');
+    let kinds: Option<Vec<_>> = kinds
+        .map(|code| code.parse().ok().and_then(SubjectKind::from_code))
+        .collect();
+    kinds.map(ValueSource::Authorities)
 }
 
 /// How a starting value is kept: a text after `=`, which no code begins with.
@@ -411,7 +482,8 @@ fn sections(
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut fields = connection.prepare_cached(
-        "SELECT entity, property, demand, is_single, label, help, starting FROM form_template_fields
+        "SELECT entity, property, demand, is_single, label, help, starting, source, list_id
+         FROM form_template_fields
          WHERE template_id = ?1 AND section = ?2 ORDER BY position",
     )?;
     for (place, section) in &mut sections {
@@ -427,6 +499,7 @@ fn sections(
                 label: row.get(4)?,
                 help: row.get(5)?,
                 starting: row.get::<_, Option<String>>(6)?.map(starting_of),
+                source: source_of(row.get::<_, Option<String>>(7)?.as_deref(), row.get(8)?),
             });
         }
     }
@@ -475,10 +548,7 @@ fn of_record(entity: EntityKind, condition: &str) -> String {
 fn always_there(field: FieldName) -> bool {
     field.is_fixed()
         || (field.entity() == EntityKind::Item
-            && matches!(
-                field.property(),
-                "heldBy" | "status" | "usageAndAccessPolicy"
-            ))
+            && elzevir_app::form_items::always_there(field.property()))
 }
 
 /// What `template` would find in the records of its kinds (item 14). Every text of the
@@ -578,6 +648,12 @@ impl FormTemplates for ElzevirStore {
     fn form_templates(&self) -> Result<Vec<KeptTemplate>, FormTemplateError> {
         self.readers()
             .read(read)
+            .map_err(|error| FormTemplateError::Unavailable(error.to_string()))
+    }
+
+    fn value_lists(&self) -> Result<Vec<KeptList>, FormTemplateError> {
+        self.readers()
+            .read(crate::value_lists::read)
             .map_err(|error| FormTemplateError::Unavailable(error.to_string()))
     }
 

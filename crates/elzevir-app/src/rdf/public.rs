@@ -92,6 +92,8 @@ fn shown(item: HeldItem) -> HeldItem {
         acquired_on: None,
         policy: None,
         status: ItemStatus::default(),
+        // One of them may be hidden from the public.
+        kept: Vec::new(),
         ..item
     }
 }

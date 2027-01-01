@@ -47,6 +47,8 @@ pub struct HeldItem {
     pub status: ItemStatus,
     /// Its classes and statements.
     pub description: Description,
+    /// The Items kept in it, when it is a kit (docs/specs/circulation/kits.md, item 22).
+    pub kept: Vec<ItemId>,
 }
 
 /// The node of `item`, an Item of the Instance `instance`.
@@ -127,6 +129,13 @@ pub(super) fn item_node(item: &HeldItem, instance: &str, base: &IriBase) -> Node
         if number != 0 {
             node.node("status", coded("Status", label, number));
         }
+    }
+    for kept in &item.kept {
+        let part = base.entity(EntityRef {
+            entity: EntityKind::Item,
+            id: kept.0,
+        });
+        node.add("hasPart", Object::Iri(part));
     }
     statements(&mut node, &item.description.statements, base);
     node
