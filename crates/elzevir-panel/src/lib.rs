@@ -50,8 +50,8 @@ mod settings_view;
 mod setup;
 pub use inspection::{Inspection, InspectionAction, InstallationIssue};
 pub use setup::{
-    Setup, SetupDestination, SetupLoanRule, SetupOutcome, SetupProfile, setup, setup_at,
-    setup_complete, setup_with_login,
+    PasswordRule, Setup, SetupDestination, SetupLoanRule, SetupOutcome, SetupProfile, setup,
+    setup_at, setup_complete, setup_with_login,
 };
 mod transfer;
 mod ui;
@@ -231,6 +231,12 @@ impl Panel {
                 age_seconds: 0,
             })),
             ..Self::default()
+        }
+    }
+    fn password_rule(&self) -> Option<PasswordRule> {
+        match &self.mode {
+            Mode::Live(live) => live.institution.password_rule,
+            Mode::Demo => None,
         }
     }
     fn handle_size_warning(&mut self, event: &Event) {

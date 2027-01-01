@@ -2022,9 +2022,8 @@ fn add_staff(data_dir: &Path, login: &str, granted: [(bool, Permission); 7]) -> 
             .map_err(|e| format!("cannot read the password: {e}"))?;
         line.trim_end_matches(['\r', '\n']).to_owned()
     };
-    if password.chars().count() < 8 {
-        return Err("the password must have at least 8 characters".to_owned());
-    }
+    elzevir_domain::staff_password::check(&password, login, "")
+        .map_err(|refusal| refusal.to_string())?;
     let mut permissions = [Permission::StaffInterface]
         .into_iter()
         .collect::<std::collections::BTreeSet<_>>();
