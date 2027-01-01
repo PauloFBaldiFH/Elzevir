@@ -290,18 +290,14 @@ fn check_payment_methods(
     Ok(())
 }
 
-/// Whether another payment method than `id` has `name`, ignoring case. Compared in Rust
-/// because SQLite's `NOCASE` folds only ASCII letters ("Á" and "á" would differ).
+/// Whether another method than `id` has `name` (names.md, item 3).
 fn method_taken(
     connection: &Connection,
     name: &str,
     id: Option<PaymentMethodId>,
 ) -> Result<bool, CommandFailed<WriteRefusal>> {
-    let wanted = name.to_lowercase();
-    Ok(read_payment_methods(connection)
-        .map_err(storage)?
-        .into_iter()
-        .any(|method| Some(method.id) != id && method.name.to_lowercase() == wanted))
+    let register = "SELECT id, name FROM payment_methods";
+    crate::names::taken(connection, register, [], name, id.map(|id| id.0)).map_err(storage)
 }
 
 /// Adds, renames or removes a payment method (item 18), as the suggestion reasons.
@@ -339,7 +335,7 @@ fn change_payment_method(
 
 fn read_payment_methods(connection: &Connection) -> Result<Vec<PaymentMethod>, rusqlite::Error> {
     let mut statement = connection
-        .prepare("SELECT id, name FROM payment_methods ORDER BY name COLLATE NOCASE, id")?;
+        .prepare("SELECT id, name FROM payment_methods ORDER BY name COLLATE NAMES, id")?;
     statement
         .query_map([], |row| {
             Ok(PaymentMethod {
@@ -488,7 +484,7 @@ fn read_vendors(connection: &Connection) -> Result<Vec<VendorLine>, rusqlite::Er
     let mut statement = connection.prepare(
         "SELECT v.id, v.name, v.active,
                 (SELECT count(*) FROM vendor_contacts c WHERE c.vendor_id = v.id)
-         FROM vendors v ORDER BY v.name COLLATE NOCASE, v.id",
+         FROM vendors v ORDER BY v.name COLLATE NAMES, v.id",
     )?;
     let mut lines = statement
         .query_map([], |row| {

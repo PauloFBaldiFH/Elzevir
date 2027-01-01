@@ -601,7 +601,8 @@ impl ItemGridSource for ElzevirStore {
 
 /// The registries with their names, by name (item 29).
 pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
-    let mut branches = c.prepare("SELECT id, name FROM branches ORDER BY name, id")?;
+    let mut branches =
+        c.prepare("SELECT id, name FROM branches ORDER BY name COLLATE NAMES, id")?;
     let branches = branches
         .query_map([], |row| {
             Ok(Named {
@@ -610,7 +611,8 @@ pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    let mut policies = c.prepare("SELECT id, name FROM circulation_policies ORDER BY name, id")?;
+    let mut policies =
+        c.prepare("SELECT id, name FROM circulation_policies ORDER BY name COLLATE NAMES, id")?;
     let policies = policies
         .query_map([], |row| {
             Ok(Named {
@@ -635,12 +637,12 @@ pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
         not_lent_in_koha: std::collections::BTreeSet::new(),
         locations: places_of(
             c,
-            "SELECT id, branch_id, name FROM sublocations ORDER BY name, id",
+            "SELECT id, branch_id, name FROM sublocations ORDER BY name COLLATE NAMES, id",
             SublocationId,
         )?,
         collections: places_of(
             c,
-            "SELECT id, branch_id, name FROM collections ORDER BY name, id",
+            "SELECT id, branch_id, name FROM collections ORDER BY name COLLATE NAMES, id",
             CollectionId,
         )?,
         groups: crate::branch_groups::stored(c)?,

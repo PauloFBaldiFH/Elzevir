@@ -3093,6 +3093,12 @@ import-uncompared = { $records ->
     [one] 1 record was not compared with the catalog: it lacks the control number (001) or the code of the library that gave it (003). It enters as new, even if it is there already.
    *[other] { $records } records were not compared with the catalog: they lack the control number (001) or the code of the library that gave it (003). They enter as new, even if they are there already.
   }
+import-same-file = This same file came in on { $when }, in import { $number }, { $wrote }. Importing it again may repeat the records in the catalog.
+import-same-file-wrote = { $count ->
+    [one] which wrote 1 record
+   *[other] which wrote { $count } records
+  }
+import-same-file-open = See import { $number }
 import-not-compared = Records not compared by control number
 import-accents = Accents of the file
 import-accents-found = Records read as UTF-8 or without accents: { $utf8 } · as MARC-8: { $marc8 } · as Latin-1: { $latin1 }.
@@ -4156,10 +4162,11 @@ koha-notice-loans-left = { $count ->
 koha-notice-holds-left = { $count ->
     [one] 1 hold stays in Koha.
    *[other] { $count } holds stay in Koha.
- } The patron does not come: { $patron }. The title or the item does not come: { $item }. The branch is not there: { $branch }. Incomplete or repeated: { $other }.
+ } The patron does not come: { $patron }. The title or the item does not come: { $item }. The branch is not there: { $branch }. Incomplete, repeated or in a state Elzevir does not know: { $other }.
 koha-notice-categories-separated = Patron categories kept separate despite sharing a name: { $names }.
 koha-notice-hold-groups = Incomplete hold groups: { $partial }. Groups with fewer than two holds that could not form a request: { $unformed }.
 koha-notice-categories-joined = Koha had more than one patron category with the same name, and here each name is one category: { $names }. Rename them in Koha before the switch to keep them apart.
+koha-notice-account-lines-left = Lines of the accounts that stay in Koha: { $unreadable } without an amount, a type or a date that can be read, and { $nobody } without a patron (a sale to nobody, or a patron deleted in Koha). The report the switch prints has the number (accountlines_id) of each.
 koha-notice-charges-as-manual = The library's own kinds of charge and credit do not come: { $kinds }. { $count ->
     [one] 1 line of the patrons' accounts comes as a manual charge or credit, with Koha's description.
    *[other] { $count } lines of the patrons' accounts come as manual charges or credits, with Koha's description.

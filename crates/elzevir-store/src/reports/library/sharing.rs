@@ -101,7 +101,7 @@ pub(in crate::reports) fn received(
          FROM report_shares s JOIN report_definitions d ON d.id=s.report_id AND d.revision=s.revision
          JOIN report_revisions r ON r.report_id=d.id AND r.revision=d.revision
          WHERE s.recipient=?1 AND (?2 IS NULL OR (d.id=?2 AND d.revision=?3))
-         ORDER BY d.name,d.id LIMIT 100")?;
+         ORDER BY d.name COLLATE NAMES,d.id LIMIT 100")?;
     let mut rows = query.query(params![recipient.0, id, revision])?;
     let mut visible = Vec::new();
     let Some(receiver) = rights(&snapshot, recipient)? else {

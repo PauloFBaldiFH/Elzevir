@@ -269,18 +269,19 @@ fn checked(
     id: Option<StationId>,
 ) -> Result<StationEntry, Failed> {
     let entry = entry.checked().map_err(refused)?;
-    let (known, named): (bool, bool) = db
+    let known: bool = db
         .query_row(
-            "SELECT EXISTS (SELECT 1 FROM branches WHERE id = ?1),
-                    EXISTS (SELECT 1 FROM self_service_stations
-                            WHERE name = ?2 AND removed = 0 AND id IS NOT ?3)",
-            params![entry.branch.0, entry.name, id.map(|id| id.0)],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            "SELECT EXISTS (SELECT 1 FROM branches WHERE id = ?1)",
+            [entry.branch.0],
+            |row| row.get(0),
         )
         .map_err(storage)?;
     if !known {
         return Err(refused(StationRefusal::UnknownBranch));
     }
+    let register = "SELECT id, name FROM self_service_stations WHERE removed = 0";
+    let own = id.map(|id| id.0);
+    let named = crate::names::taken(db, register, [], &entry.name, own).map_err(storage)?;
     if named {
         return Err(refused(StationRefusal::NameTaken(entry.name)));
     }
@@ -465,7 +466,7 @@ impl SelfService for ElzevirStore {
     fn stations(&self) -> Result<Vec<Station>, StationError> {
         self.readers()
             .read(|c| {
-                c.prepare_cached(&format!("{SELECT} ORDER BY t.name"))?
+                c.prepare_cached(&format!("{SELECT} ORDER BY t.name COLLATE NAMES, t.id"))?
                     .query_map([], station)?
                     .collect::<rusqlite::Result<_>>()
             })

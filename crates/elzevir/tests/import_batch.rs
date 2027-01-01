@@ -151,6 +151,14 @@ fn a_zip_member_uses_the_same_marc_revision_and_source_identity() {
     fs::write(original, source).unwrap();
     success(run(data, &["confirm", id, "2"]));
     assert_eq!(export(data), selected);
+
+    // The file out of the archive is the one that came in; its neighbor is another.
+    for (file, same) in [(&selected, true), (&other, false)] {
+        fs::write(&path, file).unwrap();
+        let preview = success(run(data, &["preview", &stage(data, &path)]));
+        let said = preview.contains("this same file came in on");
+        assert_eq!(said, same, "{preview}");
+    }
 }
 
 fn synthetic_ods(

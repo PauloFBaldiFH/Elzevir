@@ -342,7 +342,12 @@ impl CourseDesk for ElzevirStore {
                 .retain(|one| one.details.last.is_none_or(|last| last >= today));
         }
         courses.retain(|course| !course.offerings.is_empty());
-        courses.sort_by_cached_key(|course| (course.details.name.to_lowercase(), course.id));
+        courses.sort_by_cached_key(|course| {
+            (
+                elzevir_domain::names::plain(&course.details.name),
+                course.id,
+            )
+        });
         Ok(courses)
     }
 

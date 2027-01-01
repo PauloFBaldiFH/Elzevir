@@ -395,7 +395,7 @@ async fn batch_page(
     let mut waiting: Vec<_> = (plan.iter().flat_map(|plan| &plan.waiting))
         .map(|one| (format!("{LIST}/{}", one.id.0), title(&one.id)))
         .collect();
-    waiting.sort_by_cached_key(|(_, title)| title.to_lowercase());
+    waiting.sort_by_cached_key(|(_, title)| elzevir_domain::names::plain(title));
     let left = (plan.iter().flat_map(|plan| &plan.left))
         .map(|(id, why)| {
             let reason = t.get(why.message_key());

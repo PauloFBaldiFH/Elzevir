@@ -325,7 +325,7 @@ fn read_lists(connection: &Connection) -> rusqlite::Result<Vec<LibraryListLine>>
         "SELECT l.id, l.name, l.sort, l.published,
                 (SELECT count(*) FROM record_list_entries e WHERE e.list_id = l.id)
          FROM record_lists l WHERE l.patron_id IS NULL
-         ORDER BY l.name COLLATE NOCASE, l.id",
+         ORDER BY l.name COLLATE NAMES, l.id",
     )?;
     statement
         .query_map([], |row| {

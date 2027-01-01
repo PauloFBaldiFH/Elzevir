@@ -89,7 +89,7 @@ fn marked(
              LEFT JOIN sublocations l ON l.id = i.sublocation_id
              LEFT JOIN staff_accounts a ON a.id = m.noted_by
              WHERE ?1 IS NULL OR i.holding_branch = ?1
-             ORDER BY b.name, l.name, i.call_number, i.id",
+             ORDER BY b.name COLLATE NAMES, l.name COLLATE NAMES, i.call_number, i.id",
         )?
         .query_map([branch.map(|branch| branch.0)], |row| {
             Ok(ItemNotFound {

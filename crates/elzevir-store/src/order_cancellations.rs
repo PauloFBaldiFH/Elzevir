@@ -32,7 +32,7 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 /// The reasons, by name without regard to case.
 pub(crate) fn read(connection: &Connection) -> Result<Vec<CancelReason>, rusqlite::Error> {
     let mut statement = connection
-        .prepare("SELECT id, name FROM order_cancel_reasons ORDER BY name COLLATE NOCASE, id")?;
+        .prepare("SELECT id, name FROM order_cancel_reasons ORDER BY name COLLATE NAMES, id")?;
     statement
         .query_map([], |row| {
             Ok(CancelReason {
@@ -46,11 +46,8 @@ pub(crate) fn read(connection: &Connection) -> Result<Vec<CancelReason>, rusqlit
 /// Whether a reason other than `id` has `name`; compared in Rust, since SQLite's `NOCASE`
 /// folds ASCII letters only.
 fn taken(connection: &Connection, name: &str, id: Option<CancelReasonId>) -> Checked<bool> {
-    let wanted = name.to_lowercase();
-    Ok(read(connection)
-        .map_err(storage)?
-        .into_iter()
-        .any(|reason| Some(reason.id) != id && reason.name.to_lowercase() == wanted))
+    let register = "SELECT id, name FROM order_cancel_reasons";
+    crate::names::taken(connection, register, [], name, id.map(|id| id.0)).map_err(storage)
 }
 
 /// Adds, renames or removes a reason (item 19).

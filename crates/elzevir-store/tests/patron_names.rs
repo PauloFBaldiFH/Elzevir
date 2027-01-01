@@ -470,8 +470,10 @@ fn the_suggestions_come_from_the_names_alone() {
         ("0001".to_owned(), Some("João".to_owned())),
         ("0002".to_owned(), Some("Íris".to_owned())),
     );
-    assert_eq!(suggested("mode", 10), [joao.clone(), iris.clone()]);
-    assert_eq!(suggested("mode", 1), std::slice::from_ref(&joao));
+    // "Modêlo" and "Modelo" are one surname, so the first name decides
+    // (docs/specs/interface/names.md, item 1).
+    assert_eq!(suggested("mode", 10), [iris.clone(), joao.clone()]);
+    assert_eq!(suggested("mode", 1), std::slice::from_ref(&iris));
     assert_eq!(suggested("jo mod", 10).len(), 2);
     assert_eq!(suggested("iris", 10), [iris]);
     // The middle of a word, a card number, and the language of the index find nobody.

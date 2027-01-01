@@ -193,10 +193,10 @@ const SEARCH_WORDS: &str = search_row!(
                      ON named.id = patron_names.rowid
               WHERE patron_names MATCH ?1 AND ",
         in_sight!("named.branch_id", "?4"),
-        " ORDER BY named.surname, coalesce(named.preferred_name, named.first_name),
+        " ORDER BY named.surname COLLATE NAMES, coalesce(named.preferred_name, named.first_name) COLLATE NAMES,
                        named.id LIMIT ?2 OFFSET ?3)"
     ),
-    " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id"
+    " ORDER BY p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, p.id"
 );
 
 /// How many patrons the second step finds in all; `?1` the words for the text index, `?2`
@@ -220,7 +220,7 @@ const SUGGEST: &str = concat!(
      FROM patron_names JOIN patrons p ON p.id = patron_names.rowid
      WHERE patron_names MATCH ?1 AND p.anonymized_at IS NULL AND ",
     in_sight!("p.branch_id", "?3"),
-    " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id LIMIT ?2"
+    " ORDER BY p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, p.id LIMIT ?2"
 );
 
 /// The last step's filter, when no word begins with the typed text: the text inside a name
@@ -245,7 +245,7 @@ macro_rules! inside_filter {
 /// sight.
 const SEARCH_INSIDE: &str = search_row!(
     concat!(in_sight!("p.branch_id", "?4"), " AND ", inside_filter!()),
-    " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id LIMIT ?2 OFFSET ?3"
+    " ORDER BY p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, p.id LIMIT ?2 OFFSET ?3"
 );
 
 /// How many patrons the last step finds in all; `?2` the branches in sight.
@@ -391,7 +391,7 @@ pub(crate) fn categories(c: &Connection) -> Result<Vec<PatronCategory>, StoreErr
                 c.long_overdue_spared,
                 c.shelf_pickup_allowed, c.registration_waits,
                 c.may_suggest
-         FROM patron_categories c ORDER BY c.name, c.id",
+         FROM patron_categories c ORDER BY c.name COLLATE NAMES, c.id",
     )?;
     let rows = statement.query_map([], |row| {
         let months: Option<u16> = row.get(2)?;
@@ -987,6 +987,7 @@ mod tests {
             .shutdown()
             .unwrap();
         let c = rusqlite::Connection::open(&path).unwrap();
+        crate::names::teach_order(&c).unwrap();
         c.execute_batch(
             "INSERT INTO branches (name) VALUES ('Synthetic');
              INSERT INTO patron_categories (name, enrolment_months) VALUES ('Synthetic', 12);
@@ -1040,6 +1041,7 @@ mod tests {
         drop(load);
         let plans = || {
             let c = rusqlite::Connection::open(&path).unwrap();
+            crate::names::teach_order(&c).unwrap();
             [PATRON, GUARANTEES]
                 .map(|statement| {
                     c.prepare(&format!("EXPLAIN QUERY PLAN {statement}"))
@@ -1066,6 +1068,6 @@ mod tests {
                                      g.relationship
                               FROM patron_guarantors g JOIN patrons p ON p.id = g.guarantee_id
                               WHERE g.guarantor_id = ?1
-                              ORDER BY p.surname, coalesce(p.preferred_name, p.first_name),
+                              ORDER BY p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES,
                                        p.id";
 }

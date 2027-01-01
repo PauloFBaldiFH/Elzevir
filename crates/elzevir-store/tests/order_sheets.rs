@@ -88,8 +88,9 @@ fn models_are_added_changed_and_deleted() {
             (SheetColumn::Quantity, Some("Qtde")),
         ],
     );
-    assert_eq!((stored[0].model.clone(), stored[0].row_version), (kept, 1));
-    assert_eq!(stored[1].model.name, "Édital");
+    // "Édital" is among the names with E (docs/specs/interface/names.md, item 2).
+    assert_eq!(stored[0].model.name, "Édital");
+    assert_eq!((stored[1].model.clone(), stored[1].row_version), (kept, 1));
 
     let add = |name, columns| SheetModelChange::Add(model(name, columns));
     assert_eq!(
@@ -109,7 +110,7 @@ fn models_are_added_changed_and_deleted() {
         "staff who do not work with baskets keep no models"
     );
 
-    let id = stored[0].id;
+    let id = stored[1].id;
     let edit = |row_version, name| SheetModelChange::Edit {
         id,
         row_version,

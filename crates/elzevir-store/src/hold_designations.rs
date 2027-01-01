@@ -107,7 +107,7 @@ pub(crate) fn store_order(
     connection
         .prepare_cached(
             "SELECT name FROM branches WHERE id NOT IN (SELECT branch_id FROM hold_pull_order)
-             ORDER BY name, id",
+             ORDER BY name COLLATE NAMES, id",
         )?
         .query_map([], |row| row.get(0))?
         .collect()

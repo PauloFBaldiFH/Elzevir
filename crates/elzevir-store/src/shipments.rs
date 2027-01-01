@@ -197,7 +197,7 @@ fn to_ship(connection: &Connection, branch: BranchId) -> rusqlite::Result<Vec<To
              JOIN branches b ON b.id = t.to_branch
              WHERE t.from_branch = ?1 AND t.arrived_at IS NULL AND t.to_branch <> t.from_branch
                AND NOT EXISTS (SELECT 1 FROM shipment_items s WHERE s.transfer_id = t.id)
-             ORDER BY b.name, b.id, t.sent_at, t.id",
+             ORDER BY b.name COLLATE NAMES, b.id, t.sent_at, t.id",
         )?
         .query_map([branch.0], |row| {
             Ok(ToShip {
@@ -303,7 +303,7 @@ pub(crate) fn one(
              LEFT JOIN instances n ON n.id = i.instance_id
              LEFT JOIN deleted_items d ON d.id = s.item_id
              LEFT JOIN transfers t ON t.id = s.transfer_id
-             WHERE s.shipment_id = ?1 ORDER BY title COLLATE NOCASE, s.item_id",
+             WHERE s.shipment_id = ?1 ORDER BY title COLLATE NAMES, s.item_id",
         )?
         .query_map([shipment.0], |row| {
             let (left, arrived): (bool, bool) = (row.get(4)?, row.get(5)?);

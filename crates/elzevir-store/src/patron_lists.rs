@@ -423,7 +423,7 @@ const PATRON_LISTS: &str = "
     FROM record_lists l JOIN patrons o ON o.id = l.patron_id
     WHERE l.patron_id = ?1
        OR EXISTS (SELECT 1 FROM record_list_sharees s WHERE s.list_id = l.id AND s.patron_id = ?1)
-    ORDER BY l.patron_id <> ?1, l.name COLLATE NOCASE, l.id";
+    ORDER BY l.patron_id <> ?1, l.name COLLATE NAMES, l.id";
 
 fn read_lines(connection: &Connection, patron: PatronId) -> rusqlite::Result<Vec<PatronListLine>> {
     let mut statement = connection.prepare_cached(PATRON_LISTS)?;
@@ -494,7 +494,7 @@ fn read_sharees(connection: &Connection, list: ListId) -> rusqlite::Result<Vec<L
     let mut statement = connection.prepare_cached(
         "SELECT s.patron_id, coalesce(p.preferred_name, p.first_name), s.accepted_at
          FROM record_list_sharees s JOIN patrons p ON p.id = s.patron_id
-         WHERE s.list_id = ?1 ORDER BY coalesce(p.preferred_name, p.first_name) COLLATE NOCASE, s.patron_id",
+         WHERE s.list_id = ?1 ORDER BY coalesce(p.preferred_name, p.first_name) COLLATE NAMES, s.patron_id",
     )?;
     statement
         .query_map([list.0], |row| {

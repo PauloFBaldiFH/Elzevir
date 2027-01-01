@@ -528,7 +528,7 @@ impl PatronLinks for ElzevirStore {
                 db.prepare_cached(
                     "SELECT p.id, p.name, min(l.linked_at) FROM patron_sign_in_links l
                      JOIN sign_in_providers p ON p.id = l.provider_id
-                     WHERE l.patron_id = ?1 GROUP BY p.id ORDER BY p.name, p.id",
+                     WHERE l.patron_id = ?1 GROUP BY p.id ORDER BY p.name COLLATE NAMES, p.id",
                 )?
                 .query_map([patron.0], |row| {
                     Ok(PatronLink {

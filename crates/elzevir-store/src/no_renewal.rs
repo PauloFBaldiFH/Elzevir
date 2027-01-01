@@ -46,7 +46,7 @@ pub(crate) fn read(connection: &Connection) -> rusqlite::Result<Vec<NoRenewal>> 
              LEFT JOIN sublocations s ON s.id = r.sublocation_id
              LEFT JOIN collections c ON c.id = r.collection_id
              LEFT JOIN circulation_policies p ON p.id = r.policy_id
-             ORDER BY r.reads, coalesce(s.name, c.name, p.name), r.status, s.id, c.id",
+             ORDER BY r.reads, coalesce(s.name, c.name, p.name) COLLATE NAMES, r.status, s.id, c.id",
         )?
         .query_map([], |row| {
             let status = row.get::<_, Option<i64>>(4)?.unwrap_or(0);

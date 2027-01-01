@@ -1141,7 +1141,12 @@ fn show_batch(
             .is_some_and(|preview| preview.report.issues.is_empty());
     let interrupted = batch.state == BatchState::Confirming;
     let biblivre = preview.as_ref().and_then(|p| biblivre_form(p, &recipe));
-    let preview = preview.map(|preview| preview_page(t, &batch.id, page, &preview, &recipe));
+    let preview = preview.map(|preview| {
+        let already = preview
+            .already
+            .map(|import| crate::past_imports::same_file(state, t, &import));
+        preview_page(t, &batch.id, page, (&preview, already), &recipe)
+    });
     let revision = batch.revision;
     let format = draft_format(&batch);
     let archive_members = source_sets::member_choices(
@@ -1406,7 +1411,7 @@ fn preview_page(
     t: &I18n,
     id: &str,
     page: &Page,
-    preview: &BatchPreview,
+    (preview, already): (&BatchPreview, Option<(String, String, String)>),
     recipe: &Recipe,
 ) -> ImportPreview {
     let matching = recipe.matching;
@@ -1503,6 +1508,7 @@ fn preview_page(
         uncompared: (report.uncompared > 0)
             .then(|| t.get_numbers("import-uncompared", &[("records", report.uncompared)])),
         accents: accents_view(t, rendered, recipe),
+        already,
     }
 }
 
@@ -1583,6 +1589,7 @@ fn record_samples(t: &I18n, preview: &BatchPreview) -> Vec<ImportSample> {
         report,
         codes,
         found,
+        ..
     } = preview;
     rendered
         .source

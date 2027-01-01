@@ -265,7 +265,7 @@ pub(crate) fn network_work(connection: &Connection) -> rusqlite::Result<Vec<Bran
                        AND t.to_branch <> t.from_branch
                        AND NOT EXISTS
                            (SELECT 1 FROM shipment_items s WHERE s.transfer_id = t.id))
-             FROM branches b ORDER BY b.name, b.id",
+             FROM branches b ORDER BY b.name COLLATE NAMES, b.id",
         )?
         .query_map([], |row| {
             Ok(BranchWork {

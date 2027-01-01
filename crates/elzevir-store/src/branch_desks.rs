@@ -4,7 +4,6 @@
 
 use elzevir_app::branch_desks::{
     BranchDesk, BranchDeskChange, BranchDeskChanged, BranchDeskId, BranchDeskRefusal, checked_name,
-    same_name,
 };
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
@@ -39,7 +38,7 @@ pub(crate) fn all(connection: &Connection) -> rusqlite::Result<Vec<BranchDesk>> 
             "SELECT k.id, k.branch_id, k.name,
                     (SELECT count(*) FROM holds h WHERE h.branch_desk_id = k.id)
              FROM branch_desks k JOIN branches b ON b.id = k.branch_id
-             ORDER BY b.name, b.id, k.name, k.id",
+             ORDER BY b.name COLLATE NAMES, b.id, k.name COLLATE NAMES, k.id",
         )?
         .query_map([], |row| {
             Ok(BranchDesk {
@@ -110,9 +109,13 @@ fn settle(
         Ok(name) => name,
         Err(refusal) => return Ok(Err(refusal)),
     };
-    let taken = all(connection)?
-        .into_iter()
-        .any(|desk| desk.branch == branch && Some(desk.id) != own && same_name(&desk.name, name));
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM branch_desks WHERE branch_id = ?1",
+        [branch.0],
+        name,
+        own.map(|own| own.0),
+    )?;
     Ok(if taken {
         Err(BranchDeskRefusal::NameTaken(name.to_owned()))
     } else {

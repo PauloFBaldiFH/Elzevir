@@ -59,7 +59,7 @@ pub(crate) fn stored(connection: &Connection) -> rusqlite::Result<Vec<StoredGrou
         "SELECT g.id, g.name, g.shares_holds, g.shares_returns, g.public_search,
                 g.staff_search, g.patrons_seen, g.items_changed, m.branch_id
          FROM branch_groups g LEFT JOIN branch_group_members m ON m.group_id = g.id
-         ORDER BY g.name, g.id, m.branch_id",
+         ORDER BY g.name COLLATE NAMES, g.id, m.branch_id",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
@@ -117,9 +117,13 @@ fn settle(
         Ok(content) => content,
         Err(refusal) => return Ok(Err(refusal)),
     };
-    let taken = connection
-        .prepare_cached("SELECT 1 FROM branch_groups WHERE name = ?1 AND id IS NOT ?2")?
-        .exists(params![content.name, own.map(|own| own.0)])?;
+    let taken = crate::names::taken(
+        connection,
+        "SELECT id, name FROM branch_groups",
+        [],
+        &content.name,
+        own.map(|own| own.0),
+    )?;
     if taken {
         return Ok(Err(BranchGroupRefusal::NameTaken(content.name)));
     }

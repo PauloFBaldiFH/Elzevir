@@ -271,6 +271,8 @@ pub struct BatchPreview {
     /// The stored records the shown ones match, by their number (record-matching.md, item
     /// 8a). Empty on the command line, which prints the numbers.
     pub found: std::collections::BTreeMap<i64, MatchedRecord>,
+    /// The last import that took this same file, unless it was undone (import.md, item 16).
+    pub already: Option<super::past::SameFile>,
 }
 
 /// A record of the catalog that one of an import would be written over or tied to.

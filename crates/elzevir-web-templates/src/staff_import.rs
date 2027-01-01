@@ -1196,6 +1196,8 @@ pub struct ImportPreview {
     pub uncompared: Option<String>,
     /// The character set of an ISO 2709 file.
     pub accents: Option<ImportAccents>,
+    /// The import that took this same file before: what is said of it, and its page.
+    pub already: Option<(String, String, String)>,
 }
 
 /// The records of the file that cannot be read.

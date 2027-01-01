@@ -23,16 +23,15 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-/// Whether another reason than `id` has `name`, ignoring case.
+/// Whether another reason than `id` has `name` (names.md, item 3).
 fn taken(connection: &Connection, name: &str, id: Option<i64>) -> rusqlite::Result<bool> {
-    connection
-        .query_row(
-            "SELECT 1 FROM hold_cancellation_reasons WHERE name = ?1 AND id IS NOT ?2",
-            params![name, id],
-            |_| Ok(()),
-        )
-        .optional()
-        .map(|found| found.is_some())
+    crate::names::taken(
+        connection,
+        "SELECT id, name FROM hold_cancellation_reasons",
+        [],
+        name,
+        id,
+    )
 }
 
 /// Applies `circ.change_cancellation_reason` (item 20).
@@ -93,7 +92,7 @@ pub(crate) fn name(
 /// Every reason, by name.
 pub(crate) fn reasons(connection: &Connection) -> rusqlite::Result<Vec<CancellationReason>> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, name FROM hold_cancellation_reasons ORDER BY name COLLATE NOCASE, id",
+        "SELECT id, name FROM hold_cancellation_reasons ORDER BY name COLLATE NAMES, id",
     )?;
     statement
         .query_map([], |row| {

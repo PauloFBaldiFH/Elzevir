@@ -178,10 +178,8 @@ fn checked(
     let taken = |sql: &str, values: &[&dyn rusqlite::ToSql]| -> Result<bool, Failed> {
         db.query_row(sql, values, |row| row.get(0)).map_err(storage)
     };
-    if taken(
-        "SELECT EXISTS(SELECT 1 FROM sign_in_providers WHERE name = ?1 AND id IS NOT ?2)",
-        &[&entry.name, &id],
-    )? {
+    let register = "SELECT id, name FROM sign_in_providers";
+    if crate::names::taken(db, register, [], &entry.name, id).map_err(storage)? {
         return Err(refused(ProviderRefusal::NameTaken));
     }
     if taken(
@@ -319,7 +317,7 @@ impl SignInProviders for ElzevirStore {
     fn providers(&self) -> Result<Vec<SignInProvider>, ProviderError> {
         self.readers()
             .read(|db| {
-                db.prepare_cached(&format!("{EVERYTHING} ORDER BY p.name, p.id"))?
+                db.prepare_cached(&format!("{EVERYTHING} ORDER BY p.name COLLATE NAMES, p.id"))?
                     .query_map([], provider)?
                     .collect()
             })

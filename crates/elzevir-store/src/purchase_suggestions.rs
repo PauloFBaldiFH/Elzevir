@@ -349,21 +349,20 @@ pub(crate) fn drop_pending(connection: &Connection, id: SuggestionId) -> rusqlit
     Ok(())
 }
 
-/// Whether another reason of `list` than `id` has `name`, ignoring case.
+/// Whether another reason of `list` than `id` has `name` (names.md, item 3).
 fn taken(
     connection: &Connection,
     list: ReasonList,
     name: &str,
     id: Option<i64>,
 ) -> rusqlite::Result<bool> {
-    connection
-        .query_row(
-            "SELECT 1 FROM suggestion_reasons WHERE list = ?1 AND name = ?2 AND id IS NOT ?3",
-            params![list.as_str(), name, id],
-            |_| Ok(()),
-        )
-        .optional()
-        .map(|found| found.is_some())
+    crate::names::taken(
+        connection,
+        "SELECT id, name FROM suggestion_reasons WHERE list = ?1",
+        [list.as_str()],
+        name,
+        id,
+    )
 }
 
 fn list_of(connection: &Connection, id: ReasonId) -> rusqlite::Result<Option<ReasonList>> {
@@ -610,7 +609,7 @@ impl PurchaseSuggestions for ElzevirStore {
             .read(|c| {
                 let mut statement = c.prepare_cached(
                     "SELECT id, list, name FROM suggestion_reasons
-                     ORDER BY list, name COLLATE NOCASE, id",
+                     ORDER BY list, name COLLATE NAMES, id",
                 )?;
                 statement.query_map([], reason_of)?.collect()
             })

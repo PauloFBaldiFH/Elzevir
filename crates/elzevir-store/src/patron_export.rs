@@ -108,7 +108,7 @@ const LISTS: &[(&str, &str)] = &[
         "SELECT f.name AS field, coalesce(o.label, v.text) AS value FROM patron_field_values v
          JOIN patron_fields f ON f.id = v.field_id
          LEFT JOIN patron_field_options o ON o.id = v.option_id
-         WHERE v.patron_id = ?1 ORDER BY f.name, v.id",
+         WHERE v.patron_id = ?1 ORDER BY f.name COLLATE NAMES, v.id",
     ),
     // What the patron said they had already returned (return-claims.md, item 1).
     (
@@ -281,7 +281,7 @@ const LISTS: &[(&str, &str)] = &[
         "sign_in_links",
         "SELECT p.name AS provider, l.subject, l.linked_at
          FROM patron_sign_in_links l JOIN sign_in_providers p ON p.id = l.provider_id
-         WHERE l.patron_id = ?1 ORDER BY p.name, l.linked_at",
+         WHERE l.patron_id = ?1 ORDER BY p.name COLLATE NAMES, l.linked_at",
     ),
     // What other systems of the institution opened of them (staff-api.md, item 27).
     (

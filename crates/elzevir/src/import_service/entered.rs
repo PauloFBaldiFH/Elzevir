@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What of a prepared batch is already in the catalog: the answer to a second confirmation,
-//! and the way out of one that stopped midway (docs/specs/catalog/import.md, items 12 to 14).
+//! and the way out of one that stopped midway (docs/specs/catalog/import.md, items 12 to 14 and 16).
 
 use std::path::Path;
 
 use elzevir_app::import::batches::{
     BatchError, BatchRefusal, BatchReply, BatchState, InterruptedBatch,
 };
+use elzevir_app::import::past::SameFile;
 use elzevir_app::staff::StaffId;
 use elzevir_store::StagedImport;
 
@@ -22,6 +23,19 @@ fn staged(
     match live {
         Some((imports, _)) => imports.store.staged_import(id),
         None => elzevir_store::cli_staged_import(&data_dir.join("elzevir.db"), id),
+    }
+    .map_err(|error| BatchError::Unavailable(error.to_string()))
+}
+
+/// The import that took the same file before and was not undone (item 16).
+pub(super) fn same_file(
+    data_dir: &Path,
+    live: LiveStore<'_>,
+    sha256: &str,
+) -> Result<Option<SameFile>, BatchError> {
+    match live {
+        Some((imports, _)) => imports.store.import_of_file(sha256),
+        None => elzevir_store::cli_import_of_file(&data_dir.join("elzevir.db"), sha256),
     }
     .map_err(|error| BatchError::Unavailable(error.to_string()))
 }

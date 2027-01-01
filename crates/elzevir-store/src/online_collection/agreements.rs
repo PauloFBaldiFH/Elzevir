@@ -317,7 +317,7 @@ pub(super) fn one(connection: &Connection, id: AgreementId) -> rusqlite::Result<
         .prepare_cached(
             "SELECT r.related_id, r.kind
              FROM online_agreement_relations r JOIN online_agreements a ON a.id = r.related_id
-             WHERE r.agreement_id = ?1 ORDER BY a.name, a.id",
+             WHERE r.agreement_id = ?1 ORDER BY a.name COLLATE NAMES, a.id",
         )?
         .query_map([id.0], |row| {
             Ok((AgreementId(row.get(0)?), word(row, 1, RelationKind::named)?))
@@ -377,7 +377,7 @@ pub(super) fn lines(connection: &Connection) -> rusqlite::Result<Vec<AgreementLi
 
 pub(super) fn names(connection: &Connection) -> rusqlite::Result<Vec<(AgreementId, String)>> {
     connection
-        .prepare_cached("SELECT id, name FROM online_agreements ORDER BY name COLLATE NOCASE, id")?
+        .prepare_cached("SELECT id, name FROM online_agreements ORDER BY name COLLATE NAMES, id")?
         .query_map([], |row| Ok((AgreementId(row.get(0)?), row.get(1)?)))?
         .collect()
 }
@@ -391,7 +391,7 @@ pub(super) fn related_to(
         .prepare_cached(
             "SELECT a.id, a.name, r.kind
              FROM online_agreement_relations r JOIN online_agreements a ON a.id = r.agreement_id
-             WHERE r.related_id = ?1 ORDER BY a.name COLLATE NOCASE, a.id",
+             WHERE r.related_id = ?1 ORDER BY a.name COLLATE NAMES, a.id",
         )?
         .query_map([id.0], |row| {
             Ok(RelatedAgreement {

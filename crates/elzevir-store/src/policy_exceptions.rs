@@ -25,7 +25,7 @@ pub(crate) fn all(connection: &Connection) -> rusqlite::Result<Vec<ChoiceExcepti
            FROM circulation_exceptions e
            LEFT JOIN branches b ON b.id = e.branch_id
            LEFT JOIN patron_categories c ON c.id = e.category_id
-          ORDER BY e.choice, e.branch_id IS NULL, coalesce(b.name, c.name), e.id",
+          ORDER BY e.choice, e.branch_id IS NULL, coalesce(b.name, c.name) COLLATE NAMES, e.id",
     )?;
     let rows = statement.query_map([], |row| {
         let key: String = row.get(0)?;

@@ -207,7 +207,7 @@ impl SerialAlerts for ElzevirStore {
                         "SELECT p.id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber, a.asked_at
                          FROM serial_alerts a JOIN patrons p ON p.id = a.patron_id
                          WHERE a.subscription_id = ?1
-                         ORDER BY p.surname COLLATE NOCASE, coalesce(p.preferred_name, p.first_name) COLLATE NOCASE, p.id",
+                         ORDER BY p.surname COLLATE NAMES, coalesce(p.preferred_name, p.first_name) COLLATE NAMES, p.id",
                     )?
                     .query_map([subscription.0], alert_patron)?
                     .collect()

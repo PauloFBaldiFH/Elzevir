@@ -726,7 +726,7 @@ fn classes_field(
             icon: class_icon(class.name),
         })
         .collect();
-    options.sort_by(|a, b| a.label.cmp(&b.label));
+    options.sort_by(|a, b| elzevir_domain::names::compare(&a.label, &b.label));
     // A new row starts with no class; an empty one is dropped when the form is sent.
     options.insert(
         0,
