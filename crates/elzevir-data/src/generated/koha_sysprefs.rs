@@ -2112,14 +2112,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "not",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "HTML5MediaExtensions",
         default: "webm|ogg|ogv|oga|vtt",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "HTML5MediaYouTube",

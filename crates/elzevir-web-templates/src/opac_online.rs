@@ -51,6 +51,8 @@ pub struct OnlineAddress {
     pub link: bool,
     /// The way through the institution's proxy (docs/specs/opac/full-text.md, item 2).
     pub through: Option<String>,
+    /// The player, for a recording kept in a site of the library.
+    pub view: Option<crate::FileView>,
 }
 
 /// What the library subscribes to on one platform.

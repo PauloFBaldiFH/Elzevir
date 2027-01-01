@@ -207,6 +207,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RelatedTermsInSearch => "related_terms_in_search",
         ChoiceKey::ContentWarningField => "content_warning_field",
         ChoiceKey::FieldHelpAddress => "field_help_address",
+        ChoiceKey::PlayerSites => "player_sites",
         ChoiceKey::ImportProtected => "import_protected",
         ChoiceKey::ImportFills => "import_fills",
         ChoiceKey::ImportJoins => "import_joins",

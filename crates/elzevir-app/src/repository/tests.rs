@@ -651,6 +651,7 @@ fn files_that_share_a_position_keep_their_label_order_when_one_moves() {
                 last_seq: 0,
                 current: None,
                 position: 0,
+                text_of: None,
             },
         );
     }
@@ -674,20 +675,206 @@ fn files_that_share_a_position_keep_their_label_order_when_one_moves() {
 }
 
 #[test]
-fn only_pdf_and_raster_images_are_shown_inline() {
-    // deposit.md, stage 5, item 13.
-    for (media_type, shown) in [
-        ("application/pdf", Some("application/pdf")),
-        ("Application/PDF; charset=binary", Some("application/pdf")),
-        ("image/png", Some("image/png")),
-        ("image/jpeg", Some("image/jpeg")),
-        ("image/gif", Some("image/gif")),
-        ("image/webp", Some("image/webp")),
-        ("image/svg+xml", None),
-        ("text/html", None),
-        ("text/csv", None),
-        ("application/octet-stream", None),
+fn only_pdf_raster_images_and_recordings_are_shown_inline() {
+    // deposit.md, stage 5, item 13, and "Audio and video on the record", item 2.
+    use Showing::{Audio, Captions, Document, Image, Video};
+    for (media_type, name, shown) in [
+        ("application/pdf", "a", Some(("application/pdf", Document))),
+        (
+            "Application/PDF; charset=binary",
+            "a",
+            Some(("application/pdf", Document)),
+        ),
+        ("image/png", "a", Some(("image/png", Image))),
+        ("image/jpeg", "a", Some(("image/jpeg", Image))),
+        ("image/gif", "a", Some(("image/gif", Image))),
+        ("image/webp", "a", Some(("image/webp", Image))),
+        ("audio/mpeg", "a", Some(("audio/mpeg", Audio))),
+        ("audio/x-m4a", "a", Some(("audio/mp4", Audio))),
+        ("video/webm", "a", Some(("video/webm", Video))),
+        ("text/vtt", "a", Some(("text/vtt", Captions))),
+        ("image/svg+xml", "a.mp3", None),
+        ("text/html", "a.mp4", None),
+        ("text/csv", "a.vtt", None),
+        ("video/x-msvideo", "a.avi", None),
+        ("application/octet-stream", "a.pdf", None),
+        ("application/octet-stream", "mp3", None),
+        (
+            "application/octet-stream",
+            "Entrevista.MP3",
+            Some(("audio/mpeg", Audio)),
+        ),
+        (
+            "application/octet-stream",
+            "a.b.vtt",
+            Some(("text/vtt", Captions)),
+        ),
+        ("", "a.ogv", Some(("video/ogg", Video))),
     ] {
-        assert_eq!(viewable_inline(media_type), shown, "{media_type}");
+        assert_eq!(shown_inline(media_type, name), shown, "{media_type} {name}");
     }
+    assert_eq!(plays_by_name("entrevista.mp3"), Some(Audio));
+    assert_eq!(plays_by_name("entrevista.vtt"), None);
+    assert_eq!(plays_by_name("entrevista"), None);
+}
+
+/// A deposit with a recording and three supplements, one of them a second recording.
+fn recordings() -> Deposit {
+    let mut deposit = Deposit::draft(THESIS, INSTANCE);
+    for (id, role, name, media_type) in [
+        (1, FileRole::Primary, "interview.mp3", "audio/mpeg"),
+        (2, FileRole::Supplement, "interview.vtt", "text/vtt"),
+        (3, FileRole::Supplement, "interview.pdf", "application/pdf"),
+        (4, FileRole::Supplement, "part-2.mp3", "audio/mpeg"),
+        (5, FileRole::Label, "label.pdf", "application/pdf"),
+    ] {
+        let description = FileDescription {
+            id: FileId(id),
+            label: name.into(),
+            role,
+            access: FileAccess::Public,
+        };
+        deposit.apply(&Edit::AddFile(description), true).unwrap();
+        version(&mut deposit, FileId(id), None, name, media_type).unwrap();
+    }
+    deposit
+}
+
+fn version(
+    deposit: &mut Deposit,
+    file: FileId,
+    expected: Option<u64>,
+    name: &str,
+    media_type: &str,
+) -> Result<UploadReceipt> {
+    let upload = Upload {
+        operation: OperationId(file.0),
+        deposit: deposit.id,
+        file,
+        expected_current_seq: expected,
+        display_name: name.into(),
+        media_type: media_type.into(),
+    };
+    let object = ObjectInfo {
+        hash: ObjectHash([7; 32]),
+        bytes: 5,
+    };
+    deposit.attach(upload, object, operator(), 1)
+}
+
+#[test]
+fn a_text_goes_with_a_recording_of_its_deposit_and_captions_are_webvtt() {
+    // deposit.md, "Audio and video on the record", item 5.
+    let mut deposit = recordings();
+    let text = |recording, kind| {
+        Some(TextOf {
+            recording: FileId(recording),
+            kind,
+        })
+    };
+    let mut say = |file, text| deposit.apply(&Edit::Accompany(FileId(file), text), true);
+    assert_eq!(say(2, text(1, TextKind::Captions)), Ok(false));
+    assert_eq!(say(3, text(1, TextKind::Transcript)), Ok(false));
+    for (file, text, refusal) in [
+        (3, text(1, TextKind::Captions), RepositoryError::NotCaptions),
+        (
+            3,
+            text(3, TextKind::Transcript),
+            RepositoryError::InvalidState,
+        ),
+        (
+            3,
+            text(2, TextKind::Transcript),
+            RepositoryError::InvalidState,
+        ),
+        (
+            3,
+            text(99, TextKind::Transcript),
+            RepositoryError::NotVisible,
+        ),
+        (
+            99,
+            text(1, TextKind::Transcript),
+            RepositoryError::NotVisible,
+        ),
+        (99, None, RepositoryError::NotVisible),
+        // The recording has texts, a label is no text, and neither is the primary file.
+        (
+            1,
+            text(4, TextKind::Transcript),
+            RepositoryError::InvalidState,
+        ),
+        (
+            5,
+            text(1, TextKind::Transcript),
+            RepositoryError::InvalidState,
+        ),
+    ] {
+        assert_eq!(say(file, text), Err(refusal), "{file} {text:?}");
+    }
+    // The next version of the captions has to be captions too.
+    assert_eq!(
+        version(&mut deposit, FileId(2), Some(1), "a.srt", "text/plain").err(),
+        Some(RepositoryError::NotCaptions)
+    );
+    version(
+        &mut deposit,
+        FileId(2),
+        Some(1),
+        "a.vtt",
+        "application/octet-stream",
+    )
+    .unwrap();
+    // Anyone's page says which text is of which recording, and no longer when it is untied.
+    deposit.state = DepositState::Published;
+    let texts = |deposit: &Deposit| deposit.clone().public_page(true, |_| true).unwrap().texts;
+    assert_eq!(texts(&deposit).len(), 2);
+    deposit
+        .apply(&Edit::Accompany(FileId(3), None), true)
+        .unwrap();
+    assert_eq!(
+        texts(&deposit).into_iter().collect::<Vec<_>>(),
+        [(FileId(2), text(1, TextKind::Captions).unwrap())]
+    );
+    // A recording nobody may read takes the tie off the page, and the text stays.
+    let mut hidden = deposit.clone();
+    hidden.files.get_mut(&FileId(1)).unwrap().description.access = FileAccess::Staff;
+    let page = hidden.public_page(true, |_| true).unwrap();
+    assert!(page.texts.is_empty());
+    assert!(page.files.iter().any(|(file, _)| file.id == FileId(2)));
+}
+
+#[test]
+fn only_the_public_current_recording_plays() {
+    let mut deposit = recordings();
+    let play = |deposit: &Deposit, file, seq| {
+        let version = VersionRef {
+            deposit: THESIS,
+            file: FileId(file),
+            seq,
+        };
+        deposit
+            .public_playing(true, version, |_| Ok(Box::new(io::empty())))
+            .map(|playing| playing.name)
+    };
+    assert_eq!(
+        play(&deposit, 1, 1),
+        Err(RepositoryError::NotVisible),
+        "a draft"
+    );
+    deposit.state = DepositState::Published;
+    assert_eq!(play(&deposit, 1, 1).as_deref(), Ok("interview.mp3"));
+    assert_eq!(play(&deposit, 1, 2), Err(RepositoryError::NotVisible));
+    assert_eq!(
+        play(&deposit, 3, 1),
+        Err(RepositoryError::NotVisible),
+        "a PDF"
+    );
+    deposit
+        .files
+        .get_mut(&FileId(1))
+        .unwrap()
+        .description
+        .access = FileAccess::Staff;
+    assert_eq!(play(&deposit, 1, 1), Err(RepositoryError::NotVisible));
 }

@@ -493,8 +493,8 @@ A **planned choice** names the card of the [roadmap](../../architecture/03-recon
 | `CustomCoverImagesURL` | (empty) | Deferred: Covers come from a file or from the outside sources that the library turns on (covers.md). An address template for any server needs its own rules of privacy and of what the page may load. Resumes when a library in use has its covers on a server of its own. |
 | `FRBRizeEditions` | `0` | Interface: The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked. |
 | `GoogleJackets` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
-| `HTML5MediaEnabled` | `not` | Planned choice (`W7-16`): Audio and video of the library play on the record, in the browser's own player. |
-| `HTML5MediaExtensions` | `webm\|ogg\|ogv\|oga\|vtt` | Planned choice (`W7-16`): Audio and video of the library play on the record, in the browser's own player. |
+| `HTML5MediaEnabled` | `not` | Fixed behavior: A recording of the library plays on the record for anyone who sees it: a file of the repository, and an address of the sites named in `technical.cataloging.player_sites`, in the group "Cataloging" (docs/specs/repository/deposit.md, "Audio and video on the record"). Any other address stays a link. |
+| `HTML5MediaExtensions` | `webm\|ogg\|ogv\|oga\|vtt` | Fixed behavior: A closed list of the formats browsers play, wider than Koha's own (docs/specs/repository/deposit.md, "Audio and video on the record", item 2). |
 | `HTML5MediaYouTube` | `0` | Fixed behavior: Always a link: a frame of the service would tell a third party what each reader is seeing. |
 | `IntranetCoce` | `0` | Platform: Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md). |
 | `KohaManualBaseURL` | `https://koha-community.org/manual/` | Platform: The help is of Elzevir itself, opened beside the screen (contextual-help.md). |

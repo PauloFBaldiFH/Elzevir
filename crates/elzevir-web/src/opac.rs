@@ -21,9 +21,7 @@ use elzevir_app::opac::{
     self, CollectionValue, OpacScope, OpacSearch, RecordPage, Refined, ResultRow, ResultsPage,
 };
 use elzevir_app::opac_rules::OpacSight;
-use elzevir_app::repository::{
-    DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
-};
+use elzevir_app::repository::{DepositPage, DigitalCollectionId, DiscoveryReader, FileRole};
 use elzevir_app::search::{
     Facet, FacetCounts, Filter, SearchError, SearchIndex, SearchQuery, SearchScope, Sort,
     YearRange, file_format,
@@ -1161,6 +1159,7 @@ pub(crate) async fn record_page(
             let online = record.online || !access.block.subscribed.is_empty();
             let t = &state.inner.i18n;
             let origin = crate::catalog::request_origin(&state, headers);
+            let policy = crate::player::policy_of(&state, &access.block);
             let page = render(&OpacRecord {
                 t,
                 resolver: state.resolver_link(t, &record.told),
@@ -1175,7 +1174,7 @@ pub(crate) async fn record_page(
                     .as_ref()
                     .map(|page| format!("/repository/{:032x}", page.id.0)),
                 files: deposit
-                    .map(|page| digital_files(t, page))
+                    .map(|page| digital_files(t, &page))
                     .unwrap_or_default(),
                 // The same link for everyone: the hold page asks who is signed in.
                 hold_url: (state.takes_holds() && !items.is_empty())
@@ -1203,6 +1202,7 @@ pub(crate) async fn record_page(
                 subscriptions,
                 on_the_way,
             });
+            let page = crate::player::under(policy, page);
             // A patron's own alert buttons are never kept by a cache, nor is what depends on
             // who reads.
             kept_for(page, sight, signed_in || access.depends_on_reader)
@@ -1268,35 +1268,44 @@ fn published_page(state: &AppState, id: InstanceId) -> Option<DepositPage> {
 
 /// The rows of the "Digital files" block: the current public files of `page`, already in
 /// order (stage 5, item 9).
-fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
-    page.files
-        .into_iter()
-        .filter_map(|(file, current)| {
-            let current = current?;
+fn digital_files(t: &I18n, page: &DepositPage) -> Vec<DigitalFile> {
+    let current = || {
+        page.files
+            .iter()
+            .filter_map(|(file, current)| Some((file, current.as_ref()?)))
+    };
+    let shelved: Vec<_> = current()
+        .map(|(file, current)| {
             let version = current.version;
-            let shown = viewable_inline(&current.media_type);
-            let url = format!(
+            let download = format!(
                 "/repository/{:032x}/files/{:032x}/versions/{}",
                 version.deposit.0, version.file.0, version.seq
             );
-            Some(DigitalFile {
-                label: file.label,
-                role_key: match file.role {
-                    FileRole::Primary => "desk-primary",
-                    FileRole::Supplement => "desk-supplement",
-                    FileRole::Administrative => "desk-administrative",
-                    FileRole::Label => "desk-label",
-                },
-                format: file_format_badge(file_format(&current.media_type)),
-                size: size_text(t, current.bytes),
-                view_url: shown.map(|_| format!("{url}?view=1")),
-                viewer: if shown.is_some_and(|media_type| media_type.starts_with("image/")) {
-                    "image"
-                } else {
-                    "document"
-                },
-                download_url: url,
-            })
+            crate::player::Shelved {
+                id: file.id,
+                label: &file.label,
+                name: &current.name,
+                media_type: &current.media_type,
+                view: format!("{download}?view=1"),
+                download,
+            }
+        })
+        .collect();
+    let mut views = crate::player::views(&shelved, &page.texts);
+    current()
+        .zip(&shelved)
+        .map(|((file, current), shelved)| DigitalFile {
+            label: file.label.clone(),
+            role_key: match file.role {
+                FileRole::Primary => "desk-primary",
+                FileRole::Supplement => "desk-supplement",
+                FileRole::Administrative => "desk-administrative",
+                FileRole::Label => "desk-label",
+            },
+            format: file_format_badge(file_format(&current.media_type)),
+            size: size_text(t, current.bytes),
+            view: views.remove(&file.id),
+            download_url: shelved.download.clone(),
         })
         .collect()
 }

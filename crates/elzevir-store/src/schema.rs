@@ -1893,6 +1893,8 @@ const MIGRATIONS: &[&str] = &[
     // 510: what a field starts with, and which rules only templates ask for
     // (record-templates.md, items 9a and 18), added by `form_templates::add_columns`.
     "",
+    // 511: the captions and transcripts of the recordings of a deposit.
+    include_str!("repo_file_texts.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2916,6 +2918,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     if version == HARVEST_COLUMNS_VERSION {
         crate::harvest_sources::add_columns(connection)?;
     }
+    crate::repository::add_columns(connection, version)?;
     loan_columns::add(connection, version)
 }
 

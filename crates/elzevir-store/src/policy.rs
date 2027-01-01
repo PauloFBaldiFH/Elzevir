@@ -49,6 +49,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_activity::Activities;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
+use elzevir_domain::player_sites::PlayerSites;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::previous_loan::AskPreviousLoan;
@@ -279,7 +280,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     authority_hierarchy, related_terms_in_search,
                     consider_heading_use, show_heading_use,
                     import_protected, import_fills, import_joins, import_keeps_missing,
-                    online_notice_days
+                    online_notice_days, player_sites
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -315,6 +316,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     import_joins: text(row, 28)?.as_deref().map(FieldGroups::from_text),
                     import_keeps_missing: text(row, 29)?.as_deref().map(FieldGroups::from_text),
                     online_notice_days: row.get(30)?,
+                    // The writer keeps only what is read; another text is no site.
+                    player_sites: text(row, 31)?.as_deref().and_then(PlayerSites::parse),
                 })
             },
         )

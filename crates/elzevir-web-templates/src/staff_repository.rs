@@ -52,6 +52,17 @@ pub struct StaffDepositFile {
     pub earlier: bool,
     /// Whether it can move one place later among the files of its role.
     pub later: bool,
+    /// Whether the desk may say that it is the text of a recording, or that it is not.
+    pub text: Option<DeskText>,
+}
+
+/// What a file is to a recording of the deposit, on the deposit screen
+/// (docs/specs/repository/deposit.md, "Audio and video on the record", item 5).
+pub struct DeskText {
+    /// The recordings it may go with: the key, the name, and whether it is this one.
+    pub recordings: Vec<(String, String, bool)>,
+    /// Whether it is the transcript, and not the captions.
+    pub transcript: bool,
 }
 
 /// The format and size of a file's current version on its card.
@@ -118,14 +129,43 @@ pub struct DepositCardVersion {
     pub size: String,
     /// The staff download address of this version.
     pub download_url: String,
-    /// How the card shows it, for PDF and images only (stage 5, item 13).
-    pub view: Option<DepositCardView>,
+    /// How the card shows it, when a browser can (stage 5, item 13).
+    pub view: Option<FileView>,
 }
 
-/// How the "Digital files" card shows a file inside itself.
-pub struct DepositCardView {
-    /// The staff address that answers inline.
+/// How a page shows a file without saving it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileView {
+    /// The address that answers inline.
     pub url: String,
-    /// `document` for a frame, `image` for a picture.
+    /// `document` for a frame, `image` for a picture, `player` for a recording.
     pub viewer: &'static str,
+    /// Message key of the link: to see, to listen, or to watch.
+    pub key: &'static str,
+    /// The player, for a recording.
+    pub player: Option<Player>,
+}
+
+impl FileView {
+    /// The name of the recording it plays.
+    #[must_use]
+    pub fn label(&self) -> &str {
+        (self.player.as_ref()).map_or("", |player| player.label.as_str())
+    }
+}
+
+/// The browser's own player of a recording, with its texts
+/// (docs/specs/repository/deposit.md, "Audio and video on the record").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Player {
+    /// Whether it has a picture, or captions to draw where one would be.
+    pub video: bool,
+    /// Where the recording is.
+    pub url: String,
+    /// Its name.
+    pub label: String,
+    /// The name and address of each file of captions, the first one on.
+    pub captions: Vec<(String, String)>,
+    /// The name and address of each transcript.
+    pub transcripts: Vec<(String, String)>,
 }

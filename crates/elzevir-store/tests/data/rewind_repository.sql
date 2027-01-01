@@ -1,3 +1,6 @@
+-- Undo migration 511 (the captions and transcripts of recordings).
+DROP TABLE repo_file_texts;
+ALTER TABLE technical_settings DROP COLUMN player_sites;
 -- Undo migration 510 (what a record template demands and starts with).
 ALTER TABLE form_template_fields DROP COLUMN starting;
 ALTER TABLE quality_rules DROP COLUMN for_all;

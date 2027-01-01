@@ -4834,6 +4834,23 @@
       "consumers": ["catalog"]
     },
     {
+      "key": "technical.cataloging.player_sites",
+      "type": "text",
+      "format": "sites",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-player-sites-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-player-sites",
+      "search_words": "choice-player-sites-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "technical.cataloging.import_protected",
       "type": "option_set",
       "options": ["title", "contribution", "language", "subject", "genre_form", "classification", "summary", "audience", "edition", "publication", "extent", "series", "identifiers", "note", "online", "other"],

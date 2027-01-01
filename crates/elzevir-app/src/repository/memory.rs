@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use std::{
     cell::Cell,
     collections::{BTreeMap, BTreeSet},
-    io::{Cursor, Read},
+    io::{Cursor, Read, Seek},
     sync::{Arc, Mutex},
 };
 
@@ -255,7 +255,26 @@ impl Read for PinnedReader {
     }
 }
 
+impl Seek for PinnedReader {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        self.cursor.seek(to)
+    }
+}
+
 impl MemoryObjects {
+    fn pinned(&self, object: ObjectInfo) -> Result<PinnedReader> {
+        let guard = self.hold(Activity::Read)?;
+        let bytes = self.bytes.lock().unwrap();
+        let stored = bytes.objects.get(&object.hash);
+        if health(stored, object) != Integrity::Ok {
+            return Err(RepositoryError::ObjectUnavailable);
+        }
+        let cursor = Cursor::new(Arc::clone(stored.unwrap()));
+        Ok(PinnedReader {
+            _guard: guard,
+            cursor,
+        })
+    }
     pub(super) fn hold(&self, activity: Activity) -> Result<Guard> {
         let mut bytes = self.bytes.lock().unwrap();
         if activity == Activity::Upload {
@@ -369,16 +388,9 @@ impl ObjectStore for MemoryObjects {
         health(self.bytes.lock().unwrap().objects.get(&object.hash), object)
     }
     fn open(&self, object: ObjectInfo) -> Result<Box<dyn Read + Send>> {
-        let guard = self.hold(Activity::Read)?;
-        let bytes = self.bytes.lock().unwrap();
-        let stored = bytes.objects.get(&object.hash);
-        if health(stored, object) != Integrity::Ok {
-            return Err(RepositoryError::ObjectUnavailable);
-        }
-        let cursor = Cursor::new(Arc::clone(stored.unwrap()));
-        Ok(Box::new(PinnedReader {
-            _guard: guard,
-            cursor,
-        }))
+        Ok(Box::new(self.pinned(object)?))
+    }
+    fn open_to_play(&self, object: ObjectInfo) -> Result<Box<dyn Seekable>> {
+        Ok(Box::new(self.pinned(object)?))
     }
 }

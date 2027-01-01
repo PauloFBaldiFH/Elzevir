@@ -58,6 +58,7 @@ pub(crate) fn of(
 ) -> Access {
     let full_text = state.full_text();
     let proxy = full_text.proxy.as_ref();
+    let sites = &state.technical().player_sites().value.clone();
     let mut access = Access {
         block: OnlineAccess {
             addresses: addresses
@@ -66,6 +67,7 @@ pub(crate) fn of(
                     address: location.address.clone(),
                     link: location.is_link(),
                     through: proxy.and_then(|proxy| proxy.through(&location.address)),
+                    view: crate::player::of_site(sites, &location.address),
                 })
                 .collect(),
             ..OnlineAccess::default()

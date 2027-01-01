@@ -2,7 +2,7 @@
 //! Staff operations. Filesystem handles and SQLite transactions stay behind this port.
 use super::{
     Deposit, DepositId, DigitalCollectionId, Download, FileDescription, FileId, InstanceId,
-    Operator, Result, Upload, UploadReceipt, VersionRef,
+    Operator, Playing, Result, TextOf, Upload, UploadReceipt, VersionRef,
 };
 use std::io::Read;
 
@@ -70,6 +70,8 @@ pub enum DeskEdit {
     Retire(FileId, u64, bool),
     /// Move a file one place among the files of its role.
     Move(FileId, super::Step),
+    /// Say that a file is the text of a recording, or no longer is.
+    Text(FileId, Option<TextOf>),
 }
 
 /// Operations available to authenticated cataloguers.
@@ -97,4 +99,9 @@ pub trait RepositoryDesk: Send + Sync {
     /// # Errors
     /// Missing version, damaged bytes or failed audit.
     fn download(&self, actor: Operator, version: VersionRef) -> Result<Download>;
+    /// Open a recording to be sent in pieces; only the request that `starts` it is audited.
+    ///
+    /// # Errors
+    /// Missing version, a file no browser plays, damaged bytes or failed audit.
+    fn play(&self, actor: Operator, version: VersionRef, starts: bool) -> Result<Playing>;
 }

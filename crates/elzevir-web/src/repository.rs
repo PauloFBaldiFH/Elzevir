@@ -42,6 +42,8 @@ pub(super) struct Access {
     /// Pages and search never wait on a download (deposit.md, stage 5, item 12).
     checks: Arc<Semaphore>,
     transfers: Transfers,
+    /// The players that read a recording to its end, apart from the downloads.
+    plays: Arc<Semaphore>,
 }
 
 /// The files being sent.
@@ -88,6 +90,7 @@ impl Access {
             port,
             checks: Arc::new(Semaphore::new(CHECKS)),
             transfers: Transfers::default(),
+            plays: delivery::play_slots(),
         }
     }
 
@@ -242,7 +245,30 @@ async fn download(
         file: FileId(id(&file)?),
         seq,
     };
+    let delivery = if shown.view.as_deref() == Some("1") {
+        Delivery::View
+    } else {
+        Delivery::Attachment
+    };
     let access = state.modules.repository().ok_or(StatusCode::NOT_FOUND)?;
+    if let Some(range) = delivery::player_range(delivery, parts.headers.get(header::RANGE)) {
+        let (port, slots) = (Arc::clone(&access.port), Arc::clone(&access.plays));
+        let asked = parts.method.clone();
+        let answer = tokio::task::spawn_blocking(move || match port.play(version) {
+            Ok(playing) => delivery::play(playing, &slots, &asked, &range)
+                .map(Some)
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE),
+            // Not a recording, or not there: the download below says which.
+            Err(RepositoryError::NotVisible) => Ok(None),
+            Err(refused) => Err(status(refused)),
+        });
+        if let Some(answer) = answer
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)??
+        {
+            return Ok(answer);
+        }
+    }
     let transfer = access.transfers.take(visitor(&parts))?;
     let turn = access.turn().await?;
     let port = Arc::clone(&access.port);
@@ -255,11 +281,6 @@ async fn download(
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
     .map_err(status)?;
-    let delivery = if shown.view.as_deref() == Some("1") {
-        Delivery::View
-    } else {
-        Delivery::Attachment
-    };
     Ok(delivery::respond(
         download,
         transfer,

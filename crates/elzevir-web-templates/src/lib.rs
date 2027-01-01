@@ -41,8 +41,8 @@ pub use staff_invoices::{
     StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
-    DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
-    StaffDeposit, StaffDepositCard, StaffDepositFile,
+    DepositCardFile, DepositCardVersion, DeskFileFormat, DeskText, DeskVersionRow, FileView,
+    Player, StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 pub use staff_return_claims::{
     ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,
@@ -2283,11 +2283,9 @@ pub struct DigitalFile {
     pub size: String,
     /// Where its current version is downloaded.
     pub download_url: String,
-    /// Where it is shown in the browser, for PDF and images only
+    /// How the record's panel shows it, when a browser can
     /// (docs/specs/repository/deposit.md, stage 5, item 13).
-    pub view_url: Option<String>,
-    /// How the record's panel shows it: `document` in a frame or `image`.
-    pub viewer: &'static str,
+    pub view: Option<FileView>,
 }
 
 /// The page for a record that does not exist.
