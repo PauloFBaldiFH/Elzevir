@@ -41,6 +41,9 @@ pub(crate) enum Kept {
     Notices(Vec<Notice>),
     /// For the page of a provider of the institution's sign-in: how its test ended.
     SignInTest(Box<Tested>),
+    /// For the page of a staff account: the address of an invitation, told once
+    /// (docs/specs/operations/institutional-login.md, item 18).
+    Invitation(String),
 }
 
 /// The address of a patron's record.

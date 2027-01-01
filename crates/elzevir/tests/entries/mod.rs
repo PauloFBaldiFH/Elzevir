@@ -10,7 +10,7 @@ use std::path::Path;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
 
-use super::{library, open, request, start, stock, submit};
+use super::{library, open, request, start, start_with, stock, submit};
 
 mod authorities;
 mod context;

@@ -3,9 +3,10 @@
 //! W1-5c): every screen the account may open under its hub, and a search by name or search
 //! word that opens the one screen it finds.
 
+use elzevir::ai_key::{KeyFile, Secrets};
 use serde_json::Value;
 
-use super::{every_module_on, request, sign_in, start, status, with_accounts};
+use super::{every_module_on, request, sign_in, start, start_with, status, with_accounts};
 
 /// The screens the map lists for an account with every permission, from the registry.
 fn listed_screens() -> Vec<String> {
@@ -51,7 +52,35 @@ fn the_map_lists_every_screen_the_account_may_open() {
     let data = tempfile::tempdir().unwrap();
     with_accounts(data.path());
     every_module_on(data.path());
-    let (server, address) = start(data.path());
+    // The page of one's own sign-in is there once the institution has one, with its secret.
+    let secret = KeyFile::draw(data.path(), Secrets::SignInSecrets).unwrap();
+    KeyFile::own(data.path(), Secrets::SignInSecrets, &secret)
+        .stage(
+            "https://login.example.edu library",
+            "a-fictional-secret",
+            jiff::Timestamp::now(),
+        )
+        .unwrap()
+        .publish()
+        .unwrap();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(&format!(
+        "INSERT INTO sign_in_providers
+             (id, name, issuer, client_id, domains, own_network, secret_file, tested_at)
+         VALUES (1, 'Fictional', 'https://login.example.edu', 'library', '', 0, '{secret}',
+                 '2026-01-02T12:00:00Z');
+         INSERT INTO staff_sign_in_providers VALUES (1);",
+    ))
+    .unwrap();
+    drop(db);
+    let settings = data.path().join("server.toml");
+    std::fs::write(
+        &settings,
+        "[server]\nstaff_address = \"https://staff.example.edu\"\n",
+    )
+    .unwrap();
+    let more = ["--config", settings.to_str().unwrap()];
+    let (server, address) = start_with(data.path(), &more);
     let adm = sign_in(address, "adm");
     let home = request(address, "GET", "/equipe", &adm, "");
     assert!(

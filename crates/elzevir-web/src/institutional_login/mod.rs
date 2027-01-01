@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The institution's sign-in, under Administration
-//! (docs/specs/operations/institutional-login.md): the providers the library registered, and
-//! the test of one of them.
+//! (docs/specs/operations/institutional-login.md): the providers the library registered, the
+//! test of one of them, and how the staff enter by it.
 //!
 //! Koha: `admin/identity_providers.pl`.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -14,10 +15,10 @@ use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::sign_in_providers::{
     MAX_PROVIDERS, ProviderCommand, ProviderError, ProviderFlow, ProviderId, ProviderOutput,
-    ProviderRefusal, SignInProvider, SignInProviders,
+    ProviderRefusal, SignInProvider, SignInProviders, StaffLinks,
 };
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{ProviderPage, ProviderRow, ProvidersPage};
+use elzevir_web_templates::{ProviderOffer, ProviderPage, ProviderRow, ProvidersPage};
 use serde::Deserialize;
 
 use crate::after_post::Kept;
@@ -27,11 +28,15 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 mod attempts;
+mod door;
 mod form;
+mod linking;
 mod testing;
 
-pub(crate) use attempts::Attempts;
+use attempts::{Going, Proved, Waiting};
+pub(crate) use door::ways;
 use form::{Problem, Typed};
+pub(crate) use linking::{change_account, part_of, why};
 pub(crate) use testing::Tested;
 
 /// The address of the list.
@@ -45,15 +50,33 @@ const NEEDED: [Permission; 2] = [Permission::StaffAccounts, Permission::System];
 pub struct InstitutionalLogin {
     /// The registered providers.
     pub providers: Arc<dyn SignInProviders>,
+    /// Which person of a provider is which staff account.
+    pub links: Arc<dyn StaffLinks>,
     /// The conversation with them; `None` on a computer that cannot check a certificate.
     pub flow: Option<Arc<dyn ProviderFlow>>,
 }
 
-/// The connection, and the attempts that wait for their answer.
+/// The connection, and what waits for the next step of a browser.
 #[derive(Clone, Default)]
 pub(crate) struct LoginPorts {
-    pub(crate) login: Option<InstitutionalLogin>,
-    pub(crate) attempts: Arc<Attempts>,
+    login: Option<InstitutionalLogin>,
+    /// The attempts, for the browser to come back from the provider.
+    attempts: Arc<Waiting<Going>>,
+    /// The people proved, for the step that is missing.
+    proved: Arc<Waiting<Proved>>,
+    /// Whether the staff enter by some provider, as last read: what the menus offer.
+    offered: Arc<AtomicBool>,
+}
+
+impl LoginPorts {
+    fn keep_offered(&self, offered: bool) {
+        self.offered.store(offered, Ordering::Relaxed);
+    }
+}
+
+/// Whether the account has its own sign-in to look after: the library offers some provider.
+pub(crate) fn offers_own(state: &AppState, _: &ActiveSession) -> bool {
+    state.institution.offered.load(Ordering::Relaxed)
 }
 
 impl AppState {
@@ -87,7 +110,31 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/admin/login-da-instituicao/{id}/testar",
             get(testing::begin),
         )
-        .route("/equipe/entrar/{id}", get(testing::back))
+        .route(
+            "/equipe/admin/login-da-instituicao/{id}/equipe",
+            post(offer),
+        )
+        .route("/equipe/entrar/{id}", get(door::back))
+        .route("/equipe/entrar/{id}/ir", get(door::enter_by))
+        .route(
+            "/equipe/entrar/{id}/unidade",
+            get(door::branch).post(door::at_branch),
+        )
+        .route(
+            "/equipe/entrar/{id}/ligar",
+            get(linking::confirmation).post(linking::confirm),
+        )
+        .route(
+            "/equipe/minha-entrada",
+            get(linking::own).post(linking::undo_own),
+        )
+        .route("/equipe/minha-entrada/{id}/ligar", get(linking::begin_own))
+        .route("/equipe/convite/{secret}", get(linking::invitation))
+        .route("/equipe/convite/{secret}/{id}", get(linking::begin_invited))
+        .route(
+            "/equipe/admin/perfis/contas/{id}/entrada",
+            post(change_account),
+        )
 }
 
 /// The page of a provider.
@@ -211,11 +258,22 @@ async fn list(
 struct Said {
     refused: Option<String>,
     saved: bool,
+    /// It was offered to the staff, or taken back.
+    offered: bool,
     tested: Option<Tested>,
 }
 
+/// How many accounts are linked at `provider`; none when it cannot be read.
+async fn linked(login: &InstitutionalLogin, provider: ProviderId) -> u32 {
+    let links = Arc::clone(&login.links);
+    match tokio::task::spawn_blocking(move || links.linked_at(provider)).await {
+        Ok(Ok(linked)) => linked,
+        _ => 0,
+    }
+}
+
 /// The page of `stored`, or of a new provider, with the fields as `typed`.
-fn page(
+async fn page(
     state: &AppState,
     session: &ActiveSession,
     login: &InstitutionalLogin,
@@ -225,6 +283,10 @@ fn page(
 ) -> Response {
     let t = &state.inner.i18n;
     let refused = said.refused.is_some();
+    let linked = match stored {
+        Some(one) => linked(login, one.id).await,
+        None => 0,
+    };
     let staff_address = state.inner.config.staff_address.as_deref();
     let body = render(&ProviderPage {
         t,
@@ -247,6 +309,15 @@ fn page(
             .map(|one| format!("{}/testar", page_of(one.id))),
         no_flow: stored.is_some() && login.flow.is_none(),
         remove: stored.map(|one| format!("{}/remover", page_of(one.id))),
+        offer: stored.map(|one| ProviderOffer {
+            action: format!("{}/equipe", page_of(one.id)),
+            offered: one.for_staff,
+            in_force: one.signs_staff_in(),
+            tested: one.tested_at.is_some(),
+        }),
+        offered: said.offered,
+        linked: (linked > 0)
+            .then(|| t.get_numbers("signin-linked", &[("count", u64::from(linked))])),
     });
     let status = if refused {
         StatusCode::UNPROCESSABLE_ENTITY
@@ -261,7 +332,7 @@ async fn new(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match open(&state, &headers) {
         Ok((session, login)) => {
             let typed = Typed::default();
-            page(&state, &session, &login, None, &typed, Said::default())
+            page(&state, &session, &login, None, &typed, Said::default()).await
         }
         Err(response) => *response,
     }
@@ -295,11 +366,12 @@ async fn show(
             };
             let said = Said {
                 saved: shown.salvo == "sim" && tested.is_none(),
+                offered: shown.salvo == "equipe",
                 tested,
                 refused: None,
             };
             let typed = Typed::of(&provider);
-            page(&state, &session, &login, Some(&provider), &typed, said)
+            page(&state, &session, &login, Some(&provider), &typed, said).await
         }
         Ok(None) => gone(),
         Err(response) => *response,
@@ -357,18 +429,18 @@ async fn save(
     mut typed: Typed,
 ) -> Response {
     let t = &state.inner.i18n;
-    let refused = |stored: Option<&SignInProvider>, typed: &Typed, why: &str| {
+    let refused = async |stored: Option<&SignInProvider>, typed: &Typed, why: &str| {
         let said = Said {
             refused: Some(t.get_with("signin-not-saved", "why", why)),
             ..Said::default()
         };
-        page(state, session, login, stored, typed, said)
+        page(state, session, login, stored, typed, said).await
     };
     let (entry, secret) = match typed.entry(stored) {
         Ok(entry) => entry,
         Err(problem) => {
             let why = typed.refuse(t, problem);
-            return refused(stored, &typed, &why);
+            return refused(stored, &typed, &why).await;
         }
     };
     let entry = Box::new(entry);
@@ -398,11 +470,11 @@ async fn save(
                 return gone();
             };
             typed.over(&now);
-            refused(Some(&now), &typed, &form::since(t, &now, &typed))
+            refused(Some(&now), &typed, &form::since(t, &now, &typed)).await
         }
         Ok(Err(refusal)) => {
             let why = typed.refuse(t, Problem::Refused(refusal));
-            refused(stored, &typed, &why)
+            refused(stored, &typed, &why).await
         }
         Err(response) => *response,
     }
@@ -434,7 +506,11 @@ async fn remove(
         row_version: removal.row_version,
     };
     match change(&login, &session, command, None).await {
-        Ok(Ok(_)) => Redirect::to(&format!("{LIST}?feito=removido")).into_response(),
+        Ok(Ok(_)) => {
+            // Its links went with it, and so do the sessions it opened (item 20).
+            state.inner.sessions.end_of_provider(ProviderId(id));
+            Redirect::to(&format!("{LIST}?feito=removido")).into_response()
+        }
         Ok(Err(ProviderRefusal::Stale { .. })) => match find(&login, id).await {
             Ok(Some(now)) => {
                 let t = &state.inner.i18n;
@@ -443,12 +519,68 @@ async fn remove(
                     ..Said::default()
                 };
                 let typed = Typed::of(&now);
-                page(&state, &session, &login, Some(&now), &typed, said)
+                page(&state, &session, &login, Some(&now), &typed, said).await
             }
             Ok(None) => gone(),
             Err(response) => *response,
         },
         Ok(Err(_)) => gone(),
+        Err(response) => *response,
+    }
+}
+
+/// The offer to the staff, or its end.
+#[derive(Debug, Deserialize)]
+struct Offer {
+    csrf: String,
+    row_version: i64,
+    /// `sim` or `nao`.
+    equipe: String,
+}
+
+/// `POST /equipe/admin/login-da-instituicao/{id}/equipe` (item 15).
+async fn offer(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(offer): Form<Offer>,
+) -> Response {
+    let (session, login) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &offer.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let offered = match offer.equipe.as_str() {
+        "sim" => true,
+        "nao" => false,
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let id = ProviderId(id);
+    let command = ProviderCommand::OfferToStaff {
+        id,
+        row_version: offer.row_version,
+        offered,
+    };
+    let why = match change(&login, &session, command, None).await {
+        Ok(Ok(_)) => {
+            return Redirect::to(&format!("{}?salvo=equipe#equipe", page_of(id))).into_response();
+        }
+        Ok(Err(ProviderRefusal::Gone)) => return gone(),
+        Ok(Err(ProviderRefusal::NotTested)) => "signin-refused-not-tested",
+        Ok(Err(_)) => "signin-not-offered",
+        Err(response) => return *response,
+    };
+    match find(&login, id.0).await {
+        Ok(Some(now)) => {
+            let said = Said {
+                refused: Some(state.inner.i18n.get(why)),
+                ..Said::default()
+            };
+            page(&state, &session, &login, Some(&now), &Typed::of(&now), said).await
+        }
+        Ok(None) => gone(),
         Err(response) => *response,
     }
 }

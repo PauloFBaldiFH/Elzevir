@@ -69,6 +69,10 @@ pub(super) fn line(
             Some(before) => What::Changed(provider_changes(&before, after)),
             None => What::ChangedWhole,
         },
+        ProviderCommand::OfferToStaff { offered, .. } => What::Turned {
+            kind: entry.kind.clone(),
+            on: *offered,
+        },
         ProviderCommand::Add(_)
         | ProviderCommand::Remove { .. }
         | ProviderCommand::Tested { .. } => What::Done {

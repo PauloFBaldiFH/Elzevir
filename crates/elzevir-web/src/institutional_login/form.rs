@@ -130,6 +130,12 @@ impl Typed {
                 ProviderRefusal::NameTaken => ("nome", "signin-refused-name-taken"),
                 ProviderRefusal::ClientTaken => ("cliente", "signin-refused-client-taken"),
                 ProviderRefusal::Full => ("", "signin-refused-full"),
+                ProviderRefusal::NotTested => ("", "signin-refused-not-tested"),
+                ProviderRefusal::Linked(count) => {
+                    self.refused = Some("endereco");
+                    let count = u64::from(count);
+                    return t.get_numbers("signin-refused-linked", &[("count", count)]);
+                }
                 // The page answers these two in another way.
                 ProviderRefusal::Stale { .. } | ProviderRefusal::Gone => ("", "signin-gone"),
             },
@@ -209,6 +215,7 @@ mod tests {
                 secret: SecretState::Kept("0a".to_owned()),
             },
             tested_at: None,
+            for_staff: false,
         }
     }
 

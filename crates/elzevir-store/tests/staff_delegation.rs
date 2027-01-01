@@ -9,6 +9,9 @@
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::sign_in_providers::{
+    InvitationDigest, LinkCommand, LinkError, LinkRefusal, StaffLinks as _,
+};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileOutput, ProfileRefusal, Reach,
@@ -241,6 +244,32 @@ fn the_manager_of_one_branch_gives_and_changes_only_the_permissions_it_has() {
         }),
         None
     );
+}
+
+#[test]
+fn the_manager_of_one_branch_opens_no_other_account_by_the_institution_s_login() {
+    let network = network();
+    let links = |staff| {
+        let digest = InvitationDigest::of("secret");
+        let until = jiff::Timestamp::UNIX_EPOCH;
+        let invite = LinkCommand::Invite {
+            staff,
+            digest,
+            until,
+        };
+        [invite, LinkCommand::TakeBack(staff)]
+            .map(|command| network.store.change_link(network.south_manager, command))
+    };
+    let refused = |why| [Err(LinkError::Refused(why)); 2];
+    let north = network.account(network.head, "north-desk", network.desks);
+    network.limit(north, &[network.north]);
+    assert_eq!(links(north), refused(LinkRefusal::BeyondReach));
+    let cataloguer = network.account(network.head, "south-cataloguer", network.cataloguers);
+    network.limit(cataloguer, &[network.south]);
+    let beyond = LinkRefusal::BeyondOwn(Permission::Cataloguing);
+    assert_eq!(links(cataloguer), refused(beyond));
+    let desk = network.account(network.south_manager, "south-desk", network.desks);
+    assert_eq!(links(desk), [Ok(()); 2]);
 }
 
 #[test]

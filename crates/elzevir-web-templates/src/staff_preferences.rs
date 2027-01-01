@@ -21,6 +21,9 @@ pub struct StaffPreferences<'a> {
     pub notice: Option<String>,
     /// Why the preferences were not saved.
     pub refused: Option<String>,
+    /// Whether the account has its links to the institution's sign-in to look after
+    /// (docs/specs/operations/institutional-login.md, item 17).
+    pub own_sign_in: bool,
     /// Route and name of the stored first screen, when the account may not open it now.
     pub kept_first: Option<(String, String)>,
     /// The route of the first screen; empty for the home.

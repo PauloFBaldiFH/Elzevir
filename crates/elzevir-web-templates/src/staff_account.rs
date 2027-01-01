@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{I18n, Notice};
+use crate::{AccountSignIn, I18n, Notice};
 
 /// The account, its report branches as boxes, and the confirmation of a revocation.
 #[derive(Template)]
@@ -27,6 +27,9 @@ pub struct StaffAccountPage<'a> {
     /// Whether the library can count on it: marked, enabled and managing the staff accounts
     /// (item 63).
     pub way_in: bool,
+    /// Its links to the institution's sign-in; `None` where none is offered
+    /// (docs/specs/operations/institutional-login.md, items 18 and 19).
+    pub sign_in: Option<AccountSignIn>,
     /// Where the account's permissions hold; `None` in an institution with one branch or
     /// none, where there is nothing to choose (item 42a).
     pub reach: Option<ReachView>,

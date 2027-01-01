@@ -140,6 +140,13 @@ pub(crate) fn guard(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<(), Fa
     }
 }
 
+/// Refuses a change of `staff` that lets somebody enter by the account, or keeps them out,
+/// when it is beyond the account that acts: the links of the institution's login
+/// (institutional-login.md, items 18 and 19).
+pub(crate) fn guard_account(tx: &WriteTx<'_>, staff: StaffId) -> Result<(), Failed> {
+    limited(tx)?.map_or(Ok(()), |actor| actor.may_change(staff))
+}
+
 /// The reach of an account opened by who works at some branches only: the same branches.
 pub(crate) fn of_a_new_account(tx: &WriteTx<'_>) -> Result<Reach, Failed> {
     Ok(limited(tx)?.map_or(Reach::Everywhere, |actor| Reach::Only(actor.branches)))

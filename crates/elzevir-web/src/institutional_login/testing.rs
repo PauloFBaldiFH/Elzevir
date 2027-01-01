@@ -1,29 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The test of a provider: the administrator signs in there, and the page tells what came
-//! (docs/specs/operations/institutional-login.md, section 3). Nobody enters Elzevir by it.
+//! (docs/specs/operations/institutional-login.md, section 3). It opens nothing.
 
-use std::sync::Arc;
-
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::sign_in_providers::{
-    Answer, FlowFailure, ProviderCommand, ProviderId, ProviderRefusal, Returned, SignInProvider,
+    Answer, Attempt, FlowFailure, ProviderCommand, ProviderId, ProviderRefusal, SecretState,
+    SignInProvider,
 };
+use elzevir_app::staff::StaffId;
 use elzevir_web_templates::{I18n, ProviderTested};
 use jiff::Timestamp;
-use serde::Deserialize;
 
 use super::attempts::Purpose;
+use super::door::{self, Back, NotProved, NotSent};
 use super::{InstitutionalLogin, change, find, gone, open, page_of};
 use crate::AppState;
 use crate::after_post::{Kept, see_other};
-use crate::security::random_token;
 use crate::session::ActiveSession;
-use crate::staff::{cookie, expired_cookie, session_cookie, set_cookie};
-
-/// The cookie of the browser that began an attempt.
-const ATTEMPT_COOKIE: &str = "elzevir_entrar";
 
 /// How a test ended.
 pub(crate) enum Tested {
@@ -50,13 +46,13 @@ pub(super) fn can_be_tested(
 ) -> bool {
     login.flow.is_some()
         && state.inner.config.staff_address.is_some()
-        && provider.entry.secret != elzevir_app::sign_in_providers::SecretState::Needed
+        && provider.entry.secret != SecretState::Needed
 }
 
 /// Where the provider stands, in words.
 pub(super) fn standing(state: &AppState, provider: &SignInProvider) -> String {
     let t = &state.inner.i18n;
-    if provider.entry.secret == elzevir_app::sign_in_providers::SecretState::Needed {
+    if provider.entry.secret == SecretState::Needed {
         return t.get("signin-standing-no-secret");
     }
     match provider.tested_at {
@@ -83,14 +79,20 @@ fn tell(
         .unwrap_or_else(|_| Redirect::to(&page).into_response())
 }
 
+/// Tells that the attempt was not waiting.
+pub(super) fn lost(state: &AppState, of: (&HeaderMap, &ActiveSession), id: ProviderId) -> Response {
+    tell(state, of, id, Tested::Lost)
+}
+
 /// `GET /equipe/admin/login-da-instituicao/{id}/testar`: goes to the provider. It changes
 /// nothing, so it needs no token of the form.
 pub(super) async fn begin(
     State(state): State<AppState>,
-    headers: HeaderMap,
     Path(id): Path<i64>,
+    parts: Parts,
 ) -> Response {
-    let (session, login) = match open(&state, &headers) {
+    let headers = &parts.headers;
+    let (session, login) = match open(&state, headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -99,113 +101,62 @@ pub(super) async fn begin(
         Ok(None) => return gone(),
         Err(response) => return *response,
     };
-    let address = state.inner.config.staff_address.as_deref();
-    let (Some(flow), Some(address), true) = (
-        login.flow.clone(),
-        address,
-        can_be_tested(&state, &login, &provider),
-    ) else {
-        return Redirect::to(&page_of(provider.id)).into_response();
-    };
-    let back = return_address(address, provider.id);
     let of = provider.id;
-    let now = Timestamp::now();
-    let begun = tokio::task::spawn_blocking(move || flow.begin(&provider, &back, true, now)).await;
-    let begun = match begun {
-        Ok(Ok(begun)) => begun,
-        Ok(Err(failure)) => {
-            return tell(&state, (&headers, &session), of, Tested::Failed(failure));
-        }
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    };
-    let Ok(browser) = random_token() else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
+    if !can_be_tested(&state, &login, &provider) {
+        return Redirect::to(&page_of(of)).into_response();
+    }
     let purpose = Purpose::Test(session.identity.id);
-    state
-        .institution
-        .attempts
-        .wait(begun.attempt, browser.clone(), purpose, now);
-    let mut response = Redirect::to(&begun.address).into_response();
-    let secure = state.inner.config.secure_cookies;
-    set_cookie(
-        &mut response,
-        &session_cookie(ATTEMPT_COOKIE, &browser, secure),
-    );
-    response
+    match door::go(&state, provider, purpose, crate::staff::origin(&parts)).await {
+        Ok(response) => response,
+        Err(NotSent::Failed(failure)) => {
+            tell(&state, (headers, &session), of, Tested::Failed(failure))
+        }
+        Err(NotSent::Broken) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
-/// What the provider sends the browser back with (OAuth 2.0, section 4.1.2; RFC 9207).
-#[derive(Default, Deserialize)]
-#[serde(default)]
-pub(super) struct Back {
-    code: Option<String>,
-    state: String,
-    iss: Option<String>,
-    error: Option<String>,
-}
-
-/// `GET /equipe/entrar/{id}`: where a provider sends the browser back to.
-pub(super) async fn back(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<i64>,
-    Query(back): Query<Back>,
+/// The browser of `staff` came back from a test.
+pub(super) async fn arrive(
+    state: &AppState,
+    headers: &HeaderMap,
+    (attempt, staff): (Attempt, StaffId),
+    back: Back,
+    now: Timestamp,
 ) -> Response {
-    let (session, login) = match open(&state, &headers) {
+    let (session, login) = match open(state, headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let id = ProviderId(id);
-    let browser = cookie(&headers, ATTEMPT_COOKIE).unwrap_or_default();
-    let now = Timestamp::now();
-    let attempts = &state.institution.attempts;
-    let tested = match attempts.take(id, &back.state, &browser, now) {
-        Some((attempt, Purpose::Test(staff))) if staff == session.identity.id => {
-            match end(&login, &session, attempt, back, now).await {
-                Ok(tested) => tested,
-                Err(response) => return *response,
-            }
-        }
-        _ => Tested::Lost,
-    };
-    let mut response = tell(&state, (&headers, &session), id, tested);
-    set_cookie(&mut response, &expired_cookie(ATTEMPT_COOKIE));
-    response
+    let id = attempt.provider.id;
+    let of = (headers, &session);
+    if session.identity.id != staff {
+        return lost(state, of, id);
+    }
+    match end(state, (&login, &session), attempt, back, now).await {
+        Ok(tested) => tell(state, of, id, tested),
+        Err(response) => *response,
+    }
 }
 
 /// Ends `attempt`, and keeps that the test passed.
 async fn end(
-    login: &InstitutionalLogin,
-    session: &ActiveSession,
-    attempt: elzevir_app::sign_in_providers::Attempt,
+    state: &AppState,
+    (login, session): (&InstitutionalLogin, &ActiveSession),
+    attempt: Attempt,
     back: Back,
     now: Timestamp,
 ) -> Result<Tested, Box<Response>> {
     let unavailable = || Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response());
-    let flow = login.flow.clone().ok_or_else(unavailable)?;
-    let (id, row_version) = (attempt.provider.id, attempt.provider.row_version);
-    let providers = Arc::clone(&login.providers);
-    let returned = Returned {
-        code: back.code,
-        issuer: back.iss,
-        error: back.error,
-    };
-    let ended = tokio::task::spawn_blocking(move || {
-        let secret = providers.secret(&attempt.provider)?;
-        Some(flow.finish(&attempt, &secret, &returned, now))
-    });
-    let answer = match ended.await {
-        Ok(Some(Ok(answer))) => answer,
-        Ok(Some(Err(failure))) => return Ok(Tested::Failed(failure)),
-        // The secret went with a change made meanwhile.
-        Ok(None) => return Ok(Tested::Changed),
-        Err(_) => return Err(unavailable()),
-    };
     let command = ProviderCommand::Tested {
-        id,
-        row_version,
+        id: attempt.provider.id,
+        row_version: attempt.provider.row_version,
         at: now,
+    };
+    let answer = match door::end(state, attempt, back, now).await {
+        Ok(answer) => answer,
+        Err(NotProved::Failed(failure)) => return Ok(Tested::Failed(failure)),
+        Err(NotProved::Changed) => return Ok(Tested::Changed),
+        Err(NotProved::Broken) => return Err(unavailable()),
     };
     match change(login, session, command, None).await? {
         Ok(_) => Ok(Tested::Passed(Box::new(answer))),

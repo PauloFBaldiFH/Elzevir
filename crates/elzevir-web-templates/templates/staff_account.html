@@ -28,6 +28,22 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% if emergency %}<button type="submit" name="action" value="unmark">{{ t.get("staff-emergency-unmark") }}</button>{% else %}<button type="submit" name="action" value="mark">{{ t.get("staff-emergency-mark") }}</button>{% endif %}
 </form>
+{% if let Some(sign_in) = sign_in %}<h2 id="sign-in">{{ t.get("signin-title") }}</h2>
+{% if let Some(address) = sign_in.made %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ t.get("staff-invitation-made") }} <code>{{ address }}</code></p>{% endif %}
+{% for row in sign_in.rows %}{% if let Some(since) = row.since %}<form method="post" action="/equipe/admin/perfis/contas/{{ id }}/entrada" class="checkout-box" aria-label="{{ row.name }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="provider" value="{{ row.id }}">
+<p><strong>{{ row.name }}</strong> · {{ since }}</p>
+<button type="submit" name="action" value="desligar">{{ t.get("staff-link-undo") }}</button>
+<p class="form-hint">{{ t.get("staff-link-undo-hint") }}</p>
+</form>{% else %}<p><strong>{{ row.name }}</strong> · {{ t.get("staff-link-none") }}</p>{% endif %}
+{% endfor %}
+{% if let Some(until) = sign_in.invited %}<p>{{ until }}</p>{% endif %}
+<p class="form-hint">{{ t.get("staff-invitation-hint") }}</p>
+<form method="post" action="/equipe/admin/perfis/contas/{{ id }}/entrada" class="checkout-box" aria-labelledby="sign-in">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if sign_in.can_invite %}<button type="submit" name="action" value="convidar">{% if sign_in.invited.is_some() %}{{ t.get("staff-invitation-another") }}{% else %}{{ t.get("staff-invitation-make") }}{% endif %}</button>{% endif %}
+{% if sign_in.invited.is_some() %}<button type="submit" name="action" value="cancelar" class="tool-btn">{{ t.get("staff-invitation-take-back") }}</button>{% endif %}
+</form>{% endif %}
 <h2 id="report-branches">{{ t.get("staff-report-branches") }}</h2>
 <p class="form-hint">{{ scope }}</p>
 {% if let Some(text) = without_circulation %}<p class="form-hint">{{ text }}</p>{% endif %}

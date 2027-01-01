@@ -55,13 +55,26 @@
   <p><a class="tool-btn" href="{{ url }}">{{ t.get("signin-test-do") }}</a></p>{% else if no_flow %}<p>{{ t.get("signin-no-certificates") }}</p>{% else if no_address %}<p>{{ t.get("signin-no-address") }}</p>{% else %}<p>{{ t.get("signin-test-needs-secret") }}</p>{% endif %}
 </section>
 {% endif %}
+{% if let Some(offer) = offer %}
+<section class="currency-form" id="equipe" aria-labelledby="signin-staff-title">
+  <h2 id="signin-staff-title">{{ t.get("signin-staff") }}</h2>
+  {% if offered %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ t.get("signin-staff-saved") }}</p>{% endif %}
+  <p>{% if offer.in_force %}{{ t.get("signin-staff-on") }}{% else if offer.offered %}{{ t.get("signin-staff-waits") }}{% else %}{{ t.get("signin-staff-off") }}{% endif %}{% if let Some(text) = linked %} {{ text }}{% endif %}</p>
+  <p class="form-hint">{{ t.get("signin-staff-hint") }}</p>
+  {% if offer.offered || offer.tested %}<form method="post" action="{{ offer.action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+    {% if offer.offered %}<button type="submit" name="equipe" value="nao">{{ t.get("signin-staff-take-back") }}</button>{% else %}<button type="submit" name="equipe" value="sim">{{ t.get("signin-staff-offer") }}</button>{% endif %}
+  </form>{% else %}<p>{{ t.get("signin-staff-needs-test") }}</p>{% endif %}
+</section>
+{% endif %}
 {% if let Some(url) = remove %}
 <details class="content-remove vendor-remove">
   <summary>{{ t.get("signin-remove") }}</summary>
   <form method="post" action="{{ url }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
-    <p>{{ t.get("signin-remove-warning") }}</p>
+    <p>{{ t.get("signin-remove-warning") }}{% if let Some(text) = linked %} {{ text }} {{ t.get("signin-remove-linked") }}{% endif %}</p>
     <button type="submit" class="danger">{{ t.get("signin-remove-confirm") }}</button>
   </form>
 </details>

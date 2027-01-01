@@ -1,0 +1,23 @@
+{# Who came from the provider, before the account is linked to them (docs/specs/operations/institutional-login.md, items 17 and 18). #}
+{% extends "base.html" %}
+{% block accent %}{% endblock %}
+{% block backdrop %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block title %}{{ t.get("staff-link-title") }}{% endblock %}
+{% block header %}{% include "staff_sign_in_bar.html" %}{% endblock %}
+{% block content %}
+<section class="staff-welcome" aria-labelledby="link-title">
+  <h1 id="link-title">{{ t.get("staff-link-title") }}</h1>
+  <p class="welcome-lead">{{ t.get_with("staff-link-who", "provider", provider) }}</p>
+  <ul>{% for (name, value) in who %}<li>{{ name }}: {{ value }}</li>{% endfor %}</ul>
+  <p>{{ t.get_with("staff-link-to", "login", login) }}</p>
+{% if let Some(text) = refused %}<p class="error" role="alert">{{ text }}</p>{% endif %}
+<form class="login" action="{{ action }}" method="post" aria-labelledby="link-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if asks_password %}<label for="password">{{ t.get("staff-link-password") }}</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>{% endif %}
+  <button type="submit"{% if !asks_password %} autofocus{% endif %}>{{ t.get("staff-link-do") }}</button>
+</form>
+<p>{{ t.get("staff-link-not-you") }}</p>
+</section>
+{% endblock %}

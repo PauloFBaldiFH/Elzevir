@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use std::collections::BTreeSet;
 
+use elzevir_app::sign_in_providers::{ProviderId, SESSION_AT_MOST};
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_app::staff_preferences::{ListView, ListViews, Preferences};
 use elzevir_domain::language::Language;
@@ -67,6 +68,8 @@ struct Session<T> {
     csrf: String,
     /// The staff session's active branch, once chosen; patron sessions have none.
     branch: Option<i64>,
+    /// The provider of the institution's sign-in that opened it; `None` for a password.
+    provider: Option<ProviderId>,
     /// How the staff account likes its interface; the standard for patron sessions.
     preferences: Preferences,
     /// How it sees each list it changed (account-preferences.md, item 20).
@@ -164,10 +167,12 @@ impl<T: Clone> SessionStore<T> {
 
     /// Whether `session` still stands at `now`.
     fn stands(&self, session: &Session<T>, now: Instant) -> bool {
+        // Whoever left the institution stops entering here (institutional-login.md, item 22).
+        let of_provider = session.provider.map(|_| SESSION_AT_MOST);
+        let lasted = now.saturating_duration_since(session.started);
         now.saturating_duration_since(session.last_seen) < self.idle()
-            && self
-                .longest
-                .is_none_or(|longest| now.saturating_duration_since(session.started) < longest)
+            && self.longest.is_none_or(|longest| lasted < longest)
+            && of_provider.is_none_or(|longest| lasted < longest)
     }
 
     /// Changes how long a session lasts without requests, the open ones included.
@@ -190,6 +195,17 @@ impl<T: Clone> SessionStore<T> {
         identity: T,
         branch: Option<i64>,
     ) -> Result<String, getrandom::Error> {
+        self.start_by(identity, branch, None)
+    }
+
+    /// Starts a session at `branch`, opened by `provider` when it is not by a password, and
+    /// returns its id.
+    pub(crate) fn start_by(
+        &self,
+        identity: T,
+        branch: Option<i64>,
+        provider: Option<ProviderId>,
+    ) -> Result<String, getrandom::Error> {
         let id = random_token()?;
         let csrf = random_token()?;
         let mut active = self.lock();
@@ -201,6 +217,7 @@ impl<T: Clone> SessionStore<T> {
                 identity,
                 csrf,
                 branch,
+                provider,
                 preferences: Preferences::default(),
                 lists: ListViews::new(),
                 serving: None,
@@ -576,6 +593,12 @@ impl Sessions {
         }
     }
 
+    /// Ends every session that `provider` opened (institutional-login.md, item 20).
+    pub(crate) fn end_of_provider(&self, provider: ProviderId) {
+        self.lock()
+            .retain(|_, session| session.provider != Some(provider));
+    }
+
     /// Ends every open session of the account but the one with id `keep`, after it changed its
     /// own password there (docs/specs/operations/staff-profiles.md, item 15b).
     pub(crate) fn end_others(&self, account: StaffId, keep: Option<&str>) {
@@ -682,6 +705,7 @@ mod operational_tests {
                 },
                 csrf: "fictional-csrf".to_owned(),
                 branch: None,
+                provider: None,
                 preferences: Preferences::default(),
                 lists: ListViews::new(),
                 serving: None,
