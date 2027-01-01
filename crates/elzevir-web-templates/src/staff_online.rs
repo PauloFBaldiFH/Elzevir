@@ -263,6 +263,12 @@ pub struct OnlineFilePage<'a> {
     pub notice: Option<Notice>,
     /// Whether a new file can be sent now.
     pub sends: bool,
+    /// The heading of the form of a new file.
+    pub send: String,
+    /// What the file is.
+    pub hint: String,
+    /// The kinds of file it offers.
+    pub accepts: &'static str,
     /// The last file.
     pub file: Option<OnlineFile>,
 }
@@ -272,6 +278,114 @@ impl OnlineFilePage<'_> {
     /// something was done.
     fn has_focus(&self) -> bool {
         self.notice.as_ref().is_none_or(|notice| notice.refused)
+    }
+}
+
+/// How much a title was used in the year of a report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineUsageTable {
+    /// The report and the year.
+    pub title: String,
+    /// The months there are.
+    pub months: Vec<String>,
+    /// Each kind of use, with how much in each month and in all.
+    pub rows: Vec<(String, Vec<String>, String)>,
+}
+
+/// The page of a title of the usage.
+#[derive(Template)]
+#[template(path = "staff_online_usage.html")]
+pub struct OnlineUsedTitlePage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The way back.
+    pub back: OnlineSaid,
+    /// The name of the title.
+    pub title: String,
+    /// Its numbers.
+    pub facts: Vec<(String, String)>,
+    /// How much it was used, the last year first.
+    pub tables: Vec<OnlineUsageTable>,
+}
+
+/// An invoice, or a part of it, that pays for a package.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlinePayment {
+    /// Its number.
+    pub id: i64,
+    /// The page of the invoice.
+    pub href: String,
+    /// The number of the invoice.
+    pub number: String,
+    /// The months it pays for.
+    pub months: String,
+    /// How much of the invoice.
+    pub amount: String,
+    /// Whether it can be taken out.
+    pub removes: bool,
+}
+
+/// What each use of a package cost in a year, by one report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineCostYear {
+    /// The year.
+    pub year: String,
+    /// How many of its months the report has.
+    pub months: String,
+    /// The report.
+    pub report: String,
+    /// What is counted.
+    pub kind: String,
+    /// What was paid for those months.
+    pub paid: String,
+    /// How much it was used in them.
+    pub uses: String,
+    /// What each use cost.
+    pub each: String,
+}
+
+/// The page of the cost of a package.
+#[derive(Template)]
+#[template(path = "staff_online_cost.html")]
+pub struct OnlineCostPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub url: String,
+    /// The way back.
+    pub back: OnlineSaid,
+    /// The title.
+    pub title: String,
+    /// What was just done, or why not.
+    pub notice: Option<Notice>,
+    /// What each use cost, the last year first.
+    pub years: Vec<OnlineCostYear>,
+    /// Why there is no year.
+    pub no_years: String,
+    /// That all of the platform is counted.
+    pub whole: Option<String>,
+    /// What pays for the package.
+    pub payments: Vec<OnlinePayment>,
+    /// The form of a new payment, for who may add one.
+    pub form: Option<OnlineSection>,
+    /// Why there is no such form.
+    pub nothing: Option<String>,
+    /// Whether the form holds what was typed and not saved.
+    pub warns: bool,
+}
+
+impl OnlineCostPage<'_> {
+    /// Whether the focus starts on the form.
+    fn focuses_form(&self) -> bool {
+        let fields = self.form.iter().flat_map(|form| &form.fields);
+        fields.into_iter().any(|field| field.has_focus)
+    }
+
+    /// Whether any payment can be taken out.
+    fn removes(&self) -> bool {
+        self.payments.iter().any(|one| one.removes)
     }
 }
 

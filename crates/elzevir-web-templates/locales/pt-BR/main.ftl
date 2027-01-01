@@ -4741,6 +4741,7 @@ health-disk = Disco
 health-disk-about = O espaço onde ficam os dados.
 health-disk-free = Livre: { $size }.
 health-disk-database = Tamanho do banco de dados: { $size }.
+health-disk-uncleaned = O que foi apagado antes desta versão ainda está dentro do arquivo do banco de dados. O servidor limpa sozinho, uma vez, quando nada é gravado por 15 minutos e há { $least } livres.
 health-disk-low = Resta pouco espaço: uma cópia de segurança pode precisar de { $least }. Sem espaço, nada pode ser gravado. Peça a quem cuida do servidor para liberar espaço.
 health-clock = O relógio do computador
 health-clock-about = Prazos, multas e avisos seguem este relógio.
@@ -20113,6 +20114,7 @@ online-agreements-hidden = { $count ->
    *[other] Está em { $count } acordos, que a sua conta não pode ver.
 }
 online-agreement-new = Novo acordo
+online-agreement-files = Documentos do acordo
 online-agreement-added = O acordo foi criado.
 online-agreement-deleted = O acordo foi apagado.
 online-agreement-delete-hint = Apague só um acordo feito por engano. O que terminou é encerrado e continua aqui.
@@ -20273,6 +20275,10 @@ online-refused-related-unknown = Um dos acordos relacionados não existe mais. E
 online-refused-has-packages = { $count ->
     [one] { $count } pacote está neste acordo. Tire-o de lá primeiro.
    *[other] { $count } pacotes estão neste acordo. Tire-os de lá primeiro.
+}
+online-refused-has-documents = { $count ->
+    [one] O acordo tem { $count } documento. Apague-o primeiro, ou encerre o acordo.
+   *[other] O acordo tem { $count } documentos. Apague-os primeiro, ou encerre o acordo.
 }
 online-refused-platform-unknown = Esta plataforma não existe mais.
 online-refused-address = O endereço precisa começar com http:// ou https://.
@@ -20458,6 +20464,122 @@ online-refused-has-titles = { $count ->
     [one] O pacote tem uma lista com { $count } título, e não é apagado. Tire-o de uso.
    *[other] O pacote tem uma lista com { $count } títulos, e não é apagado. Tire-o de uso.
 }
+online-usage = Uso
+online-usage-of = Uso de "{ $name }"
+online-usage-hint = Quanto cada título foi usado, pela contagem do fornecedor. O ano é a soma dos meses.
+online-usage-only = Deste ano só há: { $months }.
+online-usage-empty = Esta plataforma ainda não tem uso. Envie o relatório que o fornecedor manda.
+online-usage-report = Relatório e ano
+online-usage-year = { $report }, { $year }
+online-usage-kind = O que é contado
+online-usage-uses = Usos
+online-usage-sum = Ano
+online-usage-order = do mais usado ao menos usado
+online-usage-total = { $count ->
+    [one] { $count } uso
+   *[other] { $count } usos
+}
+online-usage-send = Enviar um relatório de uso
+online-usage-file = Relatório de uso
+online-usage-file-of = Relatório de uso de "{ $name }"
+online-usage-file-hint = O relatório no formato COUNTER, versão 5 ou 5.1, por título ou por base de dados, salvo como texto (TSV ou CSV). Nada muda antes de você conferir.
+online-usage-read = O relatório foi lido. Confira os meses e use o relatório.
+online-usage-state-reading = A leitura do relatório "{ $file }", de { $day }, não terminou. Se ela parou, envie o relatório de novo.
+online-usage-state-waiting = O relatório "{ $file }", de { $day }, foi lido e ainda não mudou nada.
+online-usage-state-used = O último relatório usado é "{ $file }", de { $day }.
+online-usage-is = Relatório: { $report }
+online-usage-months = Meses: { $months }
+online-usage-institution = Instituição citada no relatório: { $name }
+online-usage-replaces = Meses que já existem e que este relatório troca: { $months }
+online-usage-use = Usar este relatório
+online-usage-used = O relatório está em uso.
+online-usage-discarded = O relatório foi deixado de lado. O uso continua como estava.
+online-usage-not-a-report = Este arquivo não é um relatório COUNTER: faltam as linhas com o nome do relatório e das colunas. Se ele veio como planilha, salve como CSV antes.
+online-usage-release = Este relatório é da versão { $release } do COUNTER. Só as versões 5 e 5.1 são lidas. Peça um novo ao fornecedor.
+online-usage-not-by-title = O relatório { $report } não é por título. Envie um com nome que comece por TR (títulos) ou DR (bases de dados).
+online-usage-no-months = O relatório não tem coluna de mês. Peça ao fornecedor o relatório mensal.
+online-usage-too-long = O relatório passa de { $most } linhas ou de dez anos. Nada foi lido. Peça um período menor.
+online-usage-cut = O arquivo termina no meio de uma linha. Baixe de novo com o fornecedor.
+online-usage-row-no-title = Linha { $row }: sem título. A linha ficou de fora.
+online-usage-row-metric = Linha { $row }: "{ $metric }" não é algo que o formato conta. A linha ficou de fora.
+online-usage-row-number = Linha { $row }: "{ $number }" em { $month } não é um número. A linha ficou de fora.
+online-usage-refused-used = Este relatório já está em uso.
+online-usage-refused-changed = Este relatório já foi trocado ou deixado de lado por outra pessoa. Confira a situação dele agora.
+online-usage-title = Uso de um título
+online-usage-title-none = Nenhum uso deste título nos relatórios que existem.
+online-usage-online-issn = ISSN on-line
+online-usage-print-issn = ISSN impresso
+online-usage-isbn = ISBN
+online-usage-vendor-number = Número que o fornecedor dá
+online-report-TR = Títulos (TR)
+online-report-TR_J1 = Periódicos, sem acesso aberto (TR_J1)
+online-report-TR_J2 = Periódicos, acesso negado (TR_J2)
+online-report-TR_J3 = Periódicos, todo acesso (TR_J3)
+online-report-TR_J4 = Periódicos, por ano de publicação (TR_J4)
+online-report-TR_B1 = Livros, sem acesso aberto (TR_B1)
+online-report-TR_B2 = Livros, acesso negado (TR_B2)
+online-report-TR_B3 = Livros, todo acesso (TR_B3)
+online-report-DR = Bases de dados (DR)
+online-report-DR_D1 = Bases de dados, buscas e uso (DR_D1)
+online-report-DR_D2 = Bases de dados, acesso negado (DR_D2)
+online-metric-unique_item_requests = Textos abertos, um por visita
+online-metric-unique_title_requests = Livros abertos, um por visita
+online-metric-total_item_requests = Toda abertura
+online-metric-unique_item_investigations = Textos consultados, um por visita
+online-metric-unique_title_investigations = Livros consultados, um por visita
+online-metric-total_item_investigations = Toda consulta
+online-metric-searches = Buscas
+online-metric-no_license = Negado: não assinado
+online-metric-limit_exceeded = Negado: gente demais ao mesmo tempo
+online-cost = Custo por uso
+online-cost-of = Custo de "{ $name }"
+online-cost-per-use = Custo por uso
+online-cost-per-use-hint = O que as notas abaixo pagaram pelos meses que o relatório tem, dividido pelos usos desses meses. Os relatórios não são somados, porque dois deles podem contar os mesmos usos.
+online-cost-whole-platform = Este pacote não tem lista de títulos e é o único da plataforma. Por isso, todos os usos da plataforma são contados.
+online-cost-no-platform = Para ver os usos, diga na página do pacote em que plataforma ele está.
+online-cost-no-list = Para ver os usos, envie a lista de títulos deste pacote. A plataforma tem outros pacotes, e a lista diz quais títulos são deste.
+online-cost-no-report = A plataforma ainda não tem relatório de uso. Envie um na página Uso da plataforma.
+online-cost-no-use = Os relatórios da plataforma não têm nenhum uso dos títulos deste pacote.
+online-cost-year = Ano
+online-cost-report = Relatório
+online-cost-months = { $count ->
+    [one] { $count } mês
+   *[other] { $count } meses
+}
+online-cost-paid = Pago por esses meses
+online-cost-each = Custo de cada uso
+online-cost-none = nenhum
+online-cost-payments = O que foi pago
+online-cost-payments-none = Nenhuma nota fiscal paga este pacote ainda.
+online-cost-invoice = Nota fiscal
+online-cost-invoice-of = { $number }, de { $day }
+online-cost-choose = Escolha a nota
+online-cost-for = Período pago
+online-cost-amount = Valor
+online-cost-amount-hint = Deixe vazio quando tudo o que resta da nota for deste pacote.
+online-cost-from = Primeiro mês pago
+online-cost-to = Último mês pago
+online-cost-month-hint = Como em 01/2026.
+online-cost-add = Dizer que nota pagou o pacote
+online-cost-add-hint = A nota não muda. O valor é dividido por igual entre os meses pagos.
+online-cost-add-button = Juntar
+online-cost-added = A nota agora conta no custo deste pacote.
+online-cost-remove = Tirar
+online-cost-remove-one = Tirar a nota { $number }
+online-cost-removed = A nota não conta mais no custo deste pacote. A nota em si continua como estava.
+online-cost-no-vendor = Para juntar uma nota, diga na página do pacote de que fornecedor ele é comprado.
+online-cost-no-invoice = O fornecedor deste pacote não tem outra nota fiscal. Cadastre a nota em Notas fiscais antes.
+online-cost-refused-changed = Outra pessoa mudou esta nota ou esta lista. Nada foi salvo. Confira o que está abaixo e tente de novo.
+online-cost-refused-vendor = A nota é de outro fornecedor, e não do fornecedor do pacote. Nada foi salvo.
+online-cost-refused-twice = Esta nota já paga este pacote. Para mudar o valor ou os meses, tire a nota e junte de novo.
+online-cost-refused-months = O último mês vem antes do primeiro, ou o período passa de dez anos. Corrija os meses.
+online-cost-refused-over = Desta nota só restam { $left } para pacotes. Digite um valor menor ou confira o total na página da nota.
+online-cost-refused-many = Um pacote tem no máximo { $most } notas. Tire uma antiga antes.
+online-cost-refused-invoices = Sua conta não tem a permissão de ver notas fiscais. Peça a quem cuida das contas.
+online-refused-platform-usage = { $count ->
+    [one] Esta plataforma guarda o uso de { $count } mês. Em vez de apagar, tire a plataforma de uso.
+   *[other] Esta plataforma guarda o uso de { $count } meses. Em vez de apagar, tire a plataforma de uso.
+}
 trail-online-file = { $count ->
     [one] Arquivo "{ $file }" enviado, com { $count } título.
    *[other] Arquivo "{ $file }" enviado, com { $count } títulos.
@@ -20467,6 +20589,12 @@ trail-online-file-discarded = O último arquivo de títulos foi deixado de lado.
 trail-online-title-tied = Título { $title } ligado à mão ao registro { $record }.
 trail-online-title-no-record = Título { $title } marcado como sem registro no catálogo.
 trail-online-looked = Os títulos sem registro foram procurados no catálogo.
+trail-online-usage-sent = Relatório de uso enviado: { $report }; { $months }; arquivo "{ $file }".
+trail-online-usage-used = O último relatório de uso enviado está em uso.
+trail-online-usage-discarded = O último relatório de uso enviado foi deixado de lado.
+trail-online-cost-added = A nota { $number } paga { $amount } do pacote; { $months }.
+trail-online-cost-added-whole = A nota { $number } paga o pacote com tudo o que restava dela; { $months }.
+trail-online-cost-removed = A nota { $number } não conta mais no custo do pacote.
 trail-online-agreement-about = O que aconteceu com este acordo, do mais novo ao mais antigo.
 trail-online-agreement-gone = Este acordo foi apagado.
 trail-online-platform-about = O que aconteceu com esta plataforma, do mais novo ao mais antigo.
@@ -20578,6 +20706,7 @@ invoice-error-merge-vendors = As notas fiscais a juntar precisam ser todas do me
 invoice-error-merge-states = As notas fiscais a juntar precisam estar todas abertas ou todas fechadas.
 invoice-error-has-lines = Uma nota fiscal com linhas recebidas não é apagada.
 invoice-error-has-documents = Uma nota fiscal com documentos não é apagada. Apague antes os documentos, na página Documentos da nota.
+invoice-error-pays-packages = Uma nota fiscal que paga um pacote do acervo online não é apagada. Tire a nota antes, na página Custo por uso do pacote.
 invoice-error-fields-differ = Estas notas têm valores diferentes em um campo da biblioteca que aceita um só, ou mais valores do que ele aceita. Abra a página Campos da biblioteca de cada nota, deixe o valor certo e junte de novo.
 invoice-merge-title = Juntar notas fiscais
 invoice-merge-kept = Mantida
@@ -21080,7 +21209,7 @@ purchase-files-delete = Apagar
 purchase-files-delete-one = Apagar { $name }
 purchase-files-delete-warning = O documento sai desta página de vez. O registro dele no Histórico fica, sem o nome do arquivo.
 purchase-files-delete-confirm = Apagar este documento
-purchase-files-error-owner = Esta cesta ou nota fiscal não existe mais.
+purchase-files-error-owner = Aquilo a que o documento pertence não existe mais.
 purchase-files-error-unknown = Este documento não está mais aqui. Alguém pode já tê-lo apagado.
 purchase-files-error-empty = Nenhum arquivo foi enviado, ou o arquivo está vazio. Escolha o arquivo e envie de novo.
 purchase-files-error-too-large = O arquivo passa de 20 MB. Salve em um tamanho menor, ou divida, e envie de novo.

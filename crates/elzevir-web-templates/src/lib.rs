@@ -592,9 +592,10 @@ pub use staff_offline::{
     OfflineFileRow, OfflineLinePage, OfflinePage, OfflinePreview, OfflineTurn, OfflineWaitingRow,
 };
 pub use staff_online::{
-    OnlineAct, OnlineField, OnlineFile, OnlineFilePage, OnlineFormPage, OnlineGroup,
-    OnlineHomePage, OnlineInput, OnlineListPage, OnlineMore, OnlineOption, OnlineRow, OnlineSaid,
-    OnlineSection, OnlineTitlePage,
+    OnlineAct, OnlineCostPage, OnlineCostYear, OnlineField, OnlineFile, OnlineFilePage,
+    OnlineFormPage, OnlineGroup, OnlineHomePage, OnlineInput, OnlineListPage, OnlineMore,
+    OnlineOption, OnlinePayment, OnlineRow, OnlineSaid, OnlineSection, OnlineTitlePage,
+    OnlineUsageTable, OnlineUsedTitlePage,
 };
 pub use staff_opac_rules::{
     MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,

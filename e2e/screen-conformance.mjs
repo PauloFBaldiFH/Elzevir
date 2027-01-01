@@ -537,6 +537,8 @@ const PIECES = new Map([
   ["online.read_titles", "online.begin_titles"],
   ["online.apply_titles", "online.apply_titles"],
   ["online.look_again", "online.look_again"],
+  ["online.read_usage", "online.begin_usage"],
+  ["online.clean_usage", "online.use_usage"],
 ]);
 
 /** The types of field a person writes in. */

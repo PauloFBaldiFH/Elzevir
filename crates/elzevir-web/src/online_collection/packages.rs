@@ -286,7 +286,9 @@ async fn page(
         Some(kept) => {
             let id = kept.id;
             match with(port, move |port| port.title_counts(id)).await {
-                Ok(counts) => vec![super::titles::on_package(t, id, counts)],
+                Ok(counts) => std::iter::once(super::titles::on_package(t, id, counts))
+                    .chain(super::costs::on_package(state, session, id))
+                    .collect(),
                 Err(error) => return failed(&error, &NEEDED),
             }
         }

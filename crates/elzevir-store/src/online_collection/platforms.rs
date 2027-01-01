@@ -151,6 +151,10 @@ fn delete(connection: &Connection, read: (PlatformId, i64)) -> Result<PlatformId
     if kept.packages > 0 {
         return Err(refused(PlatformRefusal::HasPackages(kept.packages)));
     }
+    let months = super::usage::months_in_use(connection, kept.id).map_err(storage)?;
+    if months > 0 {
+        return Err(refused(PlatformRefusal::HasUsage(months)));
+    }
     connection
         .execute_cached("DELETE FROM online_platforms WHERE id = ?1", [kept.id.0])
         .map_err(storage)?;

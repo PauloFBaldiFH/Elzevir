@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The documents of a basket or an invoice
+//! The documents of a basket, an invoice, or an agreement about electronic resources
 //! (docs/specs/acquisitions/purchase-documents.md).
 
 use askama::Template;
@@ -40,6 +40,8 @@ pub struct StaffPurchaseFiles<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
+    /// The page's name.
+    pub title: String,
     /// The words of the way back, with the basket's name or the invoice's number.
     pub back: String,
     /// The page of the basket or invoice.

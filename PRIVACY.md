@@ -110,6 +110,7 @@ Some protection depends on the library:
 - **Fines and payments:** kept as the library's financial record, without the name after anonymization.
 - **Searches without a result:** 180 days.
 - **Change log:** kept with the database, with no time limit. Staff with circulation permission can see a patron's lines in the record's History, and each viewing is logged. Loans and holds leave it as described above. Anonymizing the patron removes their personal details from the log and closes that History.
+- **Deleted data:** it also leaves the database file, so later backups do not have it. In a library that comes from an older version, what had already been deleted leaves the file at the first start, or at the first quiet moment when the database is larger than 512 MB. **System health** shows while that waits.
 - **Backups:** a backup made before data was erased still holds that data until the backup itself is deleted.
 
 Uninstalling the program may leave the data folder in place. To erase everything, delete the data folder and the backups.

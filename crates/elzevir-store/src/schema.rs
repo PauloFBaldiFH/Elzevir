@@ -1876,7 +1876,13 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 502: the providers of the institution's sign-in (institutional-login.md, section 1).
     include_str!("sign_in_providers.sql"),
-    // 503: what was chosen for the form of a record (record-templates.md, item 1c).
+    // 503: the documents of an agreement, beside those of a purchase.
+    include_str!("agreement_files.sql"),
+    // 504: how much the titles of each platform were used, by month.
+    include_str!("online_usage.sql"),
+    // 505: what was paid for each package of electronic resources.
+    include_str!("online_costs.sql"),
+    // 506: what was chosen for the form of a record (record-templates.md, item 1c).
     include_str!("form_choices.sql"),
 ];
 
@@ -2356,6 +2362,9 @@ const CLASSES_VERSION: i64 = 12;
 /// covers checkpoints and external tools; it is not part of normal operation.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Where a connection keeps what lasts only for one question.
+pub(crate) const TEMPORARY: &str = "PRAGMA temp_store = MEMORY;";
+
 /// Opens the writable connection, sets the PRAGMAs and applies pending migrations.
 pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
     #[cfg(any(test, feature = "ready-database"))]
@@ -2375,9 +2384,18 @@ pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
          PRAGMA synchronous = FULL;
          PRAGMA fullfsync = ON;
          PRAGMA foreign_keys = ON;
-         PRAGMA temp_store = MEMORY;",
+         PRAGMA secure_delete = ON;",
     )?;
+    connection.execute_batch(TEMPORARY)?;
+    let new: bool = connection.query_row("PRAGMA user_version", [], |row| {
+        row.get::<_, i64>(0).map(|version| version == 0)
+    })?;
     migrate(&mut connection)?;
+    if new {
+        crate::deleted_data::mark(&connection)?;
+    } else {
+        crate::deleted_data::clean_while_opening(&connection)?;
+    }
     Ok(connection)
 }
 

@@ -219,7 +219,14 @@ async fn page(
         ),
         is_kept: kept.is_some(),
         row_version: kept.as_ref().map_or(0, |kept| kept.row_version),
-        ways: Vec::new(),
+        ways: kept
+            .as_ref()
+            .map(|kept| OnlineSaid {
+                href: Some(super::usage::address(kept.id)),
+                text: t.get("online-usage"),
+            })
+            .into_iter()
+            .collect(),
         warnings: Vec::new(),
         sections: vec![OnlineSection {
             title: t.get("online-about"),

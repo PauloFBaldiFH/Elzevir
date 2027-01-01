@@ -313,7 +313,7 @@ pub const fn asks_again(gone: u64, of: u64) -> bool {
 }
 
 /// The text of the file: UTF-8, UTF-16 with its mark, or else Windows-1252.
-fn decoded(bytes: &[u8]) -> String {
+pub(super) fn decoded(bytes: &[u8]) -> String {
     let units = |from: fn([u8; 2]) -> u16, bytes: &[u8]| {
         let (pairs, _) = bytes.as_chunks::<2>();
         String::from_utf16_lossy(&pairs.iter().copied().map(from).collect::<Vec<u16>>())

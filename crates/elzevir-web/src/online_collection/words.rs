@@ -130,6 +130,9 @@ pub(super) fn said_of_agreement(t: &I18n, refusal: &AgreementRefusal) -> String 
         AgreementRefusal::HasPackages(packages) => {
             t.get_numbers("online-refused-has-packages", &[("count", *packages)])
         }
+        AgreementRefusal::HasDocuments(documents) => {
+            t.get_numbers("online-refused-has-documents", &[("count", *documents)])
+        }
     }
 }
 
@@ -147,6 +150,9 @@ pub(super) fn said_of_platform(t: &I18n, refusal: &PlatformRefusal) -> String {
         PlatformRefusal::UnknownVendor => t.get("online-refused-vendor"),
         PlatformRefusal::HasPackages(packages) => {
             t.get_numbers("online-refused-platform-packages", &[("count", *packages)])
+        }
+        PlatformRefusal::HasUsage(months) => {
+            t.get_numbers("online-refused-platform-usage", &[("count", *months)])
         }
     }
 }
@@ -258,6 +264,8 @@ pub(super) fn logged(t: &I18n, command: &OnlineCommand) -> String {
             named(changed(details.in_use), &details.name)
         }
         OnlineCommand::Titles(command) => logged_titles(t, command),
+        OnlineCommand::Usage(command) => super::usage_words::logged(t, command),
+        OnlineCommand::Cost(command) => super::costs::logged(t, command),
         OnlineCommand::Agreement(AgreementCommand::Delete { .. })
         | OnlineCommand::Platform(PlatformCommand::Delete { .. })
         | OnlineCommand::Package(PackageCommand::Delete { .. }) => t.get("trail-online-deleted"),
