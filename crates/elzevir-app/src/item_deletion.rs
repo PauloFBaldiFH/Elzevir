@@ -91,6 +91,9 @@ pub enum DeleteRefusal {
     /// It is in transit between branches; Koha deletes it with its transfer, Elzevir
     /// does not (item 24, a deviation).
     InTransit,
+    /// It is kept for a patron between two days, or its title is and no copy is left for the
+    /// booking (docs/specs/circulation/bookings.md, item 9a). Elzevir only.
+    Booked,
     /// A partner library lent it, and it leaves by its request (docs/specs/circulation/
     /// interlibrary-loan.md, item 33). Elzevir only.
     OfPartner,
@@ -98,7 +101,7 @@ pub enum DeleteRefusal {
 
 impl DeleteRefusal {
     /// Every reason, in the order the writer checks them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::OnLoan,
         Self::OtherBranch,
         Self::FillsHold,
@@ -106,6 +109,7 @@ impl DeleteRefusal {
         Self::Linked,
         Self::LastItemForHold,
         Self::InTransit,
+        Self::Booked,
         Self::OfPartner,
     ];
 
@@ -120,6 +124,7 @@ impl DeleteRefusal {
             Self::Linked => "linked",
             Self::LastItemForHold => "last-item-for-hold",
             Self::InTransit => "in-transit",
+            Self::Booked => "booked",
             Self::OfPartner => "of-partner",
         }
     }

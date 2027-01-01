@@ -1,0 +1,38 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("booking-of-title") }}{% endblock %}
+{% block content %}
+<div class="registries title-holds">
+<p><a href="{{ record_url }}">{{ t.get("booking-record") }}</a> · <a href="{{ list_url }}">{{ t.get("bookings-title") }}</a></p>
+<h1>{{ t.get("booking-of-title") }}</h1>
+<p>{{ title }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(form) = form %}
+<h2 id="booking-new">{{ t.get("booking-new") }}</h2>
+<form class="currency-form" method="post" action="{{ address }}" aria-labelledby="booking-new">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("title-holds-patron") }}</span>
+      <input type="text" name="leitor" value="{{ patron }}" maxlength="100" autocomplete="off" aria-describedby="booking-patron-hint"{% if picks.is_empty() %} autofocus{% endif %}>
+      <span class="form-hint" id="booking-patron-hint">{{ t.get("title-holds-patron-hint") }}</span></label>
+  </div>
+  {% if !picks.is_empty() %}<input type="hidden" name="buscado" value="{{ found_by }}">
+  <fieldset>
+    <legend>{{ t.get("booking-for") }}</legend>
+    {% for pick in picks %}<label><input type="radio" name="escolhido" value="{{ pick.id }}"{% if pick.chosen %} checked{% endif %}{% if loop.first %} autofocus{% endif %}> {{ pick.name }} <span class="muted">{{ pick.detail }}</span></label>
+    {% endfor %}
+  </fieldset>{% endif %}
+  {% include "booking_fields.html" %}
+  <div class="currency-buttons"><button type="submit">{{ t.get("booking-make") }}</button></div>
+</form>
+{% else %}<p>{{ t.get("booking-nothing-to-book") }}</p>{% endif %}
+<h2>{{ t.get("booking-open-ones") }}</h2>
+{% if rows.is_empty() %}<p>{{ t.get("booking-none") }}</p>{% else %}{% include "booking_rows.html" %}{% endif %}
+{% if !copies.is_empty() %}<h2>{{ t.get("booking-copies") }}</h2>
+<table class="codes-table">
+<thead><tr><th scope="col">{{ t.get("pull-barcode") }}</th><th scope="col">{{ t.get("pull-branch") }}</th><th scope="col">{{ t.get("booking-copy-state") }}</th></tr></thead>
+<tbody>
+{% for copy in copies %}<tr><th scope="row">{{ copy.barcode }}</th><td>{{ copy.branch }}</td><td>{{ copy.state }}</td></tr>
+{% endfor %}</tbody>
+</table>{% endif %}
+</div>
+{% endblock %}

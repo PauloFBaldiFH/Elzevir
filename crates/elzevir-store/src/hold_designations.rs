@@ -235,10 +235,23 @@ fn answers(
     for hold in &queue {
         before.push(kept(connection, hold.id)?);
     }
+    let mut booked = BTreeSet::new();
+    if crate::bookings::any(connection)? {
+        for (hold, item) in queue
+            .iter()
+            .flat_map(|hold| items.iter().map(move |i| (hold, i)))
+        {
+            let copy = (item.id, item.policy);
+            if crate::holds::kept_for_booking(connection, hold.id, copy, (today, policy))? {
+                booked.insert((hold.id, item.id));
+            }
+        }
+    }
     let serve = |hold: usize, item: usize| {
         queue.get(hold).zip(items.get(item)).is_some_and(
             |(hold, item): (&QueuedHold, &HoldItem)| {
-                serves_from_shelf(&network.rules, &branches, hold, item)
+                !booked.contains(&(hold.id, item.id))
+                    && serves_from_shelf(&network.rules, &branches, hold, item)
             },
         )
     };

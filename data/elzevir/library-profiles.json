@@ -76,7 +76,7 @@
     { "key": "volunteer", "permissions": ["staff_interface"] },
     { "key": "reference", "permissions": ["staff_interface", "see_patrons", "holds", "purchase_suggestions", "public_lists", "run_reports"] },
     { "key": "circulation", "permissions": ["staff_interface", "operate_desk", "holds", "see_patrons", "edit_patrons", "receive_payments", "issue_discharges", "offline_operations"] },
-    { "key": "exceptions", "permissions": ["staff_interface", "operate_desk", "holds", "see_patrons", "edit_patrons", "receive_payments", "issue_discharges", "offline_operations", "desk_exception", "choose_due_date", "manage_restrictions", "circulation_back_office", "reorder_holds", "manage_recalls", "manual_charges"] },
+    { "key": "exceptions", "permissions": ["staff_interface", "operate_desk", "holds", "see_patrons", "edit_patrons", "receive_payments", "issue_discharges", "offline_operations", "desk_exception", "choose_due_date", "manage_restrictions", "circulation_back_office", "reorder_holds", "manage_recalls", "manage_bookings", "manual_charges"] },
     { "key": "processing", "permissions": ["staff_interface", "cataloguing", "labels_and_cards", "delete_items", "delete_records", "merge_records"] },
     { "key": "acquisitions", "permissions": ["staff_interface", "purchase_suggestions", "vendors", "contracts", "currencies", "budgets", "funds", "orders", "invoices", "receive", "basket_groups", "gifts"] },
     { "key": "serials", "permissions": ["staff_interface", "serial_settings", "create_subscriptions", "edit_subscriptions", "receive_issues", "claim_issues", "renew_subscriptions", "check_expiry", "routing_lists"] },

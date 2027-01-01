@@ -190,6 +190,13 @@ pub(crate) fn facts(
     notices.extend(
         (done.partner_book.as_deref()).map(|book| crate::interlibrary::at_the_desk(t, book)),
     );
+    if let Some((day, pickup)) = done.booked {
+        let texts = [
+            ("date", &*shown(t, day)),
+            ("branch", &branch_name(branches, pickup)),
+        ];
+        notices.push(refused(t.get_texts("checkin-booked", &texts)));
+    }
     if let Some(aside) = done.set_aside {
         notices.push(ok(t.get("hold-set-aside-done")));
         notices.extend(crate::patron_holds::told_otherwise(t, aside.told));
@@ -259,6 +266,9 @@ pub(crate) fn next_step(
         (Destination::Needs { to: branch, .. }, None) => attention(to("checkin-needs", branch)),
         (Destination::Stays | Destination::Arrived { .. }, None) if done.partner_book.is_some() => {
             attention(t.get("checkin-next-partner-book"))
+        }
+        (Destination::Stays | Destination::Arrived { .. }, None) if done.booked.is_some() => {
+            attention(t.get("checkin-next-booked"))
         }
         (Destination::Stays | Destination::Arrived { .. }, None) => match marked {
             Some(kind) => {

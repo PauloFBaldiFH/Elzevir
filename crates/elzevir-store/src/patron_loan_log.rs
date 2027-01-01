@@ -46,6 +46,17 @@ const HOLD_ASKED: &[&str] = &["circ.not_on_shelf", "circ.expire_holds"];
 /// for it: each leaves once neither a loan nor a hold of theirs in the line is open.
 const RECALL: &[&str] = &["recalls.ask", "recalls.withdraw"];
 
+/// Those of the bookings (bookings.md, item 24): the patron leaves once they have no open
+/// booking of the title.
+const BOOKING: &[&str] = &[
+    "bookings.make",
+    "bookings.change",
+    "bookings.cancel",
+    "bookings.close",
+    "bookings.set_policies",
+    "bookings.set_item",
+];
+
 /// How far the patron leaves the log.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Reach {
@@ -93,7 +104,7 @@ const CLAIM: &str = "a dispute about the Item, with a period of its own (return-
 /// Whether the lists above say what becomes of the patron in a line of `kind`, which names
 /// them beside an Item or a hold.
 pub(crate) fn is_declared(kind: &str) -> bool {
-    [LOAN, LOAN_ASKED, HOLD, HOLD_ASKED, RECALL]
+    [LOAN, LOAN_ASKED, HOLD, HOLD_ASKED, RECALL, BOOKING]
         .iter()
         .any(|kinds| kinds.contains(&kind))
         || KEPT.iter().any(|(kept, _)| *kept == kind)
@@ -173,7 +184,19 @@ fn ended_recall(reach: Reach) -> String {
     )
 }
 
-/// Takes `patron` off the lines of their ended loans, ended holds or both; how many lines.
+/// The logged commands of the bookings of a title of which the patron has none open.
+fn ended_booking(reach: Reach) -> String {
+    format!(
+        "a.kind IN ({}) AND NOT EXISTS (
+        SELECT 1 FROM audit_entities i JOIN bookings b ON b.instance_id = i.entity_id
+        WHERE i.audit_seq = a.seq AND i.entity_kind = {} AND b.patron_id = e.entity_id)",
+        reach.kinds(BOOKING, &[]),
+        AuditEntity::Instance.number()
+    )
+}
+
+/// Takes `patron` off the lines of their ended loans, ended holds or both, and with the holds
+/// off those of their bookings; how many lines.
 pub(crate) fn forget(
     connection: &Connection,
     patron: PatronId,
@@ -184,6 +207,7 @@ pub(crate) fn forget(
         (part.loans(), ended_loan(reach)),
         (part.holds(), ended_hold(reach)),
         (part.loans() || part.holds(), ended_recall(reach)),
+        (part.holds(), ended_booking(reach)),
     ] {
         if wanted {
             lines += take_off(connection, (&ended, reach), "e.entity_id = ?4", patron.0)?;
@@ -206,6 +230,7 @@ pub(crate) fn apply(connection: &Connection, cutoff: Option<&str>) -> Result<usi
         ended_loan(Reach::Usual),
         ended_hold(Reach::Usual),
         ended_recall(Reach::Usual),
+        ended_booking(Reach::Usual),
     ] {
         lines += take_off(
             connection,
@@ -282,6 +307,7 @@ fn take_off(
                      '$.Circulation.Recall.OwnWithdraw.patron',
                          nullif(json_extract(command,
                              '$.Circulation.Recall.OwnWithdraw.patron'), ?2),
+                     '$.Circulation.Booking.Make.patron', NULL,
                      {more}
                      '$.Circulation.Renew.by_patron', NULL,
                      '$.Circulation.UndoCheckout.patron', NULL,
@@ -338,7 +364,7 @@ mod tests {
     #[test]
     fn a_kind_is_declared_once_and_with_its_reason() {
         let kept: Vec<&str> = KEPT.iter().map(|(kind, _)| *kind).collect();
-        let mut all = [LOAN, LOAN_ASKED, HOLD, HOLD_ASKED, &kept].concat();
+        let mut all = [LOAN, LOAN_ASKED, HOLD, HOLD_ASKED, RECALL, BOOKING, &kept].concat();
         let count = all.len();
         all.sort_unstable();
         all.dedup();

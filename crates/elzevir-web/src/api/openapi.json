@@ -2925,6 +2925,7 @@
               "owing",
               "recalled",
               "on_hold",
+              "booked",
               "too_soon",
               "too_late",
               "no_due_date",

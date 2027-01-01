@@ -245,6 +245,7 @@ fn take_back(
     let before = &request.before;
     crate::desk_exceptions::take_back(connection, request.loan.0)?;
     connection.execute("DELETE FROM loans WHERE id = ?1", [request.loan.0])?;
+    crate::bookings::uncollect(connection, request.loan.0)?;
     connection.execute(
         "UPDATE items SET holding_branch = ?2, lost = ?3, lost_on = ?4,
                           row_version = row_version + 1

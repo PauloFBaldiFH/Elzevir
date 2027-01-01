@@ -1882,6 +1882,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("online_usage.sql"),
     // 505: what was paid for each package of electronic resources.
     include_str!("online_costs.sql"),
+    // 506: the bookings and what may be booked (bookings.md).
+    include_str!("bookings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

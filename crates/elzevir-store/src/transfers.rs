@@ -137,8 +137,9 @@ pub(crate) fn transfer(
         },
         instance: item.instance,
     };
-    let hold = hold_at_checkin(connection, &rules, &at_desk, (request.at.date(), policy))
-        .map_err(storage)?;
+    let today = request.at.date();
+    let hold =
+        hold_at_checkin(connection, &rules, &at_desk, ((today, today), policy)).map_err(storage)?;
     let mut hold_back = false;
     let outcome = match hold {
         Some(found) if !request.ignore_hold => TransferOutcome::HoldFound(found),

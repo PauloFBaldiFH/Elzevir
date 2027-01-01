@@ -1373,3 +1373,29 @@ date: 2026-12-31
 ```
 
 In Koha, while a recall of a title is late, every late copy of the title pays the fine of the recalls (`recall_overdue_fine`), also the copies nobody asked for, whose borrowers were told nothing. In Elzevir the loan that was asked back alone pays it, as it alone stops being renewed (DEV-0099), and the others pay the usual fine ([recall](specs/circulation/recall.md), item 17c).
+
+## DEV-0102: No checkout of somebody else cancels a booking, and the loan is offered until the day before
+
+```deviation
+id: DEV-0102
+area: circulacao
+koha: Koha::Booking::store, C4::Circulation::CanBookBeIssued, C4::Circulation::AddIssue
+scenarios: crates/elzevir-domain/tests/data/koha-bookings-oracle.tsv, crates/elzevir-store/tests/hold_rules/bookings.rs
+decided_by: Paulo
+date: 2026-12-24
+```
+
+In Koha, a checkout to somebody else that the desk confirms cancels the booking it goes over, and the patron who booked is left without a copy. In Elzevir the desk is offered the loan until the day before the booking and its days of preparation; to lend for longer, or once the booking began, it needs the desk exception. The booking then goes on: another copy serves it, or it goes to the list of those without a copy ([bookings](specs/circulation/bookings.md), items 11 to 13; [ADR 0042](adr/0042-recall-and-booking-beside-the-hold-queue.md), items 6 and 7).
+
+## DEV-0103: A booking is checked, and gets its days of preparation, the same way everywhere
+
+```deviation
+id: DEV-0103
+area: circulacao
+koha: Koha::Booking::store, Koha::Item::check_booking, C4::Circulation::CanBookBeIssued
+scenarios: crates/elzevir-domain/tests/data/koha-bookings-oracle.tsv
+decided_by: Paulo
+date: 2026-12-31
+```
+
+Koha accepts, through its API, a booking whose days are over or whose last day comes before the first. It keeps the days of preparation between two bookings on the page alone, and at the desk it reads those before a booking (`bookings_lead_period`) only from the rule for all branches. It leaves open for ever a booking nobody collected. In Elzevir the first two are refused, the days of preparation come from the rule of the home branch of the Item and stand in every way of booking, and the daily run closes what nobody collected ([bookings](specs/circulation/bookings.md), items 3 and 5 to 7).

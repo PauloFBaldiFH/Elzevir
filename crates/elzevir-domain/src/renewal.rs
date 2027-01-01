@@ -111,6 +111,7 @@ impl RenewalExceptions {
             | RenewalRefusal::LeftOut { .. }
             | RenewalRefusal::WantedBack { .. }
             | RenewalRefusal::Recalled
+            | RenewalRefusal::Booked { .. }
             | RenewalRefusal::NoMoreTime { .. } => false,
             RenewalRefusal::Overdue { .. } => true,
             RenewalRefusal::TooMany { .. }
@@ -238,6 +239,13 @@ pub enum RenewalRefusal {
     /// `recalled`); not overridden.
     #[error("the loan was asked to be returned sooner")]
     Recalled,
+    /// Somebody booked the Item for days the renewed loan would reach (Koha: `booked`;
+    /// docs/specs/circulation/bookings.md, item 15); not overridden.
+    #[error("the item is booked from {from}")]
+    Booked {
+        /// The first day of the booking.
+        from: jiff::civil::Date,
+    },
     /// The rules give the renewed loan no later due date than the one it has, as past a hard due
     /// date (docs/specs/circulation/renewal.md, item 5a); not overridden. Koha renews it, and
     /// spends the renewal.

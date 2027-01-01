@@ -172,7 +172,7 @@ fn hold_on_return(
         connection,
         rules,
         &returned,
-        (policy.holds_counted_until(now.date()), policy),
+        ((now.date(), policy.holds_counted_until(now.date())), policy),
     )?
     else {
         return Ok(hold_answer(None));

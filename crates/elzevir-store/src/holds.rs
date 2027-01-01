@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `holds` and `ended_holds`: the queues of holds (docs/specs/circulation/holds.md).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::branch_desks::BranchDeskId;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
@@ -216,6 +216,47 @@ fn already_lent(
         params![patron.0, instance],
         |row| row.get(0),
     )
+}
+
+/// Whether the Item is wanted for the booking of somebody else before the patron of `hold` would
+/// have had it on the shelf for the time the library gives, so that it serves other holds only
+/// (docs/specs/circulation/bookings.md, item 16).
+pub(crate) fn kept_for_booking(
+    connection: &Connection,
+    hold: HoldId,
+    (item, policy): (ItemId, PolicyId),
+    (today, circulation): (Date, &CirculationPolicy),
+) -> rusqlite::Result<bool> {
+    let Some(aside) = find_aside(connection, hold)? else {
+        return Ok(false);
+    };
+    let whose = Some(aside.patron);
+    let Some(from) = crate::bookings::wanted_from(connection, item, whose, today)? else {
+        return Ok(false);
+    };
+    Ok(from <= waits_until(connection, (&aside, policy), today, circulation)?)
+}
+
+/// The queue without the holds [`kept_for_booking`] keeps from the Item. One already set aside
+/// stays.
+fn before_bookings(
+    connection: &Connection,
+    item: &HoldItem,
+    mut queue: Vec<QueuedHold>,
+    when: (Date, &CirculationPolicy),
+) -> rusqlite::Result<Vec<QueuedHold>> {
+    if crate::bookings::any(connection)? {
+        let mut kept = BTreeSet::new();
+        for hold in &queue {
+            if !matches!(hold.state, QueueState::Found(_))
+                && kept_for_booking(connection, hold.id, (item.id, item.policy), when)?
+            {
+                kept.insert(hold.id);
+            }
+        }
+        queue.retain(|hold| !kept.contains(&hold.id));
+    }
+    Ok(queue)
 }
 
 /// Whether the Item fills no hold at all, by its statuses and the library's choice.
@@ -896,16 +937,17 @@ pub(crate) struct CheckinItem {
 /// The hold a checked-in Item answers, read before anything changes.
 ///
 /// Koha: `C4::Circulation::AddReturn` calls `C4::Reserves::CheckReserves` unless the Item is
-/// withdrawn, looking `ConfirmFutureHolds` days ahead. `until` is the last first day that
+/// withdrawn, looking `ConfirmFutureHolds` days ahead. After today comes the last first day that
 /// counts (`CirculationPolicy::holds_counted_until`).
 pub(crate) fn hold_at_checkin(
     connection: &Connection,
     rules: &[CirculationRule],
     item: &CheckinItem,
-    (until, policy): (Date, &CirculationPolicy),
+    ((today, until), policy): ((Date, Date), &CirculationPolicy),
 ) -> rusqlite::Result<Option<CheckinHold>> {
     let kept_out = kept_out(connection, item.item.id, policy)?;
     let queue = instance_queue(connection, item.instance, (until, policy))?;
+    let queue = before_bookings(connection, &item.item, queue, (today, policy))?;
     let joined = Joined::read(connection, [&item.item])?;
     let Some(found) = hold_for_item(rules, &joined.network(), &queue, &item.item, kept_out) else {
         return Ok(None);
@@ -1292,6 +1334,7 @@ pub(crate) fn hold_for_checkout(
 ) -> rusqlite::Result<Option<ItemHold>> {
     let kept_out = kept_out(connection, item.id, policy)?;
     let queue = instance_queue(connection, instance, (today, policy))?;
+    let queue = before_bookings(connection, item, queue, (today, policy))?;
     let joined = Joined::read(connection, [item])?;
     let Some(found) = hold_for_item(rules, &joined.network(), &queue, item, kept_out) else {
         return Ok(None);
@@ -1612,7 +1655,7 @@ fn pass_on(
     policy: &CirculationPolicy,
 ) -> Result<Option<PassedOn>, CommandFailed<WriteRefusal>> {
     let rules = read_rules(connection).map_err(storage)?;
-    let there = (branch, at.date(), policy);
+    let there = (branch, (at.date(), at.date()), policy);
     let next = crate::returns::hold_answered_unread(connection, &rules, item, there);
     // An Item another hold already has goes to nobody else.
     let Some(HoldMatch::Reserved(hold)) = next.map_err(storage)?.map(|next| next.found) else {

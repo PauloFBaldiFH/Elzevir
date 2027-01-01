@@ -739,6 +739,21 @@ pub enum Confirm {
         /// Where `RentalFeesCheckoutConfirmation`, which asks to confirm, comes from.
         origin: Source,
     },
+    /// Somebody else booked the Item for days the loan would reach
+    /// (`BOOKED_TO_ANOTHER`; docs/specs/circulation/bookings.md, items 11 and 12).
+    Booked {
+        /// The first day of the booking.
+        from: Date,
+        /// The day confirming lends until; `None` when no day is left before the booking or
+        /// the desk keeps the loan period, which only a desk exception does.
+        until: Option<Date>,
+    },
+    /// The patron booked the Item for later, and confirming hands it over now
+    /// (`BOOKED_EARLY`; docs/specs/circulation/bookings.md, item 14).
+    OwnBookingLater {
+        /// The first day of the booking.
+        from: Date,
+    },
 }
 
 impl Confirm {
@@ -753,6 +768,7 @@ impl Confirm {
             Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed) => {
                 owed.passed.limit().is_some()
             }
+            Self::Booked { until, .. } => until.is_none(),
             Self::TooMany(_) | Self::NotForLoan(_) | Self::DueBeyond { .. } => true,
             Self::Renew
             | Self::IssuedToAnother
@@ -769,6 +785,7 @@ impl Confirm {
             | Self::TooYoung(_)
             | Self::PreviousLoan { .. }
             | Self::Parts { .. }
+            | Self::OwnBookingLater { .. }
             | Self::RentalFee { .. } => false,
         }
     }
@@ -785,7 +802,8 @@ impl Confirm {
             Self::FamilyDebt(owed) => Ok(Impossible::FamilyDebt(owed)),
             Self::TooMany(limit) => Ok(Impossible::TooMany(limit)),
             Self::NotForLoan(status) => Ok(Impossible::NotForLoan(status)),
-            // A chosen date has no part in an on-site loan, which ends today.
+            // A chosen date has no part in an on-site loan, which ends today, and the bookings
+            // are read after it.
             other => Err(other),
         }
     }
@@ -813,6 +831,8 @@ impl Confirm {
             },
             Self::Parts { .. } => "ADDITIONAL_MATERIALS",
             Self::RentalFee { .. } => "RENTALCHARGE",
+            Self::Booked { .. } => "BOOKED_TO_ANOTHER",
+            Self::OwnBookingLater { .. } => "BOOKED_EARLY",
             Self::Held(held) => held.koha_key(),
             Self::HighHolds { .. } => "HIGHHOLDS",
             Self::DuePast(_) | Self::RulesDuePast(_) => "INVALID_DATE",
@@ -835,6 +855,11 @@ impl Confirm {
             Self::NotForLoan(status) => format!("{key}:{status}"),
             Self::Lost { lost, .. } => format!("{key}:{lost}"),
             Self::WithPartner => format!("{key}:PARTNER"),
+            Self::Booked { from, until } => match until {
+                Some(until) => format!("{key}:{from}:{until}"),
+                None => format!("{key}:{from}"),
+            },
+            Self::OwnBookingLater { from } => format!("{key}:{from}"),
             _ => key.to_owned(),
         }
     }
@@ -965,6 +990,11 @@ pub enum Alert {
     /// The desk kept the loan period although many patrons wait (`HIGHHOLDS` alert, when
     /// `override_high_holds`).
     LoanNotShortened(HighHolds),
+    /// The loan ends before the days somebody else booked, the first of which is this one
+    /// (docs/specs/circulation/bookings.md, item 11).
+    LoanBeforeBooking(Date),
+    /// The patron collected what they had booked (`BOOKED`).
+    BookingCollected,
 }
 
 /// What a network that keeps its branches apart reads of a checkout, by an account that does
