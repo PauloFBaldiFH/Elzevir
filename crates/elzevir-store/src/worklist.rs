@@ -32,7 +32,7 @@ const FAMILIES_OF_CHOSEN: &str = "
     SELECT hub, CASE WHEN hub IS NULL THEN work END AS lone, MAX(seq) AS last
     FROM families
     GROUP BY hub, lone
-    ORDER BY last DESC
+    ORDER BY last DESC, hub, lone
     LIMIT ?2 OFFSET ?3";
 
 /// A person's latest commands.
@@ -113,7 +113,7 @@ fn saved_heads(
 ) -> Result<Vec<FamilyHead>, rusqlite::Error> {
     let mut statement = c.prepare_cached(
         "SELECT head FROM saved_list_families WHERE list_id = ?1
-         ORDER BY added DESC LIMIT ?2 OFFSET ?3",
+         ORDER BY added DESC, head LIMIT ?2 OFFSET ?3",
     )?;
     let names = statement.query_map(params![list.0, limit, offset], |row| {
         row.get::<_, String>(0)
