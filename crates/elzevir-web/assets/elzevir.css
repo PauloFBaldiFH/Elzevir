@@ -4226,7 +4226,7 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .see-reference a { font-weight: 600; }
 .search-place { margin: 0 0 .5rem; overflow-wrap: break-word; }
 .search-place a { font-weight: 600; }
-.did-you-mean { margin: .5rem 0 var(--elzevir-space); }
+.did-you-mean, .fewer-words { margin: .5rem 0 var(--elzevir-space); }
 .did-you-mean a { font-weight: 600; }
 /* Works with no Instance that the search found (docs/specs/catalog/moving.md, item 29). */
 .lone-works { margin: .5rem 0 var(--elzevir-space); }

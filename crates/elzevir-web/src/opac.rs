@@ -382,6 +382,21 @@ impl SearchParams {
         Ok(fixed.map(|fixed| crate::browse_view::suggestion(&fixed, self.asked())))
     }
 
+    /// The search without the words that kept it from finding anything, which takes the place
+    /// of this one (search.md, item 5d).
+    fn with_fewer_words(
+        &mut self,
+        index: &dyn SearchIndex,
+        scope: SearchScope,
+    ) -> Result<Option<elzevir_web_templates::FewerWordsLine>, SearchError> {
+        let found = elzevir_app::fewer_words::fewer_words(index, &self.rows, self.query(), scope)?;
+        Ok(found.map(|fewer| {
+            self.q.clone_from(&fewer.rows.first.text);
+            self.rows = fewer.rows.clone();
+            crate::browse_view::fewer_line(fewer)
+        }))
+    }
+
     /// Whether nothing but the words of the box was asked of the whole catalog.
     fn only_words(&self) -> bool {
         self.scope == OpacScope::Catalog
@@ -611,20 +626,13 @@ pub(crate) async fn search(
         let sight = crate::opac_rules::sight_of(&worker_state, viewer);
         let mut codes = ports.catalog.codes()?;
         let own = own_branch(&worker_state, viewer.patron);
-        let params = params.placed(&codes, worker_state.inner.i18n.portal().place_looks_at, own);
+        let mut params =
+            params.placed(&codes, worker_state.inner.i18n.portal().place_looks_at, own);
         let reader = repository
             .as_deref()
             .map(|port| port as &dyn DiscoveryReader);
         let headings = browsed(&ports, &params, sight)?;
-        let asked = OpacSearch {
-            text: if headings.is_some() { "" } else { &params.q },
-            scope: params.scope,
-            collection: params.collection,
-            page: params.page,
-            refined: params.refined(),
-            sight,
-        };
-        let results = opac::search(&*ports.index, &*ports.catalog, reader, &asked)?;
+        let (results, fewer) = looked(&ports, reader, &mut params, headings.is_some(), sight)?;
         // An ISBN or an ISSN alone, of one record, opens it (item 1a).
         if params.only_words()
             && let Some(record) = opac::record_of_number(&*ports.catalog, &results, &params.q)?
@@ -663,7 +671,7 @@ pub(crate) async fn search(
             .unwrap_or_default();
         let asks = asks.filter(|_| params.only_words());
         let loose = crate::opac_online::loose(&worker_state, &params.q, asks);
-        let shown = (headings, suggestion, library_pages, seen, loose);
+        let shown = (headings, (suggestion, fewer), library_pages, seen, loose);
         let read = (results, beside, (counts, codes), params, (shown, sight));
         Ok::<_, opac::OpacError>(Found::Results(Box::new(read)))
     })
@@ -673,7 +681,7 @@ pub(crate) async fn search(
         Ok(Ok(Found::Record(record))) => return to_record(record, list_only),
         _ => return unavailable(),
     };
-    let (headings, suggestion, library_pages, seen, (loose, depends_on_reader)) = shown;
+    let (headings, (suggestion, fewer), library_pages, seen, (loose, depends_on_reader)) = shown;
     if results.total == 0 {
         params.count_missed(&state);
     }
@@ -682,6 +690,7 @@ pub(crate) async fn search(
     let holding = crate::opac_several_holds::offered(&state).await;
     let mut page = results_page(&state, &results, &beside, refined, (headings, holding));
     page.suggestion = suggestion;
+    page.fewer = fewer;
     page.library_pages = library_pages;
     page.loose = loose;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
@@ -689,6 +698,37 @@ pub(crate) async fn search(
     page.place = params.looking_in(&state.inner.i18n, codes);
     let by_patron = params.own_branch.is_some() || depends_on_reader;
     results_answer(&page, list_only, sight, by_patron)
+}
+
+/// What the search of `params` finds, nothing by its words when it is `browsing` headings.
+/// One that finds nothing with all its words becomes the one without some of them that does,
+/// and what it left out is said (search.md, item 5d).
+fn looked(
+    ports: &OpacPorts,
+    reader: Option<&dyn DiscoveryReader>,
+    params: &mut SearchParams,
+    browsing: bool,
+    sight: OpacSight,
+) -> Result<(ResultsPage, Option<elzevir_web_templates::FewerWordsLine>), opac::OpacError> {
+    let look = |params: &SearchParams| {
+        let asked = OpacSearch {
+            text: if browsing { "" } else { &params.q },
+            scope: params.scope,
+            collection: params.collection,
+            page: params.page,
+            refined: params.refined(),
+            sight,
+        };
+        opac::search(&*ports.index, &*ports.catalog, reader, &asked)
+    };
+    let results = look(params)?;
+    if results.total > 0 || browsing {
+        return Ok((results, None));
+    }
+    match params.with_fewer_words(&*ports.index, sight.scope())? {
+        Some(fewer) => Ok((look(params)?, Some(fewer))),
+        None => Ok((results, None)),
+    }
 }
 
 /// The headings a search looks through, when it does.
@@ -791,7 +831,7 @@ pub(crate) async fn count(
     let Ok(Ok((counts, sight))) = counted else {
         return unavailable();
     };
-    let answer = crate::advanced_panel::count_answer(&state.inner.i18n, &counts);
+    let answer = crate::advanced_panel::count_answer(&state.inner.i18n, &counts, true);
     kept_by_no_cache(answer, sight)
 }
 
@@ -1050,6 +1090,7 @@ fn results_page<'a>(
         loose: elzevir_web_templates::LooseTitles::default(),
         headings,
         suggestion: None,
+        fewer: None,
         no_results: if browsing {
             Vec::new()
         } else {

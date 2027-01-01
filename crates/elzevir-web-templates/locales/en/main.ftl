@@ -740,6 +740,13 @@ facet-families = { $count ->
     [one] One family
    *[other] { $count } families
 }
+# What the public reads: a family is a work, with all its editions.
+facet-works = { $count ->
+    [0] No works
+    [one] One work
+   *[other] { $count } works
+}
+facet-works-hint = The numbers count works; the list shows each edition.
 facet-remove = Remove this filter
 facet-clear = Clear filters
 list-label = Work lists
@@ -1406,6 +1413,11 @@ browse-none = No heading from here on.
 browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
+search-fewer-words = No record has all the words of “{ $query }”. These are the results without: { $words }.
+advanced-show-works = { $count ->
+    [one] Show one work
+   *[other] Show { $count } works
+}
 did-you-mean = Did you mean:
 lone-works-found = { $count ->
     [one] One Work with no Instance yet

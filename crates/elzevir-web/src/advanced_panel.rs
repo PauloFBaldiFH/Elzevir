@@ -13,7 +13,7 @@ use elzevir_app::search_combination::SearchCombination;
 use elzevir_app::search_place::SearchPlace;
 use elzevir_web_templates::{
     AdvancedPanel, I18n, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelPlaces, PanelRow,
-    PlaceOption,
+    PlaceOption, families_key, show_key,
 };
 use serde_json::{Map, Value, json};
 
@@ -480,12 +480,12 @@ pub(crate) async fn count(
     let Ok(Ok(counts)) = counted else {
         return (StatusCode::SERVICE_UNAVAILABLE, "index unavailable").into_response();
     };
-    count_answer(&state.inner.i18n, &counts)
+    count_answer(&state.inner.i18n, &counts, false)
 }
 
 /// The live count's answer for `counts`: the family total with its texts and each value's
-/// families (items 15 and 38).
-pub(crate) fn count_answer(t: &I18n, counts: &FacetCounts) -> Response {
+/// families (items 15 and 38), as works to the `public`.
+pub(crate) fn count_answer(t: &I18n, counts: &FacetCounts, public: bool) -> Response {
     let facets: Map<String, Value> = counts
         .facets
         .iter()
@@ -498,8 +498,8 @@ pub(crate) fn count_answer(t: &I18n, counts: &FacetCounts) -> Response {
         })
         .collect();
     let number = [("count", u64::try_from(counts.families).unwrap_or(u64::MAX))];
-    let families_text = t.get_numbers("facet-families", &number);
-    let show_text = t.get_numbers("advanced-show", &number);
+    let families_text = t.get_numbers(families_key(public), &number);
+    let show_text = t.get_numbers(show_key(public), &number);
     Json(json!({
         "families": counts.families,
         "families_text": families_text,

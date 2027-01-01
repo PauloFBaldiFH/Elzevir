@@ -26,6 +26,28 @@ pub struct Suggestion {
     pub url: String,
 }
 
+/// Says that a search found nothing with all its words, over the results of the same search
+/// without some of them (docs/specs/catalog/search.md, item 5d).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FewerWordsLine {
+    /// The words typed.
+    pub typed: String,
+    /// The words left out.
+    pub left_out: Vec<String>,
+}
+
+impl FewerWordsLine {
+    /// The line.
+    #[must_use]
+    pub fn text(&self, t: &I18n) -> String {
+        let without = self.left_out.join(", ");
+        t.get_texts(
+            "search-fewer-words",
+            &[("query", self.typed.as_str()), ("words", without.as_str())],
+        )
+    }
+}
+
 /// One heading of the page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeadingLine {
