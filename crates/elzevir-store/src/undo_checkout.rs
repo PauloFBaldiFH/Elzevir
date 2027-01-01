@@ -7,14 +7,16 @@ use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::item_status::LostFound;
+use elzevir_app::loans::LoanId;
 use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::{
-    BeforeCheckout, CheckoutUndone, FilledHold, FilledRecall, HappenedSince, UndoCheckout,
-    UndoRefusal,
+    BeforeCheckout, CheckoutUndone, EndedOnSite, FilledHold, FilledRecall, HappenedSince,
+    OpenCharge, OpenLoss, UndoCheckout, UndoRefusal,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
+use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::holds::fix_priority;
@@ -54,9 +56,62 @@ pub(crate) fn before(
                 stood,
                 put_back: None,
                 transfer: None,
+                loss: None,
+                on_site: None,
             })
         },
     )
+}
+
+/// What the loss of the Item left open, before the checkout finds it.
+pub(crate) fn open_loss(connection: &Connection, item: i64) -> rusqlite::Result<OpenLoss> {
+    let charges = connection
+        .prepare_cached(
+            "SELECT id, status, updated_at FROM account_lines
+             WHERE item_id = ?1 AND debit_type IN ('LOST', 'PROCESSING')
+               AND coalesce(status, '') <> 'FOUND' ORDER BY id",
+        )?
+        .query_map([item], |row| {
+            Ok(OpenCharge {
+                line: row.get(0)?,
+                status: row.get(1)?,
+                updated_at: row.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(OpenLoss {
+        charges,
+        claim: crate::return_claims::met_by_finding(connection, item)?,
+    })
+}
+
+/// The on-site loan of the Item that the checkout is about to end, and the Item as it is while
+/// that loan goes on.
+pub(crate) fn on_site(
+    connection: &Connection,
+    item: i64,
+    patron: PatronId,
+    at: &Zoned,
+) -> rusqlite::Result<(EndedOnSite, BeforeCheckout)> {
+    let (loan, auto_renew, due): (i64, bool, String) = connection.query_row(
+        "SELECT id, auto_renew, due FROM loans WHERE item_id = ?1",
+        [item],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )?;
+    let in_notice = connection
+        .prepare_cached(
+            "SELECT 1 FROM notices n JOIN notice_items i ON i.notice_id = n.id
+             WHERE n.patron_id = ?1 AND n.kind = 'CHECKOUT' AND n.status <> 'sent'
+               AND i.item_id = ?2 AND i.due = ?3",
+        )?
+        .exists(params![patron.0, item, due])?;
+    let ended = EndedOnSite {
+        loan: LoanId(loan),
+        auto_renew,
+        in_notice,
+        late: crate::renewals::zoned(&due, 2)? < *at,
+    };
+    Ok((ended, before(connection, item, patron)?))
 }
 
 /// Whether finding the Item changed the account: given back, restored or charged.
@@ -224,6 +279,9 @@ pub(crate) fn undo(
     if request.before.settled {
         return Err(refused(UndoRefusal::LossSettled));
     }
+    if request.before.on_site.is_some_and(|ended| ended.late) {
+        return Err(refused(UndoRefusal::OnSiteLate));
+    }
     check_who(connection, actor, lent_by)?;
     let offered = crate::desk_exceptions::all(connection).map_err(storage)?;
     request
@@ -270,7 +328,19 @@ fn take_back(
                AND substr(issued_at, 1, 10) = patrons.last_issued_on)",
         params![request.patron.0, before.last_issued_on],
     )?;
-    withdraw_notice(connection, request.patron, loan)?;
+    if let Some(loss) = &before.loss {
+        open_again(connection, loss)?;
+    }
+    let on_site_again = match before.on_site {
+        Some(ended) => on_site_again(connection, request.patron, (ended, loan))?,
+        None => false,
+    };
+    withdraw_notice(
+        connection,
+        request.patron,
+        ("CHECKOUT", loan.item),
+        Some(&loan.due),
+    )?;
     if let Some(transfer) = before.transfer {
         connection.execute(
             "UPDATE transfers SET arrived_at = NULL
@@ -288,7 +358,11 @@ fn take_back(
         .as_ref()
         .map(|hold| give_back(connection, request.patron, hold))
         .transpose()?;
-    Ok(CheckoutUndone { hold, aside_again })
+    Ok(CheckoutUndone {
+        hold,
+        aside_again,
+        on_site_again,
+    })
 }
 
 /// The hold the Item was set aside for has it again, as before the checkout. One that ended
@@ -312,21 +386,80 @@ fn aside_again(connection: &Connection, hold: &FilledHold) -> rusqlite::Result<b
     Ok(back > 0)
 }
 
-/// Takes the Item out of the patron's checkout notice that has not gone out, and the notice
+/// The charges and the claim of the loss are as open as they were, since the Item is lost again.
+fn open_again(connection: &Connection, loss: &OpenLoss) -> rusqlite::Result<()> {
+    for charge in &loss.charges {
+        connection.execute(
+            "UPDATE account_lines SET status = ?2, updated_at = ?3
+             WHERE id = ?1 AND status = 'FOUND'",
+            params![charge.line, charge.status, charge.updated_at],
+        )?;
+    }
+    if let Some(claim) = loss.claim {
+        crate::return_claims::not_found_after_all(connection, claim)?;
+    }
+    Ok(())
+}
+
+/// The on-site loan that became the one undone goes on as if it had not ended: it leaves the
+/// returned ones, the last borrowers and the notices. Whether it was still there.
+fn on_site_again(
+    connection: &Connection,
+    patron: PatronId,
+    (ended, undone): (EndedOnSite, &OpenLoan),
+) -> rusqlite::Result<bool> {
+    let returned: Option<(i64, String, String)> = connection
+        .query_row(
+            "SELECT id, returned_at, due FROM returned_loans WHERE loan_id = ?1 AND item_id = ?2",
+            params![ended.loan.0, undone.item],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let Some((row, returned_at, due)) = returned else {
+        return Ok(false);
+    };
+    connection.execute(
+        "INSERT INTO loans (id, item_id, patron_id, branch_id, issued_at, due, on_site, renewals,
+                            renewed_at, auto_renew)
+         SELECT loan_id, item_id, ?2, branch_id, issued_at, due, on_site, renewals, renewed_at, ?3
+         FROM returned_loans WHERE id = ?1",
+        params![row, patron.0, ended.auto_renew],
+    )?;
+    connection.execute("DELETE FROM returned_loans WHERE id = ?1", [row])?;
+    connection.execute(
+        "DELETE FROM item_last_borrowers WHERE item_id = ?1 AND patron_id = ?2 AND returned_at = ?3",
+        params![undone.item, patron.0, returned_at],
+    )?;
+    withdraw_notice(connection, patron, ("CHECKIN", undone.item), None)?;
+    if ended.in_notice {
+        // The notice told the new date in place of this one.
+        connection.execute(
+            "UPDATE notice_items SET due = ?4
+             WHERE item_id = ?2 AND due = ?3 AND notice_id IN (
+                 SELECT id FROM notices
+                 WHERE patron_id = ?1 AND kind = 'CHECKOUT' AND status <> 'sent')",
+            params![patron.0, undone.item, undone.due, due],
+        )?;
+    }
+    Ok(true)
+}
+
+/// Takes the Item out of the patron's notice of this kind that has not gone out, and the notice
 /// itself when nothing else is in it. A notice already sent stays sent.
 fn withdraw_notice(
     connection: &Connection,
     patron: PatronId,
-    loan: &OpenLoan,
+    (kind, item): (&str, i64),
+    due: Option<&str>,
 ) -> rusqlite::Result<()> {
     let notices = {
         let mut statement = connection.prepare_cached(
             "SELECT n.id FROM notices n JOIN notice_items i ON i.notice_id = n.id
-             WHERE n.patron_id = ?1 AND n.kind = 'CHECKOUT' AND n.status <> 'sent'
-               AND i.item_id = ?2 AND i.due = ?3",
+             WHERE n.patron_id = ?1 AND n.kind = ?2 AND n.status <> 'sent'
+               AND i.item_id = ?3 AND i.due IS ?4",
         )?;
         statement
-            .query_map(params![patron.0, loan.item, loan.due], |row| {
+            .query_map(params![patron.0, kind, item, due], |row| {
                 row.get::<_, i64>(0)
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?
@@ -334,7 +467,7 @@ fn withdraw_notice(
     for notice in notices {
         connection.execute(
             "DELETE FROM notice_items WHERE notice_id = ?1 AND item_id = ?2",
-            params![notice, loan.item],
+            params![notice, item],
         )?;
         connection.execute(
             "DELETE FROM notices WHERE id = ?1

@@ -464,6 +464,9 @@ fn record_loan(
     let active = (request.patron, Activity::CheckOut, request.at.date());
     crate::patron_activity::note(connection, policy, active)?;
     let from = (request.desk, &request.at);
+    if before.lost > 0 {
+        before.loss = Some(Box::new(crate::undo_checkout::open_loss(connection, item)?));
+    }
     if let Some(found) = leaves(connection, (item, before.lost), from, policy)? {
         before.settled = crate::undo_checkout::settled(&found);
     }
@@ -1207,12 +1210,12 @@ fn checked(
     let (category, expires) = find_patron(connection, request.patron)
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))?;
-    known_branch(connection, request.desk)?;
-    let (who, place) = (Borrower::of(request), (request.desk, &request.at));
-    item.facts.on_loan = holder(connection, &item, who, place, policy).map_err(storage)?;
     if !crate::patrons::on_file(connection, request.patron).map_err(storage)? {
         return Err(refused(CheckoutRefusal::UnknownPatron));
     }
+    known_branch(connection, request.desk)?;
+    let (who, place) = (Borrower::of(request), (request.desk, &request.at));
+    item.facts.on_loan = holder(connection, &item, who, place, policy).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     let (rules_branch, excepted) = lent_by(connection, &item, (request, category), policy)?;
     let of = (policy.loan_branches(), request.at.date());
@@ -1362,6 +1365,13 @@ pub(crate) fn lend(
         rental,
         booking,
     } = checked(connection, (request, actor), policy, past)?;
+    let on_site = if item.facts.on_loan == Some(LoanHolder::ThisPatronOnSite) {
+        let on_site =
+            crate::undo_checkout::on_site(connection, item.id, request.patron, &request.at);
+        Some(on_site.map_err(storage)?)
+    } else {
+        None
+    };
     let returned_from = return_first(
         connection,
         (&request.barcode, Some(request.patron)),
@@ -1380,8 +1390,13 @@ pub(crate) fn lend(
         auto_renew: renews_itself(request, policy, &rules, &scope),
         keeps_hold,
     };
-    let (loan, before, hold_fee) =
+    let (loan, mut before, hold_fee) =
         write_loan(connection, (request, actor), &agreed, policy).map_err(storage)?;
+    if let Some((ended, then)) = on_site {
+        before.on_site = Some(ended);
+        before.holding_branch = then.holding_branch;
+        before.stood = then.stood;
+    }
     if let Some(booking) = booking {
         crate::bookings::collect(connection, booking, loan.0, &request.at).map_err(storage)?;
     }

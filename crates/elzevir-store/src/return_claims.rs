@@ -446,6 +446,40 @@ fn withdraw(connection: &Connection, asked: &SettleClaim, claim: &Claim) -> Appl
     }))
 }
 
+/// The claim that finding the Item would settle or date, and whether it is open.
+pub(crate) fn met_by_finding(
+    connection: &Connection,
+    item: i64,
+) -> rusqlite::Result<Option<(ReturnClaimId, bool)>> {
+    if let Some(claim) = open_claim(connection, item)? {
+        return Ok(Some((claim.id, true)));
+    }
+    connection
+        .query_row(
+            "SELECT id FROM return_claims
+             WHERE id = (SELECT id FROM return_claims WHERE item_id = ?1 ORDER BY id DESC LIMIT 1)
+               AND outcome = 'lost' AND found_at IS NULL",
+            [item],
+            |row| Ok((ReturnClaimId(row.get(0)?), false)),
+        )
+        .optional()
+}
+
+/// The checkout that found the Item was undone, so its claim is as [`met_by_finding`] read it.
+pub(crate) fn not_found_after_all(
+    connection: &Connection,
+    (claim, open): (ReturnClaimId, bool),
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE return_claims
+         SET found_at = NULL, outcome = CASE WHEN ?2 THEN NULL ELSE outcome END,
+             settled_at = CASE WHEN ?2 THEN NULL ELSE settled_at END
+         WHERE id = ?1",
+        params![claim.0, open],
+    )?;
+    Ok(())
+}
+
 /// The Item turned up at `place`: its open claim is settled in the patron's favor and the
 /// loan ends, if a check-in has not ended it already (items 8 and 9). An Item given up before
 /// gets the day in its claim (item 13).
