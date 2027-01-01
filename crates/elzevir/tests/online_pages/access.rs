@@ -85,8 +85,8 @@ fn a_subscribed_title_opens_for_whom_it_is_and_nobody_else_gets_the_address() {
         ],
     );
     assert_eq!(open_to_all.matches("id=\"acesso-online\"").count(), 1);
-    let results = visit(&all, "/search?q=casmurro", "");
-    says(&results, &["href=\"/record/1#acesso-online\""]);
+    let online = "href=\"/record/1#acesso-online\"";
+    let results = once(&all, "/search?q=casmurro", online);
     never(&results, &[SECRET]);
 
     // For a category: who did not sign in reads for whom it is, and where to sign in.

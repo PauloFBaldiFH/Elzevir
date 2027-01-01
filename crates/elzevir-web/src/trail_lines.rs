@@ -331,10 +331,10 @@ impl<'a> Words<'a> {
                 let said = crate::courses::logged(t, &command, of.map(String::as_str));
                 (said, Vec::new())
             }
-            What::Named { ref kind, ref name } if kind == crate::institutional_login::OFFERED => {
-                let (how, field) = name.split_once(' ').unwrap_or(("off", ""));
-                (said(&[("how", how), ("field", field)]), Vec::new())
-            }
+            What::Named { ref kind, ref name } if kind == crate::institutional_login::OFFERED => (
+                crate::institutional_login::offer_said(t, name, said),
+                Vec::new(),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             What::Registered { act, name } => (registered_text(t, act, name), Vec::new()),
             what @ (What::Reports { .. }

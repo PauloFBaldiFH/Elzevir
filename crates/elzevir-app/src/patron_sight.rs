@@ -23,7 +23,6 @@ use crate::patrons::PatronCommand;
 use crate::purchase_suggestions::SuggestionCommand;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::routing_lists::{RoutingChange, RoutingListCommand};
-use crate::sign_in_providers::PatronLinkCommand;
 
 /// The patrons a command names before it runs.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -139,11 +138,9 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         | PatronCommand::SetNoticeLanguage { patron, .. }
         | PatronCommand::SetGuarantorView { patron, .. } => Named::patron(*patron),
         PatronCommand::Recovery(command) => recovery(command),
-        PatronCommand::SignInLink(command) => match command {
-            // Whoever arrives finds only their own record.
-            PatronLinkCommand::Link(_) => Named::default(),
-            PatronLinkCommand::Unlink { patron, .. } => Named::patron(*patron),
-        },
+        PatronCommand::SignInLink(command) => {
+            command.patron().map_or_else(Named::default, Named::patron)
+        }
         PatronCommand::Enrolment(command) => match command {
             EnrolmentCommand::Renew { patron, .. }
             | EnrolmentCommand::RenewOwn { patron, .. }

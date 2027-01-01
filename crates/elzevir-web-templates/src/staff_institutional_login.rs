@@ -181,8 +181,43 @@ pub struct PatronOfferPart {
     pub field: String,
     /// Whether that field was refused.
     pub wrong_field: bool,
+    /// Who has no record, and what each sign-in brings.
+    pub newcomers: NewcomerPart,
     /// How many patrons are linked there, in words; `None` when none is.
     pub linked: Option<String>,
+}
+
+/// What a provider does with a person who has no record, and what it brings of who has one
+/// (docs/specs/operations/institutional-login.md, section 7).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing about the page"
+)]
+pub struct NewcomerPart {
+    /// `refuse`, `ask` or `register`.
+    pub chosen: String,
+    /// Where the new records are made.
+    pub branches: Vec<PlaceChoice>,
+    /// The category of those made at once.
+    pub categories: Vec<PlaceChoice>,
+    /// Whether the library has a category for new patrons to wait in.
+    pub waiting: bool,
+    /// Whether the place was refused.
+    pub wrong: bool,
+    /// Whether each sign-in brings the names.
+    pub names: bool,
+    /// Whether it brings the e-mail.
+    pub email: bool,
+}
+
+/// A branch or a category to choose.
+pub struct PlaceChoice {
+    /// Its number.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether it is the one chosen.
+    pub chosen: bool,
 }
 
 /// What the first sign-in of a patron may find the record by.

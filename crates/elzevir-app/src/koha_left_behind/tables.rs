@@ -388,6 +388,8 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "currency"
         | "discharges"
         | "hold_cancellation_requests"
+        | "identity_providers"
+        | "identity_provider_domains"
         | "items"
         | "library_hours"
         | "message_attributes"
@@ -514,7 +516,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "erm_usage_yus"
         | "housebound_role"
         | "housebound_visit"
-        | "identity_provider_domains"
         | "import_auths"
         | "import_biblios"
         | "import_items"
@@ -593,7 +594,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "localization" => counted(Topic::Translations),
         "columns_settings" | "tables_settings" => counted(Topic::TableSettings),
         "items_search_fields" => counted(Topic::ItemSearchFields),
-        "api_keys" | "branches_overdrive" | "identity_providers" | "sms_providers" => {
+        "api_keys" | "branches_overdrive" | "sms_providers" => {
             counted(Topic::ServiceAccounts)
         }
 

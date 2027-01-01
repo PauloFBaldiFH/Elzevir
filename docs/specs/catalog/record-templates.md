@@ -126,7 +126,7 @@ Migration 506 adds `instance_form_templates`, empty: the choice of item 1c, a te
 
 Migration 510 adds two columns: `form_template_fields.starting`, the starting value of a field, and `quality_rules.for_all`, which tells a rule for every record from one that only templates ask for. What exists keeps its meaning.
 
-Migration 517 adds two empty tables, `value_lists` and `value_list_values`, and two columns of `form_template_fields`: `source` (`official`, or the kinds of authority) and `list_id`. Everything is written by the writer thread (`form_template.add_list`, `.save_list`, `.delete_list`).
+Migration 518 adds two empty tables, `value_lists` and `value_list_values`, and two columns of `form_template_fields`: `source` (`official`, or the kinds of authority) and `list_id`. Everything is written by the writer thread (`form_template.add_list`, `.save_list`, `.delete_list`).
 
 ## 3. Out of scope
 
@@ -144,7 +144,7 @@ Migration 517 adds two empty tables, `value_lists` and `value_list_values`, and 
 | 15 | The tables and the page, that the form does not read yet (migration 500): done | this document |
 | 16 | The form drawn by the template, "Show all fields", the notice of item 6 and the template each Instance remembers (migration 506): done | 15 |
 | 17, 18 | Required and recommended, checked on the server; name and help on the form; the starting value (migration 510): done | 16 |
-| 19 | Source of the value, the lists of the library, and one only (migration 517): done | 16 |
+| 19 | Source of the value, the lists of the library, and one only (migration 518): done | 16 |
 | 20 | The suggestions, and the desk | 17, 18 and a librarian |
 | 21 | The form and the grid of Items | 16 |
 | 22 | A template in a file, to take to another library (optional) | 19 |

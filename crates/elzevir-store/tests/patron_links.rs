@@ -11,12 +11,13 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_settings::{Choice, ChoiceValue, CirculationSettingsCommand};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    CategoryChange, PatronCommand, PatronDesk as _, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::self_registration::SelfRegistrations as _;
 use elzevir_app::sign_in_providers::{
-    Arrival, FindBy, PatronLinkError, PatronLinkRefusal, PatronLinks, PatronOffer, ProviderCommand,
-    ProviderEntry, ProviderError, ProviderOutput, ProviderProblem, ProviderRefusal, SecretState,
-    SignInProvider, SignInProviders,
+    Arrival, Brings, FindBy, Names, Newcomers, PatronLinkError, PatronLinkRefusal, PatronLinks,
+    PatronOffer, ProviderCommand, ProviderEntry, ProviderError, ProviderOutput, ProviderProblem,
+    ProviderRefusal, SecretState, SignInProvider, SignInProviders,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::policy_choice::ChoiceKey;
@@ -52,22 +53,26 @@ fn account(store: &ElzevirStore, login: &str, permissions: &[Permission]) -> Sta
 
 /// What a person brings from the provider.
 #[derive(Clone, Copy, Default)]
-struct Brings<'a> {
+struct Came<'a> {
     number: Option<&'a str>,
     email: Option<&'a str>,
+    /// The surname and the given name.
+    names: Option<(&'a str, &'a str)>,
 }
 
-const fn number(number: &str) -> Brings<'_> {
-    Brings {
+const fn number(number: &str) -> Came<'_> {
+    Came {
         number: Some(number),
         email: None,
+        names: None,
     }
 }
 
-const fn email(email: &str) -> Brings<'_> {
-    Brings {
+const fn email(email: &str) -> Came<'_> {
+    Came {
         number: None,
         email: Some(email),
+        names: None,
     }
 }
 
@@ -197,21 +202,27 @@ impl Library {
         self.one(name)
     }
 
-    /// Who enters when the person `subject` of `provider` comes with what it `brings`.
+    /// Who enters when the person `subject` of `provider` comes with what `came`.
     fn enters(
         &self,
         provider: &SignInProvider,
         subject: &str,
-        brings: Brings<'_>,
+        came: Came<'_>,
     ) -> Result<PatronId, PatronLinkError> {
         self.store
             .sign_in(Arrival {
                 provider: provider.named(),
                 offer: provider.for_patrons.clone().unwrap(),
                 subject: subject.to_owned(),
-                number: brings.number.map(str::to_owned),
-                verified_email: brings.email.map(str::to_owned),
+                number: came.number.map(str::to_owned),
+                verified_email: came.email.map(str::to_owned),
+                names: came.names.map(|(surname, first_name)| Names::Apart {
+                    surname: surname.to_owned(),
+                    first_name: first_name.to_owned(),
+                }),
                 at: NOW,
+                waiting: self.store.waiting_category().unwrap(),
+                today: date(2026, 12, 31),
             })
             .map(|identity| identity.id)
     }
@@ -226,6 +237,8 @@ fn by(find_by: FindBy) -> PatronOffer {
     PatronOffer {
         find_by,
         field: (find_by != FindBy::Email).then(|| "matricula".to_owned()),
+        newcomers: Newcomers::Refuse,
+        brings: Brings::default(),
     }
 }
 
@@ -239,8 +252,8 @@ fn a_provider_is_offered_to_the_patrons_after_its_test_and_with_the_field_it_nee
     assert_eq!(offer(Some(by(FindBy::ExternalId))), untested);
     library.tests("University");
     let nameless = PatronOffer {
-        find_by: FindBy::CardNumber,
         field: None,
+        ..by(FindBy::CardNumber)
     };
     let unnamed = refused(ProviderRefusal::Invalid(ProviderProblem::PatronField));
     assert_eq!(offer(Some(nameless)), unnamed);
@@ -266,14 +279,14 @@ fn the_first_sign_in_finds_the_record_and_then_only_the_link_is_read() {
     let rui = library.patron("2026001", None, [None, None]);
     let by_id = library.offers("University", FindBy::ExternalId);
     let by_card = library.offers("Cards", FindBy::CardNumber);
-    assert_eq!(library.enters(&by_id, "a", Brings::default()), NOBODY);
+    assert_eq!(library.enters(&by_id, "a", Came::default()), NOBODY);
     assert_eq!(library.enters(&by_id, "a", number(" ")), NOBODY);
     assert_eq!(library.enters(&by_id, "a", number("1")), NOBODY);
     assert_eq!(library.enters(&by_id, "a", number("2026001")), Ok(ana));
     assert_eq!(library.enters(&by_card, "a", number("2026001")), Ok(rui));
     // A number that changed there, or that somebody else has now, opens the same record.
     assert_eq!(library.enters(&by_id, "a", number("another")), Ok(ana));
-    assert_eq!(library.enters(&by_id, "a", Brings::default()), Ok(ana));
+    assert_eq!(library.enters(&by_id, "a", Came::default()), Ok(ana));
     // And another person with the number of Ana finds nobody.
     assert_eq!(library.enters(&by_id, "b", number("2026001")), NOBODY);
     assert_eq!(library.links_of(ana), ["University"]);
@@ -329,7 +342,7 @@ fn undoing_a_link_lets_the_next_sign_in_look_again() {
     // The patron undoes their own; once more is as was asked.
     undo(None).unwrap();
     undo(None).unwrap();
-    assert_eq!(library.enters(&provider, "a", Brings::default()), NOBODY);
+    assert_eq!(library.enters(&provider, "a", Came::default()), NOBODY);
 }
 
 #[test]
@@ -358,7 +371,7 @@ fn the_links_follow_the_record_and_the_provider() {
         today: date(2026, 12, 1),
     };
     library.does(PatronCommand::Enrolment(merge));
-    assert_eq!(library.enters(&provider, "b", Brings::default()), Ok(ana));
+    assert_eq!(library.enters(&provider, "b", Came::default()), Ok(ana));
     assert_eq!(library.links_of(ana), ["University"]);
     assert_eq!(library.links_of(twice), [""; 0]);
 
@@ -423,4 +436,243 @@ fn a_linked_patron_enters_only_by_it_when_the_library_says_so() {
         .unlink(Some(edits), ana, provider.named())
         .unwrap();
     assert_eq!(instead(ana), []);
+}
+
+/// The person of the tests of a record that is made: the number `id`, called Ana Nova.
+fn newcomer<'a>(id: &'a str, email: Option<&'a str>) -> Came<'a> {
+    Came {
+        number: Some(id),
+        email,
+        names: Some(("Nova", "Ana")),
+    }
+}
+
+impl Library {
+    /// Offers `name` by `find_by` with what it does with `newcomers` and what it `brings`.
+    fn chooses(
+        &self,
+        name: &str,
+        find_by: FindBy,
+        (newcomers, brings): (Newcomers, Brings),
+    ) -> SignInProvider {
+        let offer = PatronOffer {
+            newcomers,
+            brings,
+            ..by(find_by)
+        };
+        self.offer(name, Some(offer)).unwrap();
+        self.one(name)
+    }
+
+    fn at_once(&self) -> (Newcomers, Brings) {
+        let (branch, category) = (self.branch, self.category);
+        (Newcomers::Register { branch, category }, Brings::default())
+    }
+
+    fn fields(&self, patron: PatronId) -> PatronFields {
+        self.store.patron(patron).unwrap().unwrap().fields
+    }
+
+    fn count(&self) -> u32 {
+        self.store.found_by(FindBy::CardNumber).unwrap()
+    }
+}
+
+#[test]
+fn who_has_no_record_is_registered_at_once_where_the_library_says_so() {
+    let library = Library::new();
+    library.patron("41", Some("2026000"), [None, None]);
+    let refuses = library.offers("University", FindBy::ExternalId);
+    let came = newcomer("2026001", Some("ana@example.edu"));
+    assert_eq!(library.enters(&refuses, "a", came), NOBODY);
+    assert_eq!(library.count(), 1);
+
+    let by_id = library.chooses("University", FindBy::ExternalId, library.at_once());
+    // Nothing is made of who has no name or no number.
+    assert_eq!(library.enters(&by_id, "a", number("2026001")), NOBODY);
+    let numberless = Came {
+        number: None,
+        ..came
+    };
+    assert_eq!(library.enters(&by_id, "a", numberless), NOBODY);
+    let ana = library.enters(&by_id, "a", came).unwrap();
+    assert_eq!(library.enters(&by_id, "a", came), Ok(ana));
+    assert_eq!(library.count(), 2);
+    let fields = library.fields(ana);
+    assert_eq!(
+        (fields.surname.as_str(), fields.first_name.as_deref()),
+        ("Nova", Some("Ana"))
+    );
+    assert_eq!(fields.cardnumber, "42");
+    assert_eq!(fields.external_id.as_deref(), Some("2026001"));
+    assert_eq!(fields.email.as_deref(), Some("ana@example.edu"));
+    assert_eq!(fields.enrolled, date(2026, 12, 31));
+    assert_eq!(fields.expires, Some(date(2027, 12, 31)));
+
+    // The same names with another number there are of somebody else.
+    let other = library
+        .enters(&by_id, "b", newcomer("2026002", None))
+        .unwrap();
+    assert_ne!(other, ana);
+    // A record without a number may be of the person, and so may one of the same number.
+    let library_card = library.patron("90", None, [None, None]);
+    let same_names = Came {
+        number: Some("2026003"),
+        email: None,
+        names: Some(("Fictícia 90", "Rui")),
+    };
+    assert_eq!(library.enters(&by_id, "c", same_names), NOBODY);
+    assert_eq!(
+        library.enters(&by_id, "c", newcomer("2026001", None)),
+        NOBODY
+    );
+    assert_eq!(library.links_of(library_card), [""; 0]);
+    assert_eq!(library.count(), 4);
+
+    // The number of a card is the card of the new record, and what cannot be one makes none.
+    library.registers("Cards");
+    library.tests("Cards");
+    let by_card = library.chooses("Cards", FindBy::CardNumber, library.at_once());
+    let long = "7".repeat(300);
+    let came = |card| Came {
+        names: Some(("Outra", "Bia")),
+        ..number(card)
+    };
+    assert_eq!(library.enters(&by_card, "d", came(&long)), NOBODY);
+    let bia = library.enters(&by_card, "d", came("B-77")).unwrap();
+    let fields = library.fields(bia);
+    assert_eq!(
+        (fields.cardnumber.as_str(), fields.external_id),
+        ("B-77", None)
+    );
+}
+
+#[test]
+fn a_registration_waits_only_while_a_category_is_marked_for_it() {
+    let library = Library::new();
+    library.registers("University");
+    library.tests("University");
+    let asks = Newcomers::Ask {
+        branch: library.branch,
+    };
+    let provider = library.chooses("University", FindBy::Email, (asks, Brings::default()));
+    let came = Came {
+        email: Some("ana@example.edu"),
+        names: Some(("Nova", "Ana")),
+        number: None,
+    };
+    assert_eq!(library.enters(&provider, "a", came), NOBODY);
+    let PatronOutput::CategoryChanged(Some(waits)) =
+        library.does(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Espera".to_owned(),
+            enrolment: Enrolment::Months(1),
+        }))
+    else {
+        panic!("no category");
+    };
+    library.does(PatronCommand::ChangeCategory(CategoryChange::SetWaiting {
+        category: waits,
+        waits: true,
+    }));
+    let ana = library.enters(&provider, "a", came).unwrap();
+    assert_eq!(library.fields(ana).category, waits);
+    let waiting = library
+        .store
+        .waiting_patrons(library.keeper, waits, 0)
+        .unwrap();
+    assert_eq!(waiting.total, 1);
+    // Without a checked e-mail there is nothing to find, or to register, the person by next
+    // time but the link: the record is made all the same.
+    let rui = Came {
+        email: None,
+        names: Some(("Novo", "Rui")),
+        number: None,
+    };
+    let rui = library.enters(&provider, "b", rui).unwrap();
+    assert_eq!(library.fields(rui).email, None);
+}
+
+#[test]
+fn a_place_that_a_provider_names_is_not_deleted_nor_made_up() {
+    use elzevir_app::commands::WriteRefusal;
+    use elzevir_app::patrons::PatronRefusal;
+    use elzevir_store::CommandFailed;
+
+    let library = Library::new();
+    library.registers("University");
+    library.tests("University");
+    let PatronOutput::CategoryChanged(Some(category)) =
+        library.does(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Externo".to_owned(),
+            enrolment: Enrolment::Months(1),
+        }))
+    else {
+        panic!("no category");
+    };
+    let to = |branch, category| {
+        let offer = PatronOffer {
+            newcomers: Newcomers::Register { branch, category },
+            ..by(FindBy::Email)
+        };
+        library.offer("University", Some(offer))
+    };
+    let gone = ProviderRefusal::Invalid(ProviderProblem::NewcomerPlace);
+    let gone = Err(ProviderError::Refused(gone));
+    assert_eq!(to(BranchId(99), category), gone);
+    assert_eq!(to(library.branch, PatronCategoryId(99)), gone);
+    to(library.branch, category).unwrap();
+    let delete = PatronCommand::ChangeCategory(CategoryChange::Delete(category));
+    let delete = || {
+        let sent = library.store.submit(WriteCommand::Patrons(delete.clone()));
+        sent.unwrap().wait()
+    };
+    assert!(matches!(
+        delete(),
+        Err(CommandFailed::Rejected(WriteRefusal::Patrons(
+            PatronRefusal::CategoryInUse
+        )))
+    ));
+    library
+        .offer("University", Some(by(FindBy::Email)))
+        .unwrap();
+    delete().unwrap();
+}
+
+#[test]
+fn each_sign_in_brings_only_what_the_library_ticked() {
+    let library = Library::new();
+    library.registers("University");
+    library.tests("University");
+    let ana = library.patron("1", Some("2026001"), [Some("old@example.edu"), None]);
+    let came = newcomer("2026001", Some("new@example.edu"));
+    let brings = |names, email| {
+        let choice = (Newcomers::Refuse, Brings { names, email });
+        library.chooses("University", FindBy::ExternalId, choice)
+    };
+    let on_file = || {
+        let fields = library.fields(ana);
+        (fields.surname, fields.first_name, fields.email)
+    };
+    let text = |text: &str| Some(text.to_owned());
+    let before = on_file();
+    // The first sign-in links; from the next one on, what is ticked comes.
+    assert_eq!(library.enters(&brings(false, false), "a", came), Ok(ana));
+    assert_eq!(library.enters(&brings(false, false), "a", came), Ok(ana));
+    assert_eq!(on_file(), before);
+    assert_eq!(library.enters(&brings(false, true), "a", came), Ok(ana));
+    assert_eq!(on_file(), (before.0, None, text("new@example.edu")));
+    let both = brings(true, true);
+    assert_eq!(library.enters(&both, "a", number("2026001")), Ok(ana));
+    assert_eq!(on_file().2, text("new@example.edu"));
+    assert_eq!(library.enters(&both, "a", came), Ok(ana));
+    let after = ("Nova".to_owned(), text("Ana"), text("new@example.edu"));
+    assert_eq!(on_file(), after);
+    // What the rules refuse stays as it was, and the person enters.
+    let long = "x".repeat(5_000);
+    let refused = Came {
+        names: Some((&long, "Ana")),
+        ..came
+    };
+    assert_eq!(library.enters(&both, "a", refused), Ok(ana));
+    assert_eq!(on_file(), after);
 }

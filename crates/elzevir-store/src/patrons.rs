@@ -523,6 +523,7 @@ fn delete_category(
                   + (SELECT count(*) FROM due_notice_preferences
                      WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL', 'REQUEST', 'RECALL'))
                   + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)
+                  + (SELECT count(*) FROM patron_sign_in_providers WHERE newcomer_category = ?1)
                   + (SELECT count(*) FROM patron_categories
                      WHERE next_category_id = ?1)",
             [category.0],

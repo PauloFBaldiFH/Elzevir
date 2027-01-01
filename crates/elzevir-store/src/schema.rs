@@ -1908,7 +1908,10 @@ const MIGRATIONS: &[&str] = &[
     // 516: what the messages about a booking say (bookings.md, item 27), and the numbers of
     // those that came from Koha.
     include_str!("booking_notices.sql"),
-    // 517: the lists of values of the record templates, and where the value of a field comes
+    // 517: what a provider does with who has no record, and what it brings of who has one (the
+    // same, section 7), columns added by `patron_links::add_newcomer_columns`.
+    "",
+    // 518: the lists of values of the record templates, and where the value of a field comes
     // from, added by `form_templates::add_source_columns`.
     include_str!("value_lists.sql"),
 ];
@@ -1919,7 +1922,7 @@ const MATCH_KEYS_VERSION: i64 = 5;
 /// The migration that adds what a record template demands and starts with.
 const FORM_DEMANDS_VERSION: i64 = 510;
 /// The migration that adds where the value of a template's field comes from.
-const FORM_SOURCES_VERSION: i64 = 517;
+const FORM_SOURCES_VERSION: i64 = 518;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;
@@ -2290,6 +2293,8 @@ const GOING_BACK_VERSION: i64 = 482;
 const OVERLAY_VERSION: i64 = 483;
 /// The migration of entering by the institution's sign-in alone.
 const INSTITUTION_ONLY_VERSION: i64 = 515;
+/// The migration of who has no record at the library.
+const NEWCOMERS_VERSION: i64 = 517;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;

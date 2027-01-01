@@ -3,12 +3,15 @@
 //! (docs/specs/operations/institutional-login.md, section 5).
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use super::{Email, NamedProvider, ProviderError, ProviderId};
+use super::{Brings, Email, NamedProvider, Names, Newcomers, ProviderError, ProviderId};
 use crate::patron_account::PatronIdentity;
+use crate::patron_details::DetailChanges;
 use crate::staff::StaffId;
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 
 /// The longest name of a field of a provider.
 const MAX_FIELD_CHARS: usize = 100;
@@ -55,14 +58,28 @@ pub struct PatronOffer {
     /// The field of the provider that has that number. The e-mail has a field of the
     /// standard, so none is written for it.
     pub field: Option<String>,
+    /// What happens to a person whose record is not found.
+    #[serde(default)]
+    pub newcomers: Newcomers,
+    /// What each sign-in brings to the record.
+    #[serde(default)]
+    pub brings: Brings,
 }
 
 impl PatronOffer {
-    /// What the first sign-in finds the record by, and the field after it, for the History.
+    /// What the library chose, for the History, in words apart: what the first sign-in finds
+    /// the record by, what happens to who has none, what each sign-in brings, and the field.
     #[must_use]
     pub fn told(&self) -> String {
+        let brings = match (self.brings.names, self.brings.email) {
+            (false, false) => "nothing",
+            (true, false) => "names",
+            (false, true) => "email",
+            (true, true) => "both",
+        };
         let field = self.field.as_deref().unwrap_or_default();
-        format!("{} {field}", self.find_by.as_str())
+        let (found, newcomers) = (self.find_by.as_str(), self.newcomers.as_str());
+        format!("{found} {newcomers} {brings} {field}")
     }
 
     /// The offer as stored; `None` when a number is looked for and its field has no name.
@@ -100,13 +117,30 @@ pub struct Arrival {
     pub subject: String,
     /// The number in the field that the offer names.
     pub number: Option<String>,
+    /// What the person is called.
+    pub names: Option<Names>,
     /// The e-mail, when the provider says that it is of this person.
     pub verified_email: Option<String>,
     /// When.
     pub at: Timestamp,
+    /// The category where new patrons wait, while the library has one.
+    pub waiting: Option<PatronCategoryId>,
+    /// The day at the library, from which a new record is enrolled.
+    pub today: Date,
 }
 
 impl Arrival {
+    /// The branch and the category of the record that this arrival makes; `None` when it
+    /// makes none (item 39).
+    #[must_use]
+    pub fn place(&self) -> Option<(BranchId, PatronCategoryId)> {
+        match self.offer.newcomers {
+            Newcomers::Refuse => None,
+            Newcomers::Ask { branch } => Some((branch, self.waiting?)),
+            Newcomers::Register { branch, category } => Some((branch, category)),
+        }
+    }
+
     /// The e-mail to look for: only one that the provider says is of this person.
     #[must_use]
     pub fn verified(email: Option<Email>) -> Option<String> {
@@ -121,6 +155,17 @@ impl Arrival {
 pub enum PatronLinkCommand {
     /// Links the only patron that the arrival finds (item 27).
     Link(Box<Arrival>),
+    /// Makes the record of an arrival that finds nobody, and links it (items 39 to 41).
+    Register(Box<Arrival>),
+    /// Brings to the record of a linked patron what came different (item 43).
+    Bring {
+        /// The patron.
+        patron: PatronId,
+        /// The provider.
+        provider: NamedProvider,
+        /// The fields that change, with their new text.
+        changes: DetailChanges,
+    },
     /// Undoes the links of a patron at a provider (item 30).
     Unlink {
         /// The patron.
@@ -136,6 +181,8 @@ impl PatronLinkCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Link(_) => "patrons.link_sign_in",
+            Self::Register(_) => "patrons.register_by_sign_in",
+            Self::Bring { .. } => "patrons.bring_by_sign_in",
             Self::Unlink { .. } => "patrons.unlink_sign_in",
         }
     }
@@ -144,8 +191,26 @@ impl PatronLinkCommand {
     #[must_use]
     pub const fn provider(&self) -> &NamedProvider {
         match self {
-            Self::Link(arrival) => &arrival.provider,
-            Self::Unlink { provider, .. } => provider,
+            Self::Link(arrival) | Self::Register(arrival) => &arrival.provider,
+            Self::Bring { provider, .. } | Self::Unlink { provider, .. } => provider,
+        }
+    }
+
+    /// The patron it names; whoever arrives finds only their own record.
+    #[must_use]
+    pub const fn patron(&self) -> Option<PatronId> {
+        match self {
+            Self::Link(_) | Self::Register(_) => None,
+            Self::Bring { patron, .. } | Self::Unlink { patron, .. } => Some(*patron),
+        }
+    }
+
+    /// The names of the fields that change, which is all the audit log keeps of them.
+    #[must_use]
+    pub fn fields(&self) -> Vec<&str> {
+        match self {
+            Self::Bring { changes, .. } => changes.keys().map(String::as_str).collect(),
+            Self::Link(_) | Self::Register(_) | Self::Unlink { .. } => Vec::new(),
         }
     }
 }
@@ -190,7 +255,9 @@ pub struct PatronLink {
 
 /// Port: the links of the patrons.
 pub trait PatronLinks: Send + Sync {
-    /// The patron of `arrival`: the one linked, or the only one it finds, who is linked now.
+    /// The patron of `arrival`: the one linked, the only one it finds, who is linked now, or
+    /// the one registered by it, where the library lets it (items 27 and 39). What the
+    /// provider brings is on the record of the first by then (item 43).
     ///
     /// # Errors
     ///
@@ -261,6 +328,8 @@ mod tests {
             PatronOffer {
                 find_by,
                 field: field.map(str::to_owned),
+                newcomers: Newcomers::Refuse,
+                brings: Brings::default(),
             }
             .checked()
             .map(|offer| offer.field)

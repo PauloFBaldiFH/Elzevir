@@ -87,6 +87,10 @@ pub struct Person {
     pub subject: String,
     /// The name.
     pub name: Option<String>,
+    /// The surname, when the provider parts the name.
+    pub family_name: Option<String>,
+    /// The given name, when the provider parts the name.
+    pub given_name: Option<String>,
     /// The e-mail.
     pub email: Option<Email>,
     /// The name the person signs in with there.
@@ -267,6 +271,8 @@ mod tests {
                 issuer: "https://login.example".to_owned(),
                 subject: "f3a1".to_owned(),
                 name: None,
+                family_name: None,
+                given_name: None,
                 email: None,
                 username: None,
                 number: None,

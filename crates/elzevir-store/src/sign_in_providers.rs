@@ -4,9 +4,8 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::sign_in_providers::{
-    ClientSecret, FindBy, MAX_PROVIDERS, PatronOffer, ProviderCommand, ProviderEntry,
-    ProviderError, ProviderId, ProviderOutput, ProviderRefusal, SecretState, SignInProvider,
-    SignInProviders,
+    ClientSecret, MAX_PROVIDERS, ProviderCommand, ProviderEntry, ProviderError, ProviderId,
+    ProviderOutput, ProviderRefusal, SecretState, SignInProvider, SignInProviders,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use jiff::Timestamp;
@@ -19,7 +18,8 @@ type Failed = CommandFailed<WriteRefusal>;
 /// All that is kept of a provider.
 const EVERYTHING: &str = "SELECT p.*, EXISTS(
         SELECT 1 FROM staff_sign_in_providers s WHERE s.provider_id = p.id) AS for_staff,
-        o.find_by, o.field
+        o.find_by, o.field, o.newcomers, o.newcomer_branch, o.newcomer_category,
+        o.brings_names, o.brings_email
     FROM sign_in_providers p LEFT JOIN patron_sign_in_providers o ON o.provider_id = p.id";
 
 fn storage(error: rusqlite::Error) -> Failed {
@@ -30,12 +30,12 @@ const fn refused(refusal: ProviderRefusal) -> Failed {
     CommandFailed::Rejected(WriteRefusal::SignInProviders(refusal))
 }
 
-/// Applies a change of the providers. Whoever registers one says who may be anybody else, so
-/// it takes both the staff accounts, which the command asks for, and the system (item 2).
-pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProviderCommand) -> Result<WriteOutput, Failed> {
-    let db = tx.connection();
+/// Whoever registers a provider says who may be anybody else, so it takes both the staff
+/// accounts, which the command asks for, and the system (item 2).
+fn may_register(tx: &WriteTx<'_>) -> Result<(), Failed> {
     crate::ai_settings::staff_account(tx, Permission::StaffAccounts)?;
-    let system: bool = db
+    let system: bool = tx
+        .connection()
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM staff_permissions WHERE staff_id = ?1 AND permission = ?2)",
             params![tx.actor(), Permission::System.as_str()],
@@ -47,7 +47,18 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProviderCommand) -> Result<Write
             Permission::System,
         )));
     }
+    Ok(())
+}
+
+/// Applies a change of the providers.
+pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProviderCommand) -> Result<WriteOutput, Failed> {
+    let db = tx.connection();
+    // Of the switch, which has no account: it goes only without one.
+    if !matches!(command, ProviderCommand::BringFromKoha(_)) {
+        may_register(tx)?;
+    }
     let output = match command {
+        ProviderCommand::BringFromKoha(entry) => return bring(tx, entry),
         ProviderCommand::Add(entry) => ProviderOutput::Saved {
             id: add(db, &checked(db, entry, None)?)?,
             row_version: 1,
@@ -118,6 +129,24 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProviderCommand) -> Result<Write
         }
     };
     Ok(WriteOutput::SignInProviders(output))
+}
+
+/// Registers a provider of a Koha, which only the switch does and nobody signed in. It comes
+/// without a secret and untested, so it lets nobody in (item 46).
+fn bring(tx: &WriteTx<'_>, entry: &ProviderEntry) -> Result<WriteOutput, Failed> {
+    if tx.actor().is_some() {
+        return Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            Permission::StaffAccounts,
+        )));
+    }
+    let entry = ProviderEntry {
+        secret: SecretState::Needed,
+        ..checked(tx.connection(), entry, None)?
+    };
+    Ok(WriteOutput::SignInProviders(ProviderOutput::Saved {
+        id: add(tx.connection(), &entry)?,
+        row_version: 1,
+    }))
 }
 
 fn at_version(db: &Connection, id: ProviderId, expected: i64) -> Result<SignInProvider, Failed> {
@@ -281,15 +310,7 @@ fn provider(row: &Row<'_>) -> rusqlite::Result<SignInProvider> {
         },
         tested_at,
         for_staff: row.get("for_staff")?,
-        for_patrons: row
-            .get::<_, Option<String>>("find_by")?
-            .as_deref()
-            .and_then(FindBy::parse)
-            .map(|find_by| {
-                let field = row.get("field")?;
-                Ok::<_, rusqlite::Error>(PatronOffer { find_by, field })
-            })
-            .transpose()?,
+        for_patrons: crate::patron_links::offer_of(row)?,
     })
 }
 

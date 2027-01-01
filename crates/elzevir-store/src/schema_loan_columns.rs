@@ -10,11 +10,11 @@ use super::{
     CHECKIN_TOLD_VERSION, COURSE_END_VERSION, COURSES_VERSION, DEBTS_NOT_COUNTED_VERSION,
     FORM_DEMANDS_VERSION, FORM_SOURCES_VERSION, GOING_BACK_VERSION, GUARANTOR_COPY_VERSION,
     HIDDEN_FROM_PUBLIC_VERSION, HOLD_FEES_VERSION, HOSTS_AGAIN_VERSION, INSTITUTION_ONLY_VERSION,
-    ITEM_PARTS_VERSION, ON_SITE_LOANS_VERSION, ON_SITE_USE_VERSION, OPENING_HOURS_VERSION,
-    OVERLAY_VERSION, PREVIOUS_LOAN_VERSION, READING_LISTS_VERSION, RECALLS_VERSION,
-    RECEIPT_NUMBERS_VERSION, REGISTRATION_MAILS_VERSION, RENEWAL_EXCEPTIONS_VERSION,
-    RENTAL_FEES_VERSION, SUBSCRIPTION_COPY_VERSION, TERMINAL_CHOICES_VERSION, VOLUME_HOLDS_VERSION,
-    YOUNGER_THAN_AUDIENCE_VERSION,
+    ITEM_PARTS_VERSION, NEWCOMERS_VERSION, ON_SITE_LOANS_VERSION, ON_SITE_USE_VERSION,
+    OPENING_HOURS_VERSION, OVERLAY_VERSION, PREVIOUS_LOAN_VERSION, READING_LISTS_VERSION,
+    RECALLS_VERSION, RECEIPT_NUMBERS_VERSION, REGISTRATION_MAILS_VERSION,
+    RENEWAL_EXCEPTIONS_VERSION, RENTAL_FEES_VERSION, SUBSCRIPTION_COPY_VERSION,
+    TERMINAL_CHOICES_VERSION, VOLUME_HOLDS_VERSION, YOUNGER_THAN_AUDIENCE_VERSION,
 };
 use crate::StoreError;
 
@@ -125,8 +125,12 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
 /// The columns of what joins the library to its institution: the sign-in of its people, its
 /// other systems and its works.
 fn add_institution_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    if version == INSTITUTION_ONLY_VERSION {
-        crate::circulation_columns::add_institution_only_columns(connection)?;
+    match version {
+        INSTITUTION_ONLY_VERSION => {
+            crate::circulation_columns::add_institution_only_columns(connection)?;
+        }
+        NEWCOMERS_VERSION => crate::patron_links::add_newcomer_columns(connection)?,
+        _ => {}
     }
     Ok(())
 }

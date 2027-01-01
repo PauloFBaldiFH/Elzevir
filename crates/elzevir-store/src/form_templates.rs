@@ -308,7 +308,7 @@ pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
     )
 }
 
-/// The columns of migration 517: where the value of a field comes from.
+/// The columns of migration 518: where the value of a field comes from.
 pub(crate) fn add_source_columns(connection: &Connection) -> rusqlite::Result<()> {
     crate::circulation_columns::add_missing_to(
         connection,

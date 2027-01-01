@@ -58,6 +58,21 @@ INSERT INTO `z3950servers` VALUES \
 CREATE TABLE `z3950servers_branches` (`server_id` int(11) NOT NULL, `branchcode` varchar(10) NOT NULL);
 INSERT INTO `z3950servers_branches` VALUES (2,'CTR');";
 
+/// The identity providers (docs/specs/operations/institutional-login.md, item 45).
+const PROVIDER_TABLES: &str = "\
+CREATE TABLE `identity_providers` (`identity_provider_id` int(11) NOT NULL, `code` varchar(20) NOT NULL, \
+`description` varchar(255) NOT NULL, `protocol` enum('OAuth','OIDC','LDAP','CAS') NOT NULL, \
+`config` longtext NOT NULL, `mapping` longtext NOT NULL, \
+`matchpoint` enum('email','userid','cardnumber') NOT NULL, `icon_url` varchar(255));
+INSERT INTO `identity_providers` VALUES \
+(1,'campus','Example University','OIDC','{\\\"key\\\":\\\"example-library\\\",\\\"secret\\\":\\\"example-hidden\\\",\\\"well_known_url\\\":\\\"https://login.example.org/.well-known/openid-configuration\\\"}','{}','cardnumber',NULL),\
+(2,'old','Older protocol','OAuth','{\\\"key\\\":\\\"k\\\",\\\"secret\\\":\\\"example-hidden\\\"}','{}','email',NULL);
+CREATE TABLE `identity_provider_domains` (`identity_provider_domain_id` int(11) NOT NULL, \
+`identity_provider_id` int(11) NOT NULL, `domain` varchar(100), `update_on_auth` tinyint(1) NOT NULL, \
+`default_library_id` varchar(10), `default_category_id` varchar(10), `allow_opac` tinyint(1) NOT NULL, \
+`allow_staff` tinyint(1) NOT NULL, `auto_register_opac` tinyint(1) NOT NULL, `auto_register_staff` tinyint(1) NOT NULL);
+INSERT INTO `identity_provider_domains` VALUES (1,1,NULL,0,NULL,NULL,1,1,0,0);";
+
 /// The OAI-PMH sets (docs/specs/opac/oai-pmh.md, item 11j).
 const SET_TABLES: &str = "\
 CREATE TABLE `oai_sets` (`id` int(11) NOT NULL, `spec` varchar(80) NOT NULL, `name` varchar(80) NOT NULL);
@@ -146,7 +161,7 @@ fn dump() -> String {
              `rentalcharge` decimal(28,6), `rentalcharge_daily` decimal(28,6), \
              `rentalcharge_daily_calendar` tinyint(1) NOT NULL DEFAULT 1);\n\
              INSERT INTO `itemtypes` VALUES ('FLM','Filmes',2.500000,0.750000,0);\n\
-             {left}\n{OVERDUE_TABLES}\n{SERVER_TABLES}\n{SET_TABLES}\n{HARVEST_TABLES}\n-- Dump completed",
+             {left}\n{OVERDUE_TABLES}\n{SERVER_TABLES}\n{PROVIDER_TABLES}\n{SET_TABLES}\n{HARVEST_TABLES}\n-- Dump completed",
             left = LEFT_TABLES,
             locals = locals.join(","),
             first = record(10, "O cortiço"),
@@ -447,6 +462,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     the_report_names_the_overdue_notice_rules(&report);
     the_report_ends_with_what_stays_in_koha(&report);
     the_servers_come_and_the_report_names_what_needs_attention(&data, &report);
+    the_institutions_logins_come_without_their_secrets(&data, &report);
     the_sets_a_search_says_come_and_the_others_are_named(&data, &report);
     the_repositories_come_paused(&data, &report);
 
@@ -848,6 +864,37 @@ fn the_servers_come_and_the_report_names_what_needs_attention(data: &Path, repor
             .any(|bytes| bytes == private.as_bytes());
         assert_eq!(kept, private == "example-user", "{private}");
     }
+}
+
+/// docs/specs/operations/institutional-login.md, section 8.
+fn the_institutions_logins_come_without_their_secrets(data: &Path, report: &str) {
+    use elzevir_app::sign_in_providers::{SecretState, SignInProviders as _};
+
+    for line in [
+        "institution's logins: 1 brought, offered to nobody yet",
+        "logins that found the patron by the card number: offer it to the patrons and choose how it finds them: Example University",
+        "logins that let the staff in: offer it to them, and each one links their account once: Example University",
+        "login left out because it has no address of an OpenID Connect configuration, and without one nothing proves who somebody is: ask the institution for that address: Older protocol",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    let store = open_store(data);
+    let logins = store.providers().unwrap();
+    assert_eq!(logins.len(), 1);
+    let login = logins.first().unwrap();
+    assert_eq!(login.entry.issuer, "https://login.example.org");
+    assert_eq!(login.entry.client_id, "example-library");
+    assert_eq!(login.entry.secret, SecretState::Needed);
+    assert!(!login.for_staff && login.for_patrons.is_none() && login.tested_at.is_none());
+    store.shutdown().unwrap();
+    // The secret is nowhere, the History included.
+    let database = std::fs::read(data.join("elzevir.db")).unwrap();
+    let secret = b"example-hidden";
+    assert!(!database.windows(secret.len()).any(|bytes| bytes == secret));
+    assert!(!report.contains("example-hidden"), "{report}");
 }
 
 /// Outside `finesMode` `production` Koha charges no fine, and `useDaysMode` and

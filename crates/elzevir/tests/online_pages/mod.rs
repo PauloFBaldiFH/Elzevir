@@ -4,6 +4,7 @@
 //! item W7-04). Every vendor and person is fictional.
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::invoices::{InvoiceCommand, InvoiceHeader, Invoices as _};
@@ -26,6 +27,20 @@ const HOME: &str = "/equipe/acervo-online";
 const AGREEMENTS: &str = "/equipe/acervo-online/acordos";
 const PLATFORMS: &str = "/equipe/acervo-online/plataformas";
 const PACKAGES: &str = "/equipe/acervo-online/pacotes";
+
+/// What an anonymous visitor reads at `path` once it has `said`: the search hears of what
+/// changed after the answer (item 41).
+fn once(all: &Person, path: &str, said: &str) -> String {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let page = plain(&super::send(all.address, "GET", path, "", ""));
+        if page.contains(said) {
+            return page;
+        }
+        assert!(Instant::now() < deadline, "{said}: {page}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
 
 /// `all` may do everything, `sees` sees packages only, and `lends` only lends.
 fn served(data: &Path) -> (Server, [Person; 3]) {
