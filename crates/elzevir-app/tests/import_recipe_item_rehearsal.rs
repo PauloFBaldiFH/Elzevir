@@ -149,6 +149,7 @@ fn item_member_rows_are_counted_and_checked_without_the_catalog() {
             first_invalid: Some(3),
             blank: 1,
             left_out: 0,
+            copies: None,
         })
     );
     assert!(!report.offerable());
@@ -246,6 +247,7 @@ fn items_on_the_subject_are_counted_per_title_row() {
             first_invalid: Some(4),
             blank: 1,
             left_out: 0,
+            copies: None,
         })
     );
     assert!(!report.offerable());

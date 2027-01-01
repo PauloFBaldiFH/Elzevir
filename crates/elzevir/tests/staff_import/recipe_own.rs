@@ -155,7 +155,7 @@ fn staff_choose_the_branch_and_the_policy_of_the_copies_of_one_table() {
         written.wait().unwrap();
     }
     store.shutdown().unwrap();
-    let rows = "id,titulo,tombo\n1,Dom Casmurro,T-1\n2,Iracema,T-2\n3,Sem exemplar,\n";
+    let rows = "id,titulo,tombo\n1,Dom Casmurro,T1 - T3\n2,Iracema,T2\n3,Sem exemplar,\n";
     let (id, _) = writable_rows(dir.path(), rows).unwrap();
     let (_server, address) = start(dir.path());
     let bia = sign_in(address, "bia");
@@ -181,7 +181,7 @@ fn staff_choose_the_branch_and_the_policy_of_the_copies_of_one_table() {
     assert!(open.contains("<option value=\"Norte\">Norte</option>"));
     assert!(open.contains("<option value=\"Normal\">Normal</option>"));
 
-    let chosen = "&branch=Norte&policy=Normal";
+    let chosen = "&branch=Norte&policy=Normal&separator-3=-";
     let ready = post(
         "",
         &format!("&recipe={}{columns}{chosen}", recipe_in(&open)),
@@ -190,6 +190,8 @@ fn staff_choose_the_branch_and_the_policy_of_the_copies_of_one_table() {
     assert!(ready.contains("<option value=\"Norte\" selected>Norte</option>"));
     assert!(ready.contains("<option value=\"Normal\" selected>Normal</option>"));
     assert!(!ready.contains(&t.get("import-recipe-copies-lack")));
+    let found = t.get("import-recipe-copies-found");
+    assert!(ready.contains(&format!("<dt>{found}</dt><dd>3</dd>")));
 
     let write = format!("&recipe={}&without_barcode=on", recipe_in(&ready));
     let review = post("/gravar", &write);
@@ -204,11 +206,12 @@ fn staff_choose_the_branch_and_the_policy_of_the_copies_of_one_table() {
              FROM items i JOIN instances n ON n.id = i.instance_id
              JOIN works w ON w.id = n.work_id JOIN branches h ON h.id = i.home_branch
              JOIN branches o ON o.id = i.holding_branch
-             JOIN circulation_policies p ON p.id = i.policy_id ORDER BY w.title",
+             JOIN circulation_policies p ON p.id = i.policy_id ORDER BY i.id",
         ),
         [
-            "Dom Casmurro: T-1, Norte, Norte, Normal",
-            "Iracema: T-2, Norte, Norte, Normal"
+            "Dom Casmurro: T1, Norte, Norte, Normal",
+            "Dom Casmurro: T3, Norte, Norte, Normal",
+            "Iracema: T2, Norte, Norte, Normal"
         ]
     );
 }

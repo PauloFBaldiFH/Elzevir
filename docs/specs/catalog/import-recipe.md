@@ -125,7 +125,9 @@ with `"version": 2` and one of:
   sheet form (`barcode`, `inventory_number`, `home_branch`,
   `holding_branch`, `policy`, `call_number`, `location`, `collection`,
   `copy_number`, `price`), each at most once. Each subject row with any
-  nonblank item cell describes one Item of its Instance.
+  nonblank item cell describes one Item of its Instance, or one for each
+  number of a cell when the column has a `separator` ("Values for every copy
+  and rows left out", point 4).
 - `mapping.items`, after `mapping.columns`:
   `{"member": m, "columns": [...]}`, with one decision per column of member
   `m` in position order. `m` is not the subject; it has a `primary_key` and
@@ -810,7 +812,9 @@ recipe".
 2. **Item identity.** An item row's identity is the batch origin, the
    system `tabular.key` and the canonical JSON array of `[header, value]`
    pairs of its key columns, as for a title row. When the Item targets are
-   on the subject member the key is the subject's `primary_key`; otherwise
+   on the subject member the key is the subject's `primary_key`, with the
+   copy's number added for the second copy of a row and the next ones
+   ("Values for every copy and rows left out", point 4); otherwise
    it is the item member's own. The identity is stored in `item_origins`.
 3. **Outcomes.** Each item row gets one outcome, listed under its title's:
    - `new`: no identity; it will be created on the Instance its title row
@@ -923,10 +927,6 @@ version of the header thesaurus.
      written by hand stay, and a name this library does not have stays on the
      list until another is chosen.
    - Location and collection are still written in the recipe file.
-   - **One row, one copy.** A cell with several inventory numbers stays whole
-     in the one copy of its title, and a `separator` on an Item column with
-     more than one value refuses the row. A real catalog has such a cell in
-     about one title in five.
 2. **`mapping.leave_out`** lists 1 to 8 columns of the subject, in order. A
    row with a value in any of them is not written, and is not checked beyond
    its keys. The rehearsal and each page count these rows apart
@@ -972,6 +972,36 @@ version of the header thesaurus.
      link of a junction table that points to the row still counts in the
      rehearsal. At its default the field is left out of the canonical form,
      so a recipe without it keeps its bytes and its `recipe_sha256`.
+
+4. **Several copies in a row.** Old catalogs of one table write the numbers
+   of all the copies of a title in one cell, such as `1511 - 1512`. In a
+   recipe whose Items are on the subject, a `separator` on the column of
+   `Item.catalog.barcode` or `Item.catalog.inventory_number` makes one copy
+   for each number. In a real catalog one title in five has such a cell.
+   - **The other fields** go to every copy of the row: a call number in
+     another column, and the values of `fixed`. Each has one value, as
+     before.
+   - **One column numbers.** With a separator on both columns the barcode
+     numbers the copies, and a row with two inventory numbers is invalid. On
+     an item member, where each row is a copy, and on any other Item column,
+     a cell with several values is still invalid.
+   - **The same number twice** in a cell is one copy, and the spaces around
+     a number are not part of it, even without `trim`. A cell with no number
+     leaves one copy when another Item column has a value, and none
+     otherwise.
+   - **Identity.** The first copy has the identity of its title row, as the
+     only copy of a row has. Each of the others adds the header and its
+     number to it. So a catalog imported before its column had a separator
+     is not doubled when it is imported again with one: the first copy is
+     `differs`, listed and not changed, and the others are `new`. The limit
+     is that the first number taken out of the source later makes the next
+     one the first, which is then also listed as `differs`.
+   - **Counts.** The rehearsal reports `items.copies`, the copies its valid
+     rows describe, and the page "Copies described". Without such a column
+     the field is absent. A page still has at most 8,192 copies, and a row
+     with more is refused with `too_many_copies`.
+   - Nothing is proposed: the separator is the person's choice, made in the
+     recipe review beside the destination of the column.
 
 ## Tables Elzevir knows
 
