@@ -1934,6 +1934,9 @@ const MIGRATIONS: &[&str] = &[
     // 525: the format of the values of an additional patron field, columns added by
     // `patron_fields::add_format_columns`.
     "",
+    // 526: what an additional patron field of sensitive data is needed for, a column added by
+    // `patron_fields::add_purpose_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1947,6 +1950,8 @@ const FORM_SOURCES_VERSION: i64 = 518;
 const PATRON_TEMPLATE_VERSION: i64 = 521;
 /// The migration of the format of an additional patron field.
 const FIELD_FORMATS_VERSION: i64 = 525;
+/// The migration of the mark of sensitive data.
+const SENSITIVE_FIELDS_VERSION: i64 = 526;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;

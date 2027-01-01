@@ -14,13 +14,14 @@ use elzevir_app::circulation_rules::CirculationRefusal;
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::password_recovery::key_hash;
 use elzevir_app::patron_enrolment::EnrolmentCommand;
+use elzevir_app::patron_fields::SensitiveFields;
 use elzevir_app::patrons::{
     NewAlike, Patron, PatronCommand, PatronDeskError, PatronRefusal, PatronUpdate, TypedPerson,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::system_accounts::{Caller, Words};
 use elzevir_app::system_requests::{Made, Once, OnceError, RequestKey};
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron::{PatronFieldId, PatronId};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -113,6 +114,15 @@ pub(super) async fn seen(
         Ok(Ok(Some(patron))) => Ok(patron),
         Ok(Ok(None)) => Err(not_found()),
         Ok(Err(_)) | Err(_) => Err(unavailable()),
+    }
+}
+
+/// What a change by another system leaves covered, for the History
+/// (patron-attributes.md, item 29).
+fn still_covered(covered: Vec<PatronFieldId>) -> SensitiveFields {
+    SensitiveFields {
+        covered,
+        ..SensitiveFields::default()
     }
 }
 
@@ -371,6 +381,8 @@ async fn changed(
         return Err(unavailable());
     };
     let lists = Lists::read(state).await.map_err(|()| unavailable())?;
+    sent.leaves_covered(&stored.covered, &lists)
+        .map_err(|problem| problem.answer(&lists))?;
     let mut fields = sent
         .over(&stored.fields, &lists, &state.inner.config.numbers)
         .map_err(|problem| problem.answer(&lists))?;
@@ -398,6 +410,7 @@ async fn changed(
         category_notices: notices,
         checked_on: Some(crate::patrons::today(state)),
         erase,
+        sensitive: still_covered(stored.covered),
         fields,
     };
     let actor = caller.staff;
@@ -468,6 +481,7 @@ async fn enrolled(
                     category_notices: false,
                     checked_on: None,
                     erase: Vec::new(),
+                    sensitive: still_covered(stored.covered),
                     fields,
                 }))
             }

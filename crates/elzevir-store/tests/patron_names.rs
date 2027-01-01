@@ -175,6 +175,7 @@ fn list(labels: &[(Option<elzevir_domain::patron::PatronFieldOptionId>, &str)]) 
 
 fn spec(kind: FieldKind, searchable: bool) -> PatronFieldSpec {
     PatronFieldSpec {
+        purpose: None,
         name: "Turma".to_owned(),
         kind,
         repeatable: true,
@@ -201,6 +202,7 @@ fn the_index_follows_every_change_of_a_name() {
     submit(
         &library.store,
         PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
             category_notices: false,
             checked_on: None,
             erase: Vec::new(),
@@ -261,6 +263,7 @@ fn the_index_follows_the_searchable_fields() {
     let renamed = list(&[(Some(first), "Turma C"), (Some(second), "Beta")]);
     for (searchable, matches) in [(true, 1), (false, 0), (true, 1)] {
         library.change_field(FieldChange::Update {
+            uncover: false,
             field,
             spec: spec(renamed.clone(), searchable),
         });

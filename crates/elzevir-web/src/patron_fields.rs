@@ -139,10 +139,16 @@ fn field_change(pairs: &[(String, String)]) -> Option<Result<FieldChange, Patron
         opac_shown: checked("opac_shown"),
         searchable: checked("searchable"),
         printed_on_cards: checked("printed_on_cards"),
+        purpose: checked("sensitive").then(|| value("purpose").unwrap_or_default().to_owned()),
     };
+    let uncover = checked("uncover") && !checked("sensitive");
     match action {
         "create" => Some(Ok(FieldChange::Create(spec))),
-        "update" => Some(Ok(FieldChange::Update { field: id?, spec })),
+        "update" => Some(Ok(FieldChange::Update {
+            field: id?,
+            spec,
+            uncover,
+        })),
         _ => None,
     }
 }
@@ -182,6 +188,12 @@ pub(crate) async fn change(
         FieldChange::Update { field, .. } | FieldChange::Delete(field) => Some(*field),
         FieldChange::Create(_) => None,
     };
+    // The page does not offer it to who may not see the values (item 32).
+    if matches!(change, FieldChange::Update { uncover: true, .. })
+        && !session.identity.can(Permission::SensitivePatronData)
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let actor = session.identity.id;
     let writer = Arc::clone(&desk);
     let outcome = tokio::task::spawn_blocking(move || {
@@ -214,6 +226,7 @@ const fn status_of(refusal: PatronRefusal) -> StatusCode {
         | PatronRefusal::FieldOptionInUse
         | PatronRefusal::FieldInUse
         | PatronRefusal::FieldPrintedOnCards { .. }
+        | PatronRefusal::FieldStaysSensitive
         | PatronRefusal::FieldKindInUse => StatusCode::CONFLICT,
         PatronRefusal::UnknownField | PatronRefusal::UnknownCategory => StatusCode::NOT_FOUND,
         _ => StatusCode::UNPROCESSABLE_ENTITY,
@@ -376,6 +389,7 @@ async fn fields_page(
                     outside: outside.map(|(_, patrons)| {
                         t.get_numbers("patron-field-outside", &[("count", *patrons)])
                     }),
+                    purpose: line.spec.purpose,
                     options,
                     repeatable: line.spec.repeatable,
                     unique: line.spec.unique,
@@ -397,6 +411,7 @@ async fn fields_page(
             .into_iter()
             .map(|category| (category.id.0, category.name))
             .collect(),
+        may_uncover: session.identity.can(Permission::SensitivePatronData),
         saved,
         refused,
     })
@@ -428,7 +443,7 @@ mod tests {
         ]))
         .unwrap()
         .unwrap();
-        let FieldChange::Update { field, spec } = change else {
+        let FieldChange::Update { field, spec, .. } = change else {
             panic!("not an update");
         };
         assert_eq!(field, PatronFieldId(4));

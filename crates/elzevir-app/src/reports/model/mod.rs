@@ -76,6 +76,8 @@ pub enum EntityId {
     Patron,
     /// What one additional field the library defined says of one patron.
     PatronFieldValue,
+    /// What a patron has in a field the library marked as sensitive data.
+    PatronSensitiveValue,
     /// One hold, active or ended.
     Hold,
     /// One debit or credit of a patron's account.
@@ -118,7 +120,7 @@ pub enum EntityId {
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 38] = [
+    pub const ALL: [Self; 39] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -138,6 +140,7 @@ impl EntityId {
         Self::PatronCategory,
         Self::Patron,
         Self::PatronFieldValue,
+        Self::PatronSensitiveValue,
         Self::Hold,
         Self::AccountLine,
         Self::Transfer,
@@ -182,6 +185,7 @@ impl EntityId {
             Self::PatronCategory => &entities::PATRON_CATEGORY,
             Self::Patron => &entities::PATRON,
             Self::PatronFieldValue => &entities::PATRON_FIELD_VALUE,
+            Self::PatronSensitiveValue => &entities::PATRON_SENSITIVE_VALUE,
             Self::Hold => &entities::HOLD,
             Self::AccountLine => &entities::ACCOUNT_LINE,
             Self::Transfer => &entities::TRANSFER,

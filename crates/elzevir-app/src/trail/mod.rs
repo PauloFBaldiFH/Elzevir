@@ -14,6 +14,7 @@ use crate::audit_entities::AuditEntity;
 use crate::catalog::CatalogReadError;
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
+use crate::patron_fields::SensitiveFields;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
 use crate::reports::delivery::Outcome;
 use crate::restrictions::StaffRestrictionCommand;
@@ -640,6 +641,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             on: *on,
         },
         WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
+        WriteCommand::Patrons(PatronCommand::RevealSensitive { field, .. }) => field_alone(*field),
         WriteCommand::Patrons(PatronCommand::Batch(batch)) => batch_line(
             entry,
             batch.batch().map(|(number, undone)| (number.0, undone)),
@@ -701,6 +703,14 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
     }
+}
+
+/// The line that names an additional field of a patron and nothing of its value.
+fn field_alone(field: PatronFieldId) -> What {
+    What::Changed(vec![PartChange {
+        part: Part::PatronField(field),
+        values: None,
+    }])
 }
 
 /// The line of what was done to something that has a name, when the command says it.
@@ -827,12 +837,22 @@ fn harvest_set(command: &crate::oai::OaiSetCommand) -> Option<What> {
 /// The line of an edit of a patron: what changed since `earlier`, and the notices taken from
 /// the new category.
 fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) -> What {
-    let Some(before) = earlier.and_then(|earlier| record_of(&earlier.command)) else {
+    let Some((before, sensitive)) = earlier.and_then(|earlier| record_of(&earlier.command)) else {
         return What::ChangedWhole;
     };
     let mut parts = changes(&before, &update.fields);
+    // A command leaves out what stayed covered, so a difference there says nothing
+    // (patron-attributes.md, item 29).
+    let (was, now) = (&sensitive, &update.sensitive);
+    parts.retain(|change| match &change.part {
+        Part::PatronField(field) => {
+            let unsaid = [&was.covered, &now.covered, &now.shown];
+            !unsaid.iter().any(|fields| fields.contains(field))
+        }
+        _ => true,
+    });
     // A value that did not come from an edit of the record is erased all the same.
-    for field in &update.erase {
+    for field in update.erase.iter().chain(&now.changed) {
         let part = Part::PatronField(*field);
         if parts.iter().all(|change| change.part != part) {
             parts.push(PartChange { part, values: None });
@@ -1342,12 +1362,20 @@ fn chosen(
 }
 
 /// The whole record a logged enrolment or change holds.
-fn record_of(command: &str) -> Option<PatronFields> {
+fn record_of(command: &str) -> Option<(PatronFields, SensitiveFields)> {
     match serde_json::from_str::<WriteCommand>(command).ok()? {
-        WriteCommand::Patrons(PatronCommand::Add(fields)) => Some(*fields),
-        WriteCommand::Patrons(PatronCommand::AddDependent(new)) => Some(new.fields),
-        WriteCommand::Patrons(PatronCommand::AddAlike(new)) => Some(new.fields),
-        WriteCommand::Patrons(PatronCommand::Update(update)) => Some(update.fields),
+        WriteCommand::Patrons(PatronCommand::Add(fields)) => {
+            Some((*fields, SensitiveFields::default()))
+        }
+        WriteCommand::Patrons(PatronCommand::AddDependent(new)) => {
+            Some((new.fields, SensitiveFields::default()))
+        }
+        WriteCommand::Patrons(PatronCommand::AddAlike(new)) => {
+            Some((new.fields, SensitiveFields::default()))
+        }
+        WriteCommand::Patrons(PatronCommand::Update(update)) => {
+            Some((update.fields, update.sensitive))
+        }
         _ => None,
     }
 }

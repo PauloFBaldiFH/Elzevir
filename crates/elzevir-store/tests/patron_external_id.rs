@@ -111,6 +111,7 @@ impl Library {
         submit(
             &self.store,
             WriteCommand::Patrons(PatronCommand::Update(Box::new(PatronUpdate {
+                sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
                 patron,
                 row_version,
                 category_notices: false,

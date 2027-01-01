@@ -172,6 +172,44 @@ fn the_additional_fields_on_their_own_are_of_the_patrons_of_the_branch() {
     assert!(run_as(&dir, DESK, &body, &[]).is_err());
 }
 
+/// docs/specs/circulation/patron-attributes.md, item 30.
+#[test]
+fn sensitive_data_is_a_list_of_its_own_for_who_may_see_it() {
+    let (dir, db) = library();
+    db.execute_batch("UPDATE patron_fields SET purpose = 'To plan the rooms' WHERE id = 2")
+        .unwrap();
+    let of = |entity: &str| {
+        let body = serde_json::json!({
+            "version": 2, "entity": entity,
+            "show": {"rows": {"columns": [
+                {"field": "patron.name"}, {"field": "field"}, {"field": "value"}
+            ]}}
+        });
+        run_as(&dir, EAST, &body, &[])
+    };
+    let open = ["Fictional, Ada | Course | Letters"];
+    assert_eq!(of("patron_field_value").unwrap(), open);
+    assert!(of("patron_sensitive_value").is_err());
+
+    // A list of a patron's fields inside another report does not have it either.
+    let listed = run_as(
+        &dir,
+        EAST,
+        &ready("open-loans-with-field"),
+        &[Given::Number(2)],
+    );
+    assert!(listed.unwrap().iter().all(|line| !line.contains("8B")));
+
+    db.execute(
+        "INSERT INTO staff_permissions (staff_id, permission) VALUES (?1, 'sensitive_patron_data')",
+        [EAST],
+    )
+    .unwrap();
+    let covered = ["Fictional, Ada | Class | 8B"];
+    assert_eq!(of("patron_sensitive_value").unwrap(), covered);
+    assert_eq!(of("patron_field_value").unwrap(), open);
+}
+
 #[test]
 fn c_04_lists_the_patrons_by_enrolment() {
     assert_eq!(

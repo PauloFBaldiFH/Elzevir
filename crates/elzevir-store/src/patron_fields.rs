@@ -7,7 +7,7 @@ use elzevir_app::patron_fields::{
     ExtraLine, ExtraProblem, ExtraValue, FieldChange, FieldKind, FieldOption, MAX_VALUES_PER_FIELD,
     PatronExtra, PatronFieldLine, PatronFieldSpec, checked_field, checked_value,
 };
-use elzevir_app::patrons::{PatronFields, PatronOutput, PatronRefusal};
+use elzevir_app::patrons::{PatronFields, PatronOutput, PatronRefusal, PatronUpdate};
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldId, PatronFieldOptionId};
 use elzevir_domain::patron_field_format::{DateRange, TextFormat, TextLength};
 use jiff::civil::Date;
@@ -49,11 +49,16 @@ pub(crate) fn change(connection: &Connection, change: &FieldChange) -> Changed {
             write_options(connection, field, &spec.kind)?;
             write_printed(connection, field, spec.printed_on_cards)?;
             write_format(connection, field, &spec.kind).map_err(StoreError::from)?;
+            write_purpose(connection, field, spec.purpose.as_deref()).map_err(StoreError::from)?;
             Ok(PatronOutput::FieldChanged(Some(field)))
         }
-        FieldChange::Update { field, spec } => {
+        FieldChange::Update {
+            field,
+            spec,
+            uncover,
+        } => {
             let spec = checked_field(spec.clone()).map_err(refused)?;
-            update(connection, *field, &spec)?;
+            update(connection, *field, &spec, *uncover)?;
             Ok(PatronOutput::FieldChanged(Some(*field)))
         }
         FieldChange::Delete(field) => {
@@ -145,6 +150,31 @@ pub(crate) fn add_format_columns(connection: &Connection) -> rusqlite::Result<()
     )
 }
 
+/// The column of what a sensitive field is for (spec, item 27); none for any other field.
+pub(crate) fn add_purpose_column(connection: &Connection) -> rusqlite::Result<()> {
+    crate::circulation_columns::add_missing_to(
+        connection,
+        "patron_fields",
+        &[(
+            "purpose",
+            "ALTER TABLE patron_fields ADD COLUMN purpose TEXT CHECK (purpose <> '')",
+        )],
+    )
+}
+
+/// Keeps what `field` is needed for, when it is sensitive.
+fn write_purpose(
+    connection: &Connection,
+    field: PatronFieldId,
+    purpose: Option<&str>,
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE patron_fields SET purpose = ?2 WHERE id = ?1",
+        params![field.0, purpose],
+    )?;
+    Ok(())
+}
+
 /// Keeps what the values of `field` have to be.
 fn write_format(
     connection: &Connection,
@@ -229,10 +259,14 @@ fn update(
     connection: &Connection,
     field: PatronFieldId,
     spec: &PatronFieldSpec,
+    uncover: bool,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let Some(stored) = read_field(connection, field)? else {
         return Err(refused(PatronRefusal::UnknownField));
     };
+    if stored.sensitive() && !spec.sensitive() && !uncover {
+        return Err(refused(PatronRefusal::FieldStaysSensitive));
+    }
     check_shared(connection, spec, field.0)?;
     let held = count(
         connection,
@@ -288,6 +322,7 @@ fn update(
         refuse_printed(connection, field)?;
     }
     write_format(connection, field, &spec.kind).map_err(StoreError::from)?;
+    write_purpose(connection, field, spec.purpose.as_deref()).map_err(StoreError::from)?;
     write_printed(connection, field, spec.printed_on_cards)
 }
 
@@ -431,7 +466,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
                 (SELECT count(DISTINCT v.patron_id) FROM patron_field_values v
                  WHERE v.field_id = f.id),
                 EXISTS (SELECT 1 FROM card_printed_fields c WHERE c.field_id = f.id),
-                f.kind, f.format, f.shortest, f.longest, f.earliest, f.latest
+                f.kind, f.format, f.shortest, f.longest, f.earliest, f.latest, f.purpose
          FROM patron_fields f ORDER BY f.name, f.id",
     )?;
     let rows = statement.query_map([], |row| {
@@ -448,6 +483,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
             ],
             u64::try_from(row.get::<_, i64>(7)?).unwrap_or(0),
             row.get::<_, bool>(8)?,
+            row.get::<_, Option<String>>(15)?,
         ))
     })?;
     let rows = rows.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -465,6 +501,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
         [repeatable, unique, required, opac_shown, searchable],
         patrons,
         printed_on_cards,
+        purpose,
     ) in rows
     {
         let kind = match kind {
@@ -494,6 +531,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
                 opac_shown,
                 searchable,
                 printed_on_cards,
+                purpose,
             },
             patrons,
         });
@@ -544,16 +582,22 @@ pub(crate) fn holds_text(kind: i64, text: &str) -> bool {
 }
 
 /// Refuses a patron without a value for a required field of their category (spec,
-/// items 5 and 10); only the staff form asks, so the Koha migration does not.
+/// items 5 and 10); only the staff form asks, so the Koha migration does not. What stays
+/// covered in an `edit` is a value too (item 29).
 pub(crate) fn check_required(
     connection: &Connection,
     fields: &PatronFields,
+    edit: Option<&PatronUpdate>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
+    let covered = match edit {
+        Some(edit) => covered_but(connection, edit.patron.0, &edit.sensitive.shown)?,
+        None => Vec::new(),
+    };
     for (field, _, _, _, required) in applying(connection, fields.category)? {
         let held = fields.extra.iter().any(|extra| {
             extra.field.0 == field && matches!(checked_value(extra.value.clone()), Ok(Some(_)))
         });
-        if required && !held {
+        if required && !held && !covered.contains(&field) {
             return Err(bad(field, ExtraProblem::Missing));
         }
     }
@@ -576,6 +620,33 @@ fn of_other_category(
     ))?;
     let rows = statement.query_map(params![category.0, patron], applying_of)?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+/// The sensitive fields that `patron` holds a value for, by id.
+pub(crate) fn covered_of(
+    connection: &Connection,
+    patron: i64,
+) -> rusqlite::Result<Vec<PatronFieldId>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT id FROM patron_fields
+         WHERE purpose IS NOT NULL
+           AND id IN (SELECT field_id FROM patron_field_values WHERE patron_id = ?1)
+         ORDER BY id",
+    )?;
+    let rows = statement.query_map([patron], |row| row.get(0).map(PatronFieldId))?;
+    rows.collect()
+}
+
+/// The sensitive fields of `patron` with a value that nobody asked to see: none of the ones
+/// in `shown` (spec, item 29).
+fn covered_but(
+    connection: &Connection,
+    patron: i64,
+    shown: &[PatronFieldId],
+) -> Result<Vec<i64>, StoreError> {
+    let covered = covered_of(connection, patron)?;
+    let covered = covered.iter().filter(|field| !shown.contains(field));
+    Ok(covered.map(|field| field.0).collect())
 }
 
 /// A value as its table keeps it: field, option and text.
@@ -652,19 +723,22 @@ fn taken(
 /// Replaces the values of `patron` with those of `fields` (spec, items 9 to 11a), each
 /// checked against its field and, for a unique field, against the other patrons. A field of
 /// another category than the patron's takes no new patron: who holds a value of it keeps it,
-/// or gets the one in `fields`, and only a field of `erase` loses it.
+/// or gets the one in `fields`, and only a field of `erase` loses it. A sensitive field with a
+/// value keeps it whatever `fields` and `erase` say, unless it is one of `shown` (item 29).
 ///
 /// Koha: `members/memberentry.pl`, which posts the hidden fields of another category too.
 pub(crate) fn write_values(
     connection: &Connection,
     patron: i64,
     fields: &PatronFields,
-    erase: &[PatronFieldId],
+    (erase, shown): (&[PatronFieldId], &[PatronFieldId]),
 ) -> Result<(), CommandFailed<WriteRefusal>> {
+    let covered = covered_but(connection, patron, shown)?;
     let mut known = applying(connection, fields.category)?;
     let mut kept = of_other_category(connection, patron, fields.category)?;
     kept.retain(|(id, ..)| !erase.contains(&PatronFieldId(*id)));
     known.extend(kept.iter().cloned());
+    known.retain(|(id, ..)| !covered.contains(id));
     let before = held_rows(connection, patron).map_err(StoreError::from)?;
     let mut rows: Vec<ValueRow> = Vec::new();
     for extra in &fields.extra {
@@ -692,7 +766,8 @@ pub(crate) fn write_values(
         rows.push(row);
     }
     kept.retain(|(id, ..)| rows.iter().all(|(field, ..)| field != id));
-    let untouched: Vec<i64> = kept.iter().map(|(id, ..)| *id).collect();
+    let kept = kept.iter().map(|(id, ..)| *id);
+    let untouched: Vec<i64> = kept.chain(covered).collect();
     let untouched = serde_json::to_string(&untouched).map_err(StoreError::from)?;
     connection
         .execute(
@@ -713,17 +788,35 @@ pub(crate) fn write_values(
     Ok(())
 }
 
-/// The values `patron` holds, by field name and in the order they were saved.
+/// The values `patron` holds, by field name and in the order they were saved, without the
+/// ones of the sensitive fields ([`covered_of`]).
 pub(crate) fn values_of(
     connection: &Connection,
     patron: i64,
 ) -> rusqlite::Result<Vec<PatronExtra>> {
+    values(connection, patron, false)
+}
+
+/// The values `patron` holds for the sensitive fields, for who asked to see them (spec,
+/// item 28).
+pub(crate) fn sensitive_of(
+    connection: &Connection,
+    patron: i64,
+) -> rusqlite::Result<Vec<PatronExtra>> {
+    values(connection, patron, true)
+}
+
+fn values(
+    connection: &Connection,
+    patron: i64,
+    sensitive: bool,
+) -> rusqlite::Result<Vec<PatronExtra>> {
     let mut statement = connection.prepare_cached(
         "SELECT v.field_id, f.kind, v.option_id, v.text FROM patron_field_values v
          JOIN patron_fields f ON f.id = v.field_id
-         WHERE v.patron_id = ?1 ORDER BY f.name, v.id",
+         WHERE v.patron_id = ?1 AND (f.purpose IS NOT NULL) = ?2 ORDER BY f.name, v.id",
     )?;
-    let rows = statement.query_map([patron], |row| {
+    let rows = statement.query_map(params![patron, sensitive], |row| {
         let value = match (
             row.get::<_, Option<i64>>(2)?,
             row.get::<_, Option<String>>(3)?,
@@ -749,7 +842,8 @@ pub(crate) fn values_of(
 }
 
 /// The values `patron` holds as the record shows them; with `opac`, only the fields shown
-/// on the OPAC (spec, items 12 and 13).
+/// on the OPAC (spec, items 12 and 13). A sensitive field has one line, without the value
+/// (item 28).
 pub(crate) fn lines_of(
     connection: &Connection,
     patron: i64,
@@ -763,19 +857,26 @@ pub(crate) fn lines_of(
                 THEN (SELECT group_concat(c.name, ', ' ORDER BY c.name)
                       FROM patron_field_categories l
                       JOIN patron_categories c ON c.id = l.category_id
-                      WHERE l.field_id = f.id) END
+                      WHERE l.field_id = f.id) END,
+                f.purpose IS NOT NULL
          FROM patron_field_values v
          JOIN patron_fields f ON f.id = v.field_id
          JOIN patrons p ON p.id = v.patron_id
          LEFT JOIN patron_field_options o ON o.id = v.option_id
          WHERE v.patron_id = ?1 AND (?2 = 0 OR f.opac_shown = 1)
+           AND (f.purpose IS NULL
+                OR v.id = (SELECT min(w.id) FROM patron_field_values w
+                           WHERE w.patron_id = v.patron_id AND w.field_id = v.field_id))
          ORDER BY f.name, v.id",
     )?;
     let rows = statement.query_map(params![patron, opac], |row| {
+        let covered = row.get(4)?;
         Ok(ExtraLine {
             name: row.get(0)?,
+            covered,
             value: match (row.get::<_, String>(1)?, row.get(2)?) {
                 // As the CPF of the record (spec, item 25).
+                _ if covered => String::new(),
                 (value, true) => Cpf::parse(&value).map_or(value, |cpf| cpf.masked()),
                 (value, false) => value,
             },

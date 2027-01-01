@@ -22,7 +22,7 @@ use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldId};
 use jiff::civil::Date;
 use serde::{Deserialize, Deserializer};
 
-use super::refusals::{refused, unknown_field};
+use super::refusals::{of_additional, refused, unknown_field};
 use crate::AppState;
 use crate::api::error;
 
@@ -99,6 +99,8 @@ pub(super) enum Problem {
     Refused(PatronRefusal),
     /// The library has no additional field with this name.
     UnknownField(String),
+    /// The field is of sensitive data and has a value, which only the desk changes.
+    Covered(String),
 }
 
 impl Problem {
@@ -107,6 +109,7 @@ impl Problem {
             Self::Twice => error(StatusCode::BAD_REQUEST, "bad_request"),
             Self::Refused(refusal) => refused(refusal, lists),
             Self::UnknownField(name) => unknown_field(&name),
+            Self::Covered(name) => of_additional("covered", &name),
         }
     }
 }
@@ -298,6 +301,21 @@ impl Sent {
             }
         }
         extra.extend(values);
+        Ok(())
+    }
+
+    /// Refuses to write over what is covered: a system does not know what is there
+    /// (patron-attributes.md, item 29).
+    pub(super) fn leaves_covered(
+        &self,
+        covered: &[PatronFieldId],
+        lists: &Lists,
+    ) -> Result<(), Problem> {
+        for one in &self.fields {
+            if covered.contains(&lists.field(&one.name)?.id) {
+                return Err(Problem::Covered(one.name.trim().to_owned()));
+            }
+        }
         Ok(())
     }
 

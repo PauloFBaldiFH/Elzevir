@@ -2425,6 +2425,7 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
     let stored = library.store.patron(library.patron).unwrap().unwrap();
     let original = stored.fields.category;
     change(PatronCommand::Update(Box::new(PatronUpdate {
+        sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
         patron: library.patron,
         row_version: stored.row_version,
         category_notices: false,

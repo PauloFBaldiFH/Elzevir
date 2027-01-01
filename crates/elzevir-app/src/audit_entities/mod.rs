@@ -854,6 +854,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::EndService(id)
         | PatronCommand::RevealCpf(id)
         | PatronCommand::RevealContacts(id)
+        | PatronCommand::RevealSensitive { patron: id, .. }
         | PatronCommand::ViewReadingHistory(id)
         | PatronCommand::Anonymize(id)
         | PatronCommand::Delete(id)

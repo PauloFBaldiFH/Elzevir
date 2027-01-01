@@ -169,6 +169,7 @@ mod tests {
         PatronFieldLine {
             id: PatronFieldId(id),
             spec: PatronFieldSpec {
+                purpose: None,
                 name: format!("Field {id}"),
                 kind,
                 repeatable: false,

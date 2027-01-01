@@ -89,7 +89,7 @@ fn outcome(
 /// Why the registration writer would refuse `row` as a new patron.
 fn new_patron(c: &Connection, row: &ProjectedPatron) -> Result<Option<PatronReason>, String> {
     let checked = patrons::ready(c, &row.fields, 0)
-        .and_then(|_| patron_fields::check_required(c, &row.fields));
+        .and_then(|_| patron_fields::check_required(c, &row.fields, None));
     match checked {
         Ok(()) => Ok(None),
         Err(CommandFailed::Rejected(WriteRefusal::Patrons(refusal))) => {

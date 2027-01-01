@@ -295,7 +295,9 @@ fn matched(
                     .prepare(
                         "SELECT DISTINCT v.patron_id FROM patron_field_values v
                          JOIN patrons p ON p.id = v.patron_id AND p.anonymized_at IS NULL
-                         WHERE v.field_id = ?1 AND v.option_id IS ?2 AND v.text IS ?3",
+                         WHERE v.field_id = ?1 AND v.option_id IS ?2 AND v.text IS ?3
+                           AND v.field_id NOT IN (SELECT id FROM patron_fields
+                                                  WHERE purpose IS NOT NULL)",
                     )?
                     .query_map(params![id, option, text], |row| row.get(0))?
                     .collect::<rusqlite::Result<_>>()?;
@@ -484,6 +486,7 @@ fn overwrite(
         }
     }
     let update = PatronUpdate {
+        sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
         patron: PatronId(id),
         row_version: patron.row_version,
         category_notices: false,

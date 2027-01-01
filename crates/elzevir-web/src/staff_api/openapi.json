@@ -408,7 +408,8 @@
               "type": "object",
               "required": [
                 "name",
-                "value"
+                "value",
+                "covered"
               ],
               "additionalProperties": false,
               "properties": {
@@ -416,7 +417,13 @@
                   "type": "string"
                 },
                 "value": {
-                  "type": "string"
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Null when the library keeps the field as sensitive data."
+                },
+                "covered": {
+                  "type": "boolean",
+                  "description": "Whether the field is of sensitive data and has a value, which the API does not give nor change."
                 }
               }
             }
@@ -474,7 +481,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why. With `field`: `required`, `invalid`, `format` (an additional field that does not accept the value), `taken`, `length`, `unknown`, `unknown_field`, `one_value_only`, `age_limit`, `category_ages` or `out_of_reach`. Without it: `possible_duplicate`, `idempotency_key_reused`, `guarantors` or `not_accepted`."
+            "description": "Why. With `field`: `required`, `invalid`, `format` (an additional field that does not accept the value), `taken`, `length`, `unknown`, `unknown_field`, `one_value_only`, `covered` (sensitive data, which only the desk changes), `age_limit`, `category_ages` or `out_of_reach`. Without it: `possible_duplicate`, `idempotency_key_reused`, `guarantors` or `not_accepted`."
           },
           "field": {
             "type": "string",

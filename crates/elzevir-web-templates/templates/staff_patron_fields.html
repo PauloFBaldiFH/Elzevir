@@ -1,7 +1,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}leitores{% endblock %}
 {% block title %}{{ t.get("patron-fields-title") }}{% endblock %}
-{% macro settings(kind, format, repeatable, unique, required, limited, opac_shown, searchable, printed_on_cards) %}
+{% macro settings(kind, format, repeatable, unique, required, limited, opac_shown, searchable, printed_on_cards, purpose) %}
 <label>{{ t.get("patron-field-kind") }}
   <select name="kind">
     <option value="text"{% if kind == "text" %} selected{% endif %}>{{ t.get("patron-field-kind-text") }}</option>
@@ -31,9 +31,17 @@
 <label><input type="checkbox" name="opac_shown" value="1"{% if opac_shown %} checked{% endif %}> {{ t.get("patron-field-opac-shown") }}</label>
 <label><input type="checkbox" name="searchable" value="1"{% if searchable %} checked{% endif %}> {{ t.get("patron-field-searchable") }}</label>
 <label><input type="checkbox" name="printed_on_cards" value="1"{% if printed_on_cards %} checked{% endif %}> {{ t.get("patron-field-printed-on-cards") }}</label>
+<fieldset>
+  <legend>{{ t.get("patron-field-sensitive") }}</legend>
+  <p class="form-hint">{{ t.get("patron-field-sensitive-hint") }}</p>
+  <label><input type="checkbox" name="sensitive" value="1"{% if purpose.is_some() %} checked{% endif %}> {{ t.get("patron-field-sensitive-mark") }}</label>
+  <label>{{ t.get("patron-field-purpose") }} <textarea name="purpose" rows="2" maxlength="500">{% if let Some(text) = purpose %}{{ text }}{% endif %}</textarea></label>
+  {% if purpose.is_some() %}{% if may_uncover %}<label><input type="checkbox" name="uncover" value="1"> {{ t.get("patron-field-uncover") }}</label>{% else %}<p class="form-hint">{{ t.get("patron-field-uncover-permission") }}</p>{% endif %}{% endif %}
+</fieldset>
 {% endmacro %}
 {% block content %}
 {% let no_categories = Vec::<i64>::new() %}
+{% let no_purpose = None::<String> %}
 {% let any_format = FieldFormatForm::default() %}
 <div class="registries">
 <p><a href="/equipe/leitores/categorias">{{ t.get("patron-categories-title") }}</a></p>
@@ -49,7 +57,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="id" value="{{ field.id }}">
       <input type="text" name="name" value="{{ field.name }}" maxlength="256" required aria-label="{{ t.get("registries-name") }}">
-      {% call settings(field.kind, field.format, field.repeatable, field.unique, field.required, field.categories, field.opac_shown, field.searchable, field.printed_on_cards) %}{% endcall %}
+      {% call settings(field.kind, field.format, field.repeatable, field.unique, field.required, field.categories, field.opac_shown, field.searchable, field.printed_on_cards, field.purpose) %}{% endcall %}
       {% if field.kind == "list" %}
       <fieldset>
         <legend>{{ t.get("patron-field-options") }}</legend>
@@ -67,7 +75,7 @@
     <form method="post" action="/equipe/leitores/campos">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="text" name="name" maxlength="256" required placeholder="{{ t.get("registries-new") }}" aria-label="{{ t.get("registries-new") }}">
-      {% call settings("text", any_format, false, false, false, no_categories, false, true, false) %}{% endcall %}
+      {% call settings("text", any_format, false, false, false, no_categories, false, true, false, no_purpose) %}{% endcall %}
       <textarea name="new_options" rows="2" placeholder="{{ t.get("patron-field-new-options") }}" aria-label="{{ t.get("patron-field-new-options") }}"></textarea>
       <button type="submit" name="action" value="create">{{ t.get("registries-add") }}</button>
     </form>

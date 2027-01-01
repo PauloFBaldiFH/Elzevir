@@ -45,6 +45,7 @@ fn entry(seq: i64, command: &WriteCommand) -> TrailEntry {
 
 fn update(fields: PatronFields) -> WriteCommand {
     WriteCommand::Patrons(PatronCommand::Update(Box::new(PatronUpdate {
+        sensitive: SensitiveFields::default(),
         patron: PatronId(5),
         row_version: 1,
         category_notices: false,

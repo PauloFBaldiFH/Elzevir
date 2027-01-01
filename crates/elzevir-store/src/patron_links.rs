@@ -51,6 +51,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronLinkCommand) -> Result<Pat
             check_name(db, provider)?;
             let (row_version, fields) = crate::patron_details::record(db, *patron)?;
             let update = PatronUpdate {
+                sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
                 patron: *patron,
                 row_version,
                 category_notices: false,

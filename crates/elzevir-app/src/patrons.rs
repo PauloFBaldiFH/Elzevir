@@ -68,6 +68,14 @@ pub enum PatronCommand {
     /// Records that a staff member asked to see the contacts the library hides; changes
     /// nothing else (docs/specs/circulation/patrons.md, item 8a).
     RevealContacts(PatronId),
+    /// Records that a staff member asked to see what a patron has in a sensitive field;
+    /// changes nothing else (docs/specs/circulation/patron-attributes.md, item 28).
+    RevealSensitive {
+        /// The patron.
+        patron: PatronId,
+        /// The field.
+        field: elzevir_domain::patron::PatronFieldId,
+    },
     /// Records that a staff member opened the reading history of a patron who keeps one;
     /// changes nothing else (docs/specs/circulation/lgpd.md, item 55).
     ViewReadingHistory(PatronId),
@@ -522,6 +530,22 @@ pub struct NewDependent {
     pub relationship: String,
 }
 
+impl PatronCommand {
+    /// Whether the command changes what is sensitive, or takes the mark of a field away
+    /// (docs/specs/circulation/patron-attributes.md, items 29 and 32).
+    #[must_use]
+    pub fn touches_sensitive(&self) -> bool {
+        match self {
+            Self::Update(update) => !update.sensitive.shown.is_empty(),
+            Self::ChangeField(change) => matches!(
+                **change,
+                crate::patron_fields::FieldChange::Update { uncover: true, .. }
+            ),
+            _ => false,
+        }
+    }
+}
+
 /// New fields for a patron read at `row_version`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PatronUpdate {
@@ -543,6 +567,13 @@ pub struct PatronUpdate {
     /// (docs/specs/circulation/patron-attributes.md, items 11 and 11a).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub erase: Vec<elzevir_domain::patron::PatronFieldId>,
+    /// What this save knows of the sensitive fields: the values of any other stay
+    /// (docs/specs/circulation/patron-attributes.md, item 29).
+    #[serde(
+        default,
+        skip_serializing_if = "crate::patron_fields::SensitiveFields::is_empty"
+    )]
+    pub sensitive: crate::patron_fields::SensitiveFields,
     /// Every field, as it should be.
     pub fields: PatronFields,
 }
@@ -909,6 +940,13 @@ pub enum PatronRefusal {
     /// (docs/specs/circulation/patron-attributes.md, item 21).
     #[error("the format of the field takes no value")]
     BadFieldFormat,
+    /// A sensitive field does not say what the library needs it for, or says too much.
+    #[error("the field of sensitive data does not say what it is needed for")]
+    BadFieldPurpose,
+    /// A field stops being sensitive, and who changed it did not say that its values may
+    /// show.
+    #[error("the field holds sensitive data, and nobody said that it may show")]
+    FieldStaysSensitive,
     /// No such category.
     #[error("no such patron category")]
     UnknownCategory,
@@ -1116,6 +1154,8 @@ impl PatronRefusal {
             Self::BadFieldName => "patron-field-error-name",
             Self::FieldNameTaken => "patron-field-error-name-taken",
             Self::BadFieldFormat => "patron-field-error-format",
+            Self::BadFieldPurpose => "patron-field-error-purpose",
+            Self::FieldStaysSensitive => "patron-field-error-stays-sensitive",
             Self::BadFieldOptions => "patron-field-error-options",
             Self::FieldKindInUse => "patron-field-error-kind-in-use",
             Self::FieldHasRepeats => "patron-field-error-repeats",
@@ -1340,6 +1380,9 @@ pub struct Patron {
     pub has_password: bool,
     /// The values of the additional fields, by field name, as the record shows them.
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
+    /// The sensitive fields with a value, which `fields` leaves out
+    /// (docs/specs/circulation/patron-attributes.md, item 28).
+    pub covered: Vec<elzevir_domain::patron::PatronFieldId>,
     /// Where the notices go, by the library's choice between the two e-mail addresses
     /// (docs/specs/circulation/patrons.md, item 76).
     pub notice_email: Option<String>,
@@ -1705,6 +1748,17 @@ pub trait PatronDesk: Send + Sync {
     ///
     /// When storage fails.
     fn fields(&self) -> Result<Vec<crate::patron_fields::PatronFieldLine>, PatronDeskError>;
+
+    /// What the patron has in the sensitive fields, for who may see it and asked
+    /// ([`PatronCommand::RevealSensitive`]).
+    ///
+    /// # Errors
+    ///
+    /// [`PatronDeskError::Unavailable`] when the database does not answer.
+    fn sensitive_values(
+        &self,
+        patron: PatronId,
+    ) -> Result<Vec<crate::patron_fields::PatronExtra>, PatronDeskError>;
 
     /// How many patrons hold a value outside the format of each additional field; only the
     /// fields with any (docs/specs/circulation/patron-attributes.md, item 23).

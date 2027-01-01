@@ -254,6 +254,7 @@ fn an_edit_needs_the_version_it_read() {
         run(
             &store,
             PatronCommand::Update(Box::new(PatronUpdate {
+                sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
                 patron,
                 row_version,
                 category_notices: false,
@@ -282,6 +283,7 @@ fn an_edit_needs_the_version_it_read() {
         refusal(run(
             &store,
             PatronCommand::Update(Box::new(PatronUpdate {
+                sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
                 patron: PatronId(99),
                 row_version: 1,
                 category_notices: false,
@@ -566,6 +568,7 @@ fn anonymizing_follows_a_changed_card_number_and_spares_a_namesake() {
     run(
         &store,
         PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
             patron: ana,
             row_version: 1,
             category_notices: false,

@@ -255,6 +255,8 @@ pub fn koha_permissions(
             Permission::PatronPrivacy => {
                 patrons("view_checkout_history") && patrons("view_holds_history")
             }
+            // Koha has no such mark, so nobody had it there (patron-attributes.md, item 28).
+            Permission::SensitivePatronData => false,
             Permission::ReportStudio | Permission::ReportSql => sub(REPORTS, "create_reports"),
             Permission::RunReports | Permission::ReportExport => sub(REPORTS, "execute_reports"),
             // Koha: `serials => 1` on `serials/subscription-frequencies.pl`.
@@ -371,10 +373,13 @@ mod tests {
     }
 
     #[test]
-    fn a_superlibrarian_may_do_everything() {
+    fn a_superlibrarian_may_do_all_that_koha_has() {
+        // Koha has no mark of sensitive data, and nobody sees it until somebody says so.
+        let all = Permission::ALL.into_iter();
         assert_eq!(
             koha_permissions(1, &BTreeSet::new(), true),
-            Permission::ALL.into_iter().collect()
+            all.filter(|one| *one != Permission::SensitivePatronData)
+                .collect()
         );
     }
 

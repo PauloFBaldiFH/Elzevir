@@ -13,6 +13,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_fields::{
     ExtraProblem, ExtraValue, FieldChange, FieldKind, FieldOption, PatronExtra, PatronFieldSpec,
+    SensitiveFields,
 };
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, PatronQuery,
@@ -108,6 +109,7 @@ fn library() -> Library {
 
 fn spec(name: &str, kind: FieldKind) -> PatronFieldSpec {
     PatronFieldSpec {
+        purpose: None,
         name: name.to_owned(),
         kind,
         repeatable: true,
@@ -149,7 +151,11 @@ fn update(
 ) -> Result<PatronOutput, PatronRefusal> {
     submit(
         &library.store,
-        PatronCommand::ChangeField(Box::new(FieldChange::Update { field, spec })),
+        PatronCommand::ChangeField(Box::new(FieldChange::Update {
+            uncover: false,
+            field,
+            spec,
+        })),
     )
 }
 
@@ -388,6 +394,7 @@ fn save(
     submit(
         &library.store,
         PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: SensitiveFields::default(),
             patron,
             row_version: stored.row_version,
             category_notices: false,
@@ -614,6 +621,7 @@ fn an_edit_keeps_the_value_of_a_field_of_another_category() {
     submit(
         &library.store,
         PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: SensitiveFields::default(),
             patron,
             row_version: stored.row_version,
             category_notices: false,
@@ -657,6 +665,7 @@ fn values_of_another_category_follow_koha() {
             ..stored.fields
         };
         let update = PatronUpdate {
+            sensitive: SensitiveFields::default(),
             patron,
             row_version: stored.row_version,
             category_notices: false,
@@ -710,6 +719,7 @@ fn only_erasing_takes_the_value_of_another_category_away() {
     submit(
         &library.store,
         PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: SensitiveFields::default(),
             patron,
             row_version: stored.row_version,
             category_notices: false,
@@ -730,7 +740,7 @@ fn a_kept_value_leaves_with_the_patron_and_in_their_copy() {
     let export = library.store.export(patron).unwrap().unwrap();
     assert_eq!(
         export["additional_fields"],
-        serde_json::json!([{"field": "Course", "value": "Letters"}])
+        serde_json::json!([{"field": "Course", "value": "Letters", "purpose": null}])
     );
     submit(&library.store, PatronCommand::Anonymize(patron)).unwrap();
     assert_eq!(library.store.fields().unwrap()[0].patrons, 0);
@@ -781,7 +791,7 @@ fn the_export_carries_the_values_and_anonymizing_deletes_them() {
     let export = library.store.export(patron).unwrap().unwrap();
     assert_eq!(
         export["additional_fields"],
-        serde_json::json!([{"field": "Locker", "value": "12"}])
+        serde_json::json!([{"field": "Locker", "value": "12", "purpose": null}])
     );
     submit(&library.store, PatronCommand::Anonymize(patron)).unwrap();
     assert_eq!(library.store.fields().unwrap()[0].patrons, 0);
@@ -797,6 +807,7 @@ fn a_second_save_from_an_old_form_is_stale() {
     let late = submit(
         &library.store,
         PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: SensitiveFields::default(),
             patron,
             row_version: read.row_version,
             category_notices: false,
@@ -892,6 +903,7 @@ fn a_field_for_two_categories_is_asked_of_both() {
         submit(
             &library.store,
             PatronCommand::Update(Box::new(PatronUpdate {
+                sensitive: SensitiveFields::default(),
                 patron,
                 row_version: stored.row_version,
                 category_notices: false,
@@ -906,6 +918,164 @@ fn a_field_for_two_categories_is_asked_of_both() {
         assert_eq!(moved(category), Err(missing));
     }
     moved(visitors).unwrap();
+}
+
+/// A field of sensitive data, "Needs", and the same spec as it was before the mark.
+fn sensitive(library: &Library) -> (PatronFieldId, PatronFieldSpec) {
+    let open = spec("Needs", FieldKind::TEXT);
+    let marked = PatronFieldSpec {
+        purpose: Some("To keep the ground floor free".to_owned()),
+        ..open.clone()
+    };
+    (create(library, marked), open)
+}
+
+/// Saves `patron` with `extra`, by who was shown the fields of `shown`.
+fn save_shown(
+    library: &Library,
+    patron: PatronId,
+    extra: Vec<PatronExtra>,
+    (shown, erase): (Vec<PatronFieldId>, Vec<PatronFieldId>),
+) -> Result<PatronOutput, PatronRefusal> {
+    let stored = library.store.patron(patron).unwrap().unwrap();
+    submit(
+        &library.store,
+        PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: SensitiveFields {
+                shown,
+                ..SensitiveFields::default()
+            },
+            patron,
+            row_version: stored.row_version,
+            category_notices: false,
+            checked_on: None,
+            erase,
+            fields: PatronFields {
+                extra,
+                ..stored.fields
+            },
+        })),
+    )
+}
+
+#[test]
+fn what_is_sensitive_is_covered_and_no_save_loses_it() {
+    let library = library();
+    let patron = library.patrons[0];
+    let (needs, _) = sensitive(&library);
+    // Who may not see it fills in an empty field, and it is covered from then on.
+    save(&library, patron, vec![text(needs, "Wheelchair")]).unwrap();
+    let held = || library.store.sensitive_values(patron).unwrap();
+    let record = || library.store.patron(patron).unwrap().unwrap();
+    assert_eq!(held(), [text(needs, "Wheelchair")]);
+    let read = record();
+    assert_eq!(read.fields.extra, []);
+    assert_eq!(read.covered, [needs]);
+    assert!(read.extra_lines[0].covered && read.extra_lines[0].value.is_empty());
+
+    // Nothing that saves without seeing it changes it: no value, another value, or erasing.
+    save(&library, patron, Vec::new()).unwrap();
+    save(&library, patron, vec![text(needs, "Nothing")]).unwrap();
+    save_shown(&library, patron, Vec::new(), (Vec::new(), vec![needs])).unwrap();
+    assert_eq!(held(), [text(needs, "Wheelchair")]);
+
+    // Who was shown it changes it, and erases it with the box empty.
+    let seen = || (vec![needs], Vec::new());
+    save_shown(&library, patron, vec![text(needs, "Cane")], seen()).unwrap();
+    assert_eq!(held(), [text(needs, "Cane")]);
+    save_shown(&library, patron, Vec::new(), seen()).unwrap();
+    assert_eq!(held(), []);
+    assert_eq!(record().covered, []);
+}
+
+#[test]
+fn a_required_field_that_is_covered_has_its_value() {
+    let library = library();
+    let patron = library.patrons[0];
+    let (needs, open) = sensitive(&library);
+    save(&library, patron, vec![text(needs, "Cane")]).unwrap();
+    let required = PatronFieldSpec {
+        required: true,
+        ..stored(&library, needs)
+    };
+    update(&library, needs, required).unwrap();
+    save(&library, patron, Vec::new()).unwrap();
+    let missing = Err(PatronRefusal::BadExtra(needs, ExtraProblem::Missing));
+    let other = library.patrons[1];
+    assert_eq!(save(&library, other, Vec::new()), missing);
+    assert!(!open.required);
+}
+
+#[test]
+fn what_is_sensitive_goes_out_only_in_the_copy_of_the_patron() {
+    use elzevir_app::patron_account::PatronAccounts;
+    let library = library();
+    let patron = library.patrons[0];
+    let marked = PatronFieldSpec {
+        opac_shown: true,
+        printed_on_cards: true,
+        purpose: None,
+        ..spec("Needs", FieldKind::TEXT)
+    };
+    let needs = create(&library, marked.clone());
+    save(&library, patron, vec![text(needs, "Wheelchair")]).unwrap();
+    let found = || {
+        let query = PatronQuery::parse("Wheelchair").unwrap();
+        let staff = elzevir_app::staff::StaffId(0);
+        library.store.search(staff, &query).unwrap().len()
+    };
+    let on_portal = || {
+        let account = library.store.account(patron).unwrap().unwrap();
+        account.extra_lines.len()
+    };
+    assert_eq!((found(), on_portal()), (1, 1));
+
+    // The mark covers what is there at once, and takes it out of the search and the portal.
+    let marked = PatronFieldSpec {
+        purpose: Some(" To book a ramp ".to_owned()),
+        ..marked
+    };
+    update(&library, needs, marked).unwrap();
+    let kept = stored(&library, needs);
+    assert_eq!(kept.purpose.as_deref(), Some("To book a ramp"));
+    assert!(!kept.searchable && !kept.opac_shown && !kept.printed_on_cards);
+    assert_eq!((found(), on_portal()), (0, 0));
+
+    let export = library.store.export(patron).unwrap().unwrap();
+    assert_eq!(
+        export["additional_fields"],
+        serde_json::json!([
+            {"field": "Needs", "value": "Wheelchair", "purpose": "To book a ramp"}
+        ])
+    );
+    submit(&library.store, PatronCommand::Anonymize(patron)).unwrap();
+    assert_eq!(library.store.sensitive_values(patron).unwrap(), []);
+}
+
+#[test]
+fn the_mark_says_what_for_and_leaves_only_with_a_confirmation() {
+    let library = library();
+    let (needs, open) = sensitive(&library);
+    let silent = PatronFieldSpec {
+        purpose: Some("  ".to_owned()),
+        ..open.clone()
+    };
+    let refused = update(&library, needs, silent);
+    assert_eq!(refused, Err(PatronRefusal::BadFieldPurpose));
+    let refused = update(&library, needs, open.clone());
+    assert_eq!(refused, Err(PatronRefusal::FieldStaysSensitive));
+    assert!(stored(&library, needs).sensitive());
+    let confirmed = FieldChange::Update {
+        field: needs,
+        spec: open.clone(),
+        uncover: true,
+    };
+    submit(
+        &library.store,
+        PatronCommand::ChangeField(Box::new(confirmed)),
+    )
+    .unwrap();
+    assert_eq!(stored(&library, needs), open);
 }
 
 /// A single text of `format`, unique.

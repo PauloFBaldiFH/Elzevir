@@ -130,6 +130,8 @@ pub struct MonthOpenings {
     pub opened: usize,
     /// Times the full ID number was shown (`patrons.reveal_cpf`).
     pub id_number_shown: usize,
+    /// Times a field of sensitive data was shown (`patrons.reveal_sensitive`).
+    pub sensitive_shown: usize,
     /// Copies of the data staff took (`patrons.export`).
     pub copied: usize,
 }
@@ -160,6 +162,7 @@ pub fn openings(document: &Value, zone: &TimeZone) -> Vec<MonthOpenings> {
                 month: day.month(),
                 opened: 0,
                 id_number_shown: 0,
+                sensitive_shown: 0,
                 copied: 0,
             });
         }
@@ -176,12 +179,33 @@ pub fn openings(document: &Value, zone: &TimeZone) -> Vec<MonthOpenings> {
                 month.opened += 1;
             }
             Some("patrons.reveal_cpf") => month.id_number_shown += 1,
+            Some("patrons.reveal_sensitive") => month.sensitive_shown += 1,
             Some("patrons.export") => month.copied += 1,
             _ => {}
         }
     }
     months.sort_by_key(|month| std::cmp::Reverse((month.year, month.month)));
     months
+}
+
+/// The fields of `document` with sensitive data, and what the library needs each one for
+/// (docs/specs/circulation/patron-attributes.md, item 27).
+#[must_use]
+pub fn purposes(document: &Value) -> Vec<(String, String)> {
+    let values = document
+        .get("additional_fields")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    let mut purposes = Vec::new();
+    for value in values {
+        let text = |key: &str| Some(value.get(key)?.as_str()?.to_owned());
+        if let Some(purpose) = text("field").zip(text("purpose"))
+            && !purposes.contains(&purpose)
+        {
+            purposes.push(purpose);
+        }
+    }
+    purposes
 }
 
 #[cfg(test)]
@@ -225,6 +249,7 @@ mod tests {
                     month: 12,
                     opened: 1,
                     id_number_shown: 0,
+                    sensitive_shown: 0,
                     copied: 1,
                 },
                 MonthOpenings {
@@ -232,6 +257,7 @@ mod tests {
                     month: 11,
                     opened: 1,
                     id_number_shown: 1,
+                    sensitive_shown: 0,
                     copied: 0,
                 },
             ]

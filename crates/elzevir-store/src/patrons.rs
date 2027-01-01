@@ -89,6 +89,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         | PatronCommand::EndService(patron)
         | PatronCommand::RevealCpf(patron)
         | PatronCommand::RevealContacts(patron)
+        | PatronCommand::RevealSensitive { patron, .. }
         | PatronCommand::ViewReadingHistory(patron)
         | PatronCommand::Export(patron) => opening(connection, command, *patron)?,
         PatronCommand::CountSignIn { patron, day } => {
@@ -211,7 +212,7 @@ fn edit(
     if let Some(day) = update.checked_on {
         crate::category_ages::check_change(connection, update.patron, &update.fields, day)?;
     }
-    crate::patron_fields::check_required(connection, &update.fields)?;
+    crate::patron_fields::check_required(connection, &update.fields, Some(update))?;
     let output = update_patron(tx, update)?;
     if update.category_notices {
         // Item 59: the new category's in place of the patron's.
@@ -754,7 +755,7 @@ pub(crate) fn add(
             rusqlite::params_from_iter(values.iter()),
         )
         .map_err(StoreError::from)?;
-    crate::patron_fields::write_values(connection, patron, &fields, &[])?;
+    crate::patron_fields::write_values(connection, patron, &fields, (&[], &[]))?;
     crate::due_notices::start_from_category(connection, PatronId(patron), fields.category)
         .map_err(StoreError::from)?;
     Ok(PatronOutput::Added(PatronId(patron)))
@@ -786,7 +787,7 @@ fn enrol(tx: &WriteTx<'_>, fields: &PatronFields) -> Result<PatronId, CommandFai
     check_card(connection, &fields.cardnumber, None)?;
     check_age(connection, fields, None)?;
     crate::category_ages::check(connection, fields, fields.enrolled)?;
-    crate::patron_fields::check_required(connection, fields)?;
+    crate::patron_fields::check_required(connection, fields, None)?;
     enrolled(tx, fields)
 }
 
@@ -849,7 +850,8 @@ pub(crate) fn update_patron(
             rusqlite::params_from_iter(values.iter()),
         )
         .map_err(StoreError::from)?;
-    crate::patron_fields::write_values(connection, update.patron.0, &fields, &update.erase)?;
+    let asked = (&update.erase[..], &update.sensitive.shown[..]);
+    crate::patron_fields::write_values(connection, update.patron.0, &fields, asked)?;
     // A move to a category that says never takes the guarantors (guarantors.md, item 5).
     crate::guarantors::drop_unallowed(connection).map_err(StoreError::from)?;
     if former != fields.category {

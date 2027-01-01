@@ -553,7 +553,9 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
         EntityId::Movement => MOVEMENT,
         EntityId::DeskException => DESK_EXCEPTION,
         EntityId::OpacSignIns => &["day", "branch.name", "category", "sign_ins"],
-        EntityId::PatronFieldValue => &["patron.name", "field", "value"],
+        EntityId::PatronFieldValue | EntityId::PatronSensitiveValue => {
+            &["patron.name", "field", "value"]
+        }
     }
 }
 

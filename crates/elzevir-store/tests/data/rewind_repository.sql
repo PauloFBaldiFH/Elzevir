@@ -1,3 +1,5 @@
+-- Undo migration 526 (the mark of sensitive data of an additional patron field).
+ALTER TABLE patron_fields DROP COLUMN purpose;
 -- Undo migration 525 (the format of an additional patron field).
 ALTER TABLE patron_fields DROP COLUMN latest;
 ALTER TABLE patron_fields DROP COLUMN earliest;

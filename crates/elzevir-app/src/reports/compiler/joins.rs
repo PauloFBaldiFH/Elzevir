@@ -353,7 +353,8 @@ impl<'a> Builder<'a> {
             _ => self.scope(entity, &alias),
         };
         let ours = of.is_none().then(|| ours(entity, &alias)).flatten();
-        let within = belongs.into_iter().chain(scope).chain(ours);
+        let covered = covered(entity, &alias);
+        let within = belongs.into_iter().chain(scope).chain(ours).chain(covered);
         From {
             within: within.reduce(|belongs, scope| format!("{belongs} AND {scope}")),
             tables: vec![format!("{} {alias}", rows(entity, of))],
@@ -452,6 +453,19 @@ fn ours(entity: &Entity, alias: &str) -> Option<String> {
         _ => return None,
     };
     Some(format!("{alias}.id NOT IN ({lent})"))
+}
+
+/// Sensitive data is a list of its own, which asks for its permission: the other one never has
+/// it (docs/specs/circulation/patron-attributes.md, item 30).
+fn covered(entity: &Entity, alias: &str) -> Option<String> {
+    let which = match entity.name {
+        "patron_field_value" => "NOT IN",
+        "patron_sensitive_value" => "IN",
+        _ => return None,
+    };
+    Some(format!(
+        "{alias}.field_id {which} (SELECT id FROM patron_fields WHERE purpose IS NOT NULL)"
+    ))
 }
 
 /// Where the rows of an entity are read, all of them or those of a list, whose column has this

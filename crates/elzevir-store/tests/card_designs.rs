@@ -402,6 +402,7 @@ fn only_fields_printed_on_cards_are_parts() {
         store
             .submit(WriteCommand::Patrons(PatronCommand::ChangeField(Box::new(
                 FieldChange::Update {
+                    uncover: false,
                     field,
                     spec: PatronFieldSpec {
                         printed_on_cards,
@@ -451,6 +452,7 @@ fn only_fields_printed_on_cards_are_parts() {
 
 fn turma() -> PatronFieldSpec {
     PatronFieldSpec {
+        purpose: None,
         name: "Turma".to_owned(),
         kind: FieldKind::TEXT,
         repeatable: false,

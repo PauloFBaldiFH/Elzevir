@@ -1243,6 +1243,202 @@ fn a_patron_on_file_changes_category(
     }
 }
 
+/// `rui` edits patrons as `ana` does, and may see sensitive data too. "Needs", a field of
+/// sensitive data, has "Wheelchair" for the patron.
+fn with_sensitive_data(data: &Path, library: &Library) -> i64 {
+    use elzevir_app::patron_fields::{FieldChange, FieldKind, PatronFieldSpec};
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "rui".to_owned(),
+            password_hash: hash_password(PASSWORD).unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::EditPatrons,
+                Permission::OperateDesk,
+                Permission::PatronPrivacy,
+                Permission::SensitivePatronData,
+            ]
+            .into(),
+        }),
+    );
+    let needs = FieldChange::Create(PatronFieldSpec {
+        name: "Needs".to_owned(),
+        kind: FieldKind::TEXT,
+        repeatable: false,
+        unique: false,
+        required: false,
+        categories: Vec::new(),
+        opac_shown: false,
+        searchable: false,
+        printed_on_cards: false,
+        purpose: Some("To keep the ground floor free".to_owned()),
+    });
+    let WriteOutput::Patrons(PatronOutput::FieldChanged(Some(field))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeField(Box::new(needs))),
+    ) else {
+        panic!("no field");
+    };
+    store.shutdown().unwrap();
+    let database = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    database
+        .execute(
+            "INSERT INTO patron_field_values (patron_id, field_id, text) VALUES (?1, ?2, ?3)",
+            rusqlite::params![library.patron.0, field.0, "Wheelchair"],
+        )
+        .unwrap();
+    field.0
+}
+
+/// docs/specs/circulation/patron-attributes.md, items 27 to 29 and 32.
+#[test]
+fn sensitive_data_shows_only_to_who_may_and_asks() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let needs = with_sensitive_data(data.path(), &library);
+    let (server, address) = start(data.path());
+    let record = format!("/equipe/leitores/{}", library.patron.0);
+    let edit = format!("{record}/editar");
+    let purpose = "To keep the ground floor free";
+    let (ana, rui) = (
+        sign_in(address, "ana", PASSWORD),
+        sign_in(address, "rui", PASSWORD),
+    );
+    let get = |who: &(String, String), path: &str| request(address, "GET", path, &who.0, "");
+    let post = |who: &(String, String), path: &str, fields: &str| {
+        let headers = format!("{}{FORM}", who.0);
+        request(
+            address,
+            "POST",
+            path,
+            &headers,
+            &format!("csrf={}&{fields}", who.1),
+        )
+    };
+    let typed = |who: &(String, String), surname: &str, more: &str| {
+        let version = between(&get(who, &edit), "name=\"row_version\" value=\"", '"').to_owned();
+        let form = format!(
+            "row_version={version}&branch={}&category={}&cardnumber=00012345&surname={surname}\
+             &first_name=Bia&{more}",
+            library.branch, library.category
+        );
+        post(who, &edit, &form)
+    };
+
+    // Nobody sees the value without asking, and who may not see it has nothing to ask with.
+    for who in [&ana, &rui] {
+        for path in [&record, &edit] {
+            let page = get(who, path);
+            assert!(!page.contains("Wheelchair"), "{path}: {page}");
+            assert!(page.contains("There is a value, covered"), "{path}: {page}");
+        }
+    }
+    let button = format!("name=\"show_field\" value=\"{needs}\"");
+    let (of_ana, of_rui) = (get(&ana, &edit), get(&rui, &edit));
+    assert!(of_ana.contains(purpose) && !of_ana.contains(&button));
+    assert!(of_rui.contains(purpose) && of_rui.contains(&button));
+    let save = of_rui.find("name=\"op\" value=\"save\"").unwrap();
+    assert!(save < of_rui.find(&button).unwrap(), "Enter saves");
+    let refused = typed(&ana, "Souza", &format!("show_field={needs}"));
+    assert!(refused.starts_with("HTTP/1.0 403 "), "{refused}");
+
+    // Ana saves without losing it, even if her form says that it was shown.
+    let forged = format!("op=save&shown_field={needs}&extra.{needs}.0=Nothing");
+    for more in ["op=save", forged.as_str()] {
+        let saved = typed(&ana, "Lima", more);
+        assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    }
+
+    // Rui asks, sees it with what was typed, and changes it.
+    let asked = typed(&rui, "Ramos", &format!("show_field={needs}"));
+    assert!(asked.starts_with("HTTP/1.0 200 "), "{asked}");
+    let value = field(&asked, &format!("extra.{needs}.0")).unwrap();
+    assert!(
+        value.contains("value=\"Wheelchair\"") && value.contains(" autofocus"),
+        "{value}"
+    );
+    assert!(
+        field(&asked, "surname")
+            .unwrap()
+            .contains("value=\"Ramos\"")
+    );
+    assert!(asked.contains(&format!("name=\"shown_field\" value=\"{needs}\"")));
+    assert!(get(&rui, &edit).contains("value=\"Lima\""), "not saved yet");
+    let changed = format!("op=save&shown_field={needs}&extra.{needs}.0=Cane");
+    let saved = typed(&rui, "Lima", &changed);
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+
+    // The History says who saw which field, and that it changed once, without any value.
+    let history = get(&rui, &format!("{record}/historico"));
+    assert_eq!(
+        history.matches("Sensitive data shown").count(),
+        1,
+        "{history}"
+    );
+    assert_eq!(history.matches("Needs").count(), 2, "{history}");
+    assert!(!history.contains("Wheelchair") && !history.contains("Cane"));
+
+    // The mark leaves with the permission and a confirmation.
+    let unmark = format!("action=update&id={needs}&name=Needs&kind=text");
+    let fields = "/equipe/leitores/campos";
+    assert!(post(&ana, fields, &unmark).starts_with("HTTP/1.0 409 "));
+    let confirmed = format!("{unmark}&uncover=1");
+    assert!(post(&ana, fields, &confirmed).starts_with("HTTP/1.0 403 "));
+    assert!(!get(&ana, &record).contains("Cane"));
+    assert!(post(&rui, fields, &confirmed).starts_with("HTTP/1.0 303 "));
+    assert!(get(&ana, &record).contains("Cane"));
+    drop(server);
+}
+
+/// The cookie of the patron signed in to the portal.
+fn patron_session(address: SocketAddr) -> String {
+    let page = request(address, "GET", "/conta/entrar", "", "");
+    let cookie = between(header(&page, "set-cookie").unwrap(), "", ';').to_owned();
+    let signed = request(
+        address,
+        "POST",
+        "/conta/entrar",
+        &format!("Cookie: {cookie}\r\n{FORM}"),
+        &format!(
+            "csrf={}&card=00012345&password={PASSWORD}",
+            between(&page, "name=\"csrf\" value=\"", '"')
+        ),
+    );
+    let session = signed
+        .lines()
+        .find_map(|line| {
+            line.to_ascii_lowercase()
+                .starts_with("set-cookie: elzevir_patron=")
+                .then(|| between(line, ": ", ';').to_owned())
+        })
+        .unwrap();
+    format!("Cookie: {session}\r\n")
+}
+
+/// docs/specs/circulation/patron-attributes.md, items 27 and 28: what the patron reads.
+#[test]
+fn the_portal_says_what_sensitive_data_is_for() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    with_sensitive_data(data.path(), &library);
+    let (server, address) = start(data.path());
+    let cookie = patron_session(address);
+    let page = request(address, "GET", "/conta/privacidade", &cookie, "");
+    assert!(
+        page.contains("<dt>Needs</dt><dd>To keep the ground floor free</dd>"),
+        "{page}"
+    );
+    assert!(!page.contains("Wheelchair"));
+    drop(server);
+}
+
 /// Items 21 to 24 of the additional fields: the registry says what a field accepts, the
 /// form says it under the field, and only a new value has to fit.
 #[test]
