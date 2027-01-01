@@ -740,8 +740,8 @@ mod tests {
     fn every_task_is_listed_once_with_a_name_of_its_own() {
         let names: BTreeSet<&str> = Task::ALL.iter().map(|task| task.as_str()).collect();
         assert_eq!(names.len(), Task::ALL.len());
-        // `OnlineAccess` is the last variant: a task added after it has to be listed.
-        assert_eq!(Task::ALL.len(), Task::OnlineAccess as usize + 1);
+        // `DatabaseCheck` is the last variant: a task added after it has to be listed.
+        assert_eq!(Task::ALL.len(), Task::DatabaseCheck as usize + 1);
     }
 
     #[test]

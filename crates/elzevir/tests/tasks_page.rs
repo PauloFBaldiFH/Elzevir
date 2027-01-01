@@ -46,6 +46,7 @@ const BACKUP: i64 = 16;
 const COVERS: i64 = 17;
 const REMOTE_COPY: i64 = 18;
 const RESTORE_REHEARSAL: i64 = 21;
+const DATABASE_CHECK: i64 = 27;
 
 fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
@@ -400,6 +401,34 @@ fn running_a_task_again_neither_charges_nor_notifies_twice() {
     says(&eventful, &["Runs 1 to 1 of 1", "The server"]);
 }
 
+/// Item 24a: the check says whether the database is whole, and damage waits for somebody.
+#[test]
+fn the_database_is_checked_and_damage_is_pending() {
+    const HEALTH: &str = "/equipe/admin/saude";
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let (_server, address) = start(data);
+    first_round(data);
+    let ana = Person::of(address, "ana");
+    ana.run(DATABASE_CHECK);
+    let page = until_done(&ana, DATABASE_CHECK);
+    says(row(&page, DATABASE_CHECK), &["The database is whole."]);
+    assert!(!ana.get(HEALTH).contains("Delete no backup"));
+    // As the check leaves it when it finds damage.
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE task_runs SET handled = 0, left_out = 1 WHERE task = 'database_check'",
+            [],
+        )
+        .unwrap();
+    let said = ["The database has damaged parts", "Delete no backup"];
+    says(row(&ana.get(PAGE), DATABASE_CHECK), &said);
+    says(&ana.get(HEALTH), &said);
+    says(&ana.get("/equipe/admin"), &["of the system need", HEALTH]);
+}
+
 /// Items 19 and 20: a failure is pending work until the task runs well, and the pages are
 /// for who has the permission.
 #[test]
@@ -422,7 +451,7 @@ fn a_failed_task_is_pending_until_it_runs_well() {
     let pending = "1 automatic task needs attention";
     says(&ana.get("/equipe/admin"), &[pending, PAGE]);
     let page = ana.get(PAGE);
-    says(&page, &["27 tasks.", "1 needs attention."]);
+    says(&page, &["28 tasks.", "1 needs attention."]);
     says(
         row(&page, IMPORT_BATCHES),
         &["The last try failed.", "Run now"],

@@ -87,7 +87,6 @@ pub(crate) fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Seek as _, SeekFrom, Write as _};
 
     fn open(path: &std::path::Path) -> ElzevirStore {
         let config = elzevir_store::StoreConfig::default();
@@ -103,22 +102,25 @@ mod tests {
         assert_eq!(check(&store, Duration::ZERO, || false), Integrity::Unknown);
         assert_eq!(check(&store, LIMIT, || true), Integrity::Unknown);
         store.shutdown().unwrap();
-        let (page, size): (u32, u32) = rusqlite::Connection::open(&path)
-            .and_then(|db| {
-                db.query_row(
-                    "SELECT rootpage, page_size FROM sqlite_schema, pragma_page_size
-                     WHERE name = 'audit_log'",
-                    [],
-                    |row| Ok((row.get(0)?, row.get(1)?)),
-                )
-            })
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers
+                                               WHERE n < 4000)
+                 INSERT INTO branches (name) SELECT 'Marked ' || n FROM numbers;
+                 PRAGMA wal_checkpoint(TRUNCATE);",
+            )
             .unwrap();
-        let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
-        let noise = vec![0xA5; usize::try_from(size).unwrap()];
-        file.seek(SeekFrom::Start(u64::from(page - 1) * u64::from(size)))
-            .unwrap();
-        file.write_all(&noise).unwrap();
-        // The library still opens, which is why nobody would know.
+        // The last page of rows, which the start of the server does not read.
+        let mut file = std::fs::read(&path).unwrap();
+        let size = usize::from(u16::from_be_bytes([file[16], file[17]]));
+        let marked = |page: &&mut [u8]| {
+            page[0] == 0x0D && page.windows(7).filter(|part| part == b"Marked ").count() > 20
+        };
+        let page = file.chunks_exact_mut(size).filter(marked).last().unwrap();
+        page[8..].fill(0xA5);
+        std::fs::write(&path, file).unwrap();
+        // The library opens and works, so nobody would know.
         assert_eq!(check(&open(&path), LIMIT, || false), Integrity::Failed);
     }
 }

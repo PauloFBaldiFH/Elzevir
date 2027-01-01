@@ -151,7 +151,7 @@ fn a_part_that_could_not_be_read_says_so_and_the_others_still_show() {
     let (parts, named) = troubled(None, &server);
     assert_eq!(
         (parts, named.len()),
-        (10, 8),
+        (11, 9),
         "every one but the clock and the version"
     );
 }
@@ -223,7 +223,7 @@ fn a_search_made_again_is_told_and_asks_for_nothing() {
         (IndexName::Records, Remade::Damaged),
         (IndexName::Pages, Remade::Ahead),
     ];
-    assert_eq!(troubled(Some(&tasks()), &server), (9, Vec::new()));
+    assert_eq!(troubled(Some(&tasks()), &server), (10, Vec::new()));
     let said = indexes(&t, &server).now.join("\n");
     assert!(
         said.contains("Records: the files of this search were damaged"),
