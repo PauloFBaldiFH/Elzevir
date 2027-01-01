@@ -27,6 +27,7 @@ use super::link_values::{
 };
 use super::links::{LinkMapping, LinkRole, LinkShape, leaves_out_orphans, shape as link_shape};
 use super::rehearse::{RefusedLink, filled, item_values_fit, present, values};
+use super::untitled::{TitleCheck, Untitled, UntitledRow};
 use super::{
     Clean, Column, IGNORE, Member, PRESERVE, Recipe, RecipeError, Status, TITLE, is_item_target,
     item_field, leaves_out,
@@ -163,8 +164,11 @@ pub struct Window {
     pub rows: Vec<ProjectedRow>,
     /// Rows of the window whose cells are all missing.
     pub blank: usize,
-    /// Rows of the window with a value in a `leave_out` column.
+    /// Rows of the window with a value in a `leave_out` column, and those
+    /// of `untitled`.
     pub left_out: usize,
+    /// Rows of the window the recipe leaves out for having no usable title.
+    pub untitled: Vec<UntitledRow>,
     /// Item rows of the whole member left out for a confirmed orphan
     /// reference; `None` when none was.
     pub left_out_items: Option<LeftOutItems>,
@@ -274,6 +278,8 @@ pub struct Projector<'r> {
     fixed: Vec<(&'static str, &'r str)>,
     /// 1-based subject columns that leave a row out.
     leave_out: &'r [usize],
+    /// Looks at each title, when the recipe leaves out the rows without one.
+    title: Option<TitleCheck>,
     /// The member that describes Items, when it is not the subject.
     item_member: Option<ItemProjector<'r>>,
     /// 1-based subject member.
@@ -336,6 +342,10 @@ impl<'r> Projector<'r> {
             item_fields: item_fields(&recipe.mapping.columns),
             fixed: fixed(recipe),
             leave_out: &recipe.mapping.leave_out,
+            title: recipe
+                .mapping
+                .untitled
+                .and_then(|Untitled::LeaveOut| TitleCheck::of(&recipe.mapping.columns)),
             item_member: ItemProjector::of(recipe, subject, key),
             subject_number: recipe.mapping.subject,
             links: recipe.links(),
@@ -525,6 +535,7 @@ impl<'r> Projector<'r> {
             rows: Vec::new(),
             blank: 0,
             left_out: 0,
+            untitled: Vec::new(),
             left_out_items: None,
         };
         let (mut items, mut links, mut ended) = (0_usize, 0_usize, false);
@@ -543,6 +554,15 @@ impl<'r> Projector<'r> {
             {
                 window.end = window.total;
                 window.left_out = window.left_out.saturating_add(1);
+                continue;
+            }
+            if let Some(title) = &self.title
+                && cells.len() == self.subject.columns.len()
+                && let Some(reason) = title.missing(&self.subject.columns, &cells)
+            {
+                window.end = window.total;
+                window.left_out = window.left_out.saturating_add(1);
+                window.untitled.push(UntitledRow { row, reason });
                 continue;
             }
             let outside = if self.reads_other_members() {

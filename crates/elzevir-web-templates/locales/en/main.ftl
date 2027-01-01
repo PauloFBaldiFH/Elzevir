@@ -12492,6 +12492,19 @@ import-recipe-invalid = Invalid rows
 import-recipe-blank = Blank rows
 import-recipe-left-out = Rows left out by the recipe
 import-recipe-first-invalid = First invalid row
+import-recipe-untitled = Rows without a usable title
+import-recipe-untitled-help = A record needs a title. While one of these rows is there, nothing is imported. You can correct the file, or leave these rows out: the others go in, and the review lists each one left out, with the reason.
+import-recipe-untitled-choice = What to do with them
+import-recipe-untitled-stop = Stop the import until they have a title
+import-recipe-untitled-leave-out = Leave them out and list them
+import-recipe-untitled-first = First of these rows
+import-recipe-untitled-blank = No title
+import-recipe-untitled-refused = Text that cannot be a title
+import-recipe-untitled-rows = Rows left out because they have no usable title
+import-recipe-untitled-done = { $count ->
+    [one] 1 row was left out of this import because it has no usable title.
+   *[other] { $count } rows were left out of this import because they have no usable title.
+  }
 import-recipe-keys = Primary keys
 import-recipe-blank-keys = Blank keys
 import-recipe-duplicate-keys = Duplicate keys

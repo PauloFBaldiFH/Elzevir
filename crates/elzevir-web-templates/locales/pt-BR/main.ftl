@@ -10699,6 +10699,19 @@ import-recipe-invalid = Linhas inválidas
 import-recipe-blank = Linhas vazias
 import-recipe-left-out = Linhas deixadas de fora pela receita
 import-recipe-first-invalid = Primeira linha inválida
+import-recipe-untitled = Linhas sem título aproveitável
+import-recipe-untitled-help = Um registro precisa de título. Enquanto houver uma dessas linhas, nada é importado. Você pode corrigir o arquivo ou deixar essas linhas de fora: as outras entram, e a revisão lista cada uma que ficou de fora, com o motivo.
+import-recipe-untitled-choice = O que fazer com elas
+import-recipe-untitled-stop = Parar a importação até terem título
+import-recipe-untitled-leave-out = Deixar de fora e listar
+import-recipe-untitled-first = Primeira dessas linhas
+import-recipe-untitled-blank = Sem título
+import-recipe-untitled-refused = Texto que não serve de título
+import-recipe-untitled-rows = Linhas deixadas de fora por não terem título aproveitável
+import-recipe-untitled-done = { $count ->
+    [one] 1 linha ficou de fora desta importação por não ter título aproveitável.
+   *[other] { $count } linhas ficaram de fora desta importação por não terem título aproveitável.
+  }
 import-recipe-keys = Chaves primárias
 import-recipe-blank-keys = Chaves vazias
 import-recipe-duplicate-keys = Chaves repetidas

@@ -113,8 +113,9 @@ ever a matching rule.
 
 The fields of the publication are targets too ("Fields of the
 publication"). `mapping.fixed` gives an Item field the same value in every
-copy, and `mapping.leave_out` names the columns that leave a row out ("Values
-for every copy and rows left out"). Both are optional, stand after
+copy, `mapping.leave_out` names the columns that leave a row out, and
+`mapping.untitled` leaves out the rows without a title ("Values for every copy
+and rows left out"). All are optional, stand after
 `mapping.columns`, and are left out of the canonical form when empty.
 
 Version 2 (step 4n) adds Items. A version 2 recipe is a version 1 recipe
@@ -648,10 +649,11 @@ catalog.
    and links; the preserved columns with their cells, and the members that
    are not kept; the first records; and ten more, `spread`, the first new
    record after the middle of each tenth of the rows.
-3. **Lists.** The titles and the copies that differ or are refused, all of
+3. **Lists.** The titles and the copies that differ or are refused, and the
+   rows left out because they have no usable title, all of
    them, by number and reason and never with cells. An answer shows 100 of
    each list. `listed_from` says how many come before those shown.
-4. **What is kept.** The sum and the four lists stay beside the batch, so
+4. **What is kept.** The sum and the lists stay beside the batch, so
    further rows are shown without reading the source again. They name the
    question: person, batch and revision, recipe, member, matching choice,
    the choice for Items without a barcode, and first row. Another question,
@@ -700,7 +702,9 @@ items 5 to 12, on the command line, and delivery 4, the same in Staff.
    lineage and cursor, and it also carries how far the confirmation went.
    The next part is sent only after the answer to the one before, so the
    desk is served between two of them. The whole has one import number and
-   one activity.
+   one activity. A part also goes past the rows the recipe leaves out
+   around its titles, so the cursor counts every data row; a page whose rows
+   are all left out moves the cursor alone.
 3. **Each row is judged again** in the transaction that writes it, against
    what the review said of it:
 
@@ -908,6 +912,43 @@ version of the header thesaurus.
    it still count in the rehearsal. The title and the key cannot be listed,
    nor can a recipe with an item member use it, since the copies of such a
    title would disappear without a word.
+3. **`mapping.untitled`** takes only `"leave_out"`: a row without a usable
+   title is not written. Old catalogs have a few of them: of the 11,754
+   records of a real CDS/ISIS catalog, 81 have a blank title or an error
+   message of the program in its place. One of them made the whole recipe not
+   offerable, and the only way on was to edit the file.
+   - **Which rows.** Not wholly blank, without a value in a `leave_out`
+     column, and whose title cell, cleaned and read as the recipe says, is
+     blank (`blank`) or is refused by the title when looked at alone
+     (`refused`). A row with a usable title and another value that is refused
+     is still an invalid row: that is repaired in the recipe, by a cleaning
+     step or another destination.
+   - **A choice, never a default.** Without the field such a row is invalid
+     and the recipe is not offerable, as before. This keeps point 3 of
+     [ADR 0048](../../adr/0048-confirming-a-whole-recipe-import.md): nothing
+     is skipped by itself, and "a row left out has to be a choice made in the
+     recipe, as with orphan references".
+   - **The rehearsal** reports `untitled` with the `blank` and `refused` rows
+     and the `first` one, whether or not the choice was made; it is absent
+     when there is none. With the choice the rows count in `left_out` and not
+     in `invalid`. Their keys are still checked.
+   - **The list.** Each page, and the review of everything, lists every such
+     row in `untitled` by number and reason, never with cells, and counts
+     them in `counts.untitled`, which is part of `counts.left_out`. The review
+     of everything keeps the list like its other four, 100 to an answer. The
+     page of a confirmed import shows the same list.
+   - **No share limit.** Orphan references stop at 5% because past it the
+     reference is probably wrong. Here a wrong title column is seen in the
+     titles the review shows, and in a small library one record in ten may
+     lack its title. The count stands beside the choice and in the review.
+   - **Staff.** The recipe review offers the choice when there is such a row,
+     or when the recipe has made it: "Stop the import until they have a
+     title", or "Leave them out and list them".
+   - **Limits.** Refused in a recipe with an item member, for the reason of
+     point 2. A copy described on the row itself is not written either, and a
+     link of a junction table that points to the row still counts in the
+     rehearsal. At its default the field is left out of the canonical form,
+     so a recipe without it keeps its bytes and its `recipe_sha256`.
 
 ## Tables Elzevir knows
 
