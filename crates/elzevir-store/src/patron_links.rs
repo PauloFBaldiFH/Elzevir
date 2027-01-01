@@ -2,6 +2,7 @@
 //! Which person of the institution's sign-in is which patron, on SQLite
 //! (docs/specs/operations/institutional-login.md, section 5).
 
+use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
@@ -11,11 +12,12 @@ use elzevir_app::sign_in_providers::{
     ProviderRefusal,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
 use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::staff_links::moment;
-use crate::{CommandFailed, ElzevirStore, StoreError};
+use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -28,13 +30,20 @@ const fn refused(refusal: PatronLinkRefusal) -> Failed {
 }
 
 /// Applies a change of the links.
-pub(crate) fn apply(db: &Connection, command: &PatronLinkCommand) -> Result<PatronOutput, Failed> {
+pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronLinkCommand) -> Result<PatronOutput, Failed> {
+    let db = tx.connection();
     let patron = match command {
         PatronLinkCommand::Link(arrival) => link(db, arrival)?,
         PatronLinkCommand::Unlink { patron, provider } => {
             // The name goes to the History, so it is the one the provider has.
             if name_of(db, provider.id)?.as_deref() != Some(&provider.name) {
                 return Err(refused(PatronLinkRefusal::ProviderChanged));
+            }
+            // Without an account that asks for it, it is the patron who does.
+            if tx.actor().is_none()
+                && instead_of_password(db, *patron).map_err(storage)? == [provider.id]
+            {
+                return Err(refused(PatronLinkRefusal::OnlyWay));
             }
             db.execute(
                 "DELETE FROM patron_sign_in_links WHERE provider_id = ?1 AND patron_id = ?2",
@@ -166,6 +175,44 @@ fn linked(
     .optional()
 }
 
+/// The providers `patron` enters by instead of the password (item 33).
+fn instead_of_password(db: &Connection, patron: PatronId) -> rusqlite::Result<Vec<ProviderId>> {
+    let row = crate::policy::opac_row(db)?;
+    if !OpacPolicy::resolve(&OpacFile::default(), &row)
+        .patrons_by_institution_only()
+        .value
+    {
+        return Ok(Vec::new());
+    }
+    db.prepare_cached(
+        "SELECT DISTINCT p.id FROM patron_sign_in_links l
+         JOIN patron_sign_in_providers o ON o.provider_id = l.provider_id
+         JOIN sign_in_providers p ON p.id = l.provider_id
+         WHERE l.patron_id = ?1 AND p.tested_at IS NOT NULL AND p.secret_file IS NOT NULL
+         ORDER BY p.id",
+    )?
+    .query_map([patron.0], |row| row.get(0).map(ProviderId))?
+    .collect()
+}
+
+/// How many linked patrons have a password that stops opening when nothing but the
+/// institution's sign-in is accepted (item 33).
+pub(crate) fn passwords_that_end(db: &Connection) -> rusqlite::Result<Impact> {
+    let passwords: i64 = db.query_row(
+        "SELECT count(password_hash) FROM patrons
+         WHERE anonymized_at IS NULL
+           AND id IN (SELECT l.patron_id FROM patron_sign_in_links l
+                      JOIN patron_sign_in_providers o ON o.provider_id = l.provider_id
+                      JOIN sign_in_providers p ON p.id = l.provider_id
+                      WHERE p.tested_at IS NOT NULL AND p.secret_file IS NOT NULL)",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(Impact::PasswordsNoLongerOpen {
+        passwords: passwords.unsigned_abs(),
+    })
+}
+
 /// How many patrons are linked at `provider`.
 pub(crate) fn count(db: &Connection, provider: ProviderId) -> Result<u32, Failed> {
     linked_patrons(db, provider).map_err(storage)
@@ -246,6 +293,22 @@ impl PatronLinks for ElzevirStore {
                 })?
                 .collect()
             })
+            .map_err(|_: rusqlite::Error| ProviderError::Unavailable)
+    }
+
+    fn known(
+        &self,
+        provider: ProviderId,
+        subject: &str,
+    ) -> Result<Option<PatronIdentity>, ProviderError> {
+        self.readers()
+            .read(|db| linked(db, provider, subject))
+            .map_err(|_: rusqlite::Error| ProviderError::Unavailable)
+    }
+
+    fn instead_of_password(&self, patron: PatronId) -> Result<Vec<ProviderId>, ProviderError> {
+        self.readers()
+            .read(|db| instead_of_password(db, patron))
             .map_err(|_: rusqlite::Error| ProviderError::Unavailable)
     }
 

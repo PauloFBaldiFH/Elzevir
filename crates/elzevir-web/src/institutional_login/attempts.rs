@@ -28,6 +28,9 @@ pub(crate) enum Purpose {
     LinkOwn(StaffId),
     /// Linking this account, by an invitation for it.
     LinkInvited(StaffId, InvitationDigest),
+    /// Authorizing the next desk exception of the session of this account, by whoever the
+    /// provider proves.
+    Authorize(StaffId),
 }
 
 /// An attempt that waits for its answer.
@@ -42,7 +45,7 @@ pub(crate) struct Going {
 pub(crate) struct Proved {
     pub(crate) provider: NamedProvider,
     pub(crate) person: Person,
-    /// Never [`Purpose::Test`], which misses nothing.
+    /// Never [`Purpose::Test`] nor [`Purpose::Authorize`], which miss nothing.
     pub(crate) purpose: Purpose,
     /// The anti-forgery token of the page of that step.
     pub(crate) csrf: String,

@@ -343,7 +343,7 @@ async fn confirming(
                 _ => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
             }
         }
-        Purpose::SignIn | Purpose::Test(_) => Err(lost()),
+        Purpose::SignIn | Purpose::Test(_) | Purpose::Authorize(_) => Err(lost()),
     }
 }
 

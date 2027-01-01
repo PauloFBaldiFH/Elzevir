@@ -1614,7 +1614,7 @@ async fn exception_given(
     Err(Ok(Outcome {
         notices: vec![refused(message)],
         barcode: form.code().trim().to_owned(),
-        exception: Some(posted.fields(session, reasons)),
+        exception: Some(posted.fields(state, session, reasons)),
         exception_op: op,
         exception_focus: true,
         ..Outcome::default()
@@ -2033,7 +2033,7 @@ async fn refused_checkout(
             outcome.exception_op = op;
             outcome.exception_focus = asks_for_the_reason(refusal);
             let typed = form.exception().unwrap_or_default();
-            outcome.exception = Some(typed.fields(session, offered_reasons(state).await?));
+            outcome.exception = Some(typed.fields(state, session, offered_reasons(state).await?));
         }
     }
     Ok(outcome)

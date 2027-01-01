@@ -7,4 +7,6 @@
   <label for="{{ prefix }}authorizer-login">{{ t.get("desk-exception-authorize-login") }}</label>
   <input type="text" id="{{ prefix }}authorizer-login" name="authorizer_login" value="{{ login }}" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="{{ prefix }}authorizer-hint">
   <label for="{{ prefix }}authorizer-password">{{ t.get("staff-login-password") }}</label>
-  <input type="password" id="{{ prefix }}authorizer-password" name="authorizer_password" autocomplete="new-password">{% endif %}{% endmacro %}
+  <input type="password" id="{{ prefix }}authorizer-password" name="authorizer_password" autocomplete="new-password">
+  {% if let Some(login) = &fields.authorized %}<p class="codes-alert codes-saved" role="status">{{ t.get_with("desk-exception-authorized-by", "login", login) }}</p>{% else if !fields.authorizer_ways.is_empty() %}<p class="form-hint">{{ t.get("desk-exception-authorize-there") }}</p>
+  <ul class="authorizer-ways">{% for (name, address) in &fields.authorizer_ways %}<li><a href="{{ address }}" target="_blank" rel="noopener">{{ t.get_with("desk-exception-authorize-by", "provider", name) }}</a></li>{% endfor %}</ul>{% endif %}{% endif %}{% endmacro %}

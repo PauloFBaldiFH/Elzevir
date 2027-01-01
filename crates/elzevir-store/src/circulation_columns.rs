@@ -1287,6 +1287,22 @@ pub(crate) fn add_kept_items_column(connection: &Connection) -> rusqlite::Result
     add_staff_flags(connection, &["branches_kept_apart"])
 }
 
+/// Migration 515: whether whoever is linked to a person of the institution's sign-in enters by
+/// it alone, the staff and the patrons apart (institutional-login.md, item 33), empty at first,
+/// so the password kept here goes on working beside it.
+pub(crate) fn add_institution_only_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(connection, &["staff_by_institution_only"])?;
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "patrons_by_institution_only",
+            "ALTER TABLE opac_account_settings ADD COLUMN patrons_by_institution_only INTEGER
+             CHECK (patrons_by_institution_only IN (0, 1))",
+        )],
+    )
+}
+
 /// Whose rules decide a loan and which branch stands for an Item (migration 405;
 /// policy-choices.md, item 94), empty at first, which is Koha's default.
 const LOAN_BRANCH_COLUMNS: [(&str, &str); 2] = [

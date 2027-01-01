@@ -315,7 +315,7 @@ pub use opac_account::{
     OpacNotice, OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
     OpacRecall, OpacRecallLink, OpacRecallView, OpacRegistration, OpacRelative, OpacRequestEdition,
     OpacSeveralHolds, OpacVirtualCard, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
-    PrivacyMonth, RegistrationStep, RegistrationValues,
+    PrivacyMonth, PrivacyProof, RegistrationStep, RegistrationValues,
 };
 pub use opac_authors::{AuthorBlock, AuthorFactLine};
 pub use opac_cite::{AddressCode, CitedReference, OpacCite};
@@ -533,9 +533,9 @@ pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
 pub use staff_institutional_login::{
-    AccountSignIn, BranchAtSignIn, FindByChoice, InvitationPage, LinkConfirmation, LinkedRow,
-    OpacLeaving, OwnSignIn, PatronOfferPart, PatronWay, ProviderForm, ProviderOffer, ProviderPage,
-    ProviderRow, ProviderTested, ProvidersPage,
+    AccountSignIn, BranchAtSignIn, ExceptionAuthorized, FindByChoice, InvitationPage,
+    LinkConfirmation, LinkedRow, OpacLeaving, OwnSignIn, PatronOfferPart, PatronWay, ProviderForm,
+    ProviderOffer, ProviderPage, ProviderRow, ProviderTested, ProvidersPage,
 };
 pub use staff_interlibrary::{
     IllArrival, IllAsk, IllAsks, IllBatchPage, IllBatchRow, IllBatchesPage, IllChoice, IllComment,

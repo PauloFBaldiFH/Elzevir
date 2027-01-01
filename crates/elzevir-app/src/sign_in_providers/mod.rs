@@ -16,7 +16,7 @@ mod links;
 mod patrons;
 
 pub use flow::{
-    ATTEMPT_LASTS, Answer, Attempt, Begun, Email, FlowFailure, Person, ProviderFlow,
+    ATTEMPT_LASTS, Answer, Attempt, Begun, Email, FlowFailure, NotConfirmed, Person, ProviderFlow,
     ProviderOffers, Returned, Unfit,
 };
 pub use issuer::{Family, IssuerProblem};

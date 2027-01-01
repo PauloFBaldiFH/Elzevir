@@ -172,8 +172,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     approved_at_once, over_limit_waits,
                     copies_show, branch_facets, request_mails, request_mail_address,
                     place_looks_at, own_branch_first,
-                    branch_pages,
-                    news_of_any_branch,
+                    branch_pages, news_of_any_branch,
                     (SELECT count(*) > 1
                             OR coalesce(max(coalesce(address, phone, email, url)), '') <> ''
                        FROM branches
@@ -183,7 +182,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     status_names,
                     self_registration_unique_email, registration_mail,
                     registration_mail_address, hidden_records_networks, hidden_notes,
-                    author_information
+                    author_information, patrons_by_institution_only
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -227,6 +226,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     hidden_records_networks: text(row, 62)?.as_deref().map(LibraryNetworks::read),
                     hidden_notes: text(row, 63)?.as_deref().map(HiddenNotes::from_text),
                     author_information: text(row, 64)?.as_deref().map(ShownFacts::from_text),
+                    patrons_by_institution_only: flag(row, 65)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
@@ -371,7 +371,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     hide_patron_contacts, staff_see_history, staff_search_order,
                     part_order, organization_code,
                     branches_kept_apart,
-                    notice_texts_at_session_branch, browse_results, last_patrons
+                    notice_texts_at_session_branch, browse_results, last_patrons,
+                    staff_by_institution_only
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -407,6 +408,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     notice_texts_at_session_branch: flag(row, 23)?,
                     browse_results: flag(row, 24)?,
                     last_patrons: row.get(25)?,
+                    staff_by_institution_only: flag(row, 26)?,
                 })
             },
         )

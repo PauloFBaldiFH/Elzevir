@@ -22,6 +22,7 @@ use elzevir_domain::patron::{Cpf, PatronId};
 use elzevir_web_templates::{OpacLogin, PatronPanel};
 use serde::Deserialize;
 
+use crate::institutional_login::refuses_patron_password;
 use crate::security::{random_token, tokens_match};
 use crate::session::{Live, OpenedBy};
 use crate::staff::{cookie, expired_cookie, session_cookie, set_cookie};
@@ -625,7 +626,18 @@ pub(crate) async fn log_in_patron(
     let back = return_path(&form.voltar).map(str::to_owned);
     let from = visitor(&parts);
     let identity = match checked(&state, &card, form.password, from).await {
-        Ok(identity) => identity,
+        Ok(identity) => {
+            // Told only to who has the password, so nobody learns of a patron by it.
+            let refused = match refuses_patron_password(&state, identity.id).await {
+                Some(false) => None,
+                Some(true) => Some(("opac-login-by-institution", StatusCode::UNAUTHORIZED)),
+                None => Some(("opac-login-unavailable", StatusCode::SERVICE_UNAVAILABLE)),
+            };
+            if let Some((error, status)) = refused {
+                return login_page(&state, (card, back), Some(error), status).await;
+            }
+            identity
+        }
         Err(refused) => {
             let (error, status) = match refused {
                 NotSignedIn::Locked => ("opac-login-locked", StatusCode::TOO_MANY_REQUESTS),

@@ -174,6 +174,22 @@ pub struct OpacPrivacy<'a> {
     pub forget_error: Option<&'static str>,
     /// What forgetting the history did, after it was sent (item 73).
     pub forgotten: Option<String>,
+    /// How the patron proves who they are for the download.
+    pub prove_download: PrivacyProof,
+    /// The same, for the request to erase the data.
+    pub prove_erasure: PrivacyProof,
+}
+
+/// How a patron proves again who they are, for one act (docs/specs/opac/patron-account.md, item
+/// 68; docs/specs/operations/institutional-login.md, item 36).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PrivacyProof {
+    /// The field of the password kept here.
+    pub password: bool,
+    /// The institution's sign-ins that do it: the name, and where each begins.
+    pub ways: Vec<(String, String)>,
+    /// It was proved there, and the act is waited for.
+    pub proved: bool,
 }
 
 /// What a person typed on the self-registration form, shown again with a refusal; the

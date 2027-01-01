@@ -5,8 +5,7 @@
 //!
 //! Koha: `admin/identity_providers.pl`.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -14,8 +13,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::sign_in_providers::{
-    MAX_PROVIDERS, PatronLinks, ProviderCommand, ProviderError, ProviderFlow, ProviderId,
-    ProviderOutput, ProviderRefusal, SignInProvider, SignInProviders, StaffLinks,
+    MAX_PROVIDERS, NamedProvider, PatronLinks, ProviderCommand, ProviderError, ProviderFlow,
+    ProviderId, ProviderOutput, ProviderRefusal, SignInProvider, SignInProviders, StaffLinks,
 };
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{ProviderOffer, ProviderPage, ProviderRow, ProvidersPage};
@@ -28,16 +27,22 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 mod attempts;
+mod authorizing;
+mod confirming;
 mod door;
 mod form;
 mod linking;
+mod only;
 mod patrons;
 mod testing;
 
 use attempts::{Going, Proved, Waiting};
+pub(crate) use authorizing::ways_to_authorize;
+pub(crate) use confirming::{Act, NotTheirs, ways_to_confirm};
 pub(crate) use door::ways;
 use form::{Problem, Typed};
 pub(crate) use linking::{change_account, part_of, why};
+pub(crate) use only::{refuses_password_of, refuses_patron_password};
 use patrons::{OfferTyped, PatronGoing};
 pub(crate) use patrons::{leaving, patron_ways, ways_of};
 pub(crate) use testing::Tested;
@@ -73,19 +78,23 @@ pub(crate) struct LoginPorts {
     patron_attempts: Arc<Waiting<PatronGoing>>,
     /// The people proved, for the step that is missing.
     proved: Arc<Waiting<Proved>>,
-    /// Whether the staff enter by some provider, as last read: what the menus offer.
-    offered: Arc<AtomicBool>,
+    /// The providers the staff enter by, as last read: what the menus and the forms offer.
+    offered: Arc<RwLock<Vec<NamedProvider>>>,
 }
 
 impl LoginPorts {
-    fn keep_offered(&self, offered: bool) {
-        self.offered.store(offered, Ordering::Relaxed);
+    fn keep_offered(&self, offered: Vec<NamedProvider>) {
+        *self.offered.write().unwrap_or_else(PoisonError::into_inner) = offered;
+    }
+
+    fn offered(&self) -> RwLockReadGuard<'_, Vec<NamedProvider>> {
+        self.offered.read().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 /// Whether the account has its own sign-in to look after: the library offers some provider.
 pub(crate) fn offers_own(state: &AppState, _: &ActiveSession) -> bool {
-    state.institution.offered.load(Ordering::Relaxed)
+    !state.institution.offered().is_empty()
 }
 
 impl AppState {
@@ -129,10 +138,12 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/conta/entrar/{id}", get(patrons::back))
         .route("/conta/entrar/{id}/ir", get(patrons::enter_by))
+        .route("/conta/entrar/{id}/confirmar", get(confirming::begin))
         .route("/conta/entradas", post(patrons::undo_own))
         .route("/equipe/leitores/{id}/entrada", post(patrons::undo_at_desk))
         .route("/equipe/entrar/{id}", get(door::back))
         .route("/equipe/entrar/{id}/ir", get(door::enter_by))
+        .route("/equipe/entrar/{id}/autorizar", get(authorizing::begin))
         .route(
             "/equipe/entrar/{id}/unidade",
             get(door::branch).post(door::at_branch),
@@ -313,6 +324,9 @@ async fn page(
         None => None,
     };
     let staff_address = state.inner.config.staff_address.as_deref();
+    let only = crate::policy_in_force::read_staff(state)
+        .await
+        .is_ok_and(|policy| policy.staff_by_institution_only().value);
     let body = render(&ProviderPage {
         t,
         csrf: &session.csrf,
@@ -339,6 +353,7 @@ async fn page(
             offered: one.for_staff,
             in_force: one.signs_staff_in(),
             tested: one.tested_at.is_some(),
+            only,
         }),
         offered: said.offered,
         patrons,

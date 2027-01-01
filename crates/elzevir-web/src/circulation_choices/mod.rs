@@ -361,6 +361,13 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             };
             return t.get_numbers(key, &[("patrons", patrons)]);
         }
+        Impact::PasswordsNoLongerOpen { passwords } => {
+            let key = match choice {
+                ChoiceKey::StaffByInstitutionOnly => "choice-preview-staff-passwords-end",
+                _ => "choice-preview-patron-passwords-end",
+            };
+            return t.get_numbers(key, &[("passwords", passwords)]);
+        }
         Impact::PatronsToMove { patrons } => {
             return t.get_numbers("choice-preview-patrons-to-move", &[("patrons", patrons)]);
         }
@@ -640,6 +647,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
+        ChoiceKey::StaffByInstitutionOnly => rows.staff.staff_by_institution_only.is_some(),
+        ChoiceKey::PatronsByInstitutionOnly => rows.opac.patrons_by_institution_only.is_some(),
         ChoiceKey::SessionMinutes => rows.staff.session_minutes.is_some(),
         ChoiceKey::AskBranch => rows.staff.ask_branch.is_some(),
         ChoiceKey::BranchByNetwork => rows.staff.branch_by_network.is_some(),
@@ -1372,6 +1381,7 @@ pub(crate) fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> Str
             "choice",
             &t.get(key.info().question),
         ),
+        CirculationSettingsRefusal::NoEmergencyAccess => t.get("choices-error-no-emergency"),
         CirculationSettingsRefusal::NothingInProfile => t.get("profile-error-nothing"),
         CirculationSettingsRefusal::ProfileReason => t.get("profile-error-reason"),
         CirculationSettingsRefusal::NotUndoable => t.get("profile-error-undo"),

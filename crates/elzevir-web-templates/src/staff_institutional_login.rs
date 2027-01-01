@@ -139,6 +139,10 @@ pub struct ProviderPage<'a> {
 }
 
 /// Whether the staff enter by a provider.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing about the page"
+)]
 pub struct ProviderOffer {
     /// Where the change is sent.
     pub action: String,
@@ -148,6 +152,8 @@ pub struct ProviderOffer {
     pub in_force: bool,
     /// Whether what is written passed its test.
     pub tested: bool,
+    /// Whether the password kept here no longer opens for who is linked.
+    pub only: bool,
 }
 
 /// How the patrons enter by a provider.
@@ -156,6 +162,8 @@ pub struct ProviderOffer {
     reason = "each says one thing about the page"
 )]
 pub struct PatronOfferPart {
+    /// Whether the password kept here no longer opens for who is linked.
+    pub only: bool,
     /// Where the change is sent.
     pub action: String,
     /// Whether the library offers it.
@@ -208,6 +216,20 @@ pub struct OpacLeaving<'a> {
     pub t: &'a I18n,
     /// Where the provider ends its session.
     pub address: &'a str,
+}
+
+/// What became of authorizing a desk exception at the institution's sign-in.
+#[derive(Template)]
+#[template(path = "staff_exception_authorized.html")]
+pub struct ExceptionAuthorized<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The login of who authorized it.
+    pub login: Option<&'a str>,
+    /// Why nobody did.
+    pub refused: Option<String>,
+    /// Where the provider ends the session of who was proved.
+    pub leaves_at: Option<&'a str>,
 }
 
 /// The branch, asked of whoever the institution proved.

@@ -230,6 +230,7 @@ pub(crate) async fn log_in(
         PasswordRefused::Wrong(wait) => ("staff-login-invalid", wait),
         PasswordRefused::NotStaff => ("staff-login-not-staff", None),
         PasswordRefused::Disabled => ("staff-login-disabled", None),
+        PasswordRefused::ByInstitution => ("staff-login-by-institution", None),
         PasswordRefused::Unavailable => ("staff-login-unavailable", None),
     };
     let error = match wait {
@@ -300,6 +301,9 @@ pub(crate) enum PasswordRefused {
     NotStaff,
     /// The account is disabled.
     Disabled,
+    /// It is right, and the library accepts only the institution's sign-in from this account
+    /// (docs/specs/operations/institutional-login.md, item 33).
+    ByInstitution,
     /// The accounts could not be read.
     Unavailable,
 }
@@ -342,7 +346,12 @@ pub(crate) async fn check_password(
     let refused = match checked {
         Ok((Ok(identity), _)) => {
             guard.signed_in(login, origin, Instant::now());
-            return Ok(identity);
+            // Told only to who has the password, so nobody learns of an account by it.
+            return match crate::institutional_login::refuses_password_of(state, identity.id).await {
+                Some(false) => Ok(identity),
+                Some(true) => Err(PasswordRefused::ByInstitution),
+                None => Err(PasswordRefused::Unavailable),
+            };
         }
         Ok((Err(LoginRefused::InvalidCredentials), staff)) => {
             let refusal = SignInRefused {

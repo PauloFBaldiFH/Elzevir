@@ -49,7 +49,7 @@ pub(super) async fn form(
         .map_or_else(String::new, |day| day.to_string());
     let exception = if typed.stage == Stage::Exception {
         let reasons = offered_reasons(state).await.map_err(Err)?;
-        Some(posted(typed).fields(session, reasons))
+        Some(posted(typed).fields(state, session, reasons))
     } else {
         None
     };

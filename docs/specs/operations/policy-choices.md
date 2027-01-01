@@ -1881,6 +1881,15 @@
     `EnableItemGroupHolds`, `0`), empty at first. It has no key in the file.
     Its effect is in [holding one volume](../circulation/volume-holds.md),
     item 2.
+158. **Only the institution's login** (card `U-01`), two choices, both off at
+    first and both needing the system permission. Migration 515 adds
+    `staff.accounts.staff_by_institution_only` (Koha: `staffShibOnly`) to
+    `staff_settings`, in the group of the staff's access, and
+    `opac.account.patrons_by_institution_only` (Koha: `OPACShibOnly`) to
+    `opac_account_settings`, in the group of the patron's account. The first is
+    refused while no account counts as an emergency access. The preview of each
+    says how many passwords stop opening. Neither has a key in the file. Their
+    effect is in [institution's login](institutional-login.md), items 33 to 35.
 
 ## 2. Koha origins
 

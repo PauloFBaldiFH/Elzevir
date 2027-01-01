@@ -447,6 +447,7 @@
     { "route": "/equipe/admin/login-da-instituicao/{id}/testar", "serves": "/equipe/admin/login-da-instituicao/{id}" },
     { "route": "/equipe/entrar/{id}", "serves": "/equipe" },
     { "route": "/equipe/entrar/{id}/ir", "serves": "/equipe" },
+    { "route": "/equipe/entrar/{id}/autorizar", "serves": "/equipe" },
     { "route": "/equipe/entrar/{id}/unidade", "serves": "/equipe" },
     { "route": "/equipe/entrar/{id}/ligar", "serves": "/equipe/minha-entrada" },
     { "route": "/equipe/minha-entrada/{id}/ligar", "serves": "/equipe/minha-entrada" },

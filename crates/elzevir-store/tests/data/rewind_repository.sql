@@ -1,3 +1,6 @@
+-- Undo migration 515 (the institution's sign-in alone).
+ALTER TABLE staff_settings DROP COLUMN staff_by_institution_only;
+ALTER TABLE opac_account_settings DROP COLUMN patrons_by_institution_only;
 -- Undo migration 514 (the library's own style).
 DROP TABLE library_style;
 DROP TABLE library_style_versions;

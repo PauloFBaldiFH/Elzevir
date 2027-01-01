@@ -2425,9 +2425,8 @@
       "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "OPACShibOnly": {
-      "destino": "planejada",
-      "item": "U-01",
-      "nota": "The card brings the entry through the identity provider of the institution, and with it whether the local password remains."
+      "destino": "escolha",
+      "nota": "`opac.account.patrons_by_institution_only` of data/elzevir/policy-choices.json (docs/specs/operations/institutional-login.md, item 33), set under Administration > Policy choices; the switch saves the value Koha had. It holds for the patrons already linked to a person of the institution, and only while its sign-in is offered to them."
     },
     "OPACShowCheckoutName": {
       "destino": "fixo",
@@ -3330,9 +3329,8 @@
       "nota": "How many latest issues the staff record shows (history-and-alerts.md, item 5)."
     },
     "staffShibOnly": {
-      "destino": "planejada",
-      "item": "U-01",
-      "nota": "The card brings the entry through the institution. The local administration account stays for the day the provider does not answer."
+      "destino": "escolha",
+      "nota": "`staff.accounts.staff_by_institution_only` of data/elzevir/policy-choices.json (docs/specs/operations/institutional-login.md, items 33 and 34), set under Administration > Policy choices; the switch saves the value Koha had. It holds for the accounts linked to a person of the institution, never for an emergency account, and only while there is one and the sign-in is offered to the staff."
     },
     "StaticHoldsQueueWeight": {
       "destino": "regra",
