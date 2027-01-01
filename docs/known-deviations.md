@@ -1466,10 +1466,23 @@ date: 2026-12-31
 
 Koha accepts a hold for a piece of a bundle, and the hold waits for as long as the piece is in it. In Elzevir such a hold is refused by default, and the library may accept it, as in Koha, with `circulation.holds.hold_item_in_kit` ([kits](specs/circulation/kits.md), item 17a).
 
-## DEV-0109: A lone accent says that a record is Latin-1
+## DEV-0109: A patron's wrong passwords at a terminal make the card wait, and the wait ends by itself
 
 ```deviation
 id: DEV-0109
+area: sip2
+koha: C4::SIP::ILS::Patron::check_password, C4::Auth::checkpw, Koha::Patron::account_locked
+scenarios: crates/elzevir/tests/sip2_patron_passwords/mod.rs, crates/elzevir/tests/data/koha-sip2-patron-passwords-oracle.tsv
+decided_by: Paulo
+date: 2027-01-01
+```
+
+Koha counts the wrong passwords of a patron on the OPAC and at the terminals together and, when the library sets `FailedLoginAttempts`, locks the card everywhere until the staff unlock it, so that anyone who knows a card number can lock its owner out. The preference comes empty, and then nothing ever locks. In Elzevir they are also counted together, but always, with the same limit as the OPAC: the card waits 15 minutes at the address the wrong passwords came from, or everywhere after four times as many, and the wait ends by itself. What the terminal is told is the same as in Koha, `CQN`, also for the right password while the card waits. Two counts of Koha are not copied: a `25` with a wrong password counts twice there, because it checks the password twice, and an empty password in a `63` counts as a wrong one, although some terminals always send it. Here the first counts once and the second does not count ([SIP2](specs/circulation/sip2.md), item 21b).
+
+## DEV-0110: A lone accent says that a record is Latin-1
+
+```deviation
+id: DEV-0110
 area: marc
 koha: C4::Charset::MarcToUTF8Record, C4::Charset::_default_marc21_charconv_to_utf8
 scenarios: crates/elzevir-marc/tests/charset.rs, crates/elzevir-app/tests/import_damaged.rs
