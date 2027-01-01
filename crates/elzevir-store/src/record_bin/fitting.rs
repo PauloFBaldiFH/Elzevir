@@ -14,6 +14,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::StoreError;
 use crate::cached::CachedStatements;
 use crate::catalog::{name_parts_column, optional_term, subdivisions_column};
+use crate::next_id::next_id;
 use crate::statements::current_version;
 
 /// What no longer fits, in the order it is found, each once.
@@ -162,8 +163,12 @@ pub(super) fn agent(
         return Ok(found);
     }
     connection.execute_cached(
-        "INSERT INTO agents (kind, heading, identity, name_parts) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT DO NOTHING",
+        concat!(
+            "INSERT INTO agents (id, kind, heading, identity, name_parts) VALUES (",
+            next_id!(agents),
+            ", ?1, ?2, ?3, ?4)
+         ON CONFLICT DO NOTHING"
+        ),
         params![
             was.kind.code(),
             was.heading,
@@ -198,9 +203,13 @@ pub(super) fn subject(
     let thesaurus = optional_term(connection, Vocabulary::Thesaurus, was.thesaurus.as_deref())?;
     let subdivisions = subdivisions_column(&was.subdivisions);
     connection.execute_cached(
-        "INSERT INTO subjects (kind, heading, thesaurus, subdivisions, identity, uncontrolled,
-                               name_parts)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT DO NOTHING",
+        concat!(
+            "INSERT INTO subjects (id, kind, heading, thesaurus, subdivisions, identity,
+                                   uncontrolled, name_parts)
+             VALUES (",
+            next_id!(subjects),
+            ", ?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT DO NOTHING"
+        ),
         params![
             was.kind.code(),
             was.heading,

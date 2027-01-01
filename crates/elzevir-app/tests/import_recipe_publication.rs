@@ -126,6 +126,13 @@ fn plain_columns_give_the_publication_the_subtitle_and_both_classifications() {
     assert!(row.record.work_description.statements.is_empty());
 }
 
+/// B6 of the code audit: a title the cataloger supplied, in brackets, left its row out.
+#[test]
+fn a_title_in_brackets_is_text() {
+    let row = one(["1", "[Cartas]", "", "", "", "", "", "", "", ""]);
+    assert_eq!(row.record.work_title, "[Cartas]");
+}
+
 #[test]
 fn a_note_keeps_its_punctuation_and_says_what_it_is() {
     let row = one([

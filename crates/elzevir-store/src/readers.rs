@@ -3,11 +3,12 @@
 
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::sync::{Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
+use elzevir_app::failures::{FailureCause, FailureWatch, READING, StoreFailure};
 use rusqlite::Connection;
 
-use crate::{StoreError, schema};
+use crate::{HasCause, StoreError, schema};
 
 /// A fixed set of read-only connections. A caller borrows one for the duration of a
 /// closure; when all are busy, the caller waits for the next one to come back.
@@ -20,6 +21,8 @@ pub struct ReadPool {
     /// A connection that only tells whether the database changed, for what is kept read
     /// (see [`ReadPool::data_version`]).
     watch: Mutex<Connection>,
+    /// Told of each read that failed (docs/specs/operations/operational-logs.md, item 7).
+    failures: Arc<FailureWatch>,
 }
 
 impl ReadPool {
@@ -34,7 +37,14 @@ impl ReadPool {
             idle: Mutex::new(connections),
             returned: Condvar::new(),
             watch: Mutex::new(watch),
+            failures: Arc::default(),
         })
+    }
+
+    /// The pool that tells `failures` of each read that failed, in place of telling no one.
+    pub(crate) fn telling(mut self, failures: Arc<FailureWatch>) -> Self {
+        self.failures = failures;
+        self
     }
 
     /// A number that changes whenever any connection, of this process or another, commits
@@ -68,7 +78,10 @@ impl ReadPool {
     /// # Errors
     ///
     /// Returns whatever `read` returns; the pool itself does not fail.
-    pub fn read<T, E>(&self, read: impl FnOnce(&Connection) -> Result<T, E>) -> Result<T, E> {
+    pub fn read<T, E: HasCause>(
+        &self,
+        read: impl FnOnce(&Connection) -> Result<T, E>,
+    ) -> Result<T, E> {
         self.read_with_hooks(|connection| read(connection))
     }
 
@@ -79,7 +92,7 @@ impl ReadPool {
     ///
     /// # Errors
     /// Returns whatever `read` returns; the pool itself does not fail.
-    pub fn read_with_hooks<T, E>(
+    pub fn read_with_hooks<T, E: HasCause>(
         &self,
         read: impl FnOnce(&mut Connection) -> Result<T, E>,
     ) -> Result<T, E> {
@@ -87,7 +100,23 @@ impl ReadPool {
             pool: self,
             connection: Some(self.take()),
         };
-        read(lease.connection())
+        read(lease.connection()).inspect_err(|error| {
+            if let Some(cause) = error.cause() {
+                self.failed(cause);
+            }
+        })
+    }
+
+    /// Where the failed reads are told.
+    pub(crate) fn failures(&self) -> Arc<FailureWatch> {
+        Arc::clone(&self.failures)
+    }
+
+    fn failed(&self, cause: FailureCause) {
+        self.failures.store_failed(StoreFailure {
+            cause,
+            operation: READING,
+        });
     }
 
     fn take(&self) -> Connection {
@@ -137,6 +166,9 @@ impl Drop for Lease<'_> {
     fn drop(&mut self) {
         if let Some(connection) = self.connection.take() {
             self.pool.give_back(connection);
+        }
+        if std::thread::panicking() {
+            self.pool.failed(FailureCause::Program);
         }
     }
 }

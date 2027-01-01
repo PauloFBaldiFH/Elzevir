@@ -8,6 +8,7 @@
 //! in a row, a run on a closed day and the turn of the year.
 
 use super::*;
+use crate::calendar::Calendar;
 use crate::calendar::DatedEntry;
 use crate::notice::{days_overdue, sends_on};
 

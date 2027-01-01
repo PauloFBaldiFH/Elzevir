@@ -19,6 +19,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
 use crate::catalog::{Places, refused};
+use crate::next_id::next_id;
 use crate::places::{self, Coded};
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -32,7 +33,8 @@ struct Table {
     /// new one), `?3` the branch of a per-branch list.
     taken: &'static str,
     rename: &'static str,
-    /// Counts what uses the row.
+    /// Counts what uses the row. What names it by a foreign key may be left out: the
+    /// database refuses to delete the row, and [`delete_unused`] says it is in use.
     users: &'static str,
     delete: &'static str,
 }
@@ -55,7 +57,9 @@ const BRANCHES: Table = Table {
                     WHERE branch_id = ?1 OR home_branch = ?1)
                  + (SELECT count(*) FROM circulation_rules WHERE branch_id = ?1)
                  + (SELECT count(*) FROM circulation_exceptions WHERE branch_id = ?1)
-                 + (SELECT count(*) FROM overdue_notice_rules WHERE branch_id = ?1)",
+                 + (SELECT count(*) FROM overdue_notice_rules WHERE branch_id = ?1)
+                 + (SELECT count(*) FROM account_lines WHERE branch_id = ?1)
+                 + (SELECT count(*) FROM patron_discharges WHERE branch_id = ?1)",
     delete: "DELETE FROM branches WHERE id = ?1",
 };
 
@@ -207,6 +211,14 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
     Ok(CatalogOutput::RegistryChanged(entry))
 }
 
+/// Whether a delete was refused because another row names the one that would go: a past loan,
+/// a cash session, a rule.
+fn names_it(error: &rusqlite::Error) -> bool {
+    error
+        .sqlite_error()
+        .is_some_and(|error| error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY)
+}
+
 /// Deletes `entry` when nothing uses it; whether it went.
 pub(crate) fn delete_unused(
     connection: &Connection,
@@ -217,7 +229,11 @@ pub(crate) fn delete_unused(
     if users > 0 {
         return Ok(false);
     }
-    connection.execute_cached(table.delete, params![id])?;
+    match connection.execute_cached(table.delete, params![id]) {
+        Ok(_) => {}
+        Err(error) if names_it(&error) => return Ok(false),
+        Err(error) => return Err(error.into()),
+    }
     // Its Koha code names nothing now.
     connection.execute_cached(
         "DELETE FROM koha_codes WHERE kind = ?1 AND local_id = ?2",
@@ -244,11 +260,23 @@ fn create(
     name: &str,
 ) -> Result<RegistryEntry, CommandFailed<WriteRefusal>> {
     let (table, branch, insert) = match list {
-        RegistryList::Branches => (&BRANCHES, None, "INSERT INTO branches (name) VALUES (?1)"),
+        RegistryList::Branches => (
+            &BRANCHES,
+            None,
+            concat!(
+                "INSERT INTO branches (id, name) VALUES (",
+                next_id!(branches),
+                ", ?1)"
+            ),
+        ),
         RegistryList::Policies => (
             &POLICIES,
             None,
-            "INSERT INTO circulation_policies (name) VALUES (?1)",
+            concat!(
+                "INSERT INTO circulation_policies (id, name) VALUES (",
+                next_id!(circulation_policies),
+                ", ?1)"
+            ),
         ),
         RegistryList::Sublocations(branch) => (
             &SUBLOCATIONS,

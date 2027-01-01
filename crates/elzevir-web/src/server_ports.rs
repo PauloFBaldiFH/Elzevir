@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use elzevir_app::clock_hold::ClockWatch;
+use elzevir_app::failures::FailureWatch;
 use elzevir_app::reports::delivery::ReportMail;
 use elzevir_app::system_health::HealthReader;
 use elzevir_app::tasks::{TaskHistory, TaskRunner};
@@ -27,6 +28,8 @@ pub(crate) struct ServerPorts {
     pub report_mail: Option<Arc<dyn ReportMail>>,
     /// What each version of this installation had.
     pub versions: Option<Arc<dyn ReleaseHistory>>,
+    /// What failed inside the system, and who writes it down.
+    pub failures: Arc<FailureWatch>,
 }
 
 impl AppState {
@@ -62,6 +65,14 @@ impl AppState {
     #[must_use]
     pub fn with_report_mail(mut self, mail: Arc<dyn ReportMail>) -> Self {
         self.server.report_mail = Some(mail);
+        self
+    }
+
+    /// Connects what failed inside the system, so a page can tell the cause and its failure
+    /// goes to the log (docs/specs/operations/operational-logs.md, items 7 to 10).
+    #[must_use]
+    pub fn with_failures(mut self, failures: Arc<FailureWatch>) -> Self {
+        self.server.failures = failures;
         self
     }
 

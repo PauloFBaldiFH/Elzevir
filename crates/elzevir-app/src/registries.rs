@@ -73,7 +73,7 @@ pub enum RegistryChange {
         /// Its new name.
         name: String,
     },
-    /// Deletes a row no Item, shelving place or collection uses.
+    /// Deletes a row that no other record names.
     Delete(RegistryEntry),
     /// Replaces the contact data of a branch.
     Contact {

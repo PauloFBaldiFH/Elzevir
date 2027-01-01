@@ -22,6 +22,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::funds::{self, Editor};
+use crate::next_id::next_id;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -109,8 +110,12 @@ fn same_budget(connection: &Connection, budget: &Budget) -> Checked<Option<Budge
 fn insert(connection: &Connection, budget: &Budget) -> Checked<BudgetId> {
     connection
         .execute(
-            "INSERT INTO budgets (description, first_day, last_day, total, active, locked)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            concat!(
+                "INSERT INTO budgets (id, description, first_day, last_day, total, active, locked)
+             VALUES (",
+                next_id!(budgets),
+                ", ?1, ?2, ?3, ?4, ?5, ?6)"
+            ),
             params![
                 budget.description,
                 budget.first_day.to_string(),

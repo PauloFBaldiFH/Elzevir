@@ -1950,6 +1950,19 @@ pub(crate) fn add_recall_column(connection: &Connection) -> rusqlite::Result<()>
     add_missing(connection, &RECALL_COLUMNS)
 }
 
+/// How a loan by the hour meets the hours the library is closed (migration 501;
+/// docs/specs/circulation/due-date.md, items 5 to 7a), empty at first.
+const OPENING_HOURS_COLUMNS: [(&str, &str); 1] = [(
+    "opening_hours",
+    "ALTER TABLE circulation_settings ADD COLUMN opening_hours TEXT
+         CHECK (opening_hours IN ('ignore', 'close', 'open', 'next_opening'))",
+)];
+
+/// Migration 500: adds the column of the choice above.
+pub(crate) fn add_opening_hours_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &OPENING_HOURS_COLUMNS)
+}
+
 /// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [

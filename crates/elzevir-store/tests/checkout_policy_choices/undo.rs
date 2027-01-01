@@ -254,8 +254,9 @@ fn undoing_leaves_everything_as_before_the_checkout() {
     assert_eq!(differences(&before, &everything(&dir)), NOTHING);
 }
 
-/// A hold placed after the checkout may take the number of the one it filled: the hold is
-/// back at its place with another number, and the newer one keeps its own.
+/// A hold placed after the checkout never takes the number of the one it filled, which comes
+/// back with its own. An older version gave that number again: then the hold is back at its
+/// place with another number, and the newer one keeps the one it has.
 #[test]
 fn a_hold_whose_number_was_taken_comes_back_at_its_place() {
     let dir = tempfile::tempdir().unwrap();
@@ -267,9 +268,21 @@ fn a_hold_whose_number_was_taken_comes_back_at_its_place() {
     let newer = library
         .hold(late, "0002", HoldLevel::Record, library.central)
         .unwrap();
-    assert_eq!(newer.hold, second.hold);
+    assert_ne!(newer.hold, second.hold);
     let back = undo(&library, (caio, "0001"), &lent).unwrap().hold.unwrap();
-    assert_ne!(back, newer.hold);
+    assert_eq!(back, second.hold);
+
+    let lent = lend_as(&library, None, (caio, "0001"));
+    let file = library.read::<String>("SELECT file FROM pragma_database_list");
+    rusqlite::Connection::open(file)
+        .unwrap()
+        .execute(
+            "UPDATE holds SET id = ?1 WHERE id = ?2",
+            [second.hold.0, newer.hold.0],
+        )
+        .unwrap();
+    let back = undo(&library, (caio, "0001"), &lent).unwrap().hold.unwrap();
+    assert_ne!(back, second.hold);
     assert_eq!(
         library.read::<String>(
             "SELECT group_concat(patron_id || ':' || priority, ' ')

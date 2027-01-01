@@ -18,6 +18,7 @@ use elzevir_domain::patron::PatronCategoryId;
 use elzevir_domain::suspension::RestrictionOrigin;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::next_id::next_id;
 use crate::places::{Coded, by_code, set_code};
 use crate::{CommandFailed, StoreError};
 
@@ -137,7 +138,11 @@ fn save_branch(
         done.branches_updated += 1;
     } else {
         connection.execute(
-            "INSERT INTO branches (name, address, phone, email, url) VALUES (?1, ?2, ?3, ?4, ?5)",
+            concat!(
+                "INSERT INTO branches (id, name, address, phone, email, url) VALUES (",
+                next_id!(branches),
+                ", ?1, ?2, ?3, ?4, ?5)"
+            ),
             values,
         )?;
         let id = connection.last_insert_rowid();
@@ -275,8 +280,12 @@ fn save_category(
         let (months, until) = crate::patrons::enrolment_columns(enrolment);
         connection
             .execute(
-                "INSERT INTO patron_categories (name, enrolment_months, enrolment_until)
-                 VALUES (?1, ?2, ?3)",
+                concat!(
+                    "INSERT INTO patron_categories (id, name, enrolment_months, enrolment_until)
+                 VALUES (",
+                    next_id!(patron_categories),
+                    ", ?1, ?2, ?3)"
+                ),
                 params![name, months, until],
             )
             .map_err(StoreError::from)?;

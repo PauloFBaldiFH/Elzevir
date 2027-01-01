@@ -320,6 +320,7 @@ fn refusal_key(refusal: &BatchRefusal) -> &'static str {
         BatchRefusal::ChooseMember => "import-refused-member",
         BatchRefusal::MappingNotForMember => "import-refused-mapping",
         BatchRefusal::EditsNotForSpreadsheet => "import-refused-edits",
+        BatchRefusal::SourceTooLarge => "import-refused-source-size",
         BatchRefusal::RecipeTooLarge => "import-refused-size",
         BatchRefusal::UnknownFormat => "import-refused-format",
         BatchRefusal::ColumnMapping { .. } => "import-refused-columns",

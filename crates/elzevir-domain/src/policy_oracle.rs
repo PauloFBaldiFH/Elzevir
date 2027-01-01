@@ -4,13 +4,14 @@
 //! item 22): the choice saved in the institution row gives, through the single
 //! resolution, the due date Koha gives with the preference at the same value.
 
+use crate::calendar::Calendar;
 use jiff::civil::{Date, Weekday};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 
 use super::*;
 use crate::calendar::DatedEntry;
-use crate::due_date::{DaysMode, LengthUnit, calc_date_due};
+use crate::due_date::{DaysMode, LengthUnit, LibraryHours, LoanRule, calc_date_due};
 
 /// The recording.
 const ORACLE: &str = include_str!("../tests/data/koha-return-before-expiry-oracle.tsv");
@@ -92,7 +93,7 @@ fn the_saved_choice_gives_the_due_date_koha_gives_at_the_same_value() {
         let due = calc_date_due(
             &start,
             renewal == "1",
-            &policy.due_date(&rule, &calendar, expiry),
+            &policy.due_date(&rule, (&calendar, &LibraryHours::default()), expiry),
         )
         .unwrap();
         let koha: Zoned = Timestamp::strptime("%Y-%m-%dT%H:%M:%S%z", koha_due)

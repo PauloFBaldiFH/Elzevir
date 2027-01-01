@@ -62,6 +62,7 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
     if response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
     }
+    response.extensions_mut().insert(crate::refusal::OnPurpose);
     let headers = response.headers_mut();
     headers.insert(header::RETRY_AFTER, RETRY_SECONDS);
     // The page goes the moment the library opens the OPAC again.

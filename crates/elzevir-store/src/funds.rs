@@ -21,6 +21,7 @@ use elzevir_domain::catalog::BranchId;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::next_id::next_id;
 use crate::{CommandFailed, StoreError};
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -136,9 +137,13 @@ pub(crate) fn insert(
 ) -> Checked<FundId> {
     connection
         .execute(
-            "INSERT INTO funds (budget_id, parent_id, code, code_key, name, branch_id, allocated,
-                 warn_percent, warn_amount, notes, owner_id, access)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            concat!(
+                "INSERT INTO funds (id, budget_id, parent_id, code, code_key, name, branch_id,
+                 allocated, warn_percent, warn_amount, notes, owner_id, access)
+             VALUES (",
+                next_id!(funds),
+                ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+            ),
             params![
                 budget.0,
                 fund.parent.map(|parent| parent.0),

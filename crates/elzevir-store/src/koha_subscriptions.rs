@@ -18,6 +18,7 @@ use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_vendors::VENDOR_KEY;
+use crate::next_id::next_id;
 use crate::places::{COLLECTIONS, Coded, SUBLOCATIONS, by_code, place};
 use crate::subscriptions::{Kept, check, mark_serial, reindex, write_columns};
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -149,11 +150,15 @@ pub(crate) fn migrate(
     // The row starts with placeholders that `write_columns` replaces at once.
     let id: i64 = connection
         .query_row(
-            "INSERT INTO subscriptions (instance_id, branch_id, frequency_id, pattern_id,
+            concat!(
+                "INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
                  value_x, value_y, value_z, inner_x, inner_y, inner_z, first_issue, start_date,
                  in_unit, closed)
-             VALUES (?1, ?2, ?3, ?4, 0, 0, 0, 0, 0, 0, '', '', ?5, ?6)
-             RETURNING id",
+             VALUES (",
+                next_id!(subscriptions),
+                ", ?1, ?2, ?3, ?4, 0, 0, 0, 0, 0, 0, '', '', ?5, ?6)
+             RETURNING id"
+            ),
             params![
                 draft.instance.0,
                 draft.branch.0,

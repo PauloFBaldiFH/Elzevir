@@ -28,7 +28,7 @@ const SLICE: i64 = 10_000;
 /// Where the model keeps `property` of `entity` in a place of its own, as a condition over
 /// the row `w` of a Work, `i` of an Instance or `t` of an Item. `None` when it is kept only
 /// as a statement.
-fn own_place(entity: EntityKind, property: &str) -> Option<&'static str> {
+pub(crate) fn own_place(entity: EntityKind, property: &str) -> Option<&'static str> {
     Some(match (entity, property) {
         (EntityKind::Work, "contribution") => {
             "EXISTS (SELECT 1 FROM contributions x WHERE x.work_id = w.id)"
@@ -286,7 +286,7 @@ fn announced(tx: &WriteTx<'_>) -> Result<BTreeSet<i64>, StoreError> {
 }
 
 /// A `count(*)`, never negative.
-fn counted(count: i64) -> u64 {
+pub(crate) fn counted(count: i64) -> u64 {
     u64::try_from(count).unwrap_or(0)
 }
 

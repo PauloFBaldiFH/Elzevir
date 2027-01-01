@@ -30,7 +30,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::owed_for_loans;
 use crate::accounts::{FineNow, close_overdue};
-use crate::calendar::read_calendar;
+use crate::calendar::{read_calendar, read_hours};
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
@@ -393,7 +393,7 @@ pub(crate) fn desk_renewal(
     };
     let calendar = read_calendar(connection, loan.rules_branch(desk, policy).0)?;
     let at = loan.rules_at(category, desk, policy);
-    let by = (rules, at, &calendar, expires);
+    let by = (rules, at, (&calendar, desk), expires);
     let until = Until::Period(policy.renewal_base().value);
     let due = renewed_due(connection, &loan, by, now, (until, policy))?.map(|(_, due)| due);
     Ok(Some(due.map(|_| ())))
@@ -680,7 +680,7 @@ pub(crate) fn fees(
         let at = loan.rules_at(category, desk, policy);
         let calendar = read_calendar(connection, loan.rules_branch(desk, policy).0)?;
         let until = Until::Period(policy.renewal_base().value);
-        let by = (rules, at, &calendar, expires);
+        let by = (rules, at, (&calendar, desk), expires);
         let Ok((from, due)) = renewed_due(connection, &loan, by, now, (until, policy))? else {
             continue;
         };
@@ -722,7 +722,12 @@ fn no_later(
 fn renewed_due(
     connection: &Connection,
     loan: &Loan,
-    (rules, at, calendar, expires): (&[CirculationRule], RuleScopeKey, &Calendar, Date),
+    (rules, at, (calendar, desk), expires): (
+        &[CirculationRule],
+        RuleScopeKey,
+        (&Calendar, Option<BranchId>),
+        Date,
+    ),
     now: &Zoned,
     (until, policy): (Until, &CirculationPolicy),
 ) -> rusqlite::Result<Result<(Zoned, Zoned), RenewRefusal>> {
@@ -731,7 +736,8 @@ fn renewed_due(
         Until::Day(day) => chosen_due(day, now),
         Until::Period(base) => {
             let rule = loan_rule(rules, &at, USE_DAYS_MODE);
-            let period = policy.due_date(&rule, calendar, Some(expires));
+            let hours = read_hours(connection, loan.rules_branch(desk, policy).0)?;
+            let period = policy.due_date(&rule, (calendar, &hours), Some(expires));
             let due = renewal_due(&loan.due, now, base, &period);
             if due.as_ref().is_ok_and(|due| due < now) {
                 from = now;
@@ -793,7 +799,7 @@ fn apply(
     (until, policy): (Until, &CirculationPolicy),
 ) -> rusqlite::Result<Result<NewPeriod, RenewRefusal>> {
     let calendar = read_calendar(connection, loan.rules_branch(desk, policy).0)?;
-    let by = (rules, at, &calendar, expires);
+    let by = (rules, at, (&calendar, desk), expires);
     let (from, due) = match renewed_due(connection, loan, by, now, (until, policy))? {
         Ok(period) => period,
         Err(refusal) => return Ok(Err(refusal)),
