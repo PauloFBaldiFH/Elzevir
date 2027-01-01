@@ -78,6 +78,7 @@ fn well() -> ServerHealth {
         disk: Some(DiskSpace {
             free: 50_000_000_000,
             database: 2_000_000,
+            uncleaned: false,
         }),
         last_change: Some(at("2026-12-24T11:59:00Z")),
         zone: ServerZone {
@@ -105,6 +106,21 @@ fn a_part_speaks_up_only_when_something_is_wrong() {
     server.last_change = Some(at("2026-12-24T13:00:00Z"));
     let (parts, named) = troubled(Some(&tasks()), &server);
     assert_eq!((parts, named), (9, vec!["The computer's clock".to_owned()]));
+}
+
+#[test]
+fn a_database_that_waits_to_be_cleaned_is_told_and_is_no_failure() {
+    let t = I18n::english().unwrap();
+    let waits = |uncleaned| {
+        let mut server = well();
+        server.disk.as_mut().unwrap().uncleaned = uncleaned;
+        let parts = parts(&t, Some(&tasks()), &server, true, &now());
+        let disk = parts.into_iter().find(|part| part.name == "Disk").unwrap();
+        assert!(disk.troubles.is_empty());
+        disk.now.iter().any(|line| line.contains("deleted"))
+    };
+    assert!(waits(true));
+    assert!(!waits(false));
 }
 
 #[test]

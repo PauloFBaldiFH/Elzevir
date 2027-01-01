@@ -27,6 +27,7 @@ mod config;
 mod cover_finder;
 mod cover_run;
 mod covers_config;
+mod deleted_data;
 mod designation_run;
 mod desk_day_cli;
 mod desktop;

@@ -256,9 +256,16 @@ struct Request<H: CommandHandler> {
     place: Option<Place>,
 }
 
+/// What waits for the writer thread.
+enum Queued<H: CommandHandler> {
+    Command(Request<H>),
+    /// The rewrite of `deleted_data`, which no transaction can hold.
+    Clean(oneshot::Sender<Result<(), StoreError>>),
+}
+
 /// Owns the queue sender and the writer thread.
 pub(crate) struct WriterHandle<H: CommandHandler> {
-    queue: Option<SyncSender<Request<H>>>,
+    queue: Option<SyncSender<Queued<H>>>,
     thread: Option<JoinHandle<Result<(), StoreError>>>,
     watch: Arc<QueueWatch>,
     window: Arc<Window>,
@@ -322,12 +329,12 @@ impl<H: CommandHandler> WriterHandle<H> {
         let queue = self.queue.as_ref().ok_or(SubmitError::Closed)?;
         let (reply, receiver) = oneshot::channel();
         let waiting = self.watch.entering();
-        let sent = queue.try_send(Request {
+        let sent = queue.try_send(Queued::Command(Request {
             command,
             actor,
             reply,
             place: None,
-        });
+        }));
         match sent {
             Ok(()) => {
                 self.watch.entered(waiting);
@@ -364,12 +371,23 @@ impl<H: CommandHandler> WriterHandle<H> {
             reply,
             place: Some(place),
         };
-        if queue.send(request).is_err() {
+        if queue.send(Queued::Command(request)).is_err() {
             self.watch.left();
             return Err(SubmitError::Closed);
         }
         self.watch.entered(waiting);
         Ok(Pending { reply: receiver })
+    }
+}
+
+impl<H: CommandHandler> WriterHandle<H> {
+    /// Rewrites the database without what was deleted, between two commands, and waits for it.
+    pub(crate) fn clean(&self) -> Result<(), StoreError> {
+        let gone = || StoreError::Thread("the writer has stopped".to_owned());
+        let queue = self.queue.as_ref().ok_or_else(gone)?;
+        let (reply, receiver) = oneshot::channel();
+        queue.send(Queued::Clean(reply)).map_err(|_| gone())?;
+        receiver.blocking_recv().unwrap_or_else(|_| Err(gone()))
     }
 }
 
@@ -400,21 +418,41 @@ fn refresh_statistics(connection: &Connection) -> Result<(), StoreError> {
 fn run<H: CommandHandler>(
     mut connection: Connection,
     mut handler: H,
-    requests: &Receiver<Request<H>>,
+    requests: &Receiver<Queued<H>>,
     (max_batch, library): (usize, &Library),
     watch: &QueueWatch,
 ) -> Result<(), StoreError> {
     // A command that goes alone, taken while a batch was being filled.
     let mut held = None;
-    while let Some((first, alone)) = held.take().or_else(|| {
-        requests
-            .iter()
-            .find_map(|request| taken(request, watch, library))
-    }) {
+    loop {
+        let next = match held.take() {
+            Some(next) => next,
+            None => match requests.recv() {
+                Ok(Queued::Command(request)) => match taken(request, watch, library) {
+                    Some(next) => next,
+                    None => continue,
+                },
+                Ok(Queued::Clean(reply)) => {
+                    // Whoever asked may have gone; the database is clean all the same.
+                    drop(reply.send(crate::deleted_data::clean(&connection)));
+                    continue;
+                }
+                Err(_) => break,
+            },
+        };
+        let (first, alone) = next;
+        let mut cleaning = None;
         let mut batch = Vec::with_capacity(max_batch);
         batch.push(first);
         while !alone && batch.len() < max_batch {
-            let Ok(next) = requests.try_recv() else { break };
+            let next = match requests.try_recv() {
+                Ok(Queued::Command(next)) => next,
+                Ok(Queued::Clean(reply)) => {
+                    cleaning = Some(reply);
+                    break;
+                }
+                Err(_) => break,
+            };
             match taken(next, watch, library) {
                 Some((next, false)) => batch.push(next),
                 Some(single) => {
@@ -426,6 +464,9 @@ fn run<H: CommandHandler>(
         }
         commit_batch(&mut connection, &mut handler, batch, library);
         write_refusals(&connection, watch);
+        if let Some(reply) = cleaning {
+            drop(reply.send(crate::deleted_data::clean(&connection)));
+        }
     }
     connection.execute_batch("PRAGMA optimize;")?;
     let busy = connection.query_row_cached("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
