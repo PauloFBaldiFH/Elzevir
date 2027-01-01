@@ -51,8 +51,9 @@ const CURRENT: &str = "CASE :what
 /// What stands in the way of a change in patron `p`: a number of [`obstacle`], or `NULL`.
 const OBSTACLE: &str = "CASE :what
     WHEN 'field' THEN iif(EXISTS (
-        SELECT 1 FROM patron_fields f
-        WHERE f.id = :field AND f.category_id <> p.category_id), 1, NULL)
+        SELECT 1 FROM patron_field_categories c WHERE c.field_id = :field)
+        AND NOT EXISTS (SELECT 1 FROM patron_field_categories c
+                        WHERE c.field_id = :field AND c.category_id = p.category_id), 1, NULL)
     WHEN 'category' THEN CASE
         WHEN p.category_id = :waiting THEN 2
         WHEN EXISTS (SELECT 1 FROM patron_categories c
@@ -504,7 +505,9 @@ fn still_fit(
         .prepare_cached(
             "SELECT f.kind FROM patron_fields f JOIN patrons p ON p.id = ?2
              WHERE f.id = ?1 AND f.is_unique = 0 AND (f.repeatable = 1 OR ?3 < 2)
-               AND (f.category_id IS NULL OR f.category_id = p.category_id)",
+               AND (NOT EXISTS (SELECT 1 FROM patron_field_categories c WHERE c.field_id = f.id)
+                    OR EXISTS (SELECT 1 FROM patron_field_categories c
+                               WHERE c.field_id = f.id AND c.category_id = p.category_id))",
         )?
         .query_row(
             params![

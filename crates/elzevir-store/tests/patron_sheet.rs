@@ -344,7 +344,8 @@ fn overwriting_keeps_the_value_of_a_field_of_another_category() {
     connection
         .execute_batch(
             "UPDATE patrons SET category_id = (SELECT id FROM patron_categories WHERE id <> (
-                 SELECT category_id FROM patron_fields WHERE name = 'Escola') LIMIT 1)
+                 SELECT c.category_id FROM patron_field_categories c
+                     JOIN patron_fields f ON f.id = c.field_id WHERE f.name = 'Escola') LIMIT 1)
              WHERE cardnumber = 'A0001'",
         )
         .unwrap();

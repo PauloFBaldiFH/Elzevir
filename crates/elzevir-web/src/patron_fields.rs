@@ -86,10 +86,13 @@ fn field_change(pairs: &[(String, String)]) -> Option<FieldChange> {
         repeatable: checked("repeatable"),
         unique: checked("unique"),
         required: checked("required"),
-        category: value("category")
-            .and_then(|category| category.parse().ok())
+        categories: pairs
+            .iter()
+            .filter(|(name, _)| name == "category")
+            .filter_map(|(_, category)| category.parse().ok())
             .filter(|category| *category != 0)
-            .map(PatronCategoryId),
+            .map(PatronCategoryId)
+            .collect(),
         opac_shown: checked("opac_shown"),
         searchable: checked("searchable"),
         printed_on_cards: checked("printed_on_cards"),
@@ -233,7 +236,12 @@ async fn fields_page(
                     repeatable: line.spec.repeatable,
                     unique: line.spec.unique,
                     required: line.spec.required,
-                    category: line.spec.category.map_or(0, |category| category.0),
+                    categories: line
+                        .spec
+                        .categories
+                        .iter()
+                        .map(|category| category.0)
+                        .collect(),
                     opac_shown: line.spec.opac_shown,
                     searchable: line.spec.searchable,
                     printed_on_cards: line.spec.printed_on_cards,
@@ -267,7 +275,8 @@ mod tests {
             ("id", "4"),
             ("name", "Shift"),
             ("kind", "list"),
-            ("category", "0"),
+            ("category", "3"),
+            ("category", "5"),
             ("repeatable", "1"),
             ("option.7", "Morning"),
             ("option.8", " "),
@@ -278,7 +287,8 @@ mod tests {
             panic!("not an update");
         };
         assert_eq!(field, PatronFieldId(4));
-        assert!(spec.repeatable && !spec.unique && spec.category.is_none());
+        assert!(spec.repeatable && !spec.unique);
+        assert_eq!(spec.categories, [PatronCategoryId(3), PatronCategoryId(5)]);
         let FieldKind::List(options) = spec.kind else {
             panic!("not a list");
         };

@@ -1920,6 +1920,9 @@ const MIGRATIONS: &[&str] = &[
     // 520: the second factor of the staff (second-factor.md), and two columns added by
     // `circulation_columns::add_second_factor_columns`.
     include_str!("second_factor.sql"),
+    // 521: the categories of an additional patron field, several in place of one, and the
+    // template of the desk form; the column of the one goes in `patron_template::migrate`.
+    include_str!("patron_template.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1929,6 +1932,8 @@ const MATCH_KEYS_VERSION: i64 = 5;
 const FORM_DEMANDS_VERSION: i64 = 510;
 /// The migration that adds where the value of a template's field comes from.
 const FORM_SOURCES_VERSION: i64 = 518;
+/// The migration of the template of the patron form.
+const PATRON_TEMPLATE_VERSION: i64 = 521;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;

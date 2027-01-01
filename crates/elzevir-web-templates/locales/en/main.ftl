@@ -3610,6 +3610,43 @@ patron-category-patrons = { $count ->
     [one] 1 patron
    *[other] { $count } patrons
 }
+patron-template-title = Patron form
+patron-template-intro = The order, the sections, the names and the helps of the form that registers a patron. It holds for every patron. Nothing here changes what is already on a patron’s record.
+patron-template-of-fields = order, sections, names and helps of every field
+patron-template-keep = Show the form again
+patron-template-total = { $count ->
+    [one] { $count } field, in the order of the form
+   *[other] { $count } fields, in the order of the form
+}
+patron-template-demand-locked = Your profile does not change how much each field is asked for. Whoever changes the circulation rules does.
+patron-template-always = Always required
+patron-template-left-out = Left out of the form
+patron-template-in-fields = change it in the additional fields
+patron-template-section-name = Name of the section (empty for no heading)
+patron-template-section-unnamed = Section { $number }, without a heading
+patron-template-section-empty = No fields yet. Mark fields and take them here.
+patron-template-section-remove-of = Remove the heading “{ $name }” and keep its fields
+patron-template-section-removed = Section removed. Its fields went to the one beside it. This is not saved yet.
+patron-template-nothing-moved = Nothing changed: mark at least one field first, and choose another section.
+patron-template-more = Name, help and starting value
+patron-template-more-of = Name, help and starting value of “{ $name }”
+patron-template-starting = Starting value for a new patron
+patron-template-start-day = The day below
+patron-template-start-date = Day it starts with (empty for none)
+patron-template-saved = Patron form saved.
+patron-template-reset = Back to the original form
+patron-template-reset-warning = This deletes the order, the sections, the names, the helps and the starting values written here. What is required or left out stays as it is, and so do the additional fields and the patrons.
+patron-template-reset-confirm = Go back to the original form
+patron-template-was-reset = The patron form is the original one again.
+patron-template-stale = Nothing was saved: somebody changed the patron form meanwhile. Open the page again to see how it is now, and make your change over it.
+patron-template-demand-refused = What is required or left out was not saved. { $reason }
+patron-template-demand-refused-only = The order, the names and the helps were saved, but what is required or left out was not. { $reason }
+patron-template-error-sections = Nothing was saved: the form has from 1 to 40 sections. Remove some.
+patron-template-error-section-name = Nothing was saved: the name of a section is longer than 80 characters. Shorten it.
+patron-template-error-label = Nothing was saved: the name given to “{ $name }” is longer than 80 characters, or the field has its own name. Shorten it, or leave it empty.
+patron-template-error-help = Nothing was saved: the help of “{ $name }” is longer than 500 characters. Shorten it.
+patron-template-error-starting = Nothing was saved: “{ $name }” cannot start with this value. Write another one, or leave it empty.
+patron-template-error-twice = Nothing was saved: the field “{ $name }” is in the form twice. Open the page again.
 patron-fields-title = Additional patron fields
 patron-fields-intro = Fields the library adds to the patron record. A list field chooses from its options; give the new options one per line. An option a patron holds can be renamed but not removed.
 patron-field-kind = Kind
@@ -3617,7 +3654,7 @@ patron-field-kind-text = Text
 patron-field-kind-date = Date
 patron-field-kind-list = List
 patron-field-category = Applies to
-patron-field-every-category = Every category
+patron-field-category-hint = Mark the categories that have this field. With none marked, every patron has it.
 patron-field-repeatable = Repeatable
 patron-field-unique = Unique
 patron-field-required = Required
@@ -13181,7 +13218,7 @@ patron-batch-new-category = New category
 patron-batch-new-branch = New branch
 patron-batch-new-value = New value of { $field }
 patron-batch-clear = Leave it empty
-patron-batch-field-only = Only for the category { $category }.
+patron-batch-field-only = Only for { $category }.
 patron-batch-move-hint = Nothing was changed yet. Choose what every patron of the batch takes from the new category, and see what will change.
 patron-batch-move-notices = Use the notices of the category in place of each patron's own
 patron-batch-see = See what will change

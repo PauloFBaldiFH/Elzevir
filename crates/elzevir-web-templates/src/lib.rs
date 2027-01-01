@@ -179,6 +179,7 @@ mod opac_interlibrary;
 mod opac_online;
 mod page_problems;
 mod patron_sections;
+mod patron_template;
 mod record_reports;
 mod relation_map;
 mod staff_account;
@@ -352,6 +353,10 @@ pub use patron_messages::{
     EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
 };
 pub use patron_sections::PatronSection;
+pub use patron_template::{
+    DeskField, DeskHint, DeskSection, PatronFieldText, PatronFieldTexts, PatronRowStart,
+    PatronTemplatePage, PatronTemplateRow, PatronTemplateSection,
+};
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OpacTitlesAsked, OwnSuggestionRow,
     ReasonListView, StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons,

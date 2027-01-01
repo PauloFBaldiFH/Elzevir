@@ -795,3 +795,256 @@ fn the_pages_show_the_second_address_and_the_choice_of_the_notices() {
     );
     drop(server);
 }
+
+const TEMPLATE: &str = "/equipe/leitores/modelo";
+
+/// The page of the template, its versions, and every field it posts but the buttons.
+struct Template<'a> {
+    address: SocketAddr,
+    staff: &'a str,
+}
+
+impl Template<'_> {
+    fn page(&self) -> String {
+        request(self.address, "GET", TEMPLATE, self.staff, "")
+    }
+
+    /// Posts `rows`, as the form writes them, with the versions of `page`.
+    fn post(&self, page: &str, rows: &str) -> String {
+        let of = |name: &str| between(page, &format!("name=\"{name}\" value=\""), '"').to_owned();
+        let body = format!(
+            "csrf={}&row_version={}&escolhas={}&{rows}",
+            of("csrf"),
+            of("row_version"),
+            of("escolhas")
+        );
+        let headers = format!("{}{FORM}", self.staff);
+        request(self.address, "POST", TEMPLATE, &headers, &body)
+    }
+}
+
+/// The places of `names` on `page`, which must be in this order.
+fn in_order(page: &str, names: &[&str]) {
+    let places: Vec<_> = names
+        .iter()
+        .map(|name| page.find(&format!("name=\"{name}\"")))
+        .collect();
+    let all_there = places.iter().all(Option::is_some);
+    assert!(all_there && places.is_sorted(), "{names:?} {places:?}");
+}
+
+/// Items 15 to 21: the desk form follows the template, and only a new patron gets a
+/// starting value.
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one template, and every form that follows it"
+)]
+fn the_desk_form_follows_the_template_of_the_library() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let template = Template {
+        address,
+        staff: &staff,
+    };
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let new = "/equipe/leitores/novo";
+
+    // Before anybody saves, the form is the original one.
+    let before = get(new);
+    let original = [
+        "cardnumber",
+        "surname",
+        "first_name",
+        "preferred_name",
+        "cpf",
+        "external_id",
+        "date_of_birth",
+        "email",
+        "second_email",
+        "phone",
+        "address",
+        "branch",
+        "category",
+        "expires",
+        "staff_note",
+        "history_kept",
+    ];
+    in_order(&before, &original);
+    assert!(field(&before, "cardnumber").unwrap().contains(" autofocus"));
+    assert!(!before.contains("patron-section") && !before.contains("patron-field"));
+    let page = template.page();
+    assert!(
+        !page.contains("value=\"original\""),
+        "nothing to go back from"
+    );
+
+    let rows = "secao=Contato&campo=phone&exigencia=required&rotulo=WhatsApp\
+                &ajuda=Com+o+DDD&inicio_valor=(77)+&secao=Quem+%C3%A9&campo=surname\
+                &campo=cardnumber&campo=address&exigencia=folded\
+                &campo=staff_note&exigencia=optional&inicio_valor=Conferir&acao=salvar";
+    let saved = template.post(&page, rows);
+    assert_eq!(
+        header(&saved, "location"),
+        Some("/equipe/leitores/modelo?feito=salvo"),
+        "{saved}"
+    );
+
+    let page = get(new);
+    in_order(
+        &page,
+        &["phone", "surname", "cardnumber", "staff_note", "first_name"],
+    );
+    for (text, times) in [
+        ("<legend>Contato</legend>", 1),
+        ("<label>WhatsApp <input", 1),
+        ("id=\"phone-hint\">Com o DDD</p>", 1),
+        (" autofocus", before.matches(" autofocus").count()),
+    ] {
+        assert_eq!(page.matches(text).count(), times, "{text}");
+    }
+    let phone = field(&page, "phone").unwrap();
+    for part in [
+        "value=\"(77)\"",
+        " required",
+        " autofocus",
+        "aria-describedby=\"phone-hint\"",
+    ] {
+        assert!(phone.contains(part), "{part}: {phone}");
+    }
+    assert!(page.contains(">Conferir</textarea>"));
+    let (_, folded) = page.split_once("<details class=\"patron-more\"").unwrap();
+    assert!(field(folded, "address").is_some());
+
+    // The choice itself changed, and its screen says so.
+    let choices = get(CHOICES);
+    let (_, choice) = choices.split_once("patron_required_fields").unwrap();
+    assert!(choice.contains("value=\"phone\" checked"), "{choice}");
+
+    // A patron on file holds what they held.
+    let edit = get(&format!("/equipe/leitores/{}/editar", library.patron.0));
+    assert!(
+        field(&edit, "phone")
+            .unwrap()
+            .contains("value=\"3333-4444\"")
+    );
+    assert!(!edit.contains("Conferir"));
+
+    // A refusal keeps what was typed, and does not put the starting value back.
+    let body = format!(
+        "csrf={csrf}&row_version=0&op=save&branch={}&category={}&cardnumber=2&surname=Lima\
+         &phone=&staff_note=",
+        library.branch, library.category
+    );
+    let refused = request(address, "POST", new, &format!("{staff}{FORM}"), &body);
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(!refused.contains("(77)") && !refused.contains("Conferir"));
+
+    // The portal takes the name and the help, and no starting value.
+    let portal = request(address, "GET", "/conta/cadastro", "", "");
+    assert!(portal.contains("<label>WhatsApp"), "{portal}");
+    assert!(portal.contains("<small id=\"phone-help\">Com o DDD</small>"));
+    assert!(required_and_empty(&portal, "phone"), "{portal}");
+
+    let page = template.page();
+    let reset = template.post(&page, "acao=original");
+    assert_eq!(
+        header(&reset, "location"),
+        Some("/equipe/leitores/modelo?feito=original")
+    );
+    let after = get(new);
+    in_order(
+        &after,
+        &["cardnumber", "surname", "first_name", "phone", "staff_note"],
+    );
+    assert!(required(&after, "phone"), "the choices stay");
+    drop(server);
+}
+
+fn required_and_empty(page: &str, name: &str) -> bool {
+    let tag = field(page, name).unwrap();
+    tag.contains(" required") && tag.contains("value=\"\"")
+}
+
+/// Items 17, 22 and 24: the buttons change only the page, a stale page overwrites nothing,
+/// and a template that is refused keeps what was typed.
+#[test]
+fn the_page_of_the_template_writes_only_when_it_is_saved() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, _) = sign_in(address, "ana", PASSWORD);
+    let template = Template {
+        address,
+        staff: &staff,
+    };
+    let first = template.page();
+    assert!(first.contains("data-unsaved=\"false\""));
+
+    let rows = "secao=&campo=cardnumber&campo=surname&campo=phone&exigencia=optional";
+    let moved = template.post(&first, &format!("{rows}&acao=campo-sobe/surname"));
+    assert!(moved.starts_with("HTTP/1.0 200 "), "{moved}");
+    assert!(moved.contains("data-unsaved=\"true\""));
+    let button = moved.split("campo-sobe/surname\"").nth(1).unwrap();
+    assert!(button.split_once('>').unwrap().0.contains(" autofocus"));
+    let added = template.post(&first, &format!("{rows}&secao_nova=Escola&acao=secao-nova"));
+    assert!(added.contains("name=\"secao\" value=\"Escola\""), "{added}");
+    let kept = template.post(&first, rows);
+    assert!(kept.starts_with("HTTP/1.0 200 "), "{kept}");
+    assert!(
+        template.page().contains("data-unsaved=\"false\""),
+        "nothing was written"
+    );
+
+    let long = "a".repeat(81);
+    let refused = template.post(
+        &first,
+        &format!("secao=&campo=surname&rotulo={long}&acao=salvar"),
+    );
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(refused.contains(&long) && refused.contains("“Surname”"));
+
+    let named = |name: &str| format!("secao={name}&campo=surname&acao=salvar");
+    let saved = template.post(&first, &named("Um"));
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    let stale = template.post(&first, &named("Dois"));
+    assert!(stale.starts_with("HTTP/1.0 422 "), "{stale}");
+    assert!(stale.contains("meanwhile") && stale.contains("value=\"Dois\""));
+    assert!(template.page().contains("value=\"Um\""));
+
+    // The choices changed since the page was read: the template is kept and the page says
+    // what was not.
+    let now = template.page();
+    let demand = "secao=Um&campo=surname&campo=email&exigencia=required&acao=salvar";
+    assert!(template.post(&now, demand).starts_with("HTTP/1.0 303 "));
+    let other = "secao=Tres&campo=email&exigencia=folded&acao=salvar";
+    let fresh = template.page();
+    let mixed = fresh.replacen(
+        &format!(
+            "name=\"escolhas\" value=\"{}\"",
+            between(&fresh, "name=\"escolhas\" value=\"", '"')
+        ),
+        &format!(
+            "name=\"escolhas\" value=\"{}\"",
+            between(&now, "name=\"escolhas\" value=\"", '"')
+        ),
+        1,
+    );
+    let half = template.post(&mixed, other);
+    assert!(half.starts_with("HTTP/1.0 422 "), "{half}");
+    assert!(
+        half.contains("The order, the names and the helps were saved"),
+        "{half}"
+    );
+    assert!(template.page().contains("value=\"Tres\""));
+
+    for bad in ["campo=surname&acao=salvar", "secao=&campo=245&acao=salvar"] {
+        assert!(template.post(&first, bad).starts_with("HTTP/1.0 400 "));
+    }
+    let headers = format!("{staff}{FORM}");
+    let forged = request(address, "POST", TEMPLATE, &headers, "csrf=x&acao=salvar");
+    assert!(forged.starts_with("HTTP/1.0 403 "), "{forged}");
+    drop(server);
+}

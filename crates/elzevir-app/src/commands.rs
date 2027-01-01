@@ -1127,6 +1127,10 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
     match command {
         PatronCommand::ChangeCategory(change) => category_kind(change),
         PatronCommand::ChangeField(change) => field_kind(change),
+        PatronCommand::ChangeTemplate(change) => match **change {
+            crate::patron_template::PatronTemplateChange::Save { .. } => "patrons.save_template",
+            crate::patron_template::PatronTemplateChange::Reset { .. } => "patrons.reset_template",
+        },
         PatronCommand::Add(_) => "patrons.add",
         PatronCommand::AddDependent(_) => "patrons.add_dependent",
         PatronCommand::Update(_) => "patrons.update",

@@ -239,9 +239,7 @@ impl PatronForm {
     ) {
         let applies = |field: PatronFieldId| {
             let limit = kinds.iter().find(|line| line.id == field);
-            limit
-                .and_then(|line| line.spec.category)
-                .is_none_or(|category| category == fields.category)
+            limit.is_none_or(|line| line.spec.applies_to(fields.category))
         };
         let erased = |field: PatronFieldId| self.erase.contains(&field.0);
         let held = |field: PatronFieldId| stored.extra.iter().any(|extra| extra.field == field);
@@ -430,6 +428,28 @@ async fn offered(
         .collect()
 }
 
+/// The fields of the form where the library's template puts them (patron-form.md, items 15
+/// to 20); `focus` opens the page in the first one.
+async fn laid_out(
+    state: &AppState,
+    template: &elzevir_domain::patron_template::PatronTemplate,
+    form: elzevir_domain::patron_form::PatronForm,
+    extras: Vec<ExtraInput>,
+    focus: bool,
+) -> crate::patron_template::Drawn {
+    crate::patron_template::Layout {
+        t: &state.inner.i18n,
+        template,
+        form,
+        extras,
+        card_length: crate::patron_form_rules::card_length(state).await,
+        age_limit: crate::patron_form_rules::age_limit(state, false).await,
+        mobile: state.phone.is_some(),
+        focus,
+    }
+    .drawn()
+}
+
 /// The form with what registration at the desk adds (patrons.md, items 18b and 18c).
 pub(crate) async fn form_page_with(
     state: &AppState,
@@ -459,11 +479,13 @@ pub(crate) async fn form_page_with(
             .map(|guarantor| crate::dependents::Known::read(desk.as_ref(), actor, guarantor))
             .transpose()?;
         let categories = desk.categories()?;
-        let lists = (codes.branches, categories, desk.fields()?);
+        let fields = desk.fields()?;
+        let template = crate::patron_template::in_force(desk.as_ref(), &fields);
+        let lists = (codes.branches, categories, fields, template);
         Ok::<_, PatronDeskError>((lists, movement, guarantees, known))
     })
     .await;
-    let ((branches, categories, fields), movement, guarantees, known) = match lists {
+    let ((branches, categories, fields, template), movement, guarantees, known) = match lists {
         Ok(Ok(lists)) => lists,
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -493,20 +515,20 @@ pub(crate) async fn form_page_with(
         (None, _) => None,
     };
     let boxes = crate::due_notices::Boxes::of(state).await;
-    let card_length = crate::patron_form_rules::card_length(state).await;
     let (form, first_only) = crate::patron_form_rules::with_password_rule(state).await;
     let password = crate::patron_password::with_ways(state, page.password, first_only).await;
+    let focus = extras.category_move.is_none();
+    let drawn = laid_out(state, &template, form, extra_fields, focus).await;
     let mut response = render(&StaffPatronForm {
-        extra_fields,
-        card_length,
-        age_limit: crate::patron_form_rules::age_limit(state, false).await,
+        sections: drawn.sections,
+        folded_fields: drawn.folded,
+        folded_filled: crate::patron_template::folded_filled(form, &page.values),
         t: &state.inner.i18n,
         csrf: &session.csrf,
         action: page.action,
         title: page.title,
         row_version: page.row_version,
         values: page.values,
-        rules: crate::patron_form_rules::drawn(form),
         branches: branches
             .into_iter()
             .map(|branch| (branch.id.0, branch.name))
@@ -516,7 +538,6 @@ pub(crate) async fn form_page_with(
         refused,
         password,
         anonymize: privacy,
-        mobile: state.phone.is_some(),
         notice: extras.notice,
         first_category,
         duplicates: extras.duplicates,
@@ -575,10 +596,7 @@ fn extra_inputs(
                 .filter(|value| !value.trim().is_empty())
                 .map(|value| (*value).to_owned())
                 .collect();
-            let other_category = line
-                .spec
-                .category
-                .is_some_and(|category| category.0 != values.category);
+            let other_category = !line.spec.applies_to(PatronCategoryId(values.category));
             let erasing = if !on_file || !other_category || boxes.is_empty() {
                 Erasing::NotOffered
             } else if values.erase.contains(&id) {
@@ -594,11 +612,13 @@ fn extra_inputs(
                 name: line.spec.name,
                 kind,
                 required: line.spec.required,
-                only_for: line.spec.category.and_then(|category| {
-                    categories
+                only_for: (!line.spec.categories.is_empty()).then(|| {
+                    let names: Vec<_> = categories
                         .iter()
-                        .find(|known| known.id == category)
-                        .map(|known| known.name.clone())
+                        .filter(|known| line.spec.categories.contains(&known.id))
+                        .map(|known| known.name.as_str())
+                        .collect();
+                    names.join(", ")
                 }),
                 options,
                 several: line.spec.repeatable,
@@ -659,7 +679,8 @@ pub(crate) async fn new_patron(
         Err(response) => return *response,
     };
     let Some(guarantor) = params.fiador.map(PatronId) else {
-        let page = new_page(&PatronForm::default(), None, StatusCode::OK, 0);
+        let mut page = new_page(&PatronForm::default(), None, StatusCode::OK, 0);
+        page.values = crate::patron_template::started(&state, &desk, page.values).await;
         return form_page(&state, &session, desk, page).await;
     };
     let start = match crate::dependents::start(&state, &session, &desk, guarantor).await {
@@ -667,7 +688,7 @@ pub(crate) async fn new_patron(
         Err(response) => return response,
     };
     let page = FormPage {
-        values: start.values,
+        values: crate::patron_template::started(&state, &desk, start.values).await,
         refused: start.refused,
         title: "dependent-new",
         ..new_page(&PatronForm::default(), None, StatusCode::OK, 0)

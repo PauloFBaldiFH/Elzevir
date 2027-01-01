@@ -187,7 +187,7 @@ fn save_type(
     };
     let spec = PatronFieldSpec {
         name,
-        category,
+        categories: category.into_iter().collect(),
         ..field_type.spec.clone()
     };
     let Ok(PatronOutput::FieldChanged(Some(field))) =

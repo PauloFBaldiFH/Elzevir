@@ -33,50 +33,18 @@
     {% if !dependent.relationships.is_empty() %}<label>{{ t.get("guarantor-relationship") }} <select name="relationship">{% for option in dependent.relationships %}<option value="{{ option }}"{% if *option == dependent.relationship %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>{% endif %}
     <p class="form-hint">{{ t.get("dependent-hint") }}</p>
   </fieldset>{% endif %}
-  <label>{{ t.get("patron-cardnumber") }} <input type="text" name="cardnumber" value="{{ values.cardnumber }}" maxlength="32" required{% if category_move.is_none() %} autofocus{% endif %}{% if card_length.is_some() %} aria-describedby="card-length"{% endif %}></label>{% if let Some(text) = card_length %}
-  <small id="card-length">{{ text }}</small>{% endif %}
-  <label>{{ t.get("patron-surname") }} <input type="text" name="surname" value="{{ values.surname }}" maxlength="256" required></label>
-  {% let folded = false %}{% include "patron_form_fields.html" %}
-  <label>{{ t.get("patron-branch") }} <select name="branch" required>
-    {% for (id, name) in branches %}<option value="{{ id }}"{% if *id == values.branch %} selected{% endif %}>{{ name }}</option>{% endfor %}
-  </select></label>
-  <label>{{ t.get("patron-category") }} <select name="category" required>
-    {% for (id, name) in categories %}<option value="{{ id }}"{% if *id == values.category %} selected{% endif %}>{{ name }}</option>{% endfor %}
-  </select></label>
-  {% if let Some(first) = first_category %}<fieldset class="patron-first-category">
-    <legend>{{ t.get("patron-first-category") }}</legend>
-    <p class="form-hint">{{ t.get("patron-first-category-hint") }}</p>
-    <label>{{ t.get("patron-first-category-name") }} <input type="text" name="category_name" value="{{ first.name }}" maxlength="256"></label>
-    <label>{{ t.get("patron-first-category-months") }} <input type="number" name="category_months" value="{{ first.months }}" min="1" max="999" inputmode="numeric"></label>
-    <button type="submit" name="op" value="category" formnovalidate>{{ t.get("patron-first-category-create") }}</button>
-  </fieldset>{% endif %}
-  <label>{{ t.get("patron-expires") }} <input type="date" name="expires" value="{{ values.expires }}"></label>
-  <p class="form-hint">{{ t.get("patron-expires-hint") }}</p>
-  {% if rules.staff_note.shown() && !rules.staff_note.folded() %}<label>{{ t.get("patron-staff-note") }} <textarea name="staff_note" maxlength="1000" rows="2"{% if rules.staff_note.required() %} required{% endif %}>{{ values.staff_note }}</textarea></label>{% endif %}
-  {% let kept = self.kept() %}{% if kept > 0 %}<p class="form-hint">{{ t.get_numbers("patron-extra-other-category", [("count", kept)]) }} {{ t.get("patron-extra-kept") }}</p>{% endif %}
-  {% for field in extra_fields %}
-  <fieldset class="patron-extra"{% if field.invalid %} aria-invalid="true"{% endif %}>
-    <legend>{{ field.name }}{% if field.required %} *{% endif %}{% if let Some(category) = field.only_for %} <span class="form-hint">({{ t.get("patron-extra-only-for") }} {{ category }})</span>{% endif %}</legend>
-    {% if field.kind == "list" %}
-      {% if field.several %}
-        {% for (id, label, chosen) in field.options %}<label><input type="checkbox" name="extra.{{ field.id }}.{{ id }}" value="{{ id }}"{% if *chosen %} checked{% endif %}> {{ label }}</label>{% endfor %}
-      {% else %}
-        <select name="extra.{{ field.id }}.0" aria-label="{{ field.name }}">
-          <option value=""></option>
-          {% for (id, label, chosen) in field.options %}<option value="{{ id }}"{% if *chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      {% endif %}
-    {% else %}
-      {% for value in field.boxes %}<input type="{{ field.kind }}" name="extra.{{ field.id }}.{{ loop.index0 }}" value="{{ value }}"{% if field.kind == "text" %} maxlength="255"{% endif %} aria-label="{{ field.name }}">{% endfor %}
-    {% endif %}
-    {% if field.erasing != Erasing::NotOffered %}<label><input type="checkbox" name="erase_extra" value="{{ field.id }}"{% if field.erasing == Erasing::Marked %} checked{% endif %}> {{ t.get_with("patron-extra-erase", "field", field.name) }}</label>{% endif %}
-  </fieldset>
-  {% endfor %}
-  {% if let Some(filled) = rules.folded(values) %}<details class="patron-more"{% if refused.is_some() %} open{% endif %}>
-    <summary>{{ t.get("patron-more-fields") }}{% if *filled > 0 %} <span class="form-hint">({{ t.get_numbers("patron-more-fields-filled", [("count", *filled)]) }})</span>{% endif %}</summary>
+  {% for section in sections %}{% if section.name.is_empty() %}
+  {% for field in section.fields %}{% include "patron_form_field.html" %}{% endfor %}
+  {% else %}<fieldset class="patron-section">
+    <legend>{{ section.name }}</legend>
+    <div class="registry-contact">
+    {% for field in section.fields %}{% include "patron_form_field.html" %}{% endfor %}
+    </div>
+  </fieldset>{% endif %}{% endfor %}
+  {% if !folded_fields.is_empty() %}<details class="patron-more"{% if refused.is_some() %} open{% endif %}>
+    <summary>{{ t.get("patron-more-fields") }}{% if folded_filled > 0 %} <span class="form-hint">({{ t.get_numbers("patron-more-fields-filled", [("count", folded_filled)]) }})</span>{% endif %}</summary>
   <div class="registry-contact">
-  {% let folded = true %}{% include "patron_form_fields.html" %}
-  {% if rules.staff_note.folded() %}<label>{{ t.get("patron-staff-note") }} <textarea name="staff_note" maxlength="1000" rows="2"{% if rules.staff_note.required() %} required{% endif %}>{{ values.staff_note }}</textarea></label>{% endif %}
+  {% for field in folded_fields %}{% include "patron_form_field.html" %}{% endfor %}
   </div>
   </details>{% endif %}
   <label><input type="checkbox" name="history_kept" value="1"{% if values.history_kept %} checked{% endif %}> {{ t.get("patron-history-consent") }}</label>

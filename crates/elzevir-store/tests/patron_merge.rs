@@ -237,7 +237,7 @@ fn fixtures(library: &Library, keeper: PatronId, merged: PatronId, child: Patron
          VALUES (1, 'Escola', 1, 0, 0, 0, 0, 0), (2, 'Apelido', 1, 1, 0, 0, 0, 0),
                 (3, 'Curso', 1, 0, 0, 0, 0, 0);
          INSERT INTO patron_categories (id, name, enrolment_months) VALUES (99, 'Aluno', 12);
-         UPDATE patron_fields SET category_id = 99 WHERE id = 3;",
+         INSERT INTO patron_field_categories (field_id, category_id) VALUES (3, 99);",
     )
     .unwrap();
     for (patron, field, text) in [

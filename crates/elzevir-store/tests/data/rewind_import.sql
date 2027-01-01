@@ -1,3 +1,9 @@
+-- Undo migration 521 (the categories of an additional field and the template of the patron form).
+DROP TABLE patron_template_fields;
+DROP TABLE patron_template_sections;
+DROP TABLE patron_templates;
+ALTER TABLE patron_fields ADD COLUMN category_id INTEGER REFERENCES patron_categories (id);
+DROP TABLE patron_field_categories;
 -- Undo migration 520 (the second factor of the staff).
 DROP TABLE staff_recovery_codes;
 DROP TABLE staff_second_factors;

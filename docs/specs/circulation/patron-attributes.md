@@ -1,6 +1,6 @@
-# Additional patron fields (v0)
+# Additional patron fields (v1)
 
-> Status: v0, task 7.1 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [patrons](patrons.md), [LGPD](lgpd.md), [patron migration](../migration/koha-patrons.md), gap G1 of the [switch gaps](../migration/gaps.md). Part a: the fields and their registry. Part b: the values on the patron. Part c: the Koha migration, the check and the SIP2 currency (G9). Criterion: **the fields and the values of the library's Koha arrive in the switch, and the desk uses them as in Koha**.
+> Status: v1 (a field for several categories, finding LEIT-6, 2027-01-01). v0: task 7.1 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [patrons](patrons.md), [LGPD](lgpd.md), [patron migration](../migration/koha-patrons.md), gap G1 of the [switch gaps](../migration/gaps.md). Part a: the fields and their registry. Part b: the values on the patron. Part c: the Koha migration, the check and the SIP2 currency (G9). Criterion: **the fields and the values of the library's Koha arrive in the switch, and the desk uses them as in Koha**.
 
 Koha lets a library define its own patron fields (`borrower_attribute_types`), and each patron holds values for them (`borrower_attributes`). The library's copy has 4 such fields: all choose from a list, 2 are unique, 2 apply to one category only, 3 are shown at checkout and 1 on the OPAC. The Elzevir calls them **additional patron fields**. Like categories, they are a generic registry the library creates; none comes with the Elzevir.
 
@@ -14,7 +14,7 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
    - **repeatable**: whether a patron can hold more than one value (Koha: `repeatable`);
    - **unique**: whether two patrons can share a value (Koha: `unique_id`);
    - **required**: whether the staff form refuses a patron without a value (Koha: `mandatory`);
-   - a **category**: the field applies to the patrons of one category, or to all (Koha: `category_code`);
+   - its **categories**: the field applies to the patrons of the categories marked, or to all when none is (Koha: `category_code`, which takes one). "Department" for teachers and staff is one field, not two;
    - **shown on the OPAC**: whether the patron sees it, read only, on their account (Koha: `opac_display`);
    - **searchable**: whether the staff patron search finds patrons by it (Koha: `staff_searchable`).
    - **printed on cards**: whether card designs may print it (task 9.14, part d: [patron cards](patron-cards.md), item 15). Koha has no such setting, so it is off for every field the switch brings.
@@ -26,14 +26,14 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
    - the kind changes while any patron holds a value (Koha has no such guard, and a value of another kind would stop making sense);
    - **repeatable** is turned off while a patron holds two values, or **unique** is turned on while two patrons share one (Koha: `Koha::Patron::Attribute::Type::check_repeatables` and `check_unique_ids`, 409);
    - an option some patron holds is removed (409);
-   - the category does not exist.
-5. Turning **required** on does not touch patrons who have no value; their next edit asks for one. Limiting a field to a category keeps the values of patrons of other categories (item 11).
+   - a category does not exist.
+5. Turning **required** on does not touch patrons who have no value; their next edit asks for one. Limiting a field to some categories keeps the values of patrons of the others (item 11).
 6. Deleting a field is refused while a patron holds a value for it (Koha: `admin/patron-attr-types.pl`, `ERROR_delete_in_use`, 409).
 7. Every change goes to the `audit_log` with who made it.
 
 ### The values (part b)
 
-8. The patron form shows, after the fixed fields, the additional fields of the patron's category and those of all categories, in name order. A text field is a text box, a date field a date box, a list field a selection. A repeatable field shows its values and one empty box more; at most 20 values per field.
+8. The patron form shows, after the fixed fields, the additional fields of the patron's category and those of all categories, in name order, or where the library's [Standard template](patron-form.md) puts them (items 15 to 24 there). A text field is a text box, a date field a date box, a list field a selection. A repeatable field shows its values and one empty box more; at most 20 values per field.
 9. The values are saved with the patron, in the same command, transaction and `row_version` as the other fields (patrons, item 7). Texts are trimmed and an empty box is no value. Saving replaces the patron's values of the fields that apply to their category; item 11 says what happens to the others.
 10. The form comes back with what was typed and the reason (422) when a required field has no value, a date is not a date, a text is too long, an option does not belong to the field, or a field that is not repeatable has two values (or any field more than 20); with 409 when a unique value is another patron's (Koha: `Koha::Patron::Attribute::store`, `unique_ok`, `repeatable_ok`, `value_ok`).
 11. **A value of a field of another category is kept.** The patron's category may change, a field may be limited after patrons have a value, and the switch brings such values from Koha (edge case 5). Saving keeps the value: with the form, a change of many patrons, a spreadsheet, the patron's own changes on the OPAC, and when two records are merged. Koha does the same: its form hides the field and posts it, value and all.
@@ -59,7 +59,7 @@ Koha lets a library define its own patron fields (`borrower_attribute_types`), a
 
 ## 2. Edge cases
 
-1. A list field limited to a category, with a unique option: two patrons cannot both hold it, a value kept by a patron of another category included; a patron of another category who does not hold it cannot get it.
+1. A list field limited to some categories, with a unique option: two patrons cannot both hold it, a value kept by a patron of another category included; a patron of another category who does not hold it cannot get it.
 2. Two staff save the same patron with different values: the second is refused as stale (patrons, item 7).
 3. A field turned unique while two patrons share a value is refused, and the page counts the values shared.
 4. A Koha type whose `authorised_value_category` has no values becomes a list field with no option, which item 2 forbids: it becomes a text field instead, and the report counts it.

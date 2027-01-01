@@ -253,7 +253,7 @@ fn field_type(
             repeatable: flag(row, "repeatable"),
             unique: flag(row, "unique_id"),
             required: flag(row, "mandatory"),
-            category: None,
+            categories: Vec::new(),
             opac_shown: flag(row, "opac_display"),
             searchable: flag(row, "staff_searchable"),
             printed_on_cards: false,

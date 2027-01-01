@@ -230,6 +230,7 @@ pub mod patron_messages;
 pub mod patron_payment_methods;
 pub mod patron_sheet;
 pub mod patron_sight;
+pub mod patron_template;
 pub mod patrons;
 pub mod pending;
 pub mod policy;

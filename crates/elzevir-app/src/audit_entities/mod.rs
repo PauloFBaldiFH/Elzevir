@@ -819,9 +819,10 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
     let patron = |id: i64| one(E::Patron, id);
     match command {
         PatronCommand::ChangeCategory(change) => families::category(change, output),
-        PatronCommand::ChangeField(_) | PatronCommand::SetRelationships(_) => {
-            Touched::Nothing(Untouched::NoHistory)
-        }
+        PatronCommand::ChangeField(_)
+        | PatronCommand::ChangeTemplate(_)
+        | PatronCommand::SetRelationships(_)
+        | PatronCommand::RegistrationsTold { .. } => Touched::Nothing(Untouched::NoHistory),
         PatronCommand::Add(_) => as_variant!(output, PatronOutput::Added)
             .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0)),
         PatronCommand::AddDependent(new) => as_variant!(output, PatronOutput::Added).map_or(
@@ -888,7 +889,6 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
                     patron(registered.patron.0)
                 })
         }
-        PatronCommand::RegistrationsTold { .. } => Touched::Nothing(Untouched::NoHistory),
         PatronCommand::Enrolment(command) => families::enrolment(command, output),
         PatronCommand::Details(command) => families::details(command),
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),

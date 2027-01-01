@@ -1,6 +1,6 @@
-# The library's patron form (v0)
+# The library's patron form (v1)
 
-> Status: v0, item `W2-24`, PR 4 of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Based on: [patrons](patrons.md), [patron account](../opac/patron-account.md), [the patron spreadsheet](patron-sheet.md) and [policy choices](../operations/policy-choices.md). Based on Koha 26.05.06.
+> Status: v1, with the Standard template (items 15 to 24, [ADR 0050](../../adr/0050-record-templates.md), findings LEIT-3 and LEIT-6 of the cataloging study, approved by Paulo on 2027-01-01). v0: item `W2-24`, PR 4 of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Based on: [patrons](patrons.md), [patron account](../opac/patron-account.md), [the patron spreadsheet](patron-sheet.md) and [policy choices](../operations/policy-choices.md). Based on Koha 26.05.06.
 
 Each library decides what it asks a patron. A school may need the date of birth, a small town library may want no e-mail at all. The library says once which fields it requires and which ones it leaves out, and the desk form, the portal and the spreadsheet all follow. It may also shorten the desk form by folding the fields it seldom fills in.
 
@@ -56,6 +56,36 @@ Each library decides what it asks a patron. A school may need the date of birth,
 
     A section with none of these fields brings nothing. When `PatronQuickAddFields` names a column, every field with none of its columns there is folded too. An empty one folds nothing.
 
+### The Standard template
+
+15. **The page "Patron form"** (`/equipe/leitores/modelo`, with the permission to edit patrons, reached from the additional fields and the categories) shows every field of the desk form in one list: the ones the program brings and the [additional ones](patron-attributes.md). It is the **Standard template**: it holds for every patron. Until somebody saves it, the form is the one of today, field by field, and the page shows that form.
+
+16. **What it arranges.**
+
+    | Setting | For which fields |
+    |---|---|
+    | Order, and the section the field is in | every field |
+    | Demand: required, optional, under "More fields", or left out | the ten of the choices above; the others show theirs |
+    | The library's name | the program's fields; an additional field has its own |
+    | Help, a short text under the field | every field |
+    | Starting value | phone, address, staff note, and each additional field that is not unique |
+
+17. **The demand is the three choices above**, seen from this page and not a copy of them. Changing it here changes the choice, which needs the permission to change the rules of circulation, and the History of the choice has it. Without the permission the page shows the demand and does not change it. Whether an additional field is required is set in its own registry, and the page links to it.
+
+18. **Sections** have a name, which draws a heading, or none, and then the fields follow the ones above. Folded fields go to "More fields" at the end of the form, in the order of the template. A section with no field on the form draws nothing. A section that is removed hands its fields to the one above, or to the one below when it is the first. The last one cannot be removed.
+
+19. **Nothing falls out of the template.** The card number, the surname, the branch, the category and the end of the enrolment may move, and are always on the form. The mobile number goes with the phone. An additional field created later goes to the end of the last section, in name order. A deleted one leaves.
+
+20. **Names and helps** hold on the desk form, on the portal registration and in the patron's own details. A help takes the place of the official hint of the field, when it has one. Refusals, the spreadsheet, the exports, the reports and the History use the official names.
+
+21. **Starting values** fill the form of a new patron when it opens, and the person changes or empties them as anything typed. A date may start with today. The portal, the spreadsheet, the switch and a patron on file never get one. A list starts with one of its options; if the option is deleted, the field starts empty. What the guarantor gives a dependent ([guarantors](guarantors.md), item 17) wins over the starting value. A value the field could not hold is refused when the template is saved. A name, a document, a date of birth and an e-mail are of one person and have none.
+
+22. **Every button works without a script and by keyboard.** "Up" and "down" move a section or a field; at the edge of a section, a field goes to the next one. Marked fields go together to another section. These buttons change the page only and keep the focus where it was; nothing is written before "Save", and leaving with changes asks first.
+
+23. **"Back to the original form"** deletes the order, the sections, the names, the helps and the starting values, after asking. The three choices, the additional fields and the patrons stay as they are.
+
+24. **Two people on the page:** the second is told and nothing is overwritten. Limits: 40 sections; names of 80 characters; helps of 500; a starting value within the limit of its field. The History of the page has each save.
+
 ## 2. Origin in Koha
 
 - `members/memberentry.pl`: `BorrowerMandatoryField` and `BorrowerUnwantedField`, split at `|`; `memberentrygen.tt` marks the required inputs and does not draw the unwanted ones. Only the browser checks a required field there.
@@ -72,6 +102,8 @@ Each library decides what it asks a patron. A school may need the date of birth,
 - There is one form. Koha has a second one for a quick registration, chosen at the button; here the same form is short, and the rest is one step away.
 - A mandatory field is never folded. Koha collapses a section with its mandatory fields inside.
 
+- The order, the sections, the names, the helps and the starting values are the library's. Koha groups only the additional attributes, by `class`; the rest of its form is fixed.
+
 ## 4. Edge cases
 
 1. A field in both choices is not shown and not required.
@@ -79,6 +111,11 @@ Each library decides what it asks a patron. A school may need the date of birth,
 3. The library leaves a field out while a form is open: the form sent the field, so it is saved.
 4. The policy cannot be read: the form shows every field as optional, and the server still refuses.
 
+5. The template changes while a form is open: the save goes by the names of the fields, so nothing typed is lost.
+6. The template cannot be read: the form is the one of today.
+7. The choices are saved and the template is refused, or the other way around: the page says which one was not saved, and keeps what was typed.
+
 ## 5. Out of scope
 
-- Which additional fields show and in what order: they keep their own registry ([patron attributes](patron-attributes.md)).
+- A template for each category of patron, which is the next item of the plan (LEIT-2).
+- The order and the sections on the portal, whose form is short and keeps its own.

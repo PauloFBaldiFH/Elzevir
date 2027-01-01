@@ -11,8 +11,10 @@ use crate::{I18n, Notice};
 pub struct DetailInput {
     /// Its name in the form.
     pub name: &'static str,
-    /// Fluent key of its label.
-    pub label: &'static str,
+    /// Its label.
+    pub label: String,
+    /// The library's help under it.
+    pub help: Option<String>,
     /// The `type` of the input.
     pub kind: &'static str,
     /// The `autocomplete` hint.
@@ -35,8 +37,8 @@ pub struct OpacDetails<'a> {
     pub csrf: &'a str,
     /// The fields, as on the record or as typed.
     pub inputs: Vec<DetailInput>,
-    /// The request that waits: each field's label key and the text asked, empty to clear.
-    pub waiting: Vec<(&'static str, String)>,
+    /// The request that waits: each field's label and the text asked, empty to clear.
+    pub waiting: Vec<(String, String)>,
     /// What the last form did, or why it was refused.
     pub notice: Option<Notice>,
 }
