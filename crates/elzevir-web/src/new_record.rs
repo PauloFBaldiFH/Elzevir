@@ -92,6 +92,7 @@ pub(crate) async fn new_family(
         }
         return drafted_family(&state, &headers, key, &lenses).await;
     }
+    let lenses = lenses.fresh(&state);
     let sets = match record_defaults::kept(&state).await {
         Ok(sets) => sets,
         Err(response) => return *response,
@@ -340,7 +341,10 @@ pub(crate) async fn new_instance(
     };
     let copy = params.copiar == Some(1);
     // A copy opens as the record it copies does.
-    let lenses = Lenses::load(&state, copy.then_some(InstanceId(id)), params.modelo).await;
+    let mut lenses = Lenses::load(&state, copy.then_some(InstanceId(id)), params.modelo).await;
+    if !copy {
+        lenses = lenses.fresh(&state);
+    }
     let work = source.work_description.clone();
     let start = if copy {
         copied(source)
@@ -421,7 +425,10 @@ pub(crate) async fn new_instance_of_work(
     };
     // The template goes by the Work that is there, not by what the form starts with.
     start.work_description = work;
-    let lenses = Lenses::load(&state, None, params.modelo).await;
+    let mut lenses = Lenses::load(&state, None, params.modelo).await;
+    if draft.is_none() {
+        lenses = lenses.fresh(&state);
+    }
     let t = &state.inner.i18n;
     let mut form = NewRecordForm {
         t,

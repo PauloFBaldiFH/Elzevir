@@ -145,7 +145,12 @@ fn the_choice_says_what_the_kind_of_record_opens() {
     let record = blank();
     let kinds = RecordKinds::of(&record.work_description, &record.instance.description);
     let bar = |templates: Vec<KeptTemplate>, choice| {
-        Lenses { templates, choice }.bar(&t, &kinds, 255, None)
+        Lenses {
+            templates,
+            choice,
+            fresh: None,
+        }
+        .bar(&t, &kinds, 255, None)
     };
     let chosen = |bar: &FormLensBar| -> Vec<String> {
         let chosen = bar.choices.iter().filter(|choice| choice.chosen);
@@ -205,6 +210,7 @@ fn a_new_record_draws_both_blocks_by_one_template() {
     let lenses = Lenses {
         templates: vec![kept(1, thesis())],
         choice: None,
+        fresh: None,
     };
     let bar = lenses.draw(
         &t,

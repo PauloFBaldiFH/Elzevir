@@ -251,6 +251,14 @@ fn page(
     (status, body).into_response()
 }
 
+/// The rules that the library has for every record. What only a record template asks for is
+/// changed on the page of the template (record-templates.md, item 9a).
+fn own_rules(store: &dyn QualityRulesStore) -> Result<QualityRules, QualityRulesError> {
+    let mut rules = store.quality_rules()?;
+    rules.rules.retain(|kept| kept.for_all);
+    Ok(rules)
+}
+
 /// Runs `read` where blocking is allowed.
 async fn blocking<T: Send + 'static>(
     read: impl FnOnce() -> Result<T, QualityRulesError> + Send + 'static,
@@ -282,7 +290,7 @@ pub(crate) async fn form(
         Err(response) => return *response,
     };
     let reader = Arc::clone(&store);
-    let Ok(rules) = blocking(move || reader.quality_rules()).await else {
+    let Ok(rules) = blocking(move || own_rules(&*reader)).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let required = koha_required(&state).await;
@@ -358,7 +366,7 @@ pub(crate) async fn change(
         Ok(None) => return Redirect::to(&format!("{PAGE}?feito=salvo")).into_response(),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    match blocking(move || store.quality_rules()).await {
+    match blocking(move || own_rules(&*store)).await {
         Ok(rules) => {
             let required = koha_required(&state).await;
             page(&state, &session, &rules, &required, answer)

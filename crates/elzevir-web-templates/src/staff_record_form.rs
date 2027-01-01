@@ -204,6 +204,8 @@ pub struct FormLensBar {
     pub choices: Vec<TemplateChoice>,
     /// Where the choice is remembered, for a stored record.
     pub remember: Option<String>,
+    /// The Instance of that record, which an edit of its Work names too.
+    pub instance: Option<i64>,
     /// Which templates are for the record equally, when that is why every field shows.
     pub tied: Option<String>,
     /// What the button that shows the other fields says; none when all show.
@@ -252,6 +254,22 @@ pub struct FormField {
     pub expected: bool,
     /// Whether the record template keeps it under "More fields" of its section.
     pub tucked: bool,
+    /// What the record template says of it.
+    pub asked: FieldAsked,
+}
+
+/// What the record template says of a field (docs/specs/catalog/record-templates.md, items
+/// 9b, 18 and 18c).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FieldAsked {
+    /// The library's own name.
+    pub name: Option<String>,
+    /// The library's help, under the field.
+    pub help: Option<String>,
+    /// Message key of how much it is asked for, when it is.
+    pub demand: Option<&'static str>,
+    /// Whether the value it has is the template's starting one.
+    pub started: bool,
 }
 
 impl FormSection {
@@ -304,9 +322,16 @@ impl FormField {
         }
     }
 
-    /// The label shown: the ontology's for a property, the interface's for a typed part.
+    /// The label shown: the library's own, when the record template has one.
     #[must_use]
     pub fn label(&self, t: &I18n) -> String {
+        (self.asked.name.clone()).unwrap_or_else(|| self.official(t))
+    }
+
+    /// The label without the library's: the ontology's for a property, the interface's for a
+    /// typed part.
+    #[must_use]
+    pub fn official(&self, t: &I18n) -> String {
         if self.ontology_label.is_empty() {
             t.get(self.label_key)
         } else {

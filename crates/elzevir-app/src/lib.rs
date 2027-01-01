@@ -105,6 +105,7 @@ pub mod failures;
 pub mod field_search;
 pub mod file_keys;
 pub mod file_ordering;
+pub mod form_demands;
 pub mod form_templates;
 pub mod found_by;
 pub mod full_text;

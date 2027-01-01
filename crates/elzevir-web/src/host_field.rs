@@ -6,7 +6,8 @@
 use elzevir_app::catalog::NewRecord;
 use elzevir_app::host_view::{EntryText, host_entries};
 use elzevir_web_templates::{
-    ColumnKind, DetailCell, FormCell, FormColumn, FormField, FormInput, FormSection, I18n,
+    ColumnKind, DetailCell, FieldAsked, FormCell, FormColumn, FormField, FormInput, FormSection,
+    I18n,
 };
 
 use crate::form_sections::instance_sections;
@@ -71,6 +72,7 @@ fn hosts_field(rows: Vec<Vec<FormCell>>) -> FormField {
         inherited: None,
         expected: false,
         tucked: false,
+        asked: FieldAsked::default(),
     }
 }
 

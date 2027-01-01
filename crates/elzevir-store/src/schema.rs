@@ -1890,10 +1890,16 @@ const MIGRATIONS: &[&str] = &[
     include_str!("staff_links.sql"),
     // 509: the packages whose titles without a record show in the public search.
     include_str!("online_shown.sql"),
+    // 510: what a field starts with, and which rules only templates ask for
+    // (record-templates.md, items 9a and 18), added by `form_templates::add_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
 const MATCH_KEYS_VERSION: i64 = 5;
+
+/// The migration that adds what a record template demands and starts with.
+const FORM_DEMANDS_VERSION: i64 = 510;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;

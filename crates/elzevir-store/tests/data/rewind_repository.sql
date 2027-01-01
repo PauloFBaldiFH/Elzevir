@@ -1,3 +1,6 @@
+-- Undo migration 510 (what a record template demands and starts with).
+ALTER TABLE form_template_fields DROP COLUMN starting;
+ALTER TABLE quality_rules DROP COLUMN for_all;
 -- Undo migration 509 (the titles without a record in the public search).
 DROP TABLE online_shown_packages;
 -- Undo migration 508 (the staff by the institution's sign-in).

@@ -2,8 +2,10 @@
 //! The record templates, under Administration (docs/specs/catalog/record-templates.md,
 //! items 13 to 15), and the form of a record drawn by them ([`lens`]).
 
+pub(crate) mod demands;
 mod draft;
 pub(crate) mod lens;
+mod starting;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -21,17 +23,18 @@ use elzevir_app::listing::sort_key;
 use elzevir_app::staff::Permission;
 use elzevir_data::{bibframe, vocabulary};
 use elzevir_domain::form_template::{
-    CONTENT_TYPES, Demand, FieldName, FormTemplate, ISSUANCE, MAX_NAME, TemplateField,
-    TemplateProblem, TemplateSection, TemplateUse,
+    CONTENT_TYPES, Demand, FieldName, FormTemplate, ISSUANCE, MAX_NAME, StartingValue,
+    TemplateField, TemplateProblem, TemplateSection, TemplateUse,
 };
 use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{
     FormTemplatePage, FormTemplateRow, FormTemplatesPage, I18n, TemplateChoice, TemplateChoices,
-    TemplateFieldRow, TemplateSectionRow, url_encode,
+    TemplateFieldRow, TemplateSectionRow, TemplateStart, url_encode,
 };
 use serde::Deserialize;
 
 use self::draft::{Action, Draft, posted_field, posted_use};
+use self::starting::{Blank, Start};
 use crate::form_sections::template_sections;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -502,7 +505,51 @@ const fn demand_key(demand: Demand) -> &'static str {
     }
 }
 
+/// What the page offers for the starting value of `kept` (item 18b).
+fn start_row(t: &I18n, blank: &Blank, kept: &TemplateField) -> Option<TemplateStart> {
+    let set = kept.starting.as_ref();
+    let text = match set {
+        Some(StartingValue::Text(text)) => text.clone(),
+        _ => String::new(),
+    };
+    Some(match blank.start(kept.field)? {
+        Start::Text => {
+            let way = |value: &str, key: &str, chosen| TemplateChoice {
+                value: value.to_owned(),
+                label: t.get(key),
+                chosen,
+            };
+            let (year, today) = (
+                set == Some(&StartingValue::Year),
+                set == Some(&StartingValue::Today),
+            );
+            TemplateStart {
+                text,
+                ways: vec![
+                    way("texto", "form-templates-start-written", !year && !today),
+                    way("ano", "form-templates-start-year", year),
+                    way("hoje", "form-templates-start-today", today),
+                ],
+                options: Vec::new(),
+            }
+        }
+        Start::List(options) => TemplateStart {
+            options: options
+                .into_iter()
+                .map(|option| TemplateChoice {
+                    chosen: option.value == text,
+                    value: option.value,
+                    label: option.label,
+                })
+                .collect(),
+            text: String::new(),
+            ways: Vec::new(),
+        },
+    })
+}
+
 fn section_rows(t: &I18n, template: &FormTemplate) -> Vec<TemplateSectionRow> {
+    let blank = Blank::new(t);
     let row = |kept: &TemplateField| TemplateFieldRow {
         value: posted_field(kept.field),
         name: field_name(t, kept.field),
@@ -518,6 +565,7 @@ fn section_rows(t: &I18n, template: &FormTemplate) -> Vec<TemplateSectionRow> {
         single: kept.single,
         label: kept.label.clone().unwrap_or_default(),
         help: kept.help.clone().unwrap_or_default(),
+        start: start_row(t, &blank, kept),
     };
     template
         .sections
@@ -690,6 +738,18 @@ async fn answer(
     let (id, row_version) = (kept.id, draft.row_version);
     let (command, done) = match draft.action {
         Action::Save => {
+            if let Some(field) = starting::refused(t, &draft.template) {
+                let name = field_name(t, field);
+                return Ok(Ok(Answer {
+                    template: Some(draft.template),
+                    row_version: Some(row_version),
+                    notice: Some((
+                        t.get_with("form-templates-start-refused", "name", &name),
+                        true,
+                    )),
+                    ..Answer::default()
+                }));
+            }
             let template = draft.template.clone();
             let command = FormTemplateCommand::Save {
                 id,

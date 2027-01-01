@@ -1796,6 +1796,8 @@ a.card-works { text-decoration: none; }
 .missing-text { font-size: 0.72rem; font-style: italic; color: var(--text-muted); }
 .items-missing { list-style: none; }
 .glance .missing-mark, .rail .missing-mark { display: none; }
+.form-demand { font-weight: 600; color: var(--pill-text); letter-spacing: 0; text-transform: none; font-size: 0.68rem; }
+.form-help { margin: 2px 0 0; font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .expected-mark { margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; color: var(--pill-text); }
 .form-field[data-expected] { border-inline-start: 3px solid var(--pill-text); padding-inline-start: 8px; }
 

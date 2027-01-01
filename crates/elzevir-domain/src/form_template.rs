@@ -178,6 +178,29 @@ impl Demand {
     }
 }
 
+/// What an empty field of a new record starts with (item 18).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StartingValue {
+    /// This text, or the option of a list with this value.
+    Text(String),
+    /// The current year.
+    Year,
+    /// Today's date.
+    Today,
+}
+
+impl StartingValue {
+    /// What the field shows on `today`.
+    #[must_use]
+    pub fn on(&self, today: jiff::civil::Date) -> String {
+        match self {
+            Self::Text(text) => text.clone(),
+            Self::Year => today.year().to_string(),
+            Self::Today => today.to_string(),
+        }
+    }
+}
+
 /// A field as a template shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TemplateField {
@@ -191,6 +214,9 @@ pub struct TemplateField {
     pub label: Option<String>,
     /// A short text under the field.
     pub help: Option<String>,
+    /// What it starts with in a new record.
+    #[serde(default)]
+    pub starting: Option<StartingValue>,
 }
 
 impl TemplateField {
@@ -207,6 +233,7 @@ impl TemplateField {
             single: false,
             label: None,
             help: None,
+            starting: None,
         }
     }
 }
@@ -377,6 +404,9 @@ impl FormTemplate {
             for field in &mut section.fields {
                 field.label = own(field.label.as_deref(), MAX_NAME)?;
                 field.help = own(field.help.as_deref(), MAX_TEXT)?;
+                if let Some(StartingValue::Text(text)) = &field.starting {
+                    field.starting = own(Some(text), MAX_TEXT)?.map(StartingValue::Text);
+                }
                 if !fields.insert(field.field) {
                     return Err(TemplateProblem::FieldTwice(field.field));
                 }

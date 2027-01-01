@@ -95,12 +95,35 @@ pub struct TemplateFieldRow {
     pub label: String,
     /// The library's help.
     pub help: String,
+    /// What it starts with; none for a field that cannot start with a value.
+    pub start: Option<TemplateStart>,
+}
+
+/// What a field starts with in a new record.
+pub struct TemplateStart {
+    /// The text written.
+    pub text: String,
+    /// Whether it is the text, the current year or today's date; none for a list.
+    pub ways: Vec<TemplateChoice>,
+    /// The values of its list; none for a text.
+    pub options: Vec<TemplateChoice>,
+}
+
+impl TemplateStart {
+    fn is_set(&self) -> bool {
+        !self.text.is_empty()
+            || self.options.iter().any(|option| option.chosen)
+            || self.ways.iter().skip(1).any(|way| way.chosen)
+    }
 }
 
 impl TemplateFieldRow {
     /// Whether the library changed more than how much it is asked for.
     fn changed(&self) -> bool {
-        self.single || !self.label.is_empty() || !self.help.is_empty()
+        self.single
+            || !self.label.is_empty()
+            || !self.help.is_empty()
+            || self.start.as_ref().is_some_and(TemplateStart::is_set)
     }
 }
 

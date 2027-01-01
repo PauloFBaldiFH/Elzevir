@@ -5,7 +5,7 @@
 ## 1. The rules
 
 1. **A rule names a property.** The library says which properties it expects of every record. A rule is an entity (Work, Instance or Item) and one property of the ontology that applies to it, and it asks for **at least one value**. It says nothing about which value is right.
-2. **A rule marks, and nothing else.** It never hides a field, never stops a save, never changes what the public sees and never changes a record. The form keeps every property ([complete BIBFRAME](complete-bibframe.md), items 24 to 26). Hiding a field or refusing a save belongs to a [record template](record-templates.md), when the library makes one ([ADR 0050](../../adr/0050-record-templates.md)); a rule of this specification goes on marking only.
+2. **A rule marks, and nothing else.** It never hides a field, never stops a save, never changes what the public sees and never changes a record. The form keeps every property ([complete BIBFRAME](complete-bibframe.md), items 24 to 26). Hiding a field or refusing a save belongs to a [record template](record-templates.md), when the library makes one ([ADR 0050](../../adr/0050-record-templates.md)); a rule of this specification goes on marking only. What a template requires or recommends is marked here too, in the records it is for (record templates, item 9a): the list, the filter and the marks are one, and the page of the rules shows only the library's own.
 3. **The program brings no rule.** A new library expects nothing beyond what the model already requires. The rules are the library's own.
 4. **What a rule may name.** Every property of the ontology for the entity, except:
    - what a record always has, since a rule about it could mark nothing: the title of a Work or an Instance; the links between a Work, its Instances and their Items; and an Item's branch, status and policy;
@@ -13,7 +13,7 @@
    - `provisionActivity` as a whole. Publication is asked for by its parts, as the form shows it: `provisionActivity.date`, `provisionActivity.place` and `provisionActivity.agent`.
 
    `hasItem` is a property like any other: a library may expect every Instance to have a copy. Hubs take no rule: they gather Works and are not cataloged on their own.
-5. **When a record has it.** The value counts wherever the model keeps it: in the field of its own or as a statement of the ontology. A text of blanks is no value. The three parts of the publication count only when transcribed in their own fields: a coded country or year brought from MARC is not what the form shows as place, publisher and date.
+5. **When a record has it.** The value counts wherever the model keeps it: in the field of its own or as a statement of the ontology. A text of blanks is no value. The host an Instance names in "Contained in" counts as its `partOf`. The three parts of the publication count only when transcribed in their own fields: a coded country or year brought from MARC is not what the form shows as place, publisher and date.
 6. **A record is an Instance.** It is incomplete when a rule about it, about its Work, or about any of its Items finds no value:
    - a rule about a **Work** marks every Instance of that Work, and filling the Work's field clears them all;
    - a rule about an **Item** marks the Instance while at least one of its Items misses the property. An Instance with no Items misses nothing there.
