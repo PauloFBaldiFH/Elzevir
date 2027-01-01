@@ -1439,3 +1439,16 @@ date: 2026-12-31
 ```
 
 In Koha, a mandatory field is checked by the script of the cataloging page alone: a form sent without it is saved, even without a title, and so is a record of the REST API or of an import. In Elzevir, the server refuses the form of a person who creates a record without a required field, or who empties one, and says which field and which template. An import, a batch, a merge, an undo and the protocols are still never refused: their records come in and are marked as incomplete ([record templates](specs/catalog/record-templates.md), items 8 to 10).
+
+## DEV-0107: A patron's wrong passwords at a terminal make the card wait, and the wait ends by itself
+
+```deviation
+id: DEV-0107
+area: sip2
+koha: C4::SIP::ILS::Patron::check_password, C4::Auth::checkpw, Koha::Patron::account_locked
+scenarios: crates/elzevir/tests/sip2_patron_passwords/mod.rs, crates/elzevir/tests/data/koha-sip2-patron-passwords-oracle.tsv
+decided_by: Paulo
+date: 2027-01-01
+```
+
+Koha counts the wrong passwords of a patron on the OPAC and at the terminals together and, when the library sets `FailedLoginAttempts`, locks the card everywhere until the staff unlock it, so that anyone who knows a card number can lock its owner out. The preference comes empty, and then nothing ever locks. In Elzevir they are also counted together, but always, with the same limit as the OPAC: the card waits 15 minutes at the address the wrong passwords came from, or everywhere after four times as many, and the wait ends by itself. What the terminal is told is the same as in Koha, `CQN`, also for the right password while the card waits. Two counts of Koha are not copied: a `25` with a wrong password counts twice there, because it checks the password twice, and an empty password in a `63` counts as a wrong one, although some terminals always send it. Here the first counts once and the second does not count ([SIP2](specs/circulation/sip2.md), item 21b).

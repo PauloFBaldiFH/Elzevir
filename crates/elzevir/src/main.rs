@@ -959,11 +959,12 @@ impl OpacExtras {
     /// Turns on what the library asked for.
     fn turn_on(self, state: AppState, store: &Arc<ElzevirStore>) -> Result<AppState, String> {
         let filed = self.filed_names();
-        let ((board, sign_ins), listen) = self.terminals;
+        let ((board, sign_ins, attempts), listen) = self.terminals;
         let state = state.with_self_check(elzevir_web::SelfCheckTerminals {
             terminals: Arc::clone(store) as _,
             board,
             sign_ins,
+            attempts,
             listen,
         });
         let state = match self.recovery {

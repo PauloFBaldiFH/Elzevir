@@ -13,6 +13,7 @@ mod oracle;
 mod sip2_bins;
 mod sip2_choices;
 mod sip2_holds;
+mod sip2_patron_passwords;
 mod sip2_payments;
 mod sip2_renew_all;
 mod sip2_sessions;
@@ -262,6 +263,7 @@ fn desk(setup: &Setup, now: &str, log: &Arc<Mutex<Vec<SipEvent>>>) -> Desk {
         currency: Some("BRL".to_owned()),
         terminals: Arc::clone(store) as _,
         sign_ins: Arc::default(),
+        attempts: Arc::default(),
         clock: Arc::new(move || now.clone()),
         board: Arc::default(),
         log: Arc::new(move |event| log.lock().unwrap().push(event)),
@@ -1416,13 +1418,13 @@ fn the_server_listens_for_terminals_from_the_configuration() {
             .unwrap(),
     );
     let deadline = Instant::now() + Duration::from_mins(1);
-    let address: SocketAddr = loop {
+    let (address, site): (SocketAddr, SocketAddr) = loop {
         let printed = std::fs::read_to_string(&log).unwrap();
-        if let Some(address) = printed
-            .lines()
-            .find_map(|line| line.strip_prefix("SIP2 on "))
+        let said = |before: &str| printed.lines().find_map(|line| line.strip_prefix(before));
+        if let (Some(address), Some(site)) =
+            (said("SIP2 on "), said("elzevir: listening on http://"))
         {
-            break address.parse().unwrap();
+            break (address.parse().unwrap(), site.parse().unwrap());
         }
         assert!(server.0.try_wait().unwrap().is_none(), "{printed}");
         assert!(Instant::now() < deadline, "{printed}");
@@ -1444,4 +1446,33 @@ fn the_server_listens_for_terminals_from_the_configuration() {
     }
     let answered = String::from_utf8(answered).unwrap();
     assert!(answered.starts_with("941\r98YYYYNN100005"), "{answered}");
+
+    // Item 21b: the wrong passwords of a card at the terminals count with those of the API.
+    assert!(api_sign_in(site).starts_with("HTTP/1.1 401"));
+    let asked = sip2_patron_passwords::with_password("000002", "errada");
+    for message in asked.iter().cycle().take(5) {
+        stream.write_all(format!("{message}\r").as_bytes()).unwrap();
+        let mut answered = Vec::new();
+        while !answered.ends_with(b"\r") {
+            let read = stream.read(&mut buffer).unwrap();
+            assert!(read > 0, "closed: {answered:?}");
+            answered.extend_from_slice(&buffer[..read]);
+        }
+    }
+    assert!(api_sign_in(site).starts_with("HTTP/1.1 429"));
+}
+
+/// What the API answers to a sign-in with the card `000002` and a wrong password.
+fn api_sign_in(site: SocketAddr) -> String {
+    let body = r#"{"card": "000002", "password": "errada"}"#;
+    let mut stream = TcpStream::connect(site).unwrap();
+    write!(
+        stream,
+        "POST /api/v1/patron/tokens HTTP/1.1\r\nHost: {site}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    answer
 }
