@@ -48,6 +48,7 @@ use elzevir_store::{ElzevirStore, Standing};
 
 use crate::import_batches::{Batch, Batches, SourceFailure, is_delimited};
 use entered::reopen;
+use sha2::{Digest, Sha256};
 
 pub(crate) struct WebImports {
     pub(crate) data_dir: PathBuf,
@@ -805,6 +806,8 @@ struct Prepared {
     input: PreparedInput,
     preview: BatchPreview,
     stamp: String,
+    /// SHA-256 of the content that enters, by which the same file is known again.
+    sha256: String,
 }
 
 enum PreparedInput {
@@ -839,6 +842,18 @@ impl PreparedInput {
 }
 
 fn prepare(
+    data_dir: &Path,
+    live: LiveStore<'_>,
+    batches: &Batches,
+    batch: &Batch,
+    from: Option<u64>,
+) -> Result<Prepared, BatchError> {
+    let mut prepared = prepare_source(data_dir, live, batches, batch, from)?;
+    prepared.preview.already = entered::same_file(data_dir, live, &prepared.sha256)?;
+    Ok(prepared)
+}
+
+fn prepare_source(
     data_dir: &Path,
     live: LiveStore<'_>,
     batches: &Batches,
@@ -891,7 +906,20 @@ fn prepare_archive(
     let source = batches.archive_source(batch).map_err(BatchError::Invalid)?;
     let selected = containers::select(&source, selection).map_err(SourceFailure::from)?;
     drop(source);
-    match selected {
+    // A file is the same inside an archive or out of it; of a workbook, each sheet is one.
+    let sha256 = match &selected {
+        Selected::File(bytes, _) => format!("{:x}", Sha256::digest(bytes)),
+        Selected::Workbook(_) => {
+            let sheet = (
+                Batches::sent_sha256(batch),
+                &selection.member,
+                &selection.sheet,
+            );
+            elzevir_app::import::independent::fingerprint(&sheet)
+                .map_err(|error| BatchError::Invalid(error.to_string()))?
+        }
+    };
+    let prepared = match selected {
         Selected::Workbook(rows) => {
             check_table_recipe(recipe)?;
             let settings = batch
@@ -945,7 +973,8 @@ fn prepare_archive(
                 batches.render_member(batch, from, Cursor::new(bytes), selection.format)?;
             prepare_marc(data_dir, live, batch, from, rendered)
         }
-    }
+    }?;
+    Ok(Prepared { sha256, ..prepared })
 }
 
 fn check_table_recipe(recipe: &Recipe) -> Result<(), BatchError> {
@@ -1018,8 +1047,10 @@ fn prepare_table(
             report,
             codes: registry_names(live),
             found,
+            already: None,
         },
         stamp,
+        sha256: Batches::sent_sha256(batch),
     })
 }
 
@@ -1076,8 +1107,10 @@ fn prepare_marc(
             report,
             codes: registry_names(live),
             found,
+            already: None,
         },
         stamp,
+        sha256: Batches::sent_sha256(batch),
     })
 }
 
@@ -1173,6 +1206,7 @@ fn confirm(
         input,
         mut preview,
         stamp,
+        sha256,
     } = prepare(data_dir, live, batches, &batch, None)?;
     if batch.preview_sha256.as_deref() != Some(stamp.as_str()) {
         return Err(BatchError::Conflict(
@@ -1210,7 +1244,8 @@ fn confirm(
         batches
             .save_reserved(&batch, reserved)
             .map_err(BatchError::Unavailable)?;
-        let source = ImportSource::new(ImportWay::Prepared, None, options.origin.as_deref());
+        let source = ImportSource::new(ImportWay::Prepared, None, options.origin.as_deref())
+            .with_digest(sha256);
         let numbered = store
             .open_staged_import(
                 Some(actor),

@@ -3075,6 +3075,12 @@ import-uncompared = { $records ->
     [one] 1 record was not compared with the catalog: it lacks the control number (001) or the code of the library that gave it (003). It enters as new, even if it is there already.
    *[other] { $records } records were not compared with the catalog: they lack the control number (001) or the code of the library that gave it (003). They enter as new, even if they are there already.
   }
+import-same-file = This same file came in on { $when }, in import { $number }, { $wrote }. Importing it again may repeat the records in the catalog.
+import-same-file-wrote = { $count ->
+    [one] which wrote 1 record
+   *[other] which wrote { $count } records
+  }
+import-same-file-open = See import { $number }
 import-not-compared = Records not compared by control number
 import-accents = Accents of the file
 import-accents-found = Records read as UTF-8 or without accents: { $utf8 } · as MARC-8: { $marc8 } · as Latin-1: { $latin1 }.

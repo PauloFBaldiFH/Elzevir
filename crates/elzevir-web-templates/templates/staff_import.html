@@ -841,6 +841,7 @@
         <p>{{ preview.evidence }}</p>
         <p>{{ preview.counts }}</p>
         {% if preview.replace_items %}<p>{{ t.get("import-replace-items-note") }}</p>{% endif %}
+        {% if let Some((text, link, url)) = preview.already.as_ref() %}<p class="form-alert" role="note">{{ text }} <a href="{{ url }}">{{ link }}</a></p>{% endif %}
         {% if let Some(text) = preview.uncompared.as_ref() %}<p class="form-alert" role="note">{{ text }}</p>{% endif %}
         {% if let Some(unreadable) = preview.unreadable.as_ref() %}
         <section id="import-unreadable" aria-labelledby="import-unreadable-heading">

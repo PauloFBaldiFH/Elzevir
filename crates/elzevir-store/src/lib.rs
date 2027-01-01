@@ -157,7 +157,7 @@ mod order_transfers;
 mod outside_ages;
 mod own_ai_key;
 pub use elzevir::{can_review_mixed_import, cli_mixed_import_access, cli_operator_standing};
-pub use import_past::{StagedImport, cli_staged_import};
+pub use import_past::{StagedImport, cli_import_of_file, cli_staged_import};
 pub use source_servers::source_servers_at;
 pub use staff_profiles::Standing;
 mod error;

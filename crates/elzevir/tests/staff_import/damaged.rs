@@ -11,14 +11,14 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use super::*;
 
 /// A signed-in person who reads in Portuguese.
-struct Desk {
+pub(super) struct Desk {
     address: SocketAddr,
     cookie: String,
     token: String,
 }
 
 impl Desk {
-    fn new(address: SocketAddr) -> Self {
+    pub(super) fn new(address: SocketAddr) -> Self {
         let cookie = sign_in(address, "ana");
         let home = request(address, "GET", IMPORT, &format!("Cookie: {cookie}\r\n"), "");
         Self {
@@ -36,18 +36,18 @@ impl Desk {
         )
     }
 
-    fn get(&self, url: &str) -> String {
+    pub(super) fn get(&self, url: &str) -> String {
         request(self.address, "GET", url, &self.headers(), "")
     }
 
-    fn post(&self, url: &str, revision: u64, more: &str) -> String {
+    pub(super) fn post(&self, url: &str, revision: u64, more: &str) -> String {
         let body = format!("csrf={}&revision={revision}{more}", self.token);
         request(self.address, "POST", url, &self.headers(), &body)
     }
 }
 
 /// Stages `file` in the terminal as person `operator`, and answers the page of the batch.
-fn staged(data: &Path, operator: StaffId, file: &[u8]) -> String {
+pub(super) fn staged(data: &Path, operator: StaffId, file: &[u8]) -> String {
     let source = data.join("source");
     std::fs::write(&source, file).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
@@ -66,7 +66,7 @@ fn staged(data: &Path, operator: StaffId, file: &[u8]) -> String {
 }
 
 /// An ISO 2709 record with the given control fields and title.
-fn iso(control: &[(&str, &str)], title: &[u8]) -> Vec<u8> {
+pub(super) fn iso(control: &[(&str, &str)], title: &[u8]) -> Vec<u8> {
     let mut fields: Vec<(&str, Vec<u8>)> = control
         .iter()
         .map(|(tag, value)| (*tag, value.as_bytes().to_vec()))
@@ -91,7 +91,7 @@ fn iso(control: &[(&str, &str)], title: &[u8]) -> Vec<u8> {
 }
 
 /// `count` records with their own numbers, which say whose they are.
-fn numbered(count: u32) -> Vec<Vec<u8>> {
+pub(super) fn numbered(count: u32) -> Vec<Vec<u8>> {
     (1..=count)
         .map(|number| {
             let control = [("001", &*format!("FIC{number}")), ("003", "XX-XxFIC")];
@@ -100,13 +100,13 @@ fn numbered(count: u32) -> Vec<Vec<u8>> {
         .collect()
 }
 
-fn says(page: &str, texts: &[&str]) {
+pub(super) fn says(page: &str, texts: &[&str]) {
     for said in texts {
         assert!(page.contains(said), "{said}: {page}");
     }
 }
 
-fn started() -> (tempfile::TempDir, StaffId, Server, SocketAddr) {
+pub(super) fn started() -> (tempfile::TempDir, StaffId, Server, SocketAddr) {
     let data = tempfile::tempdir().unwrap();
     let operator = account(data.path());
     let (server, address) = start(data.path());

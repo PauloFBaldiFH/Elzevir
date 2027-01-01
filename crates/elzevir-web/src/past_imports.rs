@@ -14,7 +14,8 @@ use axum::{Form, Router};
 use elzevir_app::catalog::{CatalogReadError, CatalogRefusal};
 use elzevir_app::editing::EditFailed;
 use elzevir_app::import::past::{
-    IMPORT_PAGE, ImportLine, ImportView, LEFT_PAGE, LeftRecords, PastImportReader, WouldUndo,
+    IMPORT_PAGE, ImportLine, ImportView, LEFT_PAGE, LeftRecords, PastImportReader, SameFile,
+    WouldUndo,
 };
 use elzevir_app::import::register::ImportSource;
 use elzevir_app::import::undoing::undo_import;
@@ -159,6 +160,23 @@ fn from(t: &I18n, source: &ImportSource) -> String {
         ),
         None => what,
     }
+}
+
+/// That a file came in before, the words of the link and the page of its import
+/// (docs/specs/catalog/import.md, item 16).
+pub(crate) fn same_file(state: &AppState, t: &I18n, import: &SameFile) -> (String, String, String) {
+    let zone = state.inner.config.time_zone.clone();
+    let when = crate::return_when::moment(t, import.started.to_zoned(zone).datetime());
+    let number = import.batch.0.to_string();
+    let wrote = counted(t, "import-same-file-wrote", import.changed);
+    (
+        t.get_texts(
+            "import-same-file",
+            &[("when", &when), ("number", &number), ("wrote", &wrote)],
+        ),
+        t.get_with("import-same-file-open", "number", &number),
+        format!("{PATH}/{number}"),
+    )
 }
 
 /// Who imported and when; an import by the server's own command has no account.

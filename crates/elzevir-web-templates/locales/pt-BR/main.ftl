@@ -998,6 +998,12 @@ import-uncompared = { $records ->
     [one] 1 registro não foi comparado com o acervo: falta o número de controle (001) ou a sigla da biblioteca que o deu (003). Ele entra como novo, mesmo que já exista.
    *[other] { $records } registros não foram comparados com o acervo: falta o número de controle (001) ou a sigla da biblioteca que o deu (003). Eles entram como novos, mesmo que já existam.
   }
+import-same-file = Este mesmo arquivo já entrou em { $when }, na importação { $number }, { $wrote }. Importar de novo pode repetir os registros no acervo.
+import-same-file-wrote = { $count ->
+    [one] que gravou 1 registro
+   *[other] que gravou { $count } registros
+  }
+import-same-file-open = Ver a importação { $number }
 import-not-compared = Registros não comparados por número de controle
 import-accents = Acentos do arquivo
 import-accents-found = Registros lidos em UTF-8 ou sem acento: { $utf8 } · em MARC-8: { $marc8 } · em Latin-1: { $latin1 }.

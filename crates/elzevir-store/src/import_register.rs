@@ -101,17 +101,16 @@ fn open(
     at: i64,
 ) -> Result<BatchId, StoreError> {
     let connection = tx.connection();
+    let change = match &source.sha256 {
+        Some(sha256) => serde_json::json!({ "import": source, "sha256": sha256 }),
+        None => serde_json::json!({ "import": source }),
+    };
     // The command line takes the number of a person without an account here: the audit log
     // keeps it, and the register, which names accounts only, says nobody.
     connection.execute(
         "INSERT INTO operation_batches (domain, change, author_id, started_at, asked)
          VALUES ('imports', ?1, (SELECT id FROM staff_accounts WHERE id = ?2), ?3, ?4)",
-        params![
-            serde_json::json!({ "import": source }).to_string(),
-            tx.actor(),
-            at,
-            count(asked)
-        ],
+        params![change.to_string(), tx.actor(), at, count(asked)],
     )?;
     let batch = connection.last_insert_rowid();
     connection.execute(
