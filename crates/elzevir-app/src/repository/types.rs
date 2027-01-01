@@ -214,6 +214,18 @@ pub enum RepositoryError {
     ObjectUnavailable,
     /// Interrupted upload or unavailable metadata storage.
     Unavailable,
+    /// The work waits for its day.
+    Embargoed,
+    /// The last day of an embargo is before today.
+    EmbargoPast,
+    /// An embargo needs a deposit that is not published.
+    EmbargoOnPublished,
+    /// Another reason without words, or nothing said for lifting an embargo.
+    ReasonMissing,
+    /// The licence of a published deposit changes only with a confirmation.
+    LicenceToConfirm,
+    /// More words than the limit.
+    WordsTooLong,
     /// Client lost the result; retry with the same operation key.
     CommitUnknown,
 }
@@ -238,6 +250,12 @@ impl RepositoryError {
             Self::ChecksumMismatch => "checksum_mismatch",
             Self::ObjectUnavailable => "object_unavailable",
             Self::Unavailable => "unavailable",
+            Self::Embargoed => "embargoed",
+            Self::EmbargoPast => "embargo_past",
+            Self::EmbargoOnPublished => "embargo_on_published",
+            Self::ReasonMissing => "reason_missing",
+            Self::LicenceToConfirm => "licence_to_confirm",
+            Self::WordsTooLong => "words_too_long",
             Self::CommitUnknown => "commit_unknown",
         }
     }

@@ -32,6 +32,7 @@ mod public_items;
 
 pub use deposit::{Addressed, deposit_of_page};
 use deposit::{DepositLocator, locator, place};
+mod terms;
 pub use holdings::HoldingsSummary;
 use holdings::place_holdings;
 pub use holdings_import::{RecordedSummary, recorded_summaries, remove_summaries};
@@ -39,6 +40,7 @@ pub use left_out::{LeftOut, SelectionLeftOut, left_out, left_out_of, left_out_of
 use preserved::place_preserved;
 pub use preserved::{PRESERVED_SOURCE, preserved_cells};
 use public_fields::keep_public;
+use terms::{UseTerms, terms};
 
 /// One stored record, as the model holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,6 +93,20 @@ pub trait RecordSource {
     ///
     /// When storage fails.
     fn deposit(&self, instance: InstanceId) -> Result<Option<ExportedDeposit>, CatalogReadError>;
+
+    /// The day the digital files of `instance` open, while an embargo shows its record
+    /// without them (docs/specs/repository/academic-output.md, item 3). The default, for
+    /// sources without deposits, says none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn opens_on(
+        &self,
+        _instance: InstanceId,
+    ) -> Result<Option<jiff::civil::Date>, CatalogReadError> {
+        Ok(None)
+    }
 
     /// The Instances of this catalog `instance` is linked to as a part or as a host, for the
     /// RDF export (parts-and-host.md, item 18). The default, for sources without them,
@@ -173,6 +189,8 @@ pub struct InstanceLinks {
 pub struct ExportedDeposit {
     /// The deposit.
     pub id: crate::repository::DepositId,
+    /// What its author lets others do with it.
+    pub licence: Option<crate::repository::Licence>,
     /// Its current public primary file, when its object is sound.
     pub primary: Option<ExportedFile>,
     /// Its current public supplements, in their order.
@@ -581,10 +599,12 @@ fn read_back<S: RecordSource + ?Sized>(
     limits: &Limits,
 ) -> Result<Option<Record>, RecordExportError> {
     let located = locator(source, instance)?;
+    let terms = terms(source, instance)?;
     let mut record = written_record(record, limits)?;
     if let Some(located) = &located {
         place(&mut record, located, false);
     }
+    terms.place(&mut record);
     Ok(Some(record))
 }
 
@@ -735,13 +755,17 @@ fn to_iso2709(
 /// are for the staff alone.
 struct Additions {
     deposit: Option<DepositLocator>,
+    terms: UseTerms,
     holdings: Vec<HoldingsSummary>,
     preserved: Vec<[String; 2]>,
 }
 
 impl Additions {
     fn is_empty(&self) -> bool {
-        self.deposit.is_none() && self.holdings.is_empty() && self.preserved.is_empty()
+        self.deposit.is_none()
+            && self.terms.is_empty()
+            && self.holdings.is_empty()
+            && self.preserved.is_empty()
     }
 
     /// Puts the additions in `record`. UNIMARC takes the `856` only: the summary holdings
@@ -752,6 +776,7 @@ impl Additions {
             place(record, deposit, unimarc);
         }
         if !unimarc {
+            self.terms.place(record);
             place_holdings(record, &self.holdings);
             place_preserved(record, &self.preserved);
         }
@@ -764,6 +789,7 @@ fn additions<S: RecordSource + ?Sized>(
 ) -> Result<Additions, CatalogReadError> {
     Ok(Additions {
         deposit: locator(source, instance)?,
+        terms: terms(source, instance)?,
         holdings: source.holdings(instance)?,
         preserved: source.preserved_cells(instance)?,
     })

@@ -636,6 +636,7 @@ pub(super) mod tests {
         use crate::repository::{DepositId, DigitalCollectionId, FileId};
         ExportedDeposit {
             id: DepositId(0xab),
+            licence: Some(crate::repository::Licence::CcBy),
             primary: Some(ExportedFile {
                 file: FileId(1),
                 seq: 2,

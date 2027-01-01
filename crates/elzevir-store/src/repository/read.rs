@@ -88,18 +88,20 @@ fn text_of(row: &Row<'_>) -> rusqlite::Result<Option<r::TextOf>> {
 }
 pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::Deposit, bool)> {
     let key = deposit.0.to_be_bytes();
-    let (instance, state, hidden): (i64, String, bool) = c
+    let (instance, state, hidden, licence): (i64, String, bool, Option<String>) = c
         .query_row(
-            "SELECT d.instance_id,d.state,i.opac_hidden
+            "SELECT d.instance_id,d.state,i.opac_hidden,d.licence
         FROM repo_deposits d JOIN instances i ON i.id=d.instance_id WHERE d.id=?1",
             [key],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()
         .map_err(db)?
         .ok_or(r::RepositoryError::NotVisible)?;
     let mut view = r::Deposit::draft(deposit, r::InstanceId(instance));
     view.state = deposit_state(&state).ok_or(r::RepositoryError::Unavailable)?;
+    view.embargo = super::embargo::of(c, deposit)?;
+    view.licence = licence.as_deref().and_then(r::Licence::read);
     let mut collections = c
         .prepare("SELECT collection_id FROM repo_collection_members WHERE deposit_id=?1")
         .map_err(db)?;

@@ -1,8 +1,10 @@
 {# The one block of what can be read online (electronic-resources.md, item 35): the library's own files, the addresses of the record, and what it subscribes to. #}
 <section class="record-items record-online" id="acesso-online" aria-labelledby="record-online-title">
   <div class="record-items-head"><h2 id="record-online-title">{{ t.get("opac-record-online") }}</h2></div>
+  {% if let Some(day) = opens_on %}<p>{{ t.get_with("opac-record-opens-on", "day", day) }}</p>{% endif %}
   {% if let Some(url) = deposit_url %}<div class="record-files">
     <h3>{{ t.get("opac-record-files") }}</h3>
+    {% if let Some((name, address)) = licence %}<p>{{ t.get("opac-record-licence") }} {% if let Some(address) = address %}<a rel="license noopener" href="{{ address }}">{{ name }}</a>{% else %}{{ name }}{% endif %}</p>{% endif %}
     {% if files.is_empty() %}
     <p class="muted">{{ t.get("opac-record-no-files") }}</p>
     {% else %}

@@ -75,6 +75,13 @@ where
         self.source.deposit(instance)
     }
 
+    fn opens_on(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Option<jiff::civil::Date>, CatalogReadError> {
+        self.source.opens_on(instance)
+    }
+
     fn instance_links(&self, instance: InstanceId) -> Result<InstanceLinks, CatalogReadError> {
         self.source.instance_links(instance)
     }

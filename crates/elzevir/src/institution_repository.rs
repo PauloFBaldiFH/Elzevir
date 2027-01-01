@@ -50,6 +50,13 @@ impl r::RepositoryDesk for ServerDesk {
                 },
                 together,
             ),
+            r::DeskEdit::SetEmbargo(embargo, today) => {
+                self.0.set_embargo(actor, id, embargo, today)
+            }
+            r::DeskEdit::LiftEmbargo(why) => self.0.lift_embargo(actor, id, why),
+            r::DeskEdit::Licence(licence, confirmed) => {
+                self.0.set_licence(actor, id, (licence, confirmed))
+            }
             r::DeskEdit::Move(file, step) => self.0.move_file(actor, id, file, step),
             r::DeskEdit::Text(file, text) => self.0.accompany(actor, id, file, text),
         }

@@ -2,6 +2,8 @@
 //! Institution metadata adapter for the CLI and the server. Its command handler uses the standard
 //! single writer, savepoints, read pool, audit and transactional effect outbox.
 pub mod backup;
+mod embargo;
+pub(crate) use embargo::{add_licence, opens_on};
 mod read;
 use crate::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig, StoreError, WriteTx};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -210,9 +212,19 @@ fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<Option<r::UploadReceipt>, Re
             remember_integrity(tx, object, *status, cmd.at, None)?;
         }
         Action::Edit(id, edit) => {
-            let (mut deposit, visible) = read::snapshot(c, *id)?;
+            let (mut deposit, mut visible) = read::snapshot(c, *id)?;
+            // The record goes back to what it was, and then its deposit may be published.
+            if matches!(edit, r::Edit::EndEmbargo { .. }) && deposit.embargo.is_some() {
+                embargo::take_away(c, *id).map_err(db)?;
+                visible = read::snapshot(c, *id)?.1;
+            }
             let changed = deposit.apply(edit, visible)?;
             persist_edit(c, *id, edit, cmd.at)?;
+            if matches!(edit, r::Edit::EndEmbargo { .. })
+                && deposit.state == r::DepositState::Published
+            {
+                publish(c, id.0.to_be_bytes(), cmd.at)?;
+            }
             if let r::Edit::Move(file, _) = edit {
                 persist_positions(c, &deposit, *file)?;
             }
@@ -357,17 +369,20 @@ fn persist_edit(c: &Connection, id: r::DepositId, edit: &r::Edit, at: i64) -> r:
             )
             .map_err(|e| constraint(e, r::RepositoryError::InvalidState))?;
         }
-        r::Edit::Publish(_) => {
+        r::Edit::Publish(_) => publish(c, key, at)?,
+        r::Edit::SetEmbargo(embargo) => embargo::set(c, id, embargo).map_err(db)?,
+        r::Edit::LiftEmbargo(_) => embargo::take_away(c, id).map_err(db)?,
+        r::Edit::Licence(licence) => {
             c.execute(
-                "UPDATE repo_deposits SET state='published',published_at=?1,withdrawn_at=NULL,
-                 row_version=row_version+1 WHERE id=?2",
-                params![at, key],
+                "UPDATE repo_deposits SET licence=?1,row_version=row_version+1 WHERE id=?2",
+                params![licence.map(r::Licence::code), key],
             )
             .map_err(db)?;
         }
         r::Edit::Withdraw => withdraw(c, key, at)?,
-        // The positions are written from the deposit the edit numbered.
-        r::Edit::Move(..) => {}
+        // The positions are written from the deposit the edit numbered, and an embargo that ends
+        // was taken away before the deposit was read.
+        r::Edit::Move(..) | r::Edit::EndEmbargo { .. } => {}
         r::Edit::Accompany(file, text) => persist_text(c, *file, *text)?,
         r::Edit::Retire(v, also_withdraw) => {
             let file = v.file.0.to_be_bytes();
@@ -422,6 +437,15 @@ fn persist_positions(c: &Connection, deposit: &r::Deposit, moved: r::FileId) -> 
         )
         .map_err(db)?;
     }
+    Ok(())
+}
+fn publish(c: &Connection, key: [u8; 16], at: i64) -> r::Result<()> {
+    c.execute(
+        "UPDATE repo_deposits SET state='published',published_at=?1,withdrawn_at=NULL,
+         row_version=row_version+1 WHERE id=?2",
+        params![at, key],
+    )
+    .map_err(db)?;
     Ok(())
 }
 fn withdraw(c: &Connection, key: [u8; 16], at: i64) -> r::Result<()> {

@@ -527,7 +527,8 @@ versions, audit, backup and the publication rules do not change.
 
 - Full-text search inside files, thumbnails and an embedded viewer beyond the
   browser's own.
-- Embargo dates, licenses per file and a self-deposit form for patrons.
+- Licences per file. Embargoes, the licence of a deposit and the works that
+  patrons send are in [academic output](academic-output.md).
 - Statistics of views and downloads.
 
 ## Audio and video on the record (W7-16)

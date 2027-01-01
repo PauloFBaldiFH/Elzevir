@@ -42,8 +42,8 @@ pub use staff_invoices::{
     StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
-    DepositCardFile, DepositCardVersion, DeskFileFormat, DeskText, DeskVersionRow, FileView,
-    Player, StaffDeposit, StaffDepositCard, StaffDepositFile,
+    DepositCardFile, DepositCardVersion, DepositTerms, DeskFileFormat, DeskText, DeskVersionRow,
+    EmbargoView, FileView, LicenceChoice, Player, StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 pub use staff_return_claims::{
     ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,
@@ -2196,6 +2196,11 @@ pub struct OpacRecord<'a> {
     /// The deposit's current public files, read for each request: a deposit changes
     /// without changing the record (docs/specs/repository/deposit.md, stage 5, item 9).
     pub files: Vec<DigitalFile>,
+    /// The day the full text opens, while an embargo shows the record without it
+    /// (docs/specs/repository/academic-output.md, item 3).
+    pub opens_on: Option<String>,
+    /// The name of the licence of the deposit and where its text is.
+    pub licence: Option<(String, Option<&'static str>)>,
     /// Title, for `<title>`.
     pub title: &'a str,
     /// The record's Work, whose canvas block shows `work_fields`.

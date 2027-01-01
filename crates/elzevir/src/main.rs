@@ -39,6 +39,7 @@ mod diagnostics;
 mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
+mod embargo_run;
 mod export_output;
 mod failure_log;
 mod file_owner;

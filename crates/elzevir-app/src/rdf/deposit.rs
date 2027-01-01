@@ -38,6 +38,11 @@ pub(super) fn deposit_nodes(
         "usageAndAccessPolicy",
         Node::labelled("AccessPolicy", "open access"),
     );
+    if let Some(licence) = deposit.licence {
+        let mut policy = Node::labelled("UsePolicy", licence.code());
+        policy.iri = licence.address().map(str::to_owned);
+        item.node("usageAndAccessPolicy", policy);
+    }
     instance.add("hasItem", Object::Iri(item_iri.clone()));
     for file in &deposit.supplements {
         instance.node("supplementaryContent", supplement(deposit, file, base));
