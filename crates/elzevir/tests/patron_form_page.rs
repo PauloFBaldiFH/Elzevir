@@ -827,14 +827,19 @@ impl Template<'_> {
 fn in_order(page: &str, names: &[&str]) {
     let places: Vec<_> = names
         .iter()
-        .map(|name| page.find(&format!("name=\"{name}\"")).expect(name))
+        .map(|name| page.find(&format!("name=\"{name}\"")))
         .collect();
-    assert!(places.is_sorted(), "{names:?} {places:?}");
+    let all_there = places.iter().all(Option::is_some);
+    assert!(all_there && places.is_sorted(), "{names:?} {places:?}");
 }
 
 /// Items 15 to 21: the desk form follows the template, and only a new patron gets a
 /// starting value.
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one template, and every form that follows it"
+)]
 fn the_desk_form_follows_the_template_of_the_library() {
     let data = tempfile::tempdir().unwrap();
     let library = library(data.path());
