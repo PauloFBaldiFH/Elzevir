@@ -39,6 +39,7 @@ pub(crate) use trial::{Tried, tried};
 
 use crate::catalog::signal;
 use crate::editing::{apply, authorize, invalid_cells};
+use crate::form_templates::copies::{Copies, refused_rows};
 use crate::icons::signal_icon;
 use crate::shelf_place::Shelf;
 use crate::staff::current_session;
@@ -55,12 +56,16 @@ const fn column(
         label_key,
         list,
         inherited,
+        out: false,
+        named: None,
+        help: None,
+        demand: None,
     }
 }
 
 /// The grid's columns (item 1). A new row copies the branches, location, collection,
 /// item type and call number of the row above (item 19).
-const COLUMNS: &[GridColumn] = &[
+const COLUMNS: [GridColumn; 11] = [
     column("barcode", "items-column-barcode", None, false),
     column("inventory_number", "items-column-inventory", None, false),
     column("call_number", "items-column-call-number", None, true),
@@ -209,8 +214,13 @@ pub(crate) async fn item_grid(
     let table = state.inner.config.author_table.clone();
     let settings = state.catalog_settings.clone();
     let instance = InstanceId(id);
+    let drawing = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let view = catalog.instance(instance).map_err(drop)?;
+        let copies = match &view {
+            Some(view) => Copies::of(&drawing, instance, view.work).map_err(drop)?,
+            None => None,
+        };
         let rows = items.grid_items(instance).map_err(drop)?;
         let codes = catalog.codes_for_new_items().map_err(drop)?;
         let profiles = settings
@@ -236,12 +246,15 @@ pub(crate) async fn item_grid(
         let people = stored
             .map(|stored| elzevir_app::call_number::subject_people(&stored.record))
             .unwrap_or_default();
-        Ok::<_, ()>((view, rows, codes, suggestion, profiles, people))
+        let mut columns = COLUMNS.to_vec();
+        let show_all = copies.and_then(|copies| copies.columns(&drawing.inner.i18n, &mut columns));
+        let drawn = (columns, show_all);
+        Ok::<_, ()>((view, rows, codes, suggestion, profiles, people, drawn))
     })
     .await;
-    let (view, rows, codes, suggestion, profiles, people) = match read {
-        Ok(Ok((Some(view), rows, codes, suggestion, profiles, people))) => {
-            (view, rows, codes, suggestion, profiles, people)
+    let (view, rows, codes, suggestion, profiles, people, drawn) = match read {
+        Ok(Ok((Some(view), rows, codes, suggestion, profiles, people, drawn))) => {
+            (view, rows, codes, suggestion, profiles, people, drawn)
         }
         Ok(Ok((None, ..))) => return (StatusCode::NOT_FOUND, "no such record").into_response(),
         Ok(Err(())) | Err(_) => {
@@ -267,7 +280,8 @@ pub(crate) async fn item_grid(
         people,
         can_delete: session.identity.can(Permission::DeleteItems),
         can_label: crate::label_batches::keeps_batches(&state, &session),
-        columns: COLUMNS,
+        columns: drawn.0,
+        show_all: drawn.1,
         courses: rows
             .iter()
             .flat_map(|row| crate::courses::of_item(&state.inner.i18n, row, &codes))
@@ -330,6 +344,11 @@ pub(crate) async fn save_items(
         Ok(format) => format,
         Err(response) => return *response,
     };
+    // What the record template asks of a copy (record-templates.md, item 30).
+    let gives = format != AutoBarcode::Off;
+    if let Some(refusal) = refused_rows(&state, InstanceId(id), &rows, gives).await {
+        return refusal;
+    }
     let update = ItemsUpdate {
         instance: InstanceId(id),
         row_version: body.version,

@@ -1826,6 +1826,9 @@ a.card-works { text-decoration: none; }
 .item-grid .grid-alert, .item-grid .form-discard { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--card-border); font-size: 0.85rem; }
 .item-grid .form-discard { display: flex; gap: 10px; align-items: center; border-color: var(--elzevir-color-signal-out); background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
 .item-grid .form-discard[hidden], .item-grid .grid-alert[hidden] { display: none; }
+.item-grid:not(.shows-all) [data-out], .item-grid .grid-outside[hidden] { display: none; }
+.item-grid .grid-outside { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--card-border); font-size: 0.85rem; }
+.item-grid th .form-demand { text-transform: none; letter-spacing: normal; }
 .item-grid .grid-alert { white-space: pre-line; }
 .item-grid .grid-not-lent { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--warning, #c9a227); font-size: 0.85rem; }
 .item-grid .grid-not-lent[hidden] { display: none; }

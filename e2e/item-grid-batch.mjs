@@ -8,6 +8,8 @@
 // a refused cell in the middle of the batch saves every row, none lost.
 // Its Items, given no location, start at the one the branch chose (items 44 and 45).
 // Then a block copied from a spreadsheet fills the grid (items 36 to 43, item W3-10).
+// Last, the grid and the form of one copy by a record template: keys, scans and paste over
+// the columns on the screen (docs/specs/catalog/record-templates.md, items 27 to 32).
 //
 // Usage: node item-grid-batch.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -317,15 +319,109 @@ async function pasting(name, browser, base, dir) {
   await context.close();
 }
 
-for (const [branches, run] of [[1, oneOfEach], [2, aChoice], [2, pasting]]) {
+/** A template that leaves the sublocation out and requires the call number. */
+function template(dir) {
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec(`INSERT INTO form_templates (id, position, name, is_on) VALUES (1, 1, 'Fictional', 1);
+    INSERT INTO form_template_uses (template_id, kind, code) VALUES (1, 1, 'Text'), (1, 2, 'txt'), (1, 3, 'mono');
+    INSERT INTO form_template_sections (template_id, position, name) VALUES (1, 1, 'Titles'), (1, 2, 'The copy');
+    INSERT INTO form_template_fields (template_id, section, position, entity, property, demand, label, help) VALUES
+      (1, 1, 1, 2, 'title', 'optional', NULL, NULL), (1, 1, 2, 3, 'title', 'optional', NULL, NULL),
+      (1, 2, 1, 4, 'identifiedBy', 'optional', NULL, NULL),
+      (1, 2, 2, 4, 'shelfMark', 'required', 'Call mark', 'As on the spine.'),
+      (1, 2, 3, 4, 'note', 'recommended', 'Note of the copy', NULL);`);
+  db.close();
+}
+
+/** The columns on the screen, by name. */
+function columns(page) {
+  return page.locator("elz-item-grid thead th[data-col]").evaluateAll((all) => all.filter((th) => th.offsetParent).map((th) => th.dataset.col));
+}
+
+async function byTemplate(name, browser, base, dir) {
+  const title = `Synthetic grid ${name}`;
+  const { context, page } = await openGrid(browser, base, title);
+  const code = (n) => `000${name === "chromium" ? 5 : 6}0${n}`;
+  const focus = () => page.evaluate(() => {
+    const grid = document.querySelector("elz-item-grid");
+    return grid.columns[grid.at(document.activeElement).column]?.name;
+  });
+  const kept = ["barcode", "inventory_number", "call_number", "home_branch", "holding_branch", "policy", "copy_number", "price", "replacement_price"];
+  assert.deepEqual(await columns(page), kept, `${name}: the template leaves two columns out`);
+  const head = page.locator('elz-item-grid th[data-col="call_number"]');
+  assert.match(await head.textContent(), /^Call mark required/, `${name}: the library's name and what is asked`);
+  assert.match(await page.locator("#grid-help-call_number").textContent(), /As on the spine\./);
+
+  // The keys go through what is on the screen, and stop at its ends.
+  for (const next of kept.slice(1)) {
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await focus(), next, `${name}: the arrow goes to ${next}`);
+  }
+  await page.keyboard.press("Tab");
+  assert.equal(await focus(), "replacement_price");
+  await cell(page, 0, "barcode");
+
+  // Reading one barcode after another still makes one row each; the call number is asked for.
+  for (const n of [1, 2]) await scan(page, code(n));
+  await page.keyboard.press("Control+Enter");
+  const alert = page.locator(".item-grid .grid-alert");
+  await until(page, async () => (await page.locator(".item-grid td.invalid").count()) === 2, `${name}: two cells refused`);
+  assert.match(await alert.textContent(), /Row 1, Call mark: The record template “Fictional” requires “Call mark”/, name);
+  assert.equal(items(dir, title).length, 0, `${name}: nothing was saved`);
+  assert.equal(await focus(), "call_number", `${name}: the focus is on the refused cell`);
+
+  // A block from a spreadsheet goes over the columns on the screen: the circulation type
+  // comes after the holding branch.
+  await paste(page, [["A 1", "Branch 1", "Branch 1", "Policy 1", "c. 1"], ["A 2", "Branch 1", "Branch 1", "Policy 1", "c. 2"]].map((line) => line.join("\t")).join("\n"));
+  assert.deepEqual((await shown(page)).map((row) => row.slice(0, 9)), [1, 2].map((n) => [code(n), "", `A ${n}`, "Branch 1", "Branch 1", "", "", "Policy 1", `c. ${n}`]), `${name}: the block skips what nobody sees`);
+  await page.keyboard.press("Control+Enter");
+  await until(page, async () => items(dir, title).length === 2, `${name}: two Items saved`);
+  await until(page, () => page.evaluate(() => !document.querySelector("elz-item-grid").dirty), `${name}: the grid saved`);
+
+  // Every column, by keyboard; a value left in one that goes away is named and kept.
+  const all = page.locator('[data-grid="columns"]');
+  const outside = page.locator(".item-grid .grid-outside");
+  assert.equal(await outside.isVisible(), false);
+  await all.press("Enter");
+  assert.equal(await all.getAttribute("aria-pressed"), "true");
+  assert.equal((await columns(page)).length, 11);
+  await cell(page, 0, "location");
+  await paste(page, "Tall shelf");
+  await all.press("Enter");
+  assert.match(await outside.textContent(), /^Not shown, with a value: Location\./, name);
+  await cell(page, 1, "barcode");
+  await page.keyboard.press("F2");
+  await page.keyboard.press("Enter");
+  await scan(page, code(3));
+  await cell(page, 2, "call_number");
+  await paste(page, "A 3");
+  await page.keyboard.press("Control+Enter");
+  await until(page, async () => items(dir, title).length === 3, `${name}: the third Item saved`);
+  assert.deepEqual(items(dir, title).map((row) => row.place), [1, null, null], `${name}: the value out of sight is saved, and no new row takes it`);
+
+  // The form of one copy, in the sections of the template.
+  await cell(page, 0, "barcode");
+  await page.locator('[data-grid="describe"]').press("Enter");
+  const form = page.locator(".item-describe .record-form");
+  await form.waitFor();
+  const visible = await form.locator(".form-field").evaluateAll((fields) => fields.filter((field) => field.offsetParent).map((field) => field.dataset.name));
+  assert.ok(visible.includes("Note of the copy"), `${name}: ${visible}`);
+  assert.ok(visible.length < 4, `${name}: the other fields are out of sight: ${visible}`);
+  await form.locator(".form-show-all").press("Enter");
+  assert.ok((await form.locator(".form-field").evaluateAll((fields) => fields.filter((field) => field.offsetParent).length)) > 10, `${name}: every field`);
+  await context.close();
+}
+
+for (const [branches, run] of [[1, oneOfEach], [2, aChoice], [2, pasting], [1, byTemplate]]) {
   const dir = library(branches);
+  if (run === byTemplate) template(dir);
   const { server, base } = await serve(dir);
   try {
     for (const name of browsers) {
       const browser = await playwright[name].launch();
       try {
         const keys = await run(name, browser, base, dir);
-        console.log(`${name}: ${keys ? `six scans saved with ${keys} key` : run === pasting ? "a block from a spreadsheet filled the grid" : "each refused cell said why, and nothing was lost"}`);
+        console.log(`${name}: ${keys ? `six scans saved with ${keys} key` : run === pasting ? "a block from a spreadsheet filled the grid" : run === byTemplate ? "the template drew the grid, and nothing was lost" : "each refused cell said why, and nothing was lost"}`);
       } finally {
         await browser.close();
       }

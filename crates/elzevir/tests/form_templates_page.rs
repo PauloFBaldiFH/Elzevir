@@ -787,3 +787,136 @@ fn the_form_takes_the_values_of_the_source_and_keeps_what_the_record_had() {
     assert!(refused.contains("takes one value for"), "{refused}");
     assert!(has_status(&save(work, 1, &people(&two[..1])), 200));
 }
+
+/// [`library_with_a_thesis`] with a branch and a circulation type, and the template `posted`
+/// on.
+fn library_with_copies(data: &Path, posted: &str) -> (running_server::Server, Desk) {
+    library_with_a_thesis(data);
+    let store = open(data);
+    let (branch, policy) = ("Sede".to_owned(), "Livros".to_owned());
+    for setup in [
+        CatalogCommand::CreateBranch { name: branch },
+        CatalogCommand::CreatePolicy { name: policy },
+    ] {
+        let made = store.submit(WriteCommand::Catalog(setup)).unwrap().wait();
+        made.unwrap();
+    }
+    store.shutdown().unwrap();
+    let (server, address) = start(data);
+    let chief = Desk::new(address, "chefe");
+    chief.follow(PAGE, "nome=Tese&base=titulos&acao=novo");
+    let page = format!("{PAGE}/1");
+    chief.follow(&page, &format!("row_version=1&{posted}&acao=salvar"));
+    chief.follow(PAGE, "modelo=1&row_version=2&acao=liga");
+    (server, Desk::new(address, "catalogo"))
+}
+
+const TITLES: &str = "nome=Tese&descricao=&uso=conteudo%3Atxt&secao=Tudo&campo=obra%3Atitle\
+    &campo=instancia%3Atitle";
+const GRID: &str = "/equipe/acervo/instancia/1/exemplares";
+
+/// Items 27, 28, 30 and 32.
+#[test]
+fn the_item_grid_follows_the_template_and_asks_what_it_requires() {
+    let data = tempfile::tempdir().unwrap();
+    let asks = format!(
+        "{TITLES}&campo=exemplar%3AidentifiedBy&exigencia=optional\
+         &campo=exemplar%3AshelfMark&exigencia=required&rotulo=Nota%C3%A7%C3%A3o&ajuda=Da+lombada."
+    );
+    let (_server, desk) = library_with_copies(data.path(), &asks);
+    let grid = desk.get(GRID);
+    for drawn in [
+        "data-col=\"location\" data-out",
+        "data-col=\"collection\" data-out",
+        "<span class=\"grid-column-name\">Notação</span>",
+        "<strong>Notação</strong>: Da lombada.",
+        "Show all columns (11)",
+    ] {
+        assert!(grid.contains(drawn), "{drawn}: {grid}");
+    }
+    for always in ["home_branch", "policy", "price", "barcode"] {
+        assert!(!grid.contains(&format!("data-col=\"{always}\" data-out")));
+    }
+
+    let save = |version: u32, row: &str| {
+        let body = format!(
+            "{{\"version\":{version},\"rows\":[{{\"home_branch\":\"1\",\"policy\":\"1\",{row}}}]}}"
+        );
+        desk.send(GRID, &body)
+    };
+    let refused = save(1, "\"barcode\":\"0001\"");
+    assert!(has_status(&refused, 422), "{refused}");
+    assert!(refused.contains("\"field\":\"call_number\""), "{refused}");
+    assert!(refused.contains("The record template “Tese” requires “Notação”. Fill it in"));
+    let made = save(1, "\"barcode\":\"0001\",\"call_number\":\"869.3\"");
+    assert!(has_status(&made, 200), "{made}");
+    let emptied = save(2, "\"id\":1,\"barcode\":\"0001\"");
+    assert!(has_status(&emptied, 422), "{emptied}");
+    assert!(emptied.contains("and it had a value"), "{emptied}");
+    // The barcode is only offered.
+    let unnumbered = save(2, "\"id\":1,\"call_number\":\"869.3\"");
+    assert!(has_status(&unnumbered, 200), "{unnumbered}");
+
+    // Turned off, everything is as before.
+    let chief = Desk::new(desk.address, "chefe");
+    chief.follow(PAGE, "modelo=1&row_version=3&acao=desliga");
+    assert!(!desk.get(GRID).contains("data-out"));
+    assert!(has_status(&save(3, "\"id\":1"), 200));
+}
+
+/// Item 27: a template made for the record alone takes no column away.
+#[test]
+fn a_template_with_no_field_of_copies_leaves_the_grid_as_it_is() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, desk) = library_with_copies(data.path(), TITLES);
+    let grid = desk.get(GRID);
+    assert!(grid.contains("data-col=\"barcode\""), "{grid}");
+    assert!(!grid.contains("data-out") && !grid.contains("Show all columns"));
+}
+
+/// Item 31.
+#[test]
+fn the_form_of_a_copy_follows_the_template_of_its_record() {
+    let data = tempfile::tempdir().unwrap();
+    let asks = format!(
+        "{TITLES}&secao=Do+exemplar&campo=exemplar%3Anote&exigencia=required&unico=sim\
+         &rotulo=Nota+do+exemplar"
+    );
+    let (_server, desk) = library_with_copies(data.path(), &asks);
+    let row = "{\"version\":1,\"rows\":[{\"home_branch\":\"1\",\"policy\":\"1\"}]}";
+    // What has no column is not asked of a new copy.
+    let made = desk.send(GRID, row);
+    assert!(has_status(&made, 200), "{made}");
+    let address = "/equipe/acervo/exemplar/1";
+    let form = desk.get(&format!("{address}/campos"));
+    assert!(form.contains("By the record template “Tese”."), "{form}");
+    assert!(form.contains("Do exemplar") && form.contains("form-show-all"));
+    assert!(!form.contains("form-lens-choice"));
+    let note = field(&form, "data-property=\"note\"");
+    assert!(note.contains("data-single") && note.contains("data-name=\"Nota do exemplar\""));
+    assert!(note.contains("form-demand\">required"), "{note}");
+
+    let save = |version: u32, notes: &[&str]| {
+        let rows: Vec<_> = notes
+            .iter()
+            .map(|note| {
+                format!(
+                    "{{\"property\":\"note\",\"value\":{{\"Resource\":{{\"class\":\"Note\",\"uri\":null,\
+                     \"label\":\"{note}\",\"statements\":[]}}}}}}"
+                )
+            })
+            .collect();
+        let body = format!(
+            "{{\"version\":{version},\"changes\":[{{\"Statements\":{{\"property\":\"note\",\"statements\":[{}]}}}}]}}",
+            rows.join(",")
+        );
+        desk.send(address, &body)
+    };
+    let several = save(1, &["Doação.", "Capa solta."]);
+    assert!(has_status(&several, 422), "{several}");
+    assert!(several.contains("takes one value for"), "{several}");
+    assert!(has_status(&save(1, &["Doação."]), 200));
+    let emptied = save(2, &[]);
+    assert!(has_status(&emptied, 422), "{emptied}");
+    assert!(emptied.contains("requires “Nota do exemplar”, and it had a value"));
+}

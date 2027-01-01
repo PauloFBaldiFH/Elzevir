@@ -2,6 +2,7 @@
 //! The record templates, under Administration (docs/specs/catalog/record-templates.md,
 //! items 13 to 15), and the form of a record drawn by them ([`lens`]).
 
+pub(crate) mod copies;
 pub(crate) mod demands;
 mod draft;
 pub(crate) mod lens;
@@ -644,8 +645,7 @@ fn section_rows(t: &I18n, template: &FormTemplate, lists: &[KeptList]) -> Vec<Te
         TemplateFieldRow {
             sources,
             kinds,
-            // What a copy takes waits for the form of copies.
-            repeats: blank.repeats(kept.field) || kept.field.entity() == EntityKind::Item,
+            repeats: blank.repeats(kept.field),
             value: posted_field(kept.field),
             name: field_name(t, kept.field),
             fixed: kept.field.is_fixed(),

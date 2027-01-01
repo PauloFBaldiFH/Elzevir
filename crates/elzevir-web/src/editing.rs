@@ -27,12 +27,12 @@ use elzevir_app::listing::FamilyHead;
 use elzevir_app::staff::Permission;
 use elzevir_app::statement_rows::{RowRefused, StatementRows, statements_of};
 use elzevir_app::worklist::SavedListRefusal;
-use elzevir_domain::catalog::{InstanceId, WorkId};
+use elzevir_domain::catalog::{InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
-use crate::form_templates::demands::{refused_instance, refused_work};
+use crate::form_templates::demands::{refused_instance, refused_item, refused_work};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -301,6 +301,30 @@ pub(crate) fn invalid_cells(state: &AppState, refusals: &[RowRefusal]) -> Respon
         .into_response()
 }
 
+/// A cell of the grid that the record template requires and that is empty.
+pub(crate) struct CellDemanded {
+    pub(crate) row: usize,
+    pub(crate) column: &'static str,
+    pub(crate) key: &'static str,
+    pub(crate) message: String,
+}
+
+/// 422 with the cells a record template requires (record-templates.md, item 30).
+pub(crate) fn invalid_cell_demands(demanded: Vec<CellDemanded>) -> Response {
+    let errors = demanded.into_iter().map(|one| CellMessage {
+        row: one.row,
+        field: one.column,
+        key: one.key,
+        message: one.message,
+    });
+    let errors = errors.collect();
+    (
+        StatusCode::UNPROCESSABLE_ENTITY,
+        Json(InvalidCells { errors }),
+    )
+        .into_response()
+}
+
 /// The answer to a batch change of Items (docs/specs/catalog/batch.md, item 14).
 #[derive(Serialize)]
 struct ChangedItems {
@@ -460,6 +484,20 @@ pub(crate) async fn edit_described(
         Ok(session) => session,
         Err(status) => return status.into_response(),
     };
+    let edit = match property_edit(state, subject, body) {
+        Ok(edit) => edit,
+        Err(response) => return response,
+    };
+    apply(state, &session, Edit::Statements(Box::new(edit))).await
+}
+
+/// What a form of statements sends for `subject`, or the fields that cannot be read.
+#[expect(clippy::result_large_err, reason = "the error is the answer itself")]
+fn property_edit(
+    state: &AppState,
+    subject: EntityRef,
+    body: EditBody<FormChange<NoTypedPart>>,
+) -> Result<PropertyEdit, Response> {
     let read = read_rows(
         subject.entity,
         body.changes,
@@ -471,16 +509,12 @@ pub(crate) async fn edit_described(
         not_of_a_work,
         not_of_an_instance,
     );
-    let changes = match read {
-        Ok(changes) => changes,
-        Err(errors) => return invalid(state, &errors),
-    };
-    let edit = Edit::Statements(Box::new(PropertyEdit {
+    let changes = read.map_err(|errors| invalid(state, &errors))?;
+    Ok(PropertyEdit {
         subject,
         row_version: body.version,
         changes,
-    }));
-    apply(state, &session, edit).await
+    })
 }
 
 /// `POST /equipe/acervo/matriz/{id}`.
@@ -508,7 +542,19 @@ pub(crate) async fn edit_item(
         entity: EntityKind::Item,
         id,
     };
-    edit_described(&state, &headers, subject, body).await
+    let session = match authorize(&state, &headers) {
+        Ok(session) => session,
+        Err(status) => return status.into_response(),
+    };
+    let edit = match property_edit(&state, subject, body) {
+        Ok(edit) => edit,
+        Err(response) => return response,
+    };
+    // What the record template asks of a copy (record-templates.md, item 31).
+    if let Some(refusal) = refused_item(&state, ItemId(id), &edit.changes).await {
+        return refusal;
+    }
+    apply(&state, &session, Edit::Statements(Box::new(edit))).await
 }
 
 /// Item 17: a session, its CSRF token, and the cataloguing permission.

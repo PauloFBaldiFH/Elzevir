@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use elzevir_domain::form_template::{TemplateSection, TemplateUse, offered};
-use elzevir_domain::statement::Statement;
+use elzevir_domain::statement::{Description, Statement};
 
 use super::*;
 use crate::catalog::{InstanceChange, NewInstance, NewNote, RecordItems, WorkChange};
@@ -139,7 +139,7 @@ fn a_new_record_is_told_every_field_it_lacks_and_an_edit_only_what_it_empties() 
 fn a_value_counts_in_its_own_place_and_as_a_statement() {
     let has = |record: &NewRecord, entity, property: &str| {
         let field = FieldName::new(entity, property).unwrap();
-        has_value(Left::stored(record), field)
+        Left::stored(record).values(field) > 0
     };
     let empty = bare();
     for entity in [EntityKind::Work, EntityKind::Instance] {
@@ -147,7 +147,7 @@ fn a_value_counts_in_its_own_place_and_as_a_statement() {
             .into_iter()
             .filter(|field| !field.is_fixed())
         {
-            assert!(!has_value(Left::stored(&empty), field), "{field:?}");
+            assert!(Left::stored(&empty).values(field) == 0, "{field:?}");
         }
     }
     let note = |kind| NewNote {
@@ -172,5 +172,5 @@ fn a_value_counts_in_its_own_place_and_as_a_statement() {
         record: &empty,
         host: true,
     };
-    assert!(has_value(hosted, field));
+    assert!(hosted.values(field) > 0);
 }
