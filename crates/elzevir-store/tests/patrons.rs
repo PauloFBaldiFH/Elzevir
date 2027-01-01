@@ -690,3 +690,51 @@ fn retention_drops_old_history_and_anonymizes_long_expired_patrons_once_a_day() 
         })
     );
 }
+
+/// docs/specs/circulation/lgpd.md, items 5 and 15: many patrons leave in steps of 25, each
+/// of them out of the log too, and the patrons who stay keep their lines.
+#[test]
+fn many_long_expired_patrons_are_anonymized_in_steps() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, branch, category) = library(&dir);
+    for number in 0..31 {
+        let mut fields = fields(branch, category);
+        fields.cardnumber = format!("0007{number:02}");
+        fields.surname = format!("Souza{number:02}");
+        fields.cpf = None;
+        fields.email = Some(format!("leitor{number:02}@example.org"));
+        fields.enrolled = date(2023, 1, 31);
+        // The last one is still a patron.
+        let year = if number == 30 { 2027 } else { 2024 };
+        fields.expires = Some(date(year, 1, 31));
+        add(&store, fields).unwrap();
+    }
+    let step = |today| {
+        let retention = Retention {
+            anonymize_expired_days: Some(365),
+            ..Retention::default()
+        };
+        let command = PatronCommand::ApplyRetention { today, retention };
+        let PatronOutput::RetentionApplied(applied) = run(&store, command).unwrap() else {
+            panic!("another answer");
+        };
+        (applied.ran, applied.anonymized, applied.more)
+    };
+    let today = date(2026, 11, 26);
+    assert_eq!(step(today), (true, 25, true));
+    assert_eq!(step(today), (true, 5, false));
+    assert_eq!(step(today), (false, 0, false));
+    let log: String = read(
+        &store,
+        "SELECT group_concat(command, ' ') FROM audit_log WHERE kind = 'patrons.add'",
+    );
+    for number in 0..31 {
+        for private in [
+            format!("0007{number:02}"),
+            format!("Souza{number:02}"),
+            format!("leitor{number:02}@example.org"),
+        ] {
+            assert_eq!(log.contains(&private), number == 30, "{private}");
+        }
+    }
+}

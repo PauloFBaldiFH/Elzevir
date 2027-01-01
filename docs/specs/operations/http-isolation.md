@@ -19,6 +19,23 @@ With an active list, a missing peer means access is denied. IPv4-mapped IPv6
 addresses respect IPv4 networks. Forwarded and X-Forwarded-* headers do not
 affect the policy. Responses retain their security headers.
 
+## Limits of the local addresses
+
+The addresses of this computer and of the local network (catalog, staff, and
+health) keep no more than what they can answer, as the public address does
+([publishing](publishing.md), §1, item 8):
+
+1. The other computers have 512 connections together in each address, and 128
+   each. One more is closed at once.
+2. This computer has 512 of its own in each address, and is not counted by
+   address, because a proxy or a tunnel in it brings everyone. The desk of this
+   computer opens even when the others took every connection.
+3. A connection that says nothing is closed after one minute, and one that
+   stops after ten. A page that is open keeps no connection for that: the
+   browser opens another when it needs one.
+4. When it starts, the server asks the system for up to 4096 open files, if the
+   system lets it, so that the connections never take those of the database.
+
 ## Origin and parity
 
 This implements the boundaries in doc 04 §5. There is no Koha behavior to
