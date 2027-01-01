@@ -44,7 +44,7 @@ use form::{Problem, Typed};
 pub(crate) use linking::{change_account, part_of, why};
 pub(crate) use only::{refuses_password_of, refuses_patron_password};
 use patrons::{OfferTyped, PatronGoing};
-pub(crate) use patrons::{leaving, patron_ways, ways_of};
+pub(crate) use patrons::{leaving, offer_said, patron_ways, ways_of};
 pub(crate) use testing::Tested;
 
 /// The kind of the offer to the patrons, whose line in the History says how they are found.

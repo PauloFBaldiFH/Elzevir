@@ -60,7 +60,8 @@ const BRANCHES: Table = Table {
                  + (SELECT count(*) FROM circulation_exceptions WHERE branch_id = ?1)
                  + (SELECT count(*) FROM overdue_notice_rules WHERE branch_id = ?1)
                  + (SELECT count(*) FROM account_lines WHERE branch_id = ?1)
-                 + (SELECT count(*) FROM patron_discharges WHERE branch_id = ?1)",
+                 + (SELECT count(*) FROM patron_discharges WHERE branch_id = ?1)
+                 + (SELECT count(*) FROM patron_sign_in_providers WHERE newcomer_branch = ?1)",
     delete: "DELETE FROM branches WHERE id = ?1",
 };
 

@@ -1,3 +1,9 @@
+-- Undo migration 517 (who has no record at the library).
+ALTER TABLE patron_sign_in_providers DROP COLUMN newcomers;
+ALTER TABLE patron_sign_in_providers DROP COLUMN newcomer_branch;
+ALTER TABLE patron_sign_in_providers DROP COLUMN newcomer_category;
+ALTER TABLE patron_sign_in_providers DROP COLUMN brings_names;
+ALTER TABLE patron_sign_in_providers DROP COLUMN brings_email;
 -- Undo migration 516 (the messages about a booking).
 DROP TABLE koha_booking_keys;
 DROP TABLE notice_bookings;

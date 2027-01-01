@@ -87,6 +87,22 @@
     </fieldset>
     <label class="currency-field vendor-name-field"><span>{{ t.get("signin-patrons-field") }}</span><input type="text" name="campo" value="{{ offer.field }}" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="signin-patrons-field-hint"{% if offer.wrong_field %} aria-invalid="true" autofocus{% endif %}></label>
     <p class="form-hint" id="signin-patrons-field-hint">{{ t.get("signin-patrons-field-hint") }}</p>
+    {% let new = &offer.newcomers %}<fieldset>
+      <legend>{{ t.get("signin-newcomers") }}</legend>
+      <label class="currency-check"><input type="radio" name="sem_cadastro" value="refuse"{% if new.chosen == "refuse" %} checked{% endif %}><span>{{ t.get("signin-newcomers-refuse") }}</span></label>
+      <label class="currency-check"><input type="radio" name="sem_cadastro" value="ask"{% if new.chosen == "ask" %} checked{% endif %}><span>{{ t.get("signin-newcomers-ask") }}{% if !new.waiting %} <span class="muted">{{ t.get("signin-newcomers-ask-needs") }}</span>{% endif %}</span></label>
+      <label class="currency-check"><input type="radio" name="sem_cadastro" value="register"{% if new.chosen == "register" %} checked{% endif %}><span>{{ t.get("signin-newcomers-register") }}</span></label>
+      {% if new.chosen == "ask" && !new.waiting %}<p class="codes-alert servers-warning">{{ t.get("signin-newcomers-stopped") }}</p>{% endif %}
+      <p class="form-hint" id="signin-newcomers-hint">{{ t.get("signin-newcomers-hint") }}</p>
+      <label class="currency-field"><span>{{ t.get("signin-newcomers-branch") }}</span><select name="unidade" aria-describedby="signin-newcomers-hint"{% if new.wrong %} aria-invalid="true" autofocus{% endif %}><option value="">{{ t.get("signin-newcomers-choose") }}</option>{% for place in new.branches %}<option value="{{ place.id }}"{% if place.chosen %} selected{% endif %}>{{ place.name }}</option>{% endfor %}</select></label>
+      <label class="currency-field"><span>{{ t.get("signin-newcomers-category") }}</span><select name="categoria" aria-describedby="signin-newcomers-hint"{% if new.wrong %} aria-invalid="true"{% endif %}><option value="">{{ t.get("signin-newcomers-choose") }}</option>{% for place in new.categories %}<option value="{{ place.id }}"{% if place.chosen %} selected{% endif %}>{{ place.name }}</option>{% endfor %}</select></label>
+    </fieldset>
+    <fieldset>
+      <legend>{{ t.get("signin-brings") }}</legend>
+      <p class="form-hint">{{ t.get("signin-brings-hint") }}</p>
+      <label class="currency-check"><input type="checkbox" name="traz_nomes" value="sim"{% if new.names %} checked{% endif %}><span>{{ t.get("signin-brings-names") }}</span></label>
+      <label class="currency-check"><input type="checkbox" name="traz_email" value="sim"{% if new.email %} checked{% endif %}><span>{{ t.get("signin-brings-email") }}</span></label>
+    </fieldset>
     <div class="currency-buttons">
       {% if offer.tested %}<button type="submit" name="leitores" value="sim">{% if offer.offered %}{{ t.get("signin-patrons-save") }}{% else %}{{ t.get("signin-patrons-offer") }}{% endif %}</button>{% endif %}
       {% if offer.offered %}<button type="submit" name="leitores" value="nao" class="quiet">{{ t.get("signin-patrons-take-back") }}</button>{% endif %}

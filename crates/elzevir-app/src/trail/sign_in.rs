@@ -8,7 +8,11 @@ use crate::commands::WriteCommand;
 use crate::sign_in_providers::{PatronOffer, ProviderCommand, ProviderEntry};
 
 /// The kinds of command that hold everything written about one provider.
-pub const PROVIDER_RECORD_KINDS: [&str; 2] = ["sign_in.add_provider", "sign_in.edit_provider"];
+pub const PROVIDER_RECORD_KINDS: [&str; 3] = [
+    "sign_in.add_provider",
+    "sign_in.bring_provider",
+    "sign_in.edit_provider",
+];
 
 /// A part of what the library wrote about a provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +82,7 @@ pub(super) fn line(
             name: offer.as_ref().map_or_else(String::new, PatronOffer::told),
         },
         ProviderCommand::Add(_)
+        | ProviderCommand::BringFromKoha(_)
         | ProviderCommand::Remove { .. }
         | ProviderCommand::Tested { .. } => What::Done {
             kind: entry.kind.clone(),
@@ -93,7 +98,9 @@ pub(super) fn line(
 fn entry_of(logged: &TrailEntry) -> Option<ProviderEntry> {
     match serde_json::from_str::<WriteCommand>(&logged.command).ok()? {
         WriteCommand::SignInProviders(
-            ProviderCommand::Add(entry) | ProviderCommand::Edit { entry, .. },
+            ProviderCommand::Add(entry)
+            | ProviderCommand::BringFromKoha(entry)
+            | ProviderCommand::Edit { entry, .. },
         ) => Some(*entry),
         _ => None,
     }

@@ -9788,6 +9788,10 @@ trail-patrons-anonymize = Anonymized
 trail-patrons-delete = Record deleted
 trail-patrons-export = Data exported
 trail-patrons-link-sign-in = Linked to the login { $name }
+trail-patrons-register-by-sign-in = Registered by the login { $name }, and linked to it
+trail-patrons-bring-by-sign-in-names = Name changed by the login { $name }
+trail-patrons-bring-by-sign-in-email = E-mail changed by the login { $name }
+trail-patrons-bring-by-sign-in-both = Name and e-mail changed by the login { $name }
 trail-patrons-unlink-sign-in = Link to the login { $name } undone
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
@@ -16652,7 +16656,7 @@ signin-patrons-return-address = For the patrons, the institution registers this 
 signin-patrons-no-address = The patrons cannot enter by it yet, because the server does not know the address of the public site. Next step: ask whoever looks after the server to write server.public_address in the server’s configuration file.
 signin-patrons-needs-test = To offer it to the patrons, test it first.
 signin-patrons-find = How to find the patron’s record the first time
-signin-patrons-find-hint = From the second time on, the person enters straight away, even if this number changes. Whoever is not found is told to go to the desk.
+signin-patrons-find-hint = From the second time on, the person enters straight away, even if this number changes. What happens to whoever is not found is chosen below.
 signin-find-external-id = By the external identifier (recommended)
 signin-find-card-number = By the card number
 signin-find-email = By the e-mail, when the institution says that it checked it. An address may be given to another person when somebody leaves.
@@ -16663,11 +16667,27 @@ signin-patrons-found = { $count ->
 }
 signin-patrons-field = Field of the institution’s login with this number
 signin-patrons-field-hint = The test above shows the names of the fields that came. For the e-mail, leave it blank.
+signin-newcomers = Who has no record at the library
+signin-newcomers-refuse = Do not let them in, and tell them to go to the desk
+signin-newcomers-ask = Let them in, and leave the registration waiting for the staff to confirm it
+signin-newcomers-ask-needs = It needs a patron category marked for new patrons to wait in, on the page of the categories.
+signin-newcomers-register = Register them at once, in the branch and the category below
+signin-newcomers-stopped = Nobody new is registered now: no patron category is marked for new patrons to wait in. Next step: mark one on the page of the categories, or choose another option here.
+signin-newcomers-hint = The record has the name, the number and the checked e-mail that the institution sends. Whoever may already be on file is not registered, and is told to go to the desk. The category is only for registering at once.
+signin-newcomers-branch = Branch of the new records
+signin-newcomers-category = Category of whoever is registered at once
+signin-newcomers-choose = Choose
+signin-brings = What each sign-in changes on the record
+signin-brings-hint = When the institution sends something different from what is on file, the library keeps what came. The category, the branch, the dates and the number never change by it.
+signin-brings-names = Surname and given name
+signin-brings-email = E-mail, when the institution says it was checked
 signin-patrons-offer = Offer to the patrons
-signin-patrons-save = Save how to find the record
+signin-patrons-save = Save what is chosen for the patrons
 signin-patrons-take-back = Stop offering to the patrons
 signin-patrons-refused-not-tested = Nothing was changed: this login was changed after its last test. Test it, then offer it to the patrons.
 signin-refused-patron-field = Nothing was changed: the name of the field is blank or has a space in it. Type it exactly as the test shows it.
+signin-refused-newcomer-place = Nothing was changed: choose the branch of the new records and, to register at once, the category too.
+signin-refused-no-waiting-category = Nothing was changed: no patron category is marked for new patrons to wait in. Next step: mark one on the page of the categories, or choose another option.
 opac-by-provider = Sign in with { $provider }
 opac-by-provider-nobody = The institution confirmed who you are, but the library did not find your record by it. Ask at the desk, or sign in with your card number and password.
 opac-by-provider-down = The institution’s login did not answer as it should. Try again later, or sign in with your card number and password.
@@ -16748,6 +16768,7 @@ trail-sign-in-about = Institution’s login { $name }
 trail-sign-in-gone = Institution’s login number { $number }, removed
 trail-sign-in-back = Back to the login
 trail-sign-in-add-provider = Login registered
+trail-sign-in-bring-provider = Login brought from Koha, without its secret
 trail-sign-in-edit-provider = Login changed:
 trail-sign-in-edit-provider-whole = Login changed (there is no earlier version in the History to compare)
 trail-sign-in-remove-provider = Login removed
@@ -16761,6 +16782,17 @@ trail-sign-in-offer-to-patrons = { $how ->
     [email] Offered to the patrons, whose record is found by the e-mail
     [card_number] Offered to the patrons, whose card number comes in the field { $field }
    *[external_id] Offered to the patrons, whose external identifier comes in the field { $field }
+}
+trail-sign-in-newcomers = { $newcomers ->
+    [ask] Who has no record: a registration waits for the staff.
+    [register] Who has no record: registered at once.
+   *[refuse] Who has no record: refused.
+}
+trail-sign-in-brings = { $brings ->
+    [names] Each sign-in brings the name.
+    [email] Each sign-in brings the e-mail.
+    [both] Each sign-in brings the name and the e-mail.
+   *[nothing] A sign-in changes nothing on the record.
 }
 trail-staff-invite-to-link = Invitation to link the account to the institution’s login
 trail-staff-take-invitation-back = Invitation cancelled

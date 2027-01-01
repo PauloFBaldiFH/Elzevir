@@ -94,6 +94,7 @@ mod koha_recalls_cli;
 mod koha_report_groups_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
+mod koha_sign_in_providers_cli;
 mod koha_source_servers_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;

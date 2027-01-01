@@ -45,8 +45,7 @@ use crate::record_reports::{RecordReportCommand, ReportRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::sign_in_providers::{
-    LinkCommand, LinkRefusal, PatronLinkCommand, PatronLinkRefusal, ProviderCommand,
-    ProviderOutput, ProviderRefusal,
+    LinkCommand, LinkRefusal, PatronLinkRefusal, ProviderCommand, ProviderOutput, ProviderRefusal,
 };
 use crate::sip_terminals::{TerminalCommand, TerminalOutput, TerminalRefusal};
 use crate::source_servers::ServerCommand;
@@ -552,6 +551,9 @@ enum AuditPayload<'a> {
         #[serde(skip_serializing_if = "Option::is_none")]
         patron: Option<PatronId>,
         provider: &'a str,
+        /// The names of the fields it brought (item 44).
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        fields: Vec<&'a str>,
     },
     Details {
         patron: PatronId,
@@ -2007,11 +2009,9 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
             },
         },
         PatronCommand::SignInLink(command) => AuditPayload::PatronSignIn {
-            patron: match command {
-                PatronLinkCommand::Unlink { patron, .. } => Some(*patron),
-                PatronLinkCommand::Link(_) => None,
-            },
+            patron: command.patron(),
             provider: &command.provider().name,
+            fields: command.fields(),
         },
         // Neither the person's data nor the password hash (patron-account.md, item 38), nor
         // whoever signed in (lgpd.md, item 33b).

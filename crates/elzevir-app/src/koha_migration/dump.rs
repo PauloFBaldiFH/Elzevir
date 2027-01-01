@@ -568,6 +568,10 @@ pub(super) enum Table {
     RecordServers,
     /// `z3950servers_branches`, only for whether a server has rows there.
     RecordServerBranches,
+    /// `identity_providers` (institutional-login.md, item 45).
+    IdentityProviders,
+    /// `identity_provider_domains`, whom each provider let in.
+    IdentityProviderDomains,
     /// `aqbudgetperiods`, the budgets (budgets.md, item 22).
     Budgets,
     /// `aqbudgets`, the funds.
@@ -1377,6 +1381,22 @@ impl Table {
             ],
             Self::RecordServers => RECORD_SERVERS,
             Self::RecordServerBranches => &["server_id"],
+            Self::IdentityProviders => &[
+                "identity_provider_id",
+                "code",
+                "description",
+                "config",
+                "matchpoint",
+            ],
+            Self::IdentityProviderDomains => &[
+                "identity_provider_id",
+                "domain",
+                "allow_opac",
+                "allow_staff",
+                "auto_register_opac",
+                "auto_register_staff",
+                "update_on_auth",
+            ],
             Self::Budgets => BUDGETS,
             Self::Funds => FUNDS,
             Self::FundUsers => &["budget_id", "borrowernumber"],
@@ -1510,6 +1530,8 @@ impl Table {
                 | Self::HarvestServers
                 | Self::RecordServers
                 | Self::RecordServerBranches
+                | Self::IdentityProviders
+                | Self::IdentityProviderDomains
                 | Self::Budgets
                 | Self::Funds
                 | Self::Vendors
@@ -1583,6 +1605,7 @@ impl Table {
             Self::HarvestServers => "endpoint",
             Self::RecordServers => "servername",
             Self::RecordServerBranches => "server_id",
+            Self::IdentityProviders | Self::IdentityProviderDomains => "identity_provider_id",
             Self::Budgets => "budget_period_id",
             Self::LibraryHours => "library_id",
             Self::Funds | Self::FundUsers => "budget_id",
@@ -1930,6 +1953,8 @@ impl Target for KohaTables {
             "oai_servers" => Some(Table::HarvestServers),
             "z3950servers" => Some(Table::RecordServers),
             "z3950servers_branches" => Some(Table::RecordServerBranches),
+            "identity_providers" => Some(Table::IdentityProviders),
+            "identity_provider_domains" => Some(Table::IdentityProviderDomains),
             "misc_files" => Some(Table::InvoiceFiles),
             "additional_fields" => Some(Table::AdditionalFields),
             "additional_field_values" => Some(Table::AdditionalFieldValues),
