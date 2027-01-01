@@ -757,12 +757,12 @@ fn the_form_takes_the_values_of_the_source_and_keeps_what_the_record_had() {
         let body = format!("{{\"version\":{version},\"instance\":1,\"changes\":[{change}]}}");
         desk.send(path, &body)
     };
-    let same = save(
+    let untouched = save(
         instance,
         1,
         "{\"Publisher\":\"Cais\"},{\"Edition\":\"2. ed.\"}",
     );
-    assert!(has_status(&same, 200), "{same}");
+    assert!(has_status(&untouched, 200), "{untouched}");
     let other = save(instance, 2, "{\"Publisher\":\"Outra\"}");
     assert!(has_status(&other, 422), "{other}");
     assert!(
