@@ -13660,6 +13660,11 @@ marc-left-out-all-goes = { $format }: vai tudo o que há nesta ficha.
 marc-left-out-some = { $format }: não leva { $fields }.
 marc-left-out-some-more = { $format }: não leva { $fields } e outros campos.
 marc-left-out-see = Ver o que fica de fora
+marc-left-out-no-number = Esta ficha vai sem número próprio, porque a biblioteca ainda não disse o seu código de organização MARC. Quem a receber duas vezes não sabe que é a mesma. O código fica em Administração, Escolhas de política.
+marc-left-out-unnumbered = { $records ->
+    [one] 1 ficha vai
+   *[other] { $records } fichas vão
+} sem número próprio, porque a biblioteca ainda não disse o seu código de organização MARC. Quem receber uma ficha duas vezes não sabe que é a mesma. O código fica em Administração, Escolhas de política.
 marc-left-out-total = { $records ->
     [0] { $checked ->
         [one] Vai tudo o que há nesta ficha.

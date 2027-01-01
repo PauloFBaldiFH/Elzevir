@@ -5,7 +5,7 @@
 //! Everything it does not map stays in the preserved source record, and `coverage` says what.
 
 mod admin;
-pub use admin::{number, sign};
+pub use admin::{entered, number, sign};
 pub use content_warning::WarningField;
 mod author_facts;
 mod authority;

@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogReadError, HubLink, ItemData, ItemNotes, NewContribution, NewIdentifier,
     NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation, TitleCounts,
@@ -493,12 +494,36 @@ pub(crate) fn records_after(
             let made_here = from.source.is_none()
                 && from.instance.original.is_none()
                 && from.instance.origin.is_none();
+            if made_here && let Some(day) = first_recorded(c, read.instance)? {
+                elzevir_app::marc_mapping::entered(&mut read.record.instance.description, day);
+            }
             if let Some(code) = code.known().filter(|_| made_here) {
                 elzevir_app::marc_mapping::sign(&mut read.record.instance.description, code);
             }
             Ok(read)
         })
         .collect()
+}
+
+/// The day `instance` was made, from the first line of the History about it. A record older
+/// than these lines begins with a change, which says nothing of the day it was made.
+fn first_recorded(c: &Connection, instance: InstanceId) -> rusqlite::Result<Option<Date>> {
+    let at: Option<Option<String>> = c
+        .prepare_cached(
+            "SELECT CASE WHEN l.kind IN ('catalog.add_record', 'catalog.add_part',
+                         'catalog.add_instance', 'catalog.add_work', 'catalog.add_expression',
+                         'catalog.add_related_work', 'catalog.add_desk_record',
+                         'catalog.import_record', 'catalog.confirm_capture') THEN l.at END
+             FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
+             WHERE e.entity_kind = ?1 AND e.entity_id = ?2 ORDER BY e.audit_seq LIMIT 1",
+        )?
+        .query_row(params![AuditEntity::Instance.number(), instance.0], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    Ok(at
+        .flatten()
+        .and_then(|at| at.get(..10).and_then(|day| day.parse().ok())))
 }
 
 const fn subject(entity: EntityKind, id: i64) -> EntityRef {

@@ -9,6 +9,8 @@
 
 use std::num::NonZeroUsize;
 
+use elzevir_app::catalog::{CatalogCommand, NewInstance, NewRecord};
+use elzevir_app::commands::WriteCommand;
 use elzevir_app::export::{ExportOptions, export_marc21};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::matching::{ItemAction, Matching, OnMatch, OnNoMatch};
@@ -226,4 +228,52 @@ fn two_records_of_one_number_are_told_apart_by_the_title() {
     }
     let titles: Vec<String> = titles(&store).into_iter().map(|(_, title)| title).collect();
     assert_eq!(titles, ["As abelhas nativas", "Peixes do rio"]);
+}
+
+/// A record made here leaves with the day it was made, and says when it has no number
+/// (authority-export.md, item 4c; marc-left-out.md, item 13a).
+#[test]
+fn a_record_made_here_leaves_with_the_day_it_was_made() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let record = NewRecord {
+        work_title: "As abelhas nativas".to_owned(),
+        instance: NewInstance {
+            title: "As abelhas nativas".to_owned(),
+            ..NewInstance::default()
+        },
+        ..NewRecord::default()
+    };
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(
+            record,
+        ))))
+        .unwrap()
+        .wait()
+        .unwrap();
+    sql(&dir, "UPDATE audit_log SET at = '2026-03-09T10:00:00Z';");
+    let fixed = |store: &ElzevirStore| {
+        let record = export(store).remove(0);
+        record.fields.into_iter().find_map(|field| match field {
+            Field::Control { tag, value } if tag.as_bytes() == b"008" => {
+                Some(String::from_utf8(value).unwrap())
+            }
+            _ => None,
+        })
+    };
+    assert!(fixed(&store).unwrap().starts_with("260309"));
+    let unnumbered = || {
+        export_marc21(&store, &mut Vec::new(), &ExportOptions::default())
+            .unwrap()
+            .unnumbered
+    };
+    assert_eq!(unnumbered(), 1);
+    sql(&dir, CODE);
+    assert_eq!(unnumbered(), 0);
+    // A record whose first line is a change says nothing of the day it was made.
+    sql(
+        &dir,
+        "UPDATE audit_log SET kind = 'catalog.update_instance';",
+    );
+    assert!(fixed(&store).unwrap().starts_with("      "));
 }

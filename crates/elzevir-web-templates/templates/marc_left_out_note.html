@@ -1,2 +1,3 @@
 {% for (text, href, some) in lines %}<span class="left-out-line">{{ text }}{% if *some %} <a href="{{ href }}">{{ t.get("marc-left-out-see") }}</a>{% endif %}</span>
 {% endfor %}
+{% if unnumbered %}<span class="left-out-line">{{ t.get("marc-left-out-no-number") }}</span>{% endif %}

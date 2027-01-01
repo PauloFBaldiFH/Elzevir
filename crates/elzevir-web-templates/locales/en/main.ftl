@@ -1024,6 +1024,11 @@ marc-left-out-all-goes = { $format }: everything in this record goes.
 marc-left-out-some = { $format }: does not take { $fields }.
 marc-left-out-some-more = { $format }: does not take { $fields } and other fields.
 marc-left-out-see = See what stays out
+marc-left-out-no-number = This record goes with no number of its own, because the library has not said its MARC organization code. Whoever receives it twice cannot tell that it is the same one. The code is under Administration, Policy choices.
+marc-left-out-unnumbered = { $records ->
+    [one] 1 record goes
+   *[other] { $records } records go
+} with no number of their own, because the library has not said its MARC organization code. Whoever receives a record twice cannot tell that it is the same one. The code is under Administration, Policy choices.
 marc-left-out-total = { $records ->
     [0] { $checked ->
         [one] Everything in this record goes.

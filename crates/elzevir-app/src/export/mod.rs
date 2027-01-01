@@ -311,6 +311,8 @@ pub struct ExportReport {
     /// Records written that have something with no place in the file
     /// (docs/specs/catalog/marc-left-out.md, item 13).
     pub poorer: u64,
+    /// Records written with no number of their own (item 13a there).
+    pub unnumbered: u64,
     /// Records left out, in Instance order.
     pub failures: Vec<FailedExport>,
 }
@@ -355,11 +357,11 @@ pub fn export_marc21<W: Write, S: RecordSource>(
                 Ok(()) => {
                     out.write_all(&bytes)?;
                     report.written = report.written.saturating_add(1);
-                    if left_out(&stored.record, RecordFormat::Marc21, &options.limits)
-                        .is_ok_and(|left| !left.is_empty())
-                    {
-                        report.poorer = report.poorer.saturating_add(1);
-                    }
+                    let left = left_out(&stored.record, RecordFormat::Marc21, &options.limits)
+                        .unwrap_or_default();
+                    let more = |count: u64, one: bool| count.saturating_add(u64::from(one));
+                    report.poorer = more(report.poorer, !left.is_empty());
+                    report.unnumbered = more(report.unnumbered, left.unnumbered);
                 }
                 Err(failure) => report.failures.push(FailedExport {
                     instance: stored.instance,
