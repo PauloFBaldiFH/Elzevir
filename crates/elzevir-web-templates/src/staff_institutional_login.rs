@@ -130,6 +130,10 @@ pub struct ProviderPage<'a> {
     pub offer: Option<ProviderOffer>,
     /// Whether the offer was just changed.
     pub offered: bool,
+    /// The offer to the patrons, when it is registered.
+    pub patrons: Option<PatronOfferPart>,
+    /// Whether that offer was just changed.
+    pub offered_to_patrons: bool,
     /// How many accounts are linked there, in words; `None` when none is.
     pub linked: Option<String>,
 }
@@ -144,6 +148,66 @@ pub struct ProviderOffer {
     pub in_force: bool,
     /// Whether what is written passed its test.
     pub tested: bool,
+}
+
+/// How the patrons enter by a provider.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing about the page"
+)]
+pub struct PatronOfferPart {
+    /// Where the change is sent.
+    pub action: String,
+    /// Whether the library offers it.
+    pub offered: bool,
+    /// Whether they enter by it now.
+    pub in_force: bool,
+    /// Whether what is written passed its test.
+    pub tested: bool,
+    /// The address to register at the provider for them; `None` while the server does not
+    /// know the address of the public site.
+    pub return_address: Option<String>,
+    /// What the first sign-in may find the record by.
+    pub choices: Vec<FindByChoice>,
+    /// The field of the provider with the number.
+    pub field: String,
+    /// Whether that field was refused.
+    pub wrong_field: bool,
+    /// How many patrons are linked there, in words; `None` when none is.
+    pub linked: Option<String>,
+}
+
+/// What the first sign-in of a patron may find the record by.
+pub struct FindByChoice {
+    /// Its value in the form.
+    pub value: &'static str,
+    /// What it is called.
+    pub name: String,
+    /// How many patrons have it, in words.
+    pub found: String,
+    /// Whether it is the one chosen.
+    pub chosen: bool,
+}
+
+/// A sign-in of the institution that a patron enters by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatronWay {
+    /// The number of the provider.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Since when, in words.
+    pub since: String,
+}
+
+/// The end of a patron's session, which goes on to end the one of the provider.
+#[derive(Template)]
+#[template(path = "opac_leaving.html")]
+pub struct OpacLeaving<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Where the provider ends its session.
+    pub address: &'a str,
 }
 
 /// The branch, asked of whoever the institution proved.

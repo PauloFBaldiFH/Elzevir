@@ -23,7 +23,7 @@ use elzevir_web_templates::{OpacLogin, PatronPanel};
 use serde::Deserialize;
 
 use crate::security::{random_token, tokens_match};
-use crate::session::Live;
+use crate::session::{Live, OpenedBy};
 use crate::staff::{cookie, expired_cookie, session_cookie, set_cookie};
 use crate::{AppState, render};
 
@@ -395,7 +395,7 @@ pub(crate) fn no_store(mut response: Response) -> Response {
 }
 
 /// The "Patron account" panel for this request, and the sign-in cookie it needs.
-pub(crate) fn panel(state: &AppState, headers: &HeaderMap) -> (PatronPanel, Option<String>) {
+pub(crate) async fn panel(state: &AppState, headers: &HeaderMap) -> (PatronPanel, Option<String>) {
     if !state.inner.i18n.portal().accounts {
         return (PatronPanel::Absent, None);
     }
@@ -410,10 +410,10 @@ pub(crate) fn panel(state: &AppState, headers: &HeaderMap) -> (PatronPanel, Opti
         };
         return (panel, None);
     }
-    sign_in_panel(state, String::new(), None, None)
+    sign_in_panel(state, String::new(), None, None).await
 }
 
-fn sign_in_panel(
+async fn sign_in_panel(
     state: &AppState,
     card: String,
     error: Option<&'static str>,
@@ -425,6 +425,7 @@ fn sign_in_panel(
                 csrf: csrf.clone(),
                 card,
                 error,
+                ways: crate::institutional_login::patron_ways(state, back.as_deref()).await,
                 back,
                 recovery: crate::patron_recovery::recovery(state).is_some(),
                 registration: crate::patron_registration::offered(state),
@@ -462,13 +463,15 @@ pub(crate) fn with_panel_cookie(
     response
 }
 
-fn login_page(
+/// The sign-in page, with what was typed and where it leads back to, saying why nobody
+/// entered.
+pub(crate) async fn login_page(
     state: &AppState,
     (card, back): (String, Option<String>),
     error: Option<&'static str>,
     status: StatusCode,
 ) -> Response {
-    let (panel, csrf) = sign_in_panel(state, card, error, back);
+    let (panel, csrf) = sign_in_panel(state, card, error, back).await;
     let mut response = render(&OpacLogin {
         t: &state.inner.i18n,
         panel,
@@ -498,7 +501,7 @@ pub(crate) async fn login_form(
     if current_patron(&state, &headers).is_some() {
         return Redirect::to(back.as_deref().unwrap_or("/conta")).into_response();
     }
-    login_page(&state, (String::new(), back), None, StatusCode::OK)
+    login_page(&state, (String::new(), back), None, StatusCode::OK).await
 }
 
 /// Fields of the sign-in form.
@@ -634,15 +637,26 @@ pub(crate) async fn log_in_patron(
                     ("opac-login-unavailable", StatusCode::SERVICE_UNAVAILABLE)
                 }
             };
-            return login_page(&state, (card, back), Some(error), status);
+            return login_page(&state, (card, back), Some(error), status).await;
         }
     };
+    entered(&state, identity, None, back.as_deref()).await
+}
+
+/// Opens the session of `identity`, by the institution's sign-in or by a password, and leads
+/// to the page asked for before.
+pub(crate) async fn entered(
+    state: &AppState,
+    identity: PatronIdentity,
+    by: Option<OpenedBy>,
+    back: Option<&str>,
+) -> Response {
     let patron = identity.id;
-    let Ok(id) = state.inner.patron_sessions.start(identity) else {
+    let Ok(id) = state.inner.patron_sessions.start_by(identity, None, by) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
     };
-    count(&state, patron).await;
-    let mut response = Redirect::to(back.as_deref().unwrap_or("/conta")).into_response();
+    count(state, patron).await;
+    let mut response = Redirect::to(back.unwrap_or("/conta")).into_response();
     set_cookie(
         &mut response,
         &session_cookie(SESSION_COOKIE, &id, state.inner.config.secure_cookies),
@@ -666,12 +680,14 @@ pub(crate) struct LogoutFields {
     csrf: String,
 }
 
-/// Ends the session of the request and goes to the public search.
+/// Ends the session of the request and goes to the public search; or to the institution's
+/// sign-in that opened it, when that one ends its own session too.
 pub(crate) fn signed_out(state: &AppState, headers: &HeaderMap) -> Response {
-    if let Some(id) = cookie(headers, SESSION_COOKIE) {
-        state.inner.patron_sessions.end(&id);
-    }
-    let mut response = Redirect::to("/").into_response();
+    let leaves_at =
+        cookie(headers, SESSION_COOKIE).and_then(|id| state.inner.patron_sessions.leave(&id));
+    let mut response = leaves_at
+        .and_then(|address| crate::institutional_login::leaving(state, &address))
+        .unwrap_or_else(|| Redirect::to("/").into_response());
     set_cookie(&mut response, &expired_cookie(SESSION_COOKIE));
     response
 }

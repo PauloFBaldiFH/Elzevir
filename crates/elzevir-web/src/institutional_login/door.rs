@@ -12,8 +12,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::sign_in_guard::Origin;
 use elzevir_app::sign_in_providers::{
-    ATTEMPT_LASTS, Answer, Attempt, FlowFailure, NamedProvider, Person, ProviderId, Returned,
-    SignInProvider, Unfit,
+    ATTEMPT_LASTS, Answer, Attempt, Begun, FlowFailure, NamedProvider, Person, ProviderId,
+    Returned, SignInProvider, Unfit,
 };
 use elzevir_app::staff::LoginRefused;
 use elzevir_web_templates::{BarBranch, BranchAtSignIn};
@@ -79,6 +79,24 @@ pub(super) enum NotSent {
     Broken,
 }
 
+/// An attempt at `provider` that comes back to the address `back`, the name of the browser
+/// it is of, and when it began.
+pub(super) async fn begun(
+    login: &InstitutionalLogin,
+    provider: SignInProvider,
+    back: String,
+    anew: bool,
+) -> Result<(Begun, String, Timestamp), NotSent> {
+    let flow = login.flow.clone().ok_or(NotSent::Broken)?;
+    let now = Timestamp::now();
+    let begun = tokio::task::spawn_blocking(move || flow.begin(&provider, &back, anew, now))
+        .await
+        .map_err(|_| NotSent::Broken)?
+        .map_err(NotSent::Failed)?;
+    let browser = random_token().map_err(|_| NotSent::Broken)?;
+    Ok((begun, browser, now))
+}
+
 /// Sends the browser at `origin` to `provider`, for `purpose`.
 pub(super) async fn go(
     state: &AppState,
@@ -87,15 +105,9 @@ pub(super) async fn go(
     origin: Origin,
 ) -> Result<Response, NotSent> {
     let (login, address) = ready(state).ok_or(NotSent::Broken)?;
-    let flow = login.flow.clone().ok_or(NotSent::Broken)?;
     let back = return_address(address, provider.id);
     let anew = matches!(purpose, Purpose::Test(_));
-    let now = Timestamp::now();
-    let begun = tokio::task::spawn_blocking(move || flow.begin(&provider, &back, anew, now))
-        .await
-        .map_err(|_| NotSent::Broken)?
-        .map_err(NotSent::Failed)?;
-    let browser = random_token().map_err(|_| NotSent::Broken)?;
+    let (begun, browser, now) = begun(login, provider, back, anew).await?;
     let of = Of {
         key: &begun.attempt.state.clone(),
         browser: &browser,
@@ -153,7 +165,7 @@ pub(super) async fn enter_by(
 }
 
 /// Whether the browser is at `address`.
-fn is_at(headers: &HeaderMap, address: &str) -> bool {
+pub(super) fn is_at(headers: &HeaderMap, address: &str) -> bool {
     let host = headers
         .get(header::HOST)
         .and_then(|host| host.to_str().ok());
@@ -202,7 +214,7 @@ pub(super) fn words(failure: &FlowFailure) -> &'static str {
 #[serde(default)]
 pub(super) struct Back {
     code: Option<String>,
-    state: String,
+    pub(super) state: String,
     iss: Option<String>,
     error: Option<String>,
 }

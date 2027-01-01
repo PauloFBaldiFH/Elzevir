@@ -457,6 +457,11 @@ fn start_session(
     preferences: &Preferences,
 ) -> Response {
     let staff = identity.id;
+    // The desk is asked for the password at every sign-in, and does not leave the provider.
+    let provider = provider.map(|provider| crate::session::OpenedBy {
+        provider,
+        leaves_at: None,
+    });
     let Ok(id) = state.inner.sessions.start_by(identity, branch, provider) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
     };

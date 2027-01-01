@@ -5,7 +5,7 @@
 
 use super::{Part, PartChange, TrailEntry, What};
 use crate::commands::WriteCommand;
-use crate::sign_in_providers::{ProviderCommand, ProviderEntry};
+use crate::sign_in_providers::{PatronOffer, ProviderCommand, ProviderEntry};
 
 /// The kinds of command that hold everything written about one provider.
 pub const PROVIDER_RECORD_KINDS: [&str; 2] = ["sign_in.add_provider", "sign_in.edit_provider"];
@@ -72,6 +72,10 @@ pub(super) fn line(
         ProviderCommand::OfferToStaff { offered, .. } => What::Turned {
             kind: entry.kind.clone(),
             on: *offered,
+        },
+        ProviderCommand::OfferToPatrons { offer, .. } => What::Named {
+            kind: entry.kind.clone(),
+            name: offer.as_ref().map_or_else(String::new, PatronOffer::told),
         },
         ProviderCommand::Add(_)
         | ProviderCommand::Remove { .. }

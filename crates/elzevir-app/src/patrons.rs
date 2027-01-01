@@ -248,6 +248,9 @@ pub enum PatronCommand {
     /// A patron's link to choose a new password, from the OPAC
     /// (docs/specs/opac/patron-account.md, items 28 to 34).
     Recovery(crate::password_recovery::RecoveryCommand),
+    /// Which person of the institution's sign-in is which patron
+    /// (docs/specs/operations/institutional-login.md, section 5).
+    SignInLink(crate::sign_in_providers::PatronLinkCommand),
     /// A person enrols themselves from the OPAC (docs/specs/opac/patron-account.md,
     /// items 35 to 40).
     SelfRegister(Box<crate::self_registration::SelfRegistration>),
@@ -668,6 +671,8 @@ pub enum PatronOutput {
     SheetImported(crate::patron_sheet::SheetReport),
     /// What a password recovery write did.
     Recovery(crate::password_recovery::RecoveryOutput),
+    /// The patron who was linked at the institution's sign-in, or unlinked.
+    SignInLink(PatronId),
     /// The patron who enrolled themselves.
     SelfRegistered(crate::self_registration::Registered),
     /// A registration request was kept or taken back.

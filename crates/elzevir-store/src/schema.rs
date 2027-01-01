@@ -1895,6 +1895,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 511: the captions and transcripts of the recordings of a deposit.
     include_str!("repo_file_texts.sql"),
+    // 512: the patrons by it (the same, section 5).
+    include_str!("patron_links.sql"),
 ];
 
 /// The migration that creates `match_keys`.

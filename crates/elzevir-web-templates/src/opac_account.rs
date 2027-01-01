@@ -21,6 +21,9 @@ pub enum PatronPanel {
         card: String,
         /// Fluent key of the refusal shown.
         error: Option<&'static str>,
+        /// The institution's sign-ins offered: the name of each, and where it begins
+        /// (docs/specs/operations/institutional-login.md, item 28).
+        ways: Vec<(String, String)>,
         /// The page of the account the sign-in leads back to
         /// (docs/specs/opac/lists.md, item 19).
         back: Option<String>,
@@ -347,6 +350,9 @@ pub struct OpacAccount<'a> {
     pub guarantor_view: Option<OpacGuarantorView>,
     /// The guarantees who let the patron see their loans or fines (item 14).
     pub relatives: Vec<OpacRelative>,
+    /// The institution's sign-ins the patron enters by
+    /// (docs/specs/operations/institutional-login.md, item 30).
+    pub ways: Vec<crate::PatronWay>,
     /// The page where the patron asks to change their details, when they may
     /// (docs/specs/opac/patron-account.md, item 48).
     pub details: Option<&'static str>,

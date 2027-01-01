@@ -9748,6 +9748,8 @@ trail-patrons-view-reading-history = Reading history opened
 trail-patrons-anonymize = Anonymized
 trail-patrons-delete = Record deleted
 trail-patrons-export = Data exported
+trail-patrons-link-sign-in = Linked to the login { $name }
+trail-patrons-unlink-sign-in = Link to the login { $name } undone
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
 trail-patrons-forget-own-history = Reading history forgotten by the patron
@@ -10995,6 +10997,7 @@ opac-privacy-kept-message-preferences = Your choices of messages
 opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
 opac-privacy-kept-telegram-links = Telegram chats linked to you
+opac-privacy-kept-sign-in-links = Your sign-in with the institution's login
 opac-privacy-kept-suggestions = Your purchase suggestions
 opac-privacy-kept-interlibrary-requests = Books and copies the library asks from other libraries for you
 opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
@@ -11713,6 +11716,9 @@ patron-password-save = Set password
 patron-password-remove = Remove OPAC access
 patron-password-saved = The OPAC password was saved.
 patron-password-removed = The patron can no longer sign in to the OPAC.
+patron-password-none-linked = This patron has no password of the library, and signs in to the OPAC only by the institution’s login, below.
+patron-password-remove-linked = Remove the OPAC password
+patron-password-removed-linked = The OPAC password was removed. The patron still signs in by the institution’s login, below.
 patron-password-short = The password needs at least 8 characters.
 patron-password-long = The password can have at most 128 characters.
 patron-password-guessable = The password cannot be the card number or the ID number.
@@ -16482,6 +16488,7 @@ signin-test-email-verified = { $email } (checked by the institution)
 signin-test-email-unverified = { $email } (not checked by the institution)
 signin-test-username = Login
 signin-test-subject = Number of the person there
+signin-test-fields = Fields that came
 signin-test-missing = not told
 signin-test-says-when = Says when the password was typed
 signin-test-signs-out = Also ends its own session when asked
@@ -16520,9 +16527,56 @@ signin-remove-linked = They will no longer enter by it, and whoever is in by it 
 signin-refused-not-tested = Nothing was changed: this login was changed after its last test. Test it, then offer it to the staff.
 signin-not-offered = Nothing was changed: someone changed this login after you opened the page, which now shows it as it is. Try again if that still makes sense.
 signin-refused-linked = { $count ->
-    [one] The address and the client identifier do not change while { $count } account is linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the account to it, and then remove this one.
-   *[other] The address and the client identifier do not change while { $count } accounts are linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the accounts to it, and then remove this one.
+    [one] The address and the client identifier do not change while { $count } person is linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the person to it, and then remove this one.
+   *[other] The address and the client identifier do not change while { $count } people are linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the people to it, and then remove this one.
 }
+signin-patrons = For the patrons
+signin-patrons-on = The patrons can enter the public site by this login.
+signin-patrons-off = The patrons do not enter by this login.
+signin-patrons-waits = It is offered to the patrons, but it was changed after the last test. Nobody enters by it until a test works again.
+signin-patrons-linked = { $count ->
+    [one] { $count } patron already entered by it.
+   *[other] { $count } patrons already entered by it.
+}
+signin-patrons-return-address = For the patrons, the institution registers this return address too:
+signin-patrons-no-address = The patrons cannot enter by it yet, because the server does not know the address of the public site. Next step: ask whoever looks after the server to write server.public_address in the server’s configuration file.
+signin-patrons-needs-test = To offer it to the patrons, test it first.
+signin-patrons-find = How to find the patron’s record the first time
+signin-patrons-find-hint = From the second time on, the person enters straight away, even if this number changes. Whoever is not found is told to go to the desk.
+signin-find-external-id = By the external identifier (recommended)
+signin-find-card-number = By the card number
+signin-find-email = By the e-mail, when the institution says that it checked it. An address may be given to another person when somebody leaves.
+signin-patrons-found = { $count ->
+    [0] No patron has it filled in.
+    [one] { $count } patron has it filled in.
+   *[other] { $count } patrons have it filled in.
+}
+signin-patrons-field = Field of the institution’s login with this number
+signin-patrons-field-hint = The test above shows the names of the fields that came. For the e-mail, leave it blank.
+signin-patrons-offer = Offer to the patrons
+signin-patrons-save = Save how to find the record
+signin-patrons-take-back = Stop offering to the patrons
+signin-patrons-refused-not-tested = Nothing was changed: this login was changed after its last test. Test it, then offer it to the patrons.
+signin-refused-patron-field = Nothing was changed: the name of the field is blank or has a space in it. Type it exactly as the test shows it.
+opac-by-provider = Sign in with { $provider }
+opac-by-provider-nobody = The institution confirmed who you are, but the library did not find your record by it. Ask at the desk, or sign in with your card number and password.
+opac-by-provider-down = The institution’s login did not answer as it should. Try again later, or sign in with your card number and password.
+opac-by-provider-denied = The sign-in was cancelled or refused at the institution. Try again, or sign in with your card number and password.
+opac-by-provider-other-institution = The account you used is not of the institution. Try again with your account of the institution.
+opac-by-provider-unfit = The answer of the institution’s login was not accepted. Try again. If it goes on, tell the library.
+opac-by-provider-gone = This way in changed or is no longer offered. Use one of those below.
+opac-by-provider-lost = The sign-in was not completed: it took more than 10 minutes, was already used, or came back in another browser. Try again.
+opac-ways = Institution’s login
+opac-way-undo-label = Undo the link to { $provider }
+opac-way-undo-hint = If you undo it, whoever is in by it is signed out. The next time you use it, the library looks for your record again.
+opac-way-undone = The link to the institution’s login was undone.
+opac-leaving = You signed out of the library
+opac-leaving-also = Now the institution’s page opens, to end your session there too. On a shared computer, wait until it says that you left.
+opac-leaving-go = Sign out of the institution too
+opac-leaving-stay = Back to the catalog
+patron-ways = Institution’s login
+patron-way-undo-hint = Undo it when the wrong person is linked. Whoever is in by it is signed out, and the next sign-in looks for the record again.
+patron-way-undone = The link to the institution’s login was undone.
 staff-by-provider = Enter with { $provider }
 staff-by-provider-branch = Where will you work?
 staff-by-provider-proved = { $provider } confirmed who you are. Choose the branch to go in.
@@ -16578,6 +16632,12 @@ trail-sign-in-provider-tested = Test that worked
 trail-sign-in-offer-to-staff = { $state ->
     [on] Offered to the staff
    *[off] No longer offered to the staff
+}
+trail-sign-in-offer-to-patrons = { $how ->
+    [off] No longer offered to the patrons
+    [email] Offered to the patrons, whose record is found by the e-mail
+    [card_number] Offered to the patrons, whose card number comes in the field { $field }
+   *[external_id] Offered to the patrons, whose external identifier comes in the field { $field }
 }
 trail-staff-invite-to-link = Invitation to link the account to the institution’s login
 trail-staff-take-invitation-back = Invitation cancelled

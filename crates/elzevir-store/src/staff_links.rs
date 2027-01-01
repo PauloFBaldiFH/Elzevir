@@ -166,7 +166,8 @@ fn invited(
         .map(|(staff, login, _)| (staff, login)))
 }
 
-fn moment(text: &str) -> rusqlite::Result<Timestamp> {
+/// A moment as it is stored.
+pub(crate) fn moment(text: &str) -> rusqlite::Result<Timestamp> {
     text.parse().map_err(|error: jiff::Error| {
         rusqlite::Error::FromSqlConversionFailure(0, Type::Text, error.into())
     })

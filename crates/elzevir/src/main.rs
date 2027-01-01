@@ -1198,6 +1198,7 @@ fn with_sign_in(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) -> 
     state.with_institutional_login(elzevir_web::InstitutionalLogin {
         providers: Arc::new(providers),
         links: Arc::clone(store) as _,
+        patrons: Arc::clone(store) as _,
         flow: line
             .ok()
             .map(|line| Arc::new(elzevir_identity::OpenIdConnect::new(Arc::new(line))) as _),

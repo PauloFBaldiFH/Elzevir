@@ -3,6 +3,7 @@
 //! provider that speaks TLS (docs/specs/operations/institutional-login.md). Every person and
 //! institution is fictional, and nothing leaves the machine.
 #![expect(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::panic,
     reason = "integration helpers fail the test on error"
@@ -20,10 +21,16 @@ use std::sync::{Arc, Mutex};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::patron::Enrolment;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
+use jiff::civil::date;
 use ring::rand::SystemRandom;
 use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair as _};
 use running_server::{Server, between, header, request, sign_in, start_where};
@@ -34,6 +41,8 @@ const PASSWORD: &str = "synthetic-password";
 const SECRET: &str = "fictional-secret-123";
 /// Where the staff open the library of the test.
 const STAFF: &str = "https://desk.library.example";
+/// Where the patrons do.
+const PUBLIC: &str = "https://library.example";
 
 /// The institution's login, on this machine.
 struct Provider {
@@ -137,6 +146,7 @@ impl Provider {
             "response_types_supported": ["code"],
             "subject_types_supported": ["public"],
             "id_token_signing_alg_values_supported": ["ES256"],
+            "end_session_endpoint": at("leave"),
         })
     }
 
@@ -169,6 +179,7 @@ impl Provider {
             "iat": now, "exp": now + 300, "auth_time": now, "nonce": nonce,
             "name": "Ana Fictícia", "email": "ana@ficticia.example",
             "email_verified": true, "preferred_username": "ana.f",
+            "matricula": "2026001",
         });
     }
 }
@@ -279,6 +290,17 @@ impl Browser {
     /// Goes to the provider by the link at `way`, where the person of `subject` signs in, and
     /// comes back: the answer.
     fn enters(&mut self, provider: &Provider, way: &str, subject: &str) -> String {
+        self.comes_by(provider, way, "/equipe/entrar/1", &[("sub", subject)])
+    }
+
+    /// The same, back to the address `door`, with what the provider says of the person.
+    fn comes_by(
+        &mut self,
+        provider: &Provider,
+        way: &str,
+        door: &str,
+        says: &[(&str, &str)],
+    ) -> String {
         let (cookie, state, nonce) = went(&self.get(way));
         let session = std::mem::replace(&mut self.cookies, cookie);
         if !session.is_empty() {
@@ -286,16 +308,18 @@ impl Browser {
         }
         provider.someone_signs_in(&nonce, "library");
         let mut claims = provider.claims.lock().unwrap();
-        claims
-            .as_object_mut()
-            .unwrap()
-            .insert("sub".to_owned(), json!(subject));
+        for (name, value) in says {
+            claims[*name] = json!(value);
+        }
         drop(claims);
-        let back = format!("/equipe/entrar/1?code=fictional-code&state={state}");
+        let back = format!("{door}?code=fictional-code&state={state}");
         let came = self.get(&back);
         if let Some(cookie) = header(&came, "set-cookie") {
             let given = between(cookie, "", ';').to_owned();
-            self.cookies = if session.is_empty() || given.starts_with("elzevir_session") {
+            self.cookies = if session.is_empty()
+                || given.starts_with("elzevir_session")
+                || given.starts_with("elzevir_patron=")
+            {
                 given
             } else {
                 format!("{session}; {given}")
@@ -324,6 +348,7 @@ fn library(data: &Path) -> (Server, SocketAddr) {
         ("ana", &[Permission::StaffAccounts, Permission::System][..]),
         ("rui", &[Permission::StaffAccounts]),
         ("eva", &[Permission::System]),
+        ("desk", &[Permission::OperateDesk, Permission::EditPatrons]),
     ] {
         let mut permissions: std::collections::BTreeSet<_> = permissions.iter().copied().collect();
         permissions.insert(Permission::StaffInterface);
@@ -335,9 +360,14 @@ fn library(data: &Path) -> (Server, SocketAddr) {
         let sent = store.submit(WriteCommand::Staff(create));
         sent.unwrap().wait().unwrap();
     }
+    patrons(&store);
     store.shutdown().unwrap();
     let config = data.join("server.toml");
-    std::fs::write(&config, format!("[server]\nstaff_address = '{STAFF}'\n")).unwrap();
+    std::fs::write(
+        &config,
+        format!("[server]\nstaff_address = '{STAFF}'\npublic_address = '{PUBLIC}'\n"),
+    )
+    .unwrap();
     let config = config.to_str().unwrap().to_owned();
     start_where(data, &["--config", &config, "--lang", "en"], |command| {
         command.env("SSL_CERT_FILE", data.join("trusted.pem"));
@@ -348,6 +378,51 @@ fn library(data: &Path) -> (Server, SocketAddr) {
         }
         command.env_remove("SSL_CERT_DIR");
     })
+}
+
+/// Two patrons, of whom the institution knows the first by the number 2026001.
+fn patrons(store: &ElzevirStore) {
+    let done = |command| store.submit(command).unwrap().wait().unwrap();
+    let branch = CatalogCommand::CreateBranch {
+        name: "Central".to_owned(),
+    };
+    let WriteOutput::Catalog(CatalogOutput::Branch(branch)) = done(WriteCommand::Catalog(branch))
+    else {
+        panic!("no branch");
+    };
+    let category = PatronCommand::ChangeCategory(CategoryChange::Create {
+        name: "Student".to_owned(),
+        enrolment: Enrolment::Months(12),
+    });
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) =
+        done(WriteCommand::Patrons(category))
+    else {
+        panic!("no category");
+    };
+    for (card, name, external_id) in [("70", "Bia", Some("2026001")), ("71", "Caio", None)] {
+        let fields = PatronFields {
+            cardnumber: card.to_owned(),
+            surname: "Fictícia".to_owned(),
+            first_name: Some(name.to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: external_id.map(str::to_owned),
+            cpf: None,
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch,
+            category,
+            enrolled: date(2026, 1, 31),
+            expires: Some(date(2099, 1, 31)),
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        };
+        done(WriteCommand::Patrons(PatronCommand::Add(Box::new(fields))));
+    }
 }
 
 fn fields(provider: &Provider, version: i64, more: &str) -> String {
@@ -731,4 +806,132 @@ fn an_invitation_links_the_account_and_enters() {
             .get("/equipe/login")
             .contains("Enter with")
     );
+}
+
+/// Whoever changes patrons sees the link on the record, and undoes it.
+fn the_desk_undoes_the_link(address: SocketAddr, provider: &Provider, ana: &Person) {
+    let (way, door) = ("/conta/entrar/1/ir?daqui=1", "/conta/entrar/1");
+    let mut bia = Browser::new(address);
+    status(&bia.comes_by(provider, way, door, &[]), 303);
+    let undo = "/equipe/leitores/1/entrada";
+    let refused = ana.post(undo, "provider=1");
+    status(&refused, 403);
+    let desk = Person::of(address, "desk");
+    let record = desk.get("/equipe/leitores/1/editar");
+    assert!(
+        record.contains("only by the institution") && !record.contains("f3a1"),
+        "{record}"
+    );
+    status(&desk.post(undo, "provider=1"), 303);
+    assert_eq!(
+        header(&bia.get("/conta"), "location"),
+        Some("/conta/entrar")
+    );
+    let history = desk.get("/equipe/leitores/1/historico");
+    assert!(
+        history.contains("Linked to the login University")
+            && history.contains("Link to the login University undone")
+            && !history.contains("f3a1"),
+        "{history}"
+    );
+}
+
+#[test]
+fn the_patrons_enter_by_it_once_it_is_offered_to_them() {
+    let data = tempfile::tempdir().unwrap();
+    let provider = Provider::start(data.path());
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    offered(&ana, &provider);
+    let (way, door) = ("/conta/entrar/1/ir?daqui=1", "/conta/entrar/1");
+    // What is offered to the staff is not offered to the patrons.
+    let public = Browser::new(address);
+    assert!(!public.get("/conta/entrar").contains("Sign in with"));
+    status(&public.get(way), 401);
+    let page = ana.get(&format!("{LIST}/1"));
+    assert!(
+        page.contains(&format!("{PUBLIC}/conta/entrar/1"))
+            && page.contains("1 patron has it filled in."),
+        "{page}"
+    );
+    let offer = format!("{LIST}/1/leitores");
+    let nameless = ana.post(
+        &offer,
+        "row_version=2&leitores=sim&achar=external_id&campo=",
+    );
+    status(&nameless, 422);
+    assert!(
+        nameless.contains("name of the field is blank"),
+        "{nameless}"
+    );
+    let whole = "row_version=2&leitores=sim&achar=external_id&campo=matricula";
+    status(&ana.post(&offer, whole), 303);
+    let history = ana.get(&format!("{LIST}/1/historico"));
+    assert!(
+        history.contains("comes in the field matricula"),
+        "{history}"
+    );
+
+    // The link leads back to the page asked for, from the address the provider knows.
+    let page = public.get("/conta/entrar?voltar=/conta/listas");
+    assert!(
+        page.contains("Sign in with University")
+            && page.contains("/conta/entrar/1/ir?voltar=%2Fconta%2Flistas"),
+        "{page}"
+    );
+    assert!(public.get("/").contains("Sign in with University"));
+    let elsewhere = public.get("/conta/entrar/1/ir?voltar=/conta/listas");
+    let there = format!("{PUBLIC}/conta/entrar/1/ir?voltar=%2Fconta%2Flistas&daqui=1");
+    assert_eq!(header(&elsewhere, "location"), Some(there.as_str()));
+
+    // Proved, and with a number no record has.
+    let nobody = Browser::new(address).comes_by(
+        &provider,
+        way,
+        door,
+        &[("sub", "c9"), ("matricula", "2026999")],
+    );
+    status(&nobody, 401);
+    assert!(nobody.contains("did not find your record"), "{nobody}");
+
+    let mut bia = Browser::new(address);
+    let to_lists = format!("{way}&voltar=/conta/listas");
+    let entered = bia.comes_by(&provider, &to_lists, door, &[]);
+    status(&entered, 303);
+    assert_eq!(header(&entered, "location"), Some("/conta/listas"));
+    let account = bia.get("/conta");
+    assert!(
+        account.contains("Bia") && account.contains("Linked since"),
+        "{account}"
+    );
+    // The answer was used, and another person with the number of Bia is not Bia.
+    status(
+        &Browser::new(address).comes_by(&provider, way, door, &[("sub", "other")]),
+        401,
+    );
+    // The session of a patron opens nothing of the staff's.
+    assert_eq!(
+        header(&bia.get("/equipe"), "location"),
+        Some("/equipe/login")
+    );
+
+    // Leaving goes on to the provider.
+    let csrf = between(&account, "name=\"csrf\" value=\"", '"').to_owned();
+    let left = bia.post("/conta/sair", &format!("csrf={csrf}"));
+    status(&left, 200);
+    let leave = format!("0; url={}/leave?client_id=library", provider.issuer);
+    assert_eq!(header(&left, "refresh"), Some(leave.as_str()));
+    assert_eq!(
+        header(&bia.get("/conta"), "location"),
+        Some("/conta/entrar")
+    );
+
+    the_desk_undoes_the_link(address, &provider, &ana);
+
+    // Taken back, it signs nobody in.
+    status(
+        &ana.post(&offer, "row_version=3&leitores=nao&achar=email"),
+        303,
+    );
+    status(&public.get(way), 401);
 }

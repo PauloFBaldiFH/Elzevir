@@ -87,7 +87,10 @@ fn stays_open(path: &str) -> bool {
         "/conta/senha",
         "/conta/senha/nova",
     ];
-    OPEN.contains(&path) || path == "/conta/cadastro" || path.starts_with("/conta/cadastro/")
+    OPEN.contains(&path)
+        || path.starts_with("/conta/entrar/")
+        || path == "/conta/cadastro"
+        || path.starts_with("/conta/cadastro/")
 }
 
 /// Closes the account to a patron whose password the staff set, until they choose another
@@ -117,6 +120,12 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
     let Some(session) = current_patron(&state, request.headers()) else {
         return next.run(request).await;
     };
+    let sessions = &state.inner.patron_sessions;
+    if session_id(request.headers()).is_some_and(|id| sessions.by_provider(&id)) {
+        // Who the institution proved used no password of here
+        // (docs/specs/operations/institutional-login.md, item 29).
+        return next.run(request).await;
+    }
     match must_change(&state, session.identity.id).await {
         Ok(true) => {
             let to = Redirect::to(PAGE).into_response();

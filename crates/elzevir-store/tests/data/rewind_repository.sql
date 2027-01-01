@@ -1,3 +1,6 @@
+-- Undo migration 512 (the patrons by the institution's sign-in).
+DROP TABLE patron_sign_in_links;
+DROP TABLE patron_sign_in_providers;
 -- Undo migration 511 (the captions and transcripts of recordings).
 DROP TABLE repo_file_texts;
 ALTER TABLE technical_settings DROP COLUMN player_sites;

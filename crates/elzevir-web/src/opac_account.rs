@@ -306,6 +306,7 @@ pub(crate) async fn account(
             .iter()
             .map(|relative| relative_line(t, relative, &moment))
             .collect(),
+        ways: crate::institutional_login::ways_of(&state, patron).await,
         details: (state.details.is_some() && offers.patron_details().value)
             .then_some("/conta/dados"),
         password: (state.own_passwords.is_some() && offers.password_change().value)
@@ -577,6 +578,7 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "devolucao_nao" => (true, "opac-recall-not-now"),
         "nota" => (false, "opac-loan-note-saved"),
         "politica" => (false, "opac-policy-saved"),
+        "entrada_desfeita" => (false, "opac-way-undone"),
         "nota_tirada" => (false, "opac-loan-note-removed"),
         "nota_desligada" => (true, "loan-note-error-off"),
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),
