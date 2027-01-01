@@ -183,7 +183,7 @@ fn a_template_is_prepared_saved_and_told_in_the_history() {
     let empty = desk.get(PAGE);
     assert!(has_status(&empty, 200), "{empty}");
     assert!(empty.contains("There are no templates yet"), "{empty}");
-    assert!(empty.contains("follows the templates that are on"));
+    assert!(empty.contains("follow the templates that are on"));
 
     let created = desk.follow(PAGE, "nome=Tese&base=titulos&acao=novo");
     assert!(
@@ -899,15 +899,10 @@ fn the_form_of_a_copy_follows_the_template_of_its_record() {
     let save = |version: u32, notes: &[&str]| {
         let rows: Vec<_> = notes
             .iter()
-            .map(|note| {
-                format!(
-                    "{{\"property\":\"note\",\"value\":{{\"Resource\":{{\"class\":\"Note\",\"uri\":null,\
-                     \"label\":\"{note}\",\"statements\":[]}}}}}}"
-                )
-            })
+            .map(|note| format!("{{\"text\":\"{note}\"}}"))
             .collect();
         let body = format!(
-            "{{\"version\":{version},\"changes\":[{{\"Statements\":{{\"property\":\"note\",\"statements\":[{}]}}}}]}}",
+            "{{\"version\":{version},\"changes\":[{{\"Statements\":{{\"property\":\"note\",\"rows\":[{}]}}}}]}}",
             rows.join(",")
         );
         desk.send(address, &body)

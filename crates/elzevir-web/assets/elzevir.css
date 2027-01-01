@@ -1249,7 +1249,7 @@ a.chip-identifier:hover { text-decoration: underline; }
 .col-header.glance, .col-header.rail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .col-header.rail { visibility: hidden; }
 /* Every filled field of the focused block (listagem.md, items 42 to 45). */
-.card:not(.focused) .all-fields-box { display: none; }
+.card:not(.focused, .item-describe) .all-fields-box { display: none; }
 .card.focused[data-fields-state="loaded"] .field-row ~ .field-row { display: none; }
 .card.focused[data-fields-state="loaded"] .card-summary { display: none; }
 /* The filled fields of a block in the overview (listagem.md, items 45a to 45e). */
