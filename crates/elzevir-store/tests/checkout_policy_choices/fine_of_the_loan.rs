@@ -14,19 +14,24 @@ use super::*;
 /// What Koha did, recorded by `tools/koha-parity/audit_code_cases.pl`.
 const RECORDED: &str = include_str!("../data/koha-audit-code-cases.tsv");
 
-/// A growing fine of 7.00 of the same patron and Item, of no loan.
-fn stray(library: &Library) {
+fn write(library: &Library, sql: &str) {
     rusqlite::Connection::open(library.read::<String>("SELECT file FROM pragma_database_list"))
         .unwrap()
-        .execute_batch(
-            "INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding, item_id,
-                                        created_at, updated_at)
-             SELECT p.id, 'OVERDUE', 'UNRETURNED', 700, 700, i.id,
-                    '2026-01-10T10:00:00-03:00[America/Sao_Paulo]',
-                    '2026-01-10T10:00:00-03:00[America/Sao_Paulo]'
-             FROM patrons p, items i WHERE i.barcode = '0001'",
-        )
+        .execute_batch(sql)
         .unwrap();
+}
+
+/// A growing fine of 7.00 of the same patron and Item, of no loan.
+fn stray(library: &Library) {
+    write(
+        library,
+        "INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding, item_id,
+                                    created_at, updated_at)
+         SELECT p.id, 'OVERDUE', 'UNRETURNED', 700, 700, i.id,
+                '2026-01-10T10:00:00-03:00[America/Sao_Paulo]',
+                '2026-01-10T10:00:00-03:00[America/Sao_Paulo]'
+         FROM patrons p, items i WHERE i.barcode = '0001'",
+    );
 }
 
 /// The fines of the Item as the recorder writes them.
@@ -105,6 +110,18 @@ fn a_loss_and_a_renewal_touch_the_fine_of_their_loan() {
         fines(&library),
         "1 none RETURNED 700 700, 2 loan LOST 400 0"
     );
+
+    // The only fine growing says it is of an earlier loan: the loss neither takes nor forgives it.
+    let dir = tempfile::tempdir().unwrap();
+    let library = late(&dir, "none");
+    write(&library, "UPDATE account_lines SET loan_id = loan_id + 90");
+    saved(
+        &library,
+        ChoiceKey::ForgiveLostItemFine,
+        ChoiceValue::Boolean(true),
+    );
+    lose(&library);
+    assert_eq!(fines(&library), "1 loan RETURNED 400 400");
 
     let dir = tempfile::tempdir().unwrap();
     let library = late(&dir, "older");

@@ -96,8 +96,8 @@ pub(crate) fn forgive_growing_fine(
     desk: Option<BranchId>,
     at: &str,
 ) -> rusqlite::Result<Option<Money>> {
-    let fine = growing_fines(connection, about.into())?
-        .first()
+    let (own, _) = growing_fines(connection, about.into())?;
+    let fine = own
         .map(|line| {
             connection.query_row(
                 "SELECT id, outstanding FROM account_lines WHERE id = ?1",

@@ -339,12 +339,16 @@ impl From<&OverdueLoan> for LoanOfFine {
     }
 }
 
-/// The fines still growing of the patron and the Item, the one of the loan first. One of no loan,
-/// as the switch from Koha brings, may be of it when it has none of its own.
-pub(crate) fn growing_fines(connection: &Connection, of: LoanOfFine) -> rusqlite::Result<Vec<i64>> {
-    connection
+/// The growing fine of the loan, if there is one, and any other still growing for the same patron
+/// and Item. One of no loan, as the switch from Koha brings, is of this one when it has none of
+/// its own.
+pub(crate) fn growing_fines(
+    connection: &Connection,
+    of: LoanOfFine,
+) -> rusqlite::Result<(Option<i64>, Vec<i64>)> {
+    let lines = connection
         .prepare_cached(
-            "SELECT id FROM account_lines
+            "SELECT id, loan_id IS NULL OR loan_id = ?5 FROM account_lines
              WHERE patron_id = ?1 AND item_id = ?2 AND debit_type = ?3 AND status = ?4
              ORDER BY CASE WHEN loan_id = ?5 THEN 0 WHEN loan_id IS NULL THEN 1 ELSE 2 END, id",
         )?
@@ -356,9 +360,12 @@ pub(crate) fn growing_fines(connection: &Connection, of: LoanOfFine) -> rusqlite
                 OverdueStatus::Unreturned.code(),
                 of.loan
             ],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )?
-        .collect()
+        .collect::<rusqlite::Result<Vec<(i64, bool)>>>()?;
+    let own = lines.first().filter(|(_, own)| *own).map(|(line, _)| *line);
+    let others = lines.iter().map(|(line, _)| *line);
+    Ok((own, others.filter(|line| Some(*line) != own).collect()))
 }
 
 /// Stops the growing fine of the loan: it gets `status` (`RETURNED`, `RENEWED` or `LOST`), or is
@@ -373,10 +380,12 @@ pub(crate) fn close_overdue(
     status: OverdueStatus,
     at: &str,
 ) -> rusqlite::Result<()> {
-    let mut status = status;
-    for line in growing_fines(connection, of)? {
+    let (own, others) = growing_fines(connection, of)?;
+    if let Some(line) = own {
         stop_growing(connection, line, status, at)?;
-        status = OverdueStatus::Returned;
+    }
+    for line in others {
+        stop_growing(connection, line, OverdueStatus::Returned, at)?;
     }
     Ok(())
 }
