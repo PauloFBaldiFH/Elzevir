@@ -20,8 +20,12 @@ if [[ $build_target == *windows* ]]; then
 fi
 mkdir -p desktop/binaries
 cp "target/$build_target/release/elzevir$suffix" "desktop/binaries/elzevir-$window_target$suffix"
-{
-  cat LICENSE
-  printf '\nThird-party notice for x25519-dalek\n\n'
-  cat vendor/x25519-dalek/LICENSE
-} > desktop/binaries/LICENSE
+# The page of the installer shows the license alone; the installed file has the notices of
+# both programs after it.
+cp LICENSE desktop/binaries/LICENSE
+cp LICENSE desktop/binaries/LICENSE-AND-NOTICES
+python=$(command -v python3 || command -v python)
+"$python" tools/third-party-notices.py --target "$build_target" \
+  --append-to desktop/binaries/LICENSE-AND-NOTICES
+"$python" tools/third-party-notices.py --target "$window_target" --package elzevir-desktop \
+  --manifest-path desktop/Cargo.toml --append-to desktop/binaries/LICENSE-AND-NOTICES

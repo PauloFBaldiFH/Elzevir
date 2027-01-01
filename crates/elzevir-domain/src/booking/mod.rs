@@ -297,7 +297,7 @@ pub enum LoanBesideBooking {
 /// preparation before it, by whether it is the patron's own (`mine`).
 ///
 /// Koha: `Koha::Item::find_booking` and `C4::Circulation::CanBookBeIssued`, which refuses a loan
-/// that ends in the days of preparation, as if the booking had begun (DEV-0102).
+/// that ends in the days of preparation, as if the booking had begun (DEV-0104).
 pub fn loan_beside<'a>(
     (now, due): (DateTime, DateTime),
     before: u32,

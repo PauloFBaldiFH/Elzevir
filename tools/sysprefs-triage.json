@@ -1162,9 +1162,8 @@
       "nota": "Always on: patrons choose their own notices in the OPAC account (message-preferences.md, item 6). They decide how the library writes to them."
     },
     "ERMModule": {
-      "destino": "planejada",
-      "item": "W7-04",
-      "nota": "Subscribed electronic resources are a module of its own, off by default (ADR 0044)."
+      "destino": "interface",
+      "nota": "The module of the electronic resources is turned on under Administration > Modules (docs/specs/acquisitions/electronic-resources.md). The switch brings the agreements, the packages with their titles and the reports of usage, and turns the module on when Koha had it on."
     },
     "ERMProviderEbscoApiKey": {
       "destino": "fora-v1",

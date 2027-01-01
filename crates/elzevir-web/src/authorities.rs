@@ -165,11 +165,15 @@ fn heading_block(
         version,
         sections: vec![FormSection {
             heading_key: None,
+            name: None,
+            folded: false,
+            out: false,
             fields,
         }],
         history: None,
         authority: Some(note),
         missing: None,
+        lens: None,
     })
 }
 
@@ -190,6 +194,7 @@ fn block_fields(
         term: "",
         inherited: None,
         expected: false,
+        tucked: false,
     };
     let mut fields = vec![
         field(
@@ -407,6 +412,9 @@ pub(crate) async fn link_form(
             heading_key: "link-heading",
             sections: vec![FormSection {
                 heading_key: None,
+                name: None,
+                folded: false,
+                out: false,
                 fields: vec![link_field(t)],
             }],
         }],
@@ -415,6 +423,7 @@ pub(crate) async fn link_form(
         authority_station: sources.map(|sources| AuthorityStation { sources }),
         relation: None,
         starts: Vec::new(),
+        lens: None,
         keeps_defaults: false,
     })
 }

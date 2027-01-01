@@ -8,6 +8,7 @@ institution=
 identifier=library
 login=admin
 listen=127.0.0.1:7390
+time_zone=
 plan=false
 firewall=false
 download_only=
@@ -53,12 +54,13 @@ while [[ $# -gt 0 ]]; do
         --name) value "$@"; institution=$2; managed=true; shift 2 ;;
         --id) value "$@"; identifier=$2; managed=true; shift 2 ;;
         --login) value "$@"; login=$2; managed=true; shift 2 ;;
+        --time-zone) value "$@"; time_zone=$2; managed=true; shift 2 ;;
         --listen) value "$@"; listen=$2; managed=true; shift 2 ;;
         --download-only) value "$@"; download_only=$2; shift 2 ;;
         --dry-run) plan=true; shift ;;
         --no-launch) launch=false; shift ;;
         --open-firewall) firewall=true; managed=true; shift ;;
-        --help) printf '%s\n' 'Usage: bash install.sh [--version TAG] [--dry-run] [--no-launch] [--download-only NEW_DIRECTORY]' 'Managed service: sudo bash install.sh --name "Library" [--id library] [--login admin] [--listen 127.0.0.1:7390] [--open-firewall]'; exit 0 ;;
+        --help) printf '%s\n' 'Usage: bash install.sh [--version TAG] [--dry-run] [--no-launch] [--download-only NEW_DIRECTORY]' 'Managed service: sudo bash install.sh --name "Library" [--id library] [--login admin] [--listen 127.0.0.1:7390] [--time-zone America/Sao_Paulo] [--open-firewall]'; exit 0 ;;
         *) fail "unknown option: $1" ;;
     esac
 done
@@ -284,8 +286,11 @@ available=$(stat -f -c '%a %S' /var/lib/elzevir | awk '{printf "%.0f",$1*$2}')
 install -d -m 755 "${binary%/*}"
 install -d -m 755 "$program_parent"
 install -m 755 "$temporary/payload/elzevir" "$binary"
+# Without --time-zone, init asks it beside the password: a rented server has none of its own.
+zone=()
+[[ -z $time_zone ]] || zone=(--time-zone "$time_zone")
 [[ -r /dev/tty ]] || fail 'initial installation requires a controlling terminal for the private password prompt'
-"$binary" init --name "$institution" --config "$config" --data-dir "$data" --login "$login" --listen "$listen" --check-port </dev/tty
+"$binary" init --name "$institution" --config "$config" --data-dir "$data" --login "$login" --listen "$listen" "${zone[@]}" --check-port </dev/tty
 chown -R elzevir:elzevir "$data"
 chown root:elzevir /etc/elzevir "$config"
 chmod 750 /etc/elzevir

@@ -6,13 +6,19 @@
 
 use std::path::Path;
 
-use elzevir_app::import::dump_tables::{DumpReader, TableChoice, extract, list};
+use elzevir_app::import::dump_tables::{DumpReader, DumpTables, TableChoice, extract, list};
+use elzevir_app::import::isis::IsisFiles;
+use elzevir_app::import::isis_text::TextCode;
 use elzevir_app::import::table::{Delimiter, Encoding, TableReader};
 use sha2::{Digest, Sha256};
 
 /// Extracts every table and describes it as `oracle.py` does.
 fn extracted(dump: &[u8]) -> String {
-    let listed = list(dump, DumpReader::of(dump)).unwrap();
+    let listed = list(dump, DumpReader::of(dump), None).unwrap();
+    written(dump, &listed, None)
+}
+
+fn written(dump: &[u8], listed: &DumpTables, files: Option<&IsisFiles<'_>>) -> String {
     let mut lines: Vec<_> = listed
         .tables
         .chunks(64)
@@ -27,7 +33,7 @@ fn extracted(dump: &[u8]) -> String {
             let mut outputs = vec![Vec::new(); choices.len()];
             extract(
                 dump,
-                &listed,
+                (listed, files),
                 &choices,
                 outputs.iter_mut().collect(),
                 1 << 29,
@@ -99,7 +105,7 @@ fn the_biblioteca_facil_backup_gives_the_rows_an_independent_reading_gives() {
     let reading = root.join("docs/evidence/import-v4/biblioteca-facil/sample.tsv");
     let reading = std::fs::read_to_string(reading).unwrap();
     let dump = std::fs::read(root.join("samples-import-tool/biblioteca fácil backup.bkp")).unwrap();
-    let listed = list(dump.as_slice(), DumpReader::of(&dump)).unwrap();
+    let listed = list(dump.as_slice(), DumpReader::of(&dump), None).unwrap();
     assert_eq!(listed.reader, DumpReader::BibliotecaFacil);
     let extracted = extracted(&dump);
     assert_eq!(listed.tables.len(), reading.lines().count());
@@ -107,6 +113,31 @@ fn the_biblioteca_facil_backup_gives_the_rows_an_independent_reading_gives() {
         // The last two columns: what the table states, and its deleted rows.
         let counts = format!("\t{}\t{}", table.rows, table.deleted);
         assert_eq!(line, format!("{written}{counts}"));
+    }
+}
+
+/// The bases are of a library in Croatia, which wrote with code page 852.
+#[test]
+fn the_bases_of_isis_give_the_rows_an_independent_reading_gives() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read = |path: String| std::fs::read(root.join(path)).unwrap();
+    for (base, fdt) in [("winisis", true), ("isismarc", false)] {
+        let file = |kind: &str| read(format!("tests/data/isis/{base}/BIBL.{kind}"));
+        let (mst, xrf, fdt) = (file("mst"), file("XRF"), fdt.then(|| file("FDT")));
+        let files = IsisFiles {
+            name: "BIBL",
+            xrf: &xrf,
+            fdt: fdt.as_deref(),
+        };
+        let mut listed = list(mst.as_slice(), DumpReader::of(&mst), Some(&files)).unwrap();
+        listed.text.as_mut().unwrap().code = TextCode::Cp852;
+        let ours = written(&mst, &listed, Some(&files));
+        let ours: Vec<_> = std::iter::zip(ours.lines(), &listed.tables)
+            .map(|(line, table)| format!("{line}\t{}", table.deleted))
+            .collect();
+        let reading = read(format!("../../docs/evidence/import-v4/isis/{base}.tsv"));
+        let reading = String::from_utf8(reading).unwrap();
+        assert_eq!(ours, reading.lines().collect::<Vec<_>>(), "{base}");
     }
 }
 
@@ -120,7 +151,7 @@ fn declared_keys_are_the_ones_pg_restore_writes() {
         "crates/elzevir-app/tests/data/pgdmp/biblivre-statements.sql",
     ] {
         let dump = std::fs::read(root.join(dump)).unwrap();
-        let listed = list(dump.as_slice(), DumpReader::of(&dump)).unwrap();
+        let listed = list(dump.as_slice(), DumpReader::of(&dump), None).unwrap();
         let mut lines = Vec::new();
         for table in &listed.tables {
             if let Some(key) = &table.keys.primary {

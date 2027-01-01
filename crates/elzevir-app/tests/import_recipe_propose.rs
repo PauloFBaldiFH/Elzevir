@@ -449,6 +449,7 @@ fn declares(references: &[(usize, usize, usize)]) -> Declared {
                 key: vec![key],
             })
             .collect(),
+        ..Declared::default()
     }
 }
 

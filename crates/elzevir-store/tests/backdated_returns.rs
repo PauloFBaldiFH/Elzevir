@@ -17,6 +17,7 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationOutput, CirculationRefusal, OverduesCharged, RuleChange,
 };
+use elzevir_app::clock_hold::{ClockHold, StoredClock as _};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loans::{
@@ -25,6 +26,7 @@ use elzevir_app::loans::{
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::tasks::TaskCommand;
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::calendar::DatedEntry;
 use elzevir_domain::catalog::{BranchId, InstanceId, Money};
@@ -410,6 +412,50 @@ fn a_backdated_return_charges_and_suspends_as_koha_does() {
         compared += 1;
     }
     assert_eq!(compared, 9, "every case with fines on return is compared");
+}
+
+/// O-4 of the operation audit: a computer in the wrong year charged thousands
+/// (docs/specs/operations/clock.md, items 5 to 7).
+#[test]
+fn a_date_in_doubt_charges_and_suspends_nobody_until_somebody_confirms_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let (before, first) = library.loan(1);
+    let hold = ClockHold {
+        last: "2009-12-01T10:00:00Z".parse().unwrap(),
+        found: "2026-12-01T13:00:00Z".parse().unwrap(),
+        loan: 1,
+        renewal: 0,
+    };
+    let clock = |command| submit(&library.store, WriteCommand::Tasks(command));
+    let confirm = || {
+        clock(TaskCommand::ConfirmClock {
+            at: zoned(NOW).timestamp(),
+        })
+    };
+    assert!(confirm().is_err(), "nothing waits for it yet");
+    clock(TaskCommand::HoldForClock(hold)).unwrap();
+    assert_eq!(library.store.clock_hold(), Ok(Some(hold)));
+    let (after, second) = library.loan(2);
+    let doubted = library.store.loans_in_doubt(&hold).unwrap();
+    assert_eq!(doubted.total, 1);
+    assert_eq!(
+        doubted.first.first().unwrap().barcode.as_deref(),
+        Some("0002")
+    );
+    assert_eq!(library.store.worked_while_held(), Ok(true));
+
+    let back = library.give_back(&first, None).unwrap();
+    assert_eq!((back.fine, back.suspended_until().unwrap()), (None, None));
+    let lines = "SELECT count(*) FROM account_lines WHERE patron_id = ?1";
+    assert_eq!(library.read::<i64>(lines, before), Some(0));
+
+    confirm().unwrap();
+    assert_eq!(library.store.clock_hold(), Ok(None));
+    let back = library.give_back(&second, None).unwrap();
+    assert!(back.fine.is_some(), "{back:?}");
+    assert!(back.suspended_until().unwrap().is_some(), "{back:?}");
+    assert_eq!(library.read::<i64>(lines, after), Some(1));
 }
 
 #[test]

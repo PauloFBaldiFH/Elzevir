@@ -18,6 +18,7 @@ use elzevir_store::ElzevirStore;
 use elzevir_web::{cut_to, short_notice_text};
 use jiff::tz::TimeZone;
 
+use crate::clock_watch::Clock;
 use crate::logging::{self, Event};
 use crate::notice_languages::NoticeLanguages;
 use crate::notice_queue::{self, Delivery, Done, RefusedKeys, failed};
@@ -391,24 +392,26 @@ fn send_pending(
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     (channels, hours, t, time_zone): (Vec<Channel>, PhoneHours, Arc<NoticeLanguages>, TimeZone),
-    (instance, keys): (String, Arc<RefusedKeys>),
+    (instance, keys, clock): (String, Arc<RefusedKeys>, Arc<Clock>),
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
     let channels = Arc::new(channels);
     let mut turn = NoticeId(0);
     loop {
-        let (store_now, channels_now, t_now, zone_now, keys_now) = (
+        let (store_now, channels_now, t_now, zone_now, keys_now, clock_now) = (
             Arc::clone(&store),
             Arc::clone(&channels),
             Arc::clone(&t),
             time_zone.clone(),
             Arc::clone(&keys),
+            Arc::clone(&clock),
         );
         let done = tokio::task::spawn_blocking(move || {
             let mut turn = turn;
             // Without a channel every notice fails, which wakes nobody up.
             let now = jiff::Timestamp::now().to_zoned(zone_now.clone());
-            if !channels_now.is_empty() && !hours.has(&now) {
+            // Nor while the date is in doubt (docs/specs/operations/clock.md, item 4).
+            if clock_now.is_held() || (!channels_now.is_empty() && !hours.has(&now)) {
                 return Some((Done::default(), turn));
             }
             let how = (&channels_now[..], &*keys_now);

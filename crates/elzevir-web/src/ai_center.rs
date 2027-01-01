@@ -580,9 +580,15 @@ pub(crate) struct Provider {
 
 /// Whether a key may be typed over this connection (item 2.3). With secure cookies the
 /// browser sent this session over HTTPS or from the server's own machine. Without them only
-/// the server's own machine will do.
-pub(crate) fn private(state: &AppState, peer: Option<&ConnectInfo<SocketAddr>>) -> bool {
-    state.inner.config.secure_cookies || peer.is_some_and(|peer| peer.0.ip().is_loopback())
+/// the server's own machine will do, or its own HTTPS.
+pub(crate) fn private(
+    state: &AppState,
+    headers: &HeaderMap,
+    peer: Option<&ConnectInfo<SocketAddr>>,
+) -> bool {
+    state.inner.config.secure_cookies
+        || crate::access::encrypted(headers)
+        || peer.is_some_and(|peer| peer.0.ip().is_loopback())
 }
 
 /// `POST /equipe/admin/ia/provedor`: saves the provider and its key, then asks for the
@@ -598,7 +604,7 @@ async fn connect(
         Err(response) => return *response,
     };
     let key = Some(form.key).filter(|key| !key.trim().is_empty());
-    if key.is_some() && !private(&state, peer.as_deref()) {
+    if key.is_some() && !private(&state, &headers, peer.as_deref()) {
         let message = state.inner.i18n.get("ai-refused-open-connection");
         let (session, center) = &opened;
         let page = show(&state, session, center, None, Some((message, None))).await;

@@ -38,13 +38,23 @@ pub(super) fn apply(
 }
 
 fn add(connection: &Connection, details: &AgreementDetails) -> Result<AgreementId, Failed> {
-    let details = taken(connection, None, details)?;
+    write(connection, None, &taken(connection, None, details)?)
+}
+
+/// Writes a new agreement with the number of `id`, or with the next one.
+pub(super) fn write(
+    connection: &Connection,
+    id: Option<AgreementId>,
+    details: &AgreementDetails,
+) -> Result<AgreementId, Failed> {
     connection
         .execute_cached(
             "INSERT INTO online_agreements
-                 (name, vendor_id, description, state, closed_because, intent, is_perpetual, note)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                 (id, name, vendor_id, description, state, closed_because, intent, is_perpetual,
+                  note)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
+                id.map(|id| id.0),
                 details.name,
                 details.vendor.map(|vendor| vendor.0),
                 details.description,
@@ -57,7 +67,7 @@ fn add(connection: &Connection, details: &AgreementDetails) -> Result<AgreementI
         )
         .map_err(storage)?;
     let id = AgreementId(connection.last_insert_rowid());
-    write_lists(connection, id, &details).map_err(storage)?;
+    write_lists(connection, id, details).map_err(storage)?;
     Ok(id)
 }
 

@@ -599,6 +599,13 @@ impl Sessions {
             .retain(|_, session| session.provider != Some(provider));
     }
 
+    /// Ends every open session of the account but the one with id `keep`, after it changed its
+    /// own password there (docs/specs/operations/staff-profiles.md, item 15b).
+    pub(crate) fn end_others(&self, account: StaffId, keep: Option<&str>) {
+        self.lock()
+            .retain(|id, session| session.identity.id != account || keep == Some(id));
+    }
+
     /// Gives the open sessions of the `changed` accounts their new permissions, and ends
     /// those whose account lost the staff interface (docs/specs/operations/staff-profiles.md,
     /// item 7).

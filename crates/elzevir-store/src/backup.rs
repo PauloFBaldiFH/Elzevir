@@ -119,7 +119,11 @@ fn snapshot(
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
         {
-            let backup = Backup::new(connection, &mut destination)?;
+            // The copy goes on in the reading that is open. Without one, each command that is
+            // recorded meanwhile makes it start again, and a busy desk keeps it from ending.
+            let moment = connection.unchecked_transaction()?;
+            moment.query_row("SELECT COUNT(*) FROM sqlite_schema", [], |_| Ok(()))?;
+            let backup = Backup::new(&moment, &mut destination)?;
             let started = Instant::now();
             loop {
                 if control() {

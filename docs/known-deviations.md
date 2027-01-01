@@ -50,6 +50,7 @@ Acquisitions, serials, imports, and the screens of settings are not parity areas
 | The purge of suggestions takes the ones that became an order | Keeps them | [suggestions](specs/acquisitions/suggestions.md), item 28 |
 | The position of an issue is counted from the dates, so a skipped issue can be the one after the one marked | Skips the issue the preview marks | [prediction](specs/serials/prediction.md), item 7.1 |
 | An issue lost after it arrived is still in what the library has, and a corrected number is added beside the old one | Leaves the list, and the new number takes the place of the old | [receiving of serials](specs/serials/receiving.md), items 9.6 and 9.7 |
+| A month of usage that comes again with another number is added beside the first one, and both are summed | The later report takes the place of the earlier one | [electronic resources](specs/acquisitions/electronic-resources.md), items 48 and 68 |
 | The ISBN of a whole set joins the second volume to the record of the first | An ISBN said to be of the set is no key while the volume has its own | [record matching](specs/catalog/record-matching.md), item 3a |
 | Rules saved from an older page are written over | Only what the person changed is saved, and two changes to one rule are told | [rules](specs/circulation/rules.md), item 12a |
 | A choice left as it was installed has no "undo" of the change before it | Undo goes back to what was installed | [policy choices](specs/operations/policy-choices.md), item 20a |
@@ -1374,10 +1375,36 @@ date: 2026-12-31
 
 In Koha, while a recall of a title is late, every late copy of the title pays the fine of the recalls (`recall_overdue_fine`), also the copies nobody asked for, whose borrowers were told nothing. In Elzevir the loan that was asked back alone pays it, as it alone stops being renewed (DEV-0099), and the others pay the usual fine ([recall](specs/circulation/recall.md), item 17c).
 
-## DEV-0102: No checkout of somebody else cancels a booking, and the loan is offered until the day before
+## DEV-0102: A date in doubt charges, suspends and tells nobody
 
 ```deviation
 id: DEV-0102
+area: multas
+koha: C4::Overdues::CalcFine
+scenarios: crates/elzevir-store/tests/backdated_returns.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+Koha's cron jobs and its check-in follow the server's clock, whatever it says: a server in the wrong year charges years of fines, suspends and cancels holds. In Elzevir, when the clock went back more than 24 hours or is more than 90 days ahead of the last moment the server worked, the desk works, and what charges, suspends, tells, ends or deletes by the date waits until somebody confirms it ([the date of the computer](specs/operations/clock.md)). With the date trusted nothing differs from Koha. Setting the clock right does not undo what a wrong date charged and erased. Paulo approved it on 2026-12-31, with the plan of the operation audit.
+
+## DEV-0103: A value that the record template does not show is kept and told
+
+```deviation
+id: DEV-0103
+area: marc
+koha: cataloguing/addbiblio.pl build_tabs, C4::Biblio::TransformHtmlToMarc
+scenarios: crates/elzevir/tests/data/koha-frameworks-oracle.tsv, crates/elzevir/tests/form_templates_page.rs
+decided_by: Paulo
+date: 2026-12-31
+```
+
+In Koha, a field that the record has and its framework does not is out of the form, and the next save erases it with no warning; changing the framework of a record does the same. Only a field the framework has and hides is shown again when it has a value. In Elzevir, every field out of the template keeps its value through any save and any change of template, and the form names it above its buttons ([record templates](specs/catalog/record-templates.md), items 1e, 6 and 7).
+
+## DEV-0104: No checkout of somebody else cancels a booking, and the loan is offered until the day before
+
+```deviation
+id: DEV-0104
 area: circulacao
 koha: Koha::Booking::store, C4::Circulation::CanBookBeIssued, C4::Circulation::AddIssue
 scenarios: crates/elzevir-domain/tests/data/koha-bookings-oracle.tsv, crates/elzevir-store/tests/hold_rules/bookings.rs
@@ -1387,10 +1414,10 @@ date: 2026-12-24
 
 In Koha, a checkout to somebody else that the desk confirms cancels the booking it goes over, and the patron who booked is left without a copy. In Elzevir the desk is offered the loan until the day before the booking and its days of preparation; to lend for longer, or once the booking began, it needs the desk exception. The booking then goes on: another copy serves it, or it goes to the list of those without a copy ([bookings](specs/circulation/bookings.md), items 11 to 13; [ADR 0042](adr/0042-recall-and-booking-beside-the-hold-queue.md), items 6 and 7).
 
-## DEV-0103: A booking is checked, and gets its days of preparation, the same way everywhere
+## DEV-0105: A booking is checked, and gets its days of preparation, the same way everywhere
 
 ```deviation
-id: DEV-0103
+id: DEV-0105
 area: circulacao
 koha: Koha::Booking::store, Koha::Item::check_booking, C4::Circulation::CanBookBeIssued
 scenarios: crates/elzevir-domain/tests/data/koha-bookings-oracle.tsv

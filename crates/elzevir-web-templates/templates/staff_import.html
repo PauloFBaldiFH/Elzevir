@@ -921,7 +921,11 @@
     {% if dump.large_objects > 0 %}<p role="note">{{ t.get("import-pg-large-objects") }}: {{ dump.large_objects }}. {{ t.get("import-pg-large-objects-help") }}</p>{% endif %}
     {% if dump.tables.is_empty() %}<p>{{ t.get("import-dump-empty") }}</p>{% else %}
     <form method="post" action="{{ dump.action }}" data-warn-unsaved{% if dump.typed %}="typed"{% endif %}>
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ dump.revision }}"><input type="hidden" name="member" value="{{ dump.member }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ dump.revision }}"><input type="hidden" name="member" value="{{ dump.member }}">{% if let Some(text) = dump.text %}
+      <p>{{ t.get_with("import-isis-help", "separator", &text.separator.to_string()) }}</p>
+      <p><label for="dump-text">{{ t.get("import-isis-text") }}</label>
+      <select id="dump-text" name="text" aria-describedby="dump-text-help">{% for code in text.codes %}<option value="{{ code.name }}"{% if code.chosen %} selected{% endif %}>{{ t.get(code.label) }}</option>{% endfor %}</select></p>
+      <p id="dump-text-help">{{ t.get("import-isis-text-help") }}</p>{% endif %}
       <table>
         <caption>{{ t.get_with("import-dump-total", "count", &dump.tables.len().to_string()) }}</caption>
         <thead><tr><th scope="col">{{ t.get("import-pg-table") }}</th><th scope="col">{{ t.get("import-pg-rows") }}</th><th scope="col">{{ t.get("import-dump-leave-out") }}</th></tr></thead>
@@ -929,7 +933,7 @@
           <th scope="row">{% if table.unnamed %}{{ table.name }}{% else %}<label><input type="checkbox" name="table" value="{{ table.name }}"{% if table.chosen %} checked{% endif %}> {{ table.name }}</label>{% endif %}</th>
           <td>{{ table.rows }}{% if table.deleted > 0 %} <small>{{ t.get_with("import-dump-deleted", "count", &table.deleted.to_string()) }}</small>{% endif %}</td>
           <td>{% if table.unnamed %}{{ t.get("import-dump-unnamed") }}{% else %}<details{% if table.left_out > 0 %} open{% endif %}><summary>{{ t.get_with("import-dump-columns", "count", &table.columns.len().to_string()) }}<span class="visually-hidden"> · {{ table.name }}</span></summary>
-            <ul>{% for column in table.columns %}<li><label><input type="checkbox" name="{{ table.field }}" value="{{ column.name }}"{% if column.left_out %} checked{% endif %}> {{ column.name }}{% if column.partial %} · {{ t.get("import-dump-partial") }}{% endif %}</label></li>{% endfor %}</ul></details>{% endif %}</td></tr>{% endfor %}</tbody>
+            <ul>{% for column in table.columns %}<li><label><input type="checkbox" name="{{ table.field }}" value="{{ column.name }}"{% if column.left_out %} checked{% endif %}> {{ column.name }}{% if column.partial %} · {{ t.get("import-dump-partial") }}{% endif %}{% if column.list %} · {{ t.get("import-isis-list") }}{% endif %}</label></li>{% endfor %}</ul></details>{% endif %}</td></tr>{% endfor %}</tbody>
       </table>
       <button>{{ t.get("import-dump-stage") }}</button>
     </form>{% endif %}

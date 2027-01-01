@@ -712,9 +712,13 @@ fn with_what_stays<'a>(
 ) -> Result<(Cow<'a, NewRecord>, TitleCounts), StoreError> {
     let titles = crate::catalog::source_titles(arriving);
     let of_source = |record: &NewRecord| TitleCounts {
-        work: titles.of(&record.work_title),
+        work: titles
+            .of(&record.work_title)
+            .or(record.instance.nonsort.work),
         hub: None,
-        instance: titles.of(&record.instance.title),
+        instance: titles
+            .of(&record.instance.title)
+            .or(record.instance.nonsort.instance),
     };
     let rules = crate::policy::overlay_rules(connection)?;
     let stored = if rules.replaces_all() {

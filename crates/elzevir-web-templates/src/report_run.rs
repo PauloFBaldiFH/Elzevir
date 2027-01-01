@@ -55,6 +55,8 @@ pub struct ReportPanel<'a> {
     pub opens: &'a str,
     /// Where the page itself is.
     pub address: &'a str,
+    /// Where every number is counted again, when some were counted minutes ago.
+    pub again: Option<String>,
     /// Its reports, those of the product first.
     pub cards: Vec<PanelCard>,
     /// The reports the account may not read, and why.
@@ -93,6 +95,8 @@ pub struct PanelCard {
     pub figures: Vec<(String, String)>,
     /// Why there is no number.
     pub note: Option<String>,
+    /// When it was counted, if some minutes ago.
+    pub counted: Option<String>,
 }
 
 /// One question with what was answered so far.

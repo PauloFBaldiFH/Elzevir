@@ -588,6 +588,7 @@ pub(super) fn profile(command: &ProfileCommand, output: &WriteOutput) -> Touched
             touches.login(login).id(E::StaffProfile, profile.0)
         }
         ProfileCommand::SetPassword { staff, .. }
+        | ProfileCommand::ChangeOwnPassword { staff, .. }
         | ProfileCommand::SetActive { staff, .. }
         | ProfileCommand::SetReach { staff, .. }
         | ProfileCommand::SetEmergency { staff, .. } => touches.id(E::StaffAccount, staff.0),

@@ -734,6 +734,14 @@ impl Collector {
                 Err(error) if matches!(operation, elzevir_panel::Operation::Network { .. }) => {
                     crate::library_network::refusal(&error)
                 }
+                Err(_)
+                    if matches!(
+                        operation,
+                        elzevir_panel::Operation::NetworkCertificate { .. }
+                    ) =>
+                {
+                    "network-certificate-not-saved"
+                }
                 Err(error) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     restore_refusal(&error)
                 }
@@ -765,7 +773,11 @@ impl Collector {
         let said = match operation {
             elzevir_panel::Operation::Settings { .. } => "settings-saved",
             elzevir_panel::Operation::Network { reach } if reach == "here" => "network-closed",
+            elzevir_panel::Operation::Network { reach } if reach == "protected" => {
+                "network-protected-saved"
+            }
             elzevir_panel::Operation::Network { .. } => "network-saved",
+            elzevir_panel::Operation::NetworkCertificate { .. } => "network-certificate-saved",
             elzevir_panel::Operation::TimeZone { name } => {
                 // The backup schedule keeps the zone it was given.
                 let other = crate::operations_config::load(&self.directory)
@@ -963,6 +975,10 @@ impl Collector {
             return crate::library_network::save(self.config.as_deref(), &self.directory, reach)
                 .map_err(str::to_owned);
         }
+        if let Operation::NetworkCertificate { output } = operation {
+            let certificate = crate::local_https::authority_certificate(&self.directory)?;
+            return crate::backup_archive::write_new(Path::new(output), certificate.as_bytes());
+        }
         if let Operation::TimeZone { name } = operation {
             return crate::library_zone::save(&self.directory, name);
         }
@@ -1071,6 +1087,7 @@ impl Collector {
             | Operation::Settings { .. }
             | Operation::TimeZone { .. }
             | Operation::Network { .. }
+            | Operation::NetworkCertificate { .. }
             | Operation::ApplyRestore(_)
             | Operation::Restore { .. }
             | Operation::Restart { .. }

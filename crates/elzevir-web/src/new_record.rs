@@ -18,11 +18,12 @@ use elzevir_app::source_servers::ServerRecords;
 use elzevir_app::staff::Permission;
 use elzevir_data::bibframe;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId, WorkId};
-use elzevir_domain::statement::{Description, Statement};
+use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement};
 use elzevir_web_templates::{DraftNote, DraftStation, FormPart, FormSection, I18n, NewRecordForm};
 use serde::Deserialize;
 
 use crate::form_sections::{instance_sections, work_sections};
+use crate::form_templates::lens::Lenses;
 use crate::host_field::{ChosenHost, new_instance_sections};
 use crate::record_defaults::{self, mark_defaults};
 use crate::record_fields::joined;
@@ -54,6 +55,9 @@ pub(crate) struct NewFamilyParams {
     /// The content type whose default values the new family starts with, chosen in the
     /// form; what the previous record gives is then left out (item 41).
     comecar: Option<String>,
+    /// The record template to draw the form by, before it is remembered
+    /// (docs/specs/catalog/record-templates.md, item 1b).
+    modelo: Option<String>,
 }
 
 /// The catalog with the form of a new family open in it (item 21a).
@@ -81,18 +85,19 @@ pub(crate) async fn new_family(
     if opened_as_page(&headers) {
         return Redirect::to(IN_CATALOG).into_response();
     }
+    let lenses = Lenses::load(&state, None, params.modelo.clone()).await;
     if let Some(key) = &params.rascunho {
         if params.so.as_deref() == Some("obra") {
-            return drafted_work(&state, key);
+            return drafted_work(&state, key, &lenses);
         }
-        return drafted_family(&state, &headers, key).await;
+        return drafted_family(&state, &headers, key, &lenses).await;
     }
     let sets = match record_defaults::kept(&state).await {
         Ok(sets) => sets,
         Err(response) => return *response,
     };
     if let Some(host) = params.parte_de {
-        return new_part(&state, &headers, InstanceId(host), &sets).await;
+        return new_part(&state, &headers, InstanceId(host), &sets, &lenses).await;
     }
     let previous = match params.from.filter(|_| params.comecar.is_none()) {
         Some(id) => match read(&state, InstanceId(id)).await {
@@ -128,6 +133,7 @@ pub(crate) async fn new_family(
     form.keeps_defaults = keeps_defaults(&state, &headers);
     // A scanned ISBN the catalog lacks is looked up in the sources at once (item 6).
     form.station = station(&state, &headers, isbn);
+    draw(&mut form, &lenses, &start);
     render(&form)
 }
 
@@ -156,6 +162,9 @@ fn station(state: &AppState, headers: &HeaderMap, isbn: Option<String>) -> Optio
 pub(crate) struct FromDraft {
     /// The key of the draft.
     pub(crate) rascunho: Option<String>,
+    /// The record template to draw the form by, before it is remembered
+    /// (docs/specs/catalog/record-templates.md, item 1b).
+    pub(crate) modelo: Option<String>,
 }
 
 /// What a form takes from a draft.
@@ -195,7 +204,12 @@ pub(crate) fn drafted(state: &AppState, key: &str) -> Result<Drafted, Box<Respon
 
 /// The form of a new family filled from the draft kept under `key`, with the ISBNs the
 /// catalog already has (docs/specs/catalog/capture-station.md, items 11 and 12).
-async fn drafted_family(state: &AppState, headers: &HeaderMap, key: &str) -> Response {
+async fn drafted_family(
+    state: &AppState,
+    headers: &HeaderMap,
+    key: &str,
+    lenses: &Lenses,
+) -> Response {
     let Drafted { start, mut note } = match drafted(state, key) {
         Ok(drafted) => drafted,
         Err(refused) => return *refused,
@@ -226,12 +240,13 @@ async fn drafted_family(state: &AppState, headers: &HeaderMap, key: &str) -> Res
     form.station = station(state, headers, None);
     note.duplicates = duplicates.into_iter().flatten().collect();
     form.draft = Some(note);
+    draw(&mut form, lenses, &start);
     render(&form)
 }
 
 /// The form of a new Work with no Instance, filled from the draft kept under `key`
 /// (docs/specs/catalog/copy-cataloging.md, item 27e).
-fn drafted_work(state: &AppState, key: &str) -> Response {
+fn drafted_work(state: &AppState, key: &str, lenses: &Lenses) -> Response {
     let Drafted { start, note } = match drafted(state, key) {
         Ok(drafted) => drafted,
         Err(refused) => return *refused,
@@ -243,7 +258,19 @@ fn drafted_work(state: &AppState, key: &str) -> Response {
     form.create = "work";
     form.heading_key = "new-lone-work-heading";
     form.draft = Some(note);
+    draw(&mut form, lenses, &start);
     render(&form)
+}
+
+/// Draws the form of a new record by the template for what it starts as
+/// (docs/specs/catalog/record-templates.md, item 1d).
+pub(crate) fn draw(form: &mut NewRecordForm<'_>, lenses: &Lenses, start: &NewRecord) {
+    form.lens = lenses.draw(
+        form.t,
+        &mut form.parts,
+        &start.work_description,
+        &start.instance.description,
+    );
 }
 
 /// "New part" (docs/specs/catalog/parts-and-host.md, item 23): a blank family whose
@@ -254,6 +281,7 @@ async fn new_part(
     headers: &HeaderMap,
     host: InstanceId,
     sets: &[RecordDefaults],
+    lenses: &Lenses,
 ) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let found =
@@ -272,6 +300,7 @@ async fn new_part(
     let mut form = family_form(t, &start, false, Some(chosen), defaults);
     form.heading_key = "new-part-heading";
     form.station = station(state, headers, None);
+    draw(&mut form, lenses, &start);
     render(&form)
 }
 
@@ -281,6 +310,9 @@ pub(crate) struct NewInstanceParams {
     /// `1`: the form starts as a copy of Instance `{id}` (item 22).
     #[serde(default)]
     copiar: Option<u8>,
+    /// The record template to draw the form by, before it is remembered
+    /// (docs/specs/catalog/record-templates.md, item 1b).
+    modelo: Option<String>,
 }
 
 /// `GET /equipe/acervo/instancia/{id}/nova`: the form of a new Instance of the Work of
@@ -307,6 +339,9 @@ pub(crate) async fn new_instance(
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let copy = params.copiar == Some(1);
+    // A copy opens as the record it copies does.
+    let lenses = Lenses::load(&state, copy.then_some(InstanceId(id)), params.modelo).await;
+    let work = source.work_description.clone();
     let start = if copy {
         copied(source)
     } else {
@@ -317,7 +352,7 @@ pub(crate) async fn new_instance(
         start
     };
     let t = &state.inner.i18n;
-    render(&NewRecordForm {
+    let mut form = NewRecordForm {
         t,
         endpoint: format!("/equipe/acervo/obra/{}/instancias", view.work.0),
         create: "instance",
@@ -337,8 +372,11 @@ pub(crate) async fn new_instance(
         authority_station: None,
         relation: None,
         starts: Vec::new(),
+        lens: None,
         keeps_defaults: false,
-    })
+    };
+    form.lens = lenses.draw(t, &mut form.parts, &work, &start.instance.description);
+    render(&form)
 }
 
 /// `GET /equipe/acervo/obra/{id}/nova-instancia`: the form of a first Instance for a Work
@@ -354,12 +392,21 @@ pub(crate) async fn new_instance_of_work(
         return refused;
     }
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    let title = match tokio::task::spawn_blocking(move || catalog.work_title(WorkId(id))).await {
-        Ok(Ok(Some(title))) => title,
+    let described = Arc::clone(&state.inner.staff_ports.statements);
+    let read = tokio::task::spawn_blocking(move || {
+        let work = EntityRef {
+            entity: EntityKind::Work,
+            id,
+        };
+        let title = catalog.work_title(WorkId(id))?;
+        Ok::<_, CatalogReadError>(title.map(|title| (title, described.description(work))))
+    });
+    let (title, work) = match read.await {
+        Ok(Ok(Some((title, Ok(work))))) => (title, work),
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such work").into_response(),
         _ => return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response(),
     };
-    let (start, draft) = if let Some(key) = &params.rascunho {
+    let (mut start, draft) = if let Some(key) = &params.rascunho {
         match drafted(&state, key) {
             Ok(Drafted { start, mut note }) => {
                 note.work = Some(title);
@@ -372,8 +419,11 @@ pub(crate) async fn new_instance_of_work(
         start.instance.title = title;
         (start, None)
     };
+    // The template goes by the Work that is there, not by what the form starts with.
+    start.work_description = work;
+    let lenses = Lenses::load(&state, None, params.modelo).await;
     let t = &state.inner.i18n;
-    render(&NewRecordForm {
+    let mut form = NewRecordForm {
         t,
         endpoint: format!("/equipe/acervo/obra/{id}/instancias"),
         create: "instance",
@@ -389,8 +439,11 @@ pub(crate) async fn new_instance_of_work(
         authority_station: None,
         relation: None,
         starts: Vec::new(),
+        lens: None,
         keeps_defaults: false,
-    })
+    };
+    draw(&mut form, &lenses, &start);
+    render(&form)
 }
 
 /// The answer when the request has no session (to the login) or no cataloguing
@@ -572,6 +625,7 @@ fn family_form<'a>(
         authority_station: None,
         relation: None,
         starts: Vec::new(),
+        lens: None,
         keeps_defaults: false,
     }
 }

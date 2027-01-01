@@ -502,7 +502,7 @@ pub use staff_gifts::{
     GiftRecord, GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
     StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
 };
-pub use staff_health::{HealthPart, StaffHealth};
+pub use staff_health::{ClockLoan, HealthClock, HealthPart, StaffHealth};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, QueuesShown,
     StaffHoldQueue, StaffHoldQueues,
@@ -513,16 +513,16 @@ pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
     AlternativeOption, AlternativesView, BiblivreForm, DumpColumnRow, DumpOffer, DumpSources,
-    DumpTableRow, DumpTablesView, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn,
-    ImportColumns, ImportDetail, ImportDraft, ImportLeft, ImportLeftField, ImportLeftGroup,
-    ImportMatch, ImportMatching, ImportPage, ImportPreview, ImportReceipt, ImportRule,
-    ImportSample, ImportUpload, ImportView, JunctionMapping, KnownTablesView, LibraryBatchRow,
-    PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView, PatronWriteView,
-    PostgresTable, ProposalView, RecipeAgain, RecipeColumnView, RecipeFinding, RecipeItemsView,
-    RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded, RecipeWholeState,
-    RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle,
-    RelationView, RelationsView, ReviewExtent, SourceMemberRow, UnfinishedImport, WholeConfirmed,
-    WholeWriting,
+    DumpTableRow, DumpTablesView, DumpText, DumpTextChoice, FieldMapping, ImportBatchLink,
+    ImportChoice, ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportLeft,
+    ImportLeftField, ImportLeftGroup, ImportMatch, ImportMatching, ImportPage, ImportPreview,
+    ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
+    KnownTablesView, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
+    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeAgain, RecipeColumnView,
+    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded,
+    RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent, SourceMemberRow,
+    UnfinishedImport, WholeConfirmed, WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -680,15 +680,15 @@ pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, Re
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, BesideRow, ColumnKind, ComparedBlock,
     DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FormCell,
-    FormColumn, FormField, FormInput, FormOption, FormPart, FormSection, History, HistoryLine,
-    IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine, JoinedLines,
-    JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm, RelationChoice,
-    RelationOption, RelativesLine, RelatorList, StartOption,
+    FormColumn, FormField, FormInput, FormLensBar, FormOption, FormPart, FormSection, History,
+    HistoryLine, IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine,
+    JoinedLines, JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm,
+    RelationChoice, RelationOption, RelativesLine, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{
     NotOffered, OpacBusy, OpacMaintenance, OpacNoAddress, OpacNotOffered, StaffBranchRefused,
-    StaffBusy, StaffNotDone, StaffNotFound, StaffRefusal,
+    StaffBusy, StaffNotDone, StaffNotFound, StaffOwnPassword, StaffRefusal,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{

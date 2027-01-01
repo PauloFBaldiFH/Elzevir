@@ -6,7 +6,8 @@
 // everything is set from this module.
 import { closePhotos, photoAction } from "/static/elzevir-capture.js";
 import { bookSaved, drawPile, expected, expectItems, inPile, labelLinks, nextBook, pileStep, resumePile, togglePile } from "/static/elzevir-pile.js";
-import "/static/elzevir-form.js";
+import { unhide } from "/static/elzevir-form.js";
+import { fieldKey, rememberCreated, startLens } from "/static/elzevir-lens.js";
 import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
 function storedHidden(name) {
@@ -260,6 +261,7 @@ async function fillMissing(mark) {
   await loadFields(card);
   const field = card.querySelector(".form-field[data-expected]");
   if (!field) return;
+  unhide(field);
   field.querySelector("input:not([type=hidden]), select, textarea, .row-add")?.focus({ preventScroll: true });
   field.scrollIntoView({ block: "center" });
 }
@@ -1108,14 +1110,8 @@ function fieldValue(field) {
   }
 }
 
-// Each field by its block and change: a new family has a Title in the Work and another in
-// the Instance (criacao.md, item 5). An edit form has one block, named "".
 // The rows of a BIBFRAME property are one change each, named by the property
 // (bibframe-completo.md, items 24 to 26).
-function fieldKey(field) {
-  return `${field.closest("[data-part]")?.dataset.part ?? ""}|${field.dataset.change}|${field.dataset.property ?? ""}`;
-}
-
 function changeOf(field, value) {
   const property = field.dataset.property;
   return property ? { [field.dataset.change]: { property, rows: value } } : { [field.dataset.change]: value };
@@ -1189,6 +1185,7 @@ function startForm(card) {
   const form = card.querySelector(".record-form");
   if (!form) return;
   form.dataset.initial = JSON.stringify(snapshot(form));
+  startLens(form);
 }
 
 function clearErrors(form) {
@@ -1226,6 +1223,7 @@ function showFieldErrors(form, answer) {
     const line = field?.querySelector(".field-error");
     if (!field || !line) continue;
     field.classList.add("invalid");
+    unhide(field);
     // A field of rows may name its rows; their messages are listed one after another.
     if (error.row !== undefined) {
       field.querySelectorAll(".form-rows > .form-row")[error.row]?.classList.add("invalid-row");
@@ -1368,19 +1366,21 @@ async function openNew(url, place) {
   }
   const panel = document.createElement("section");
   panel.className = "new-record-panel";
+  panel.dataset.url = url;
   // Server-rendered by Askama, which escapes every value.
   panel.innerHTML = html;
   place(panel);
   const form = panel.querySelector(".record-form");
   if (!form) return;
   form.dataset.initial = JSON.stringify(snapshot(form));
+  startLens(form);
   const items = form.querySelector('[name="draft-items"]');
   // The pile opens the Items of every book by itself.
   if (inPile()) items?.closest("label").remove();
   else if (items) items.checked = recalled(ITEMS_NEXT) === "yes";
   panel.scrollIntoView({ block: "nearest" });
   // The cursor goes to the first empty field (item 13).
-  const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value);
+  const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value && input.getClientRects().length);
   (empty ?? form.querySelector(".form-field :is(input, textarea, select)"))?.focus();
   pileStep("check");
 }
@@ -1639,6 +1639,7 @@ async function submitNew(form, options = {}) {
     const answer = await response.json().catch(() => ({}));
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
+    await rememberCreated(form, answer.instance);
     expectItems(answer.instance);
     const items = form.querySelector('[name="draft-items"]');
     if (items) {

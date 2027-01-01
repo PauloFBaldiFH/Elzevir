@@ -78,7 +78,9 @@ impl Settings {
             StaffMode::Hostname { catalog_host, .. } if *catalog_host == self.name => {}
             StaffMode::Hostname { .. } => return Err(Refusal::CatalogName),
             StaffMode::SeparateListener { .. } if self.staff => return Err(Refusal::StaffListener),
-            StaffMode::SameAddress {} | StaffMode::SeparateListener { .. } => {}
+            StaffMode::SameAddress {}
+            | StaffMode::SeparateListener { .. }
+            | StaffMode::EncryptedNetwork { .. } => {}
         }
         let secure = self.authority.as_deref().is_none_or(|address| {
             address.len() <= 500

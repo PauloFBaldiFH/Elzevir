@@ -3,7 +3,9 @@
 The backup is a consistent SQLite image obtained by the online API from an
 existing read connection. The writable destination connection belongs only to
 the new temporary artifact. No second writer opens the live database. The
-copy includes the SHA-256 manifest and schema version, operational
+image is of the moment the copy started, and what is recorded meanwhile does
+not make it start again: a backup ends in the same time with the desk in use.
+The copy includes the SHA-256 manifest and schema version, operational
 configuration, local library configuration and repository objects.
 Restore rebuilds the index, which is excluded from the backup.
 

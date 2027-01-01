@@ -27,7 +27,7 @@ use jiff::civil::Date;
 use super::definition::{Answer, Asked, Checked, Show};
 use super::model::{Entity, Exposure, Field, Scope};
 use crate::staff::Permission;
-pub use described::{RESOURCE, WordRule};
+pub use described::{RESOURCE, WordRule, content_of};
 pub use field::names;
 use joins::Builder;
 pub use published::{Published, Storage, columns, key, published, rows, storage};

@@ -184,7 +184,7 @@ fn a_loan_beside_a_booking_is_asked_or_refused_as_in_koha() {
             LoanBesideBooking::AnothersNow(_) => ["BOOKED_TO_ANOTHER", "-", "-"],
         };
         if before > 0 && booked.0 == 16 {
-            // DEV-0102: Koha refuses here, though the booking did not begin.
+            // DEV-0104: Koha refuses here, though the booking did not begin.
             assert_eq!(case[5..], ["BOOKED_TO_ANOTHER", "-", "-"]);
             assert_eq!(said, ["-", "BOOKED_TO_ANOTHER", "-"]);
         } else {

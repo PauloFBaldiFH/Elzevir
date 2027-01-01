@@ -1,0 +1,8 @@
+{# What has a value and does not show (docs/specs/catalog/record-templates.md, item 6). #}
+{% if let Some(lens) = lens %}{% if lens.show_all.is_some() %}
+{% let names = self.outside() %}
+<div class="form-outside" role="note"{% if names.is_empty() %} hidden{% endif %}>
+  <span>{{ t.get("form-lens-outside") }}</span>
+  <span class="form-outside-list">{% for name in names %}<button type="button" class="quiet" data-outside>{{ name }}</button>{% endfor %}</span>
+</div>
+{% endif %}{% endif %}

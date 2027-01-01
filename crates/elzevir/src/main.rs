@@ -19,6 +19,7 @@ mod backup_retries;
 mod bin_purge_run;
 mod cancellation;
 mod catalog_cli;
+mod clock_watch;
 mod cloud;
 mod cloud_cli;
 mod cloud_plans;
@@ -79,6 +80,7 @@ mod koha_letters_cli;
 mod koha_lists_cli;
 mod koha_migration_cli;
 mod koha_oai_sets_cli;
+mod koha_online_cli;
 mod koha_opac_rules_cli;
 mod koha_order_claims_cli;
 mod koha_order_lines_cli;
@@ -106,6 +108,8 @@ mod library_zone;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
+mod local_https;
+mod local_listener;
 mod logging;
 mod lost_database;
 mod managed_restore;
@@ -179,7 +183,6 @@ mod verify_cli;
 mod version_started;
 mod z3950_server;
 
-use std::future::IntoFuture;
 use std::io::BufRead;
 use std::net::SocketAddr;
 use std::num::NonZeroUsize;
@@ -1313,6 +1316,7 @@ fn web_app(
     let i18n = language_bundle(language)?;
     let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, set_up);
     let health = extras.told_to(health, store)?;
+    let clock = tasks.clock();
     let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let opac = OpacPorts {
         catalog: Arc::clone(store) as _,
@@ -1363,6 +1367,7 @@ fn web_app(
     .with_notices(Arc::clone(store) as _)
     .with_tasks(Arc::new(history), Arc::new(tasks))
     .with_health(Arc::new(health))
+    .with_clock(clock)
     .with_versions(Arc::clone(store) as _)
     .with_failures(store.failures())
     .with_board(Arc::clone(store) as _)
@@ -1576,9 +1581,11 @@ impl Background {
             import_retention: self.import_retention,
             covers: self.covers.clone(),
         };
+        // Before this start leaves anything recorded with a date that may be wrong.
+        let clock = clock_watch::Clock::open(Arc::clone(store), instance.to_owned());
         version_started::record(store, instance);
         Ok(Arc::new(task_works::Works::open(
-            Arc::clone(store),
+            (Arc::clone(store), clock),
             settings,
             instance.to_owned(),
             control.receiver(),
@@ -1627,7 +1634,7 @@ impl Background {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
                 (mail, Arc::clone(&spoken), self.time_zone.clone()),
-                (instance.to_owned(), Arc::clone(&self.keys)),
+                (instance.to_owned(), Arc::clone(&self.keys), works.clock()),
                 control.receiver(),
             )));
         }
@@ -1650,7 +1657,7 @@ impl Background {
         runs.push(runtime.spawn(notice_phone::run(
             Arc::clone(store),
             (self.phone, self.phone_hours, spoken, self.time_zone),
-            (instance.to_owned(), self.keys),
+            (instance.to_owned(), self.keys, works.clock()),
             control.receiver(),
         )));
         Ok(runs)
@@ -1834,22 +1841,24 @@ fn task_ports(
     (task_copies::History { store, copies }, runner)
 }
 
-/// Serves the staff area on its own address, when it has one.
+/// Serves the staff area on its own address, when it has one. With `protected`, the data
+/// directory, it is the HTTPS of the library's network.
 async fn serve_staff(
     binding: Option<(tokio::net::TcpListener, elzevir_web::AccessPolicy)>,
+    protected: Option<PathBuf>,
     app: axum::Router,
     stop: tokio::sync::watch::Receiver<bool>,
 ) -> std::io::Result<()> {
     let Some((listener, policy)) = binding else {
         return Ok(());
     };
-    axum::serve(
-        listener,
-        elzevir_web::restrict_access(app, policy)
-            .into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(wait_shutdown(stop))
-    .await
+    if let Some(data) = protected {
+        let protected =
+            local_https::Protected::open(listener, &data).map_err(std::io::Error::other)?;
+        return protected.serve(app, wait_shutdown(stop)).await;
+    }
+    let app = elzevir_web::restrict_access(app, policy);
+    local_listener::serve(listener, app, wait_shutdown(stop)).await
 }
 
 async fn run_http(
@@ -1868,6 +1877,8 @@ async fn run_http(
         .catalog_policy()
         .map_err(|error| error.to_string())?;
 
+    #[cfg(unix)]
+    local_listener::make_room();
     let mut signals =
         shutdown::Signals::register(control).map_err(|_| "cannot register shutdown signals")?;
     let listener = tokio::net::TcpListener::bind(listen)
@@ -1917,9 +1928,8 @@ async fn run_http(
         web.state,
         control.clone(),
     );
-    let health_server = axum::serve(health_listener, health_app)
-        .with_graceful_shutdown(wait_shutdown(receiver.clone()))
-        .into_future();
+    let health_server =
+        local_listener::serve(health_listener, health_app, wait_shutdown(receiver.clone()));
     let staff_server = serve_staff(
         staff_binding.map(|(listener, _, policy)| {
             (
@@ -1927,19 +1937,18 @@ async fn run_http(
                 policy.with_listener_addresses(address, staff_address),
             )
         }),
+        settings.staff.is_protected().then(|| data_dir.clone()),
         app.clone(),
         receiver,
     );
     logging::emit(probe.instance(), logging::Event::ServerStarted);
     println!("elzevir: listening on http://{address}");
     println!("elzevir: health on http://{health_address}/health");
-    let server = axum::serve(
+    let server = local_listener::serve(
         listener,
-        elzevir_web::restrict_access(app, catalog_policy)
-            .into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(wait_shutdown(control.receiver()))
-    .into_future();
+        elzevir_web::restrict_access(app, catalog_policy),
+        wait_shutdown(control.receiver()),
+    );
     if !control.requested() {
         ready()?;
     }

@@ -364,6 +364,8 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .scope-btn:has(input:focus-visible) { outline: 3px solid var(--tone); outline-offset: 2px; }
 .scope-btn:hover::after, .scope-btn:has(input:focus-visible)::after { content: attr(data-tooltip); position: absolute; z-index: 55; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); padding: 5px 9px; border-radius: 7px; background: var(--elzevir-color-text); color: var(--elzevir-color-surface); font-size: 11px; font-weight: 650; white-space: nowrap; pointer-events: none; box-shadow: var(--elzevir-shadow-pop); }
 .scope-divider { width: 1px; height: 22px; margin: 0 3px; background: var(--elzevir-color-border-strong); }
+.bar-warning { margin: 0 clamp(14px, 1.75vw, 38px) 10px; padding: 8px 12px; border-radius: 10px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
+.bar-warning a { color: inherit; font-weight: 650; }
 .bar-strip { margin: 0 clamp(14px, 1.75vw, 38px) 10px; padding: 6px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); font-size: 13px; }
 .strip-lines { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .strip-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 3px 0 3px 10px; border-left: 3px solid var(--elzevir-tone-circulation); }
@@ -1388,6 +1390,16 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .piece-text { width: 20rem; max-width: 60vw; }
 .record-form .piece-add, .record-form .piece-remove { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .form-section + .form-section { margin-top: 10px; }
+.record-form .form-fold > summary { cursor: pointer; }
+.record-form .form-fold > summary > .form-section-heading { display: inline; }
+.record-form .form-more { margin-top: 8px; }
+.record-form .form-more > summary { cursor: pointer; font-size: 0.85rem; color: var(--text-muted); }
+.record-form .form-lens { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 12px; }
+.record-form .form-lens .form-hint { flex-basis: 100%; margin: 0; }
+.record-form :is(.form-show-all, .form-outside button) { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 4px 12px; background: transparent; color: inherit; cursor: pointer; }
+.record-form .form-show-all[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.record-form .form-outside { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 14px; padding: 8px 12px; border: 1px solid var(--card-border); border-radius: 8px; font-size: 0.85rem; }
+.record-form .form-outside-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .record-form .form-section-heading { margin: 0 0 4px; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--pill-text); }
 .record-form .form-row .cell-label, .record-form .form-row .cell-iri { flex: 2; }
 .record-form .form-row .cell-language { flex: 0 0 5em; }

@@ -19,6 +19,10 @@ use crate::{CommandFailed, StoreError};
 
 /// The name of the run in `daily_runs`.
 const RUN: &str = Task::Retention.as_str();
+/// In `daily_runs` while the run of the day has patrons left to anonymize.
+const REST: &str = "patrons.retention_rest";
+/// Most patrons one command anonymizes, so that the desk writes between two of them.
+const AT_ONCE: usize = 25;
 
 /// Whether nothing stands in the way of anonymizing the patron `p`: no loan, no hold, no
 /// money left open on the account, owed by them or to them, and nobody on file they answer
@@ -76,6 +80,10 @@ pub(crate) fn apply(
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     let mut applied = RetentionApplied::default();
     if !crate::notices::first_run_today(connection, RUN, today).map_err(StoreError::from)? {
+        if rest_of_today(connection, today).map_err(StoreError::from)? {
+            applied.ran = true;
+            anonymize_expired(connection, today, retention, &mut applied)?;
+        }
         return Ok(PatronOutput::RetentionApplied(applied));
     }
     applied.ran = true;
@@ -115,27 +123,7 @@ pub(crate) fn apply(
                 .map_err(StoreError::from)?;
         }
     }
-    if let Some(cutoff) = retention
-        .anonymize_expired_days
-        .and_then(|days| before(today, days))
-    {
-        let expired = candidates(connection, EXPIRED, rusqlite::params![cutoff, None::<&str>])?;
-        let (anonymized, kept) = anonymize_free(connection, expired)?;
-        applied.anonymized += anonymized;
-        applied.kept += kept;
-    }
-    if let Some(waiting) = retention.waiting
-        && let Some(cutoff) = before(today, waiting.days)
-    {
-        let patrons = candidates(
-            connection,
-            WAITING,
-            rusqlite::params![cutoff, waiting.category.0],
-        )?;
-        let (anonymized, kept) = anonymize_free(connection, patrons)?;
-        applied.waiting += anonymized;
-        applied.kept += kept;
-    }
+    anonymize_expired(connection, today, retention, &mut applied)?;
     if let Some(cutoff) = retention
         .suggestions_days
         .and_then(|days| before(today, days))
@@ -163,6 +151,49 @@ pub(crate) fn apply(
         crate::self_registration::delete_ended(connection, start.timestamp())?;
     }
     Ok(PatronOutput::RetentionApplied(applied))
+}
+
+/// Whether today's run left patrons to anonymize.
+fn rest_of_today(connection: &Connection, today: Date) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM daily_runs WHERE name = ?1 AND day = ?2)")?
+        .query_row([REST, &today.to_string()], |row| row.get(0))
+}
+
+/// The patrons expired long ago and those who waited too long, up to [`AT_ONCE`] of them;
+/// whether others are left is kept for the next command.
+fn anonymize_expired(
+    connection: &Connection,
+    today: Date,
+    retention: Retention,
+    applied: &mut RetentionApplied,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let mut room = AT_ONCE;
+    if let Some(cutoff) = retention
+        .anonymize_expired_days
+        .and_then(|days| before(today, days))
+    {
+        let expired = candidates(connection, EXPIRED, rusqlite::params![cutoff, None::<&str>])?;
+        applied.anonymized = anonymize_free(connection, &expired, &mut room, applied)?;
+    }
+    if let Some(waiting) = retention.waiting
+        && let Some(cutoff) = before(today, waiting.days)
+    {
+        let patrons = candidates(
+            connection,
+            WAITING,
+            rusqlite::params![cutoff, waiting.category.0],
+        )?;
+        applied.waiting = anonymize_free(connection, &patrons, &mut room, applied)?;
+    }
+    if applied.more {
+        crate::notices::first_run_today(connection, REST, today).map_err(StoreError::from)?;
+    } else {
+        connection
+            .execute("DELETE FROM daily_runs WHERE name = ?1", [REST])
+            .map_err(StoreError::from)?;
+    }
+    Ok(())
 }
 
 /// How many of `patrons` the daily run would anonymize if their enrolment ended on `cutoff`
@@ -203,21 +234,23 @@ fn candidates(
     Ok(rows)
 }
 
-/// Anonymizes the patrons that can be; how many were and how many stay.
+/// Anonymizes the patrons that can be while there is `room`; how many were.
 fn anonymize_free(
     connection: &Connection,
-    patrons: Vec<(PatronId, bool)>,
-) -> Result<(usize, usize), CommandFailed<WriteRefusal>> {
-    let (mut anonymized, mut kept) = (0, 0);
-    for (patron, free) in patrons {
-        if free {
-            crate::patron_privacy::anonymize(connection, patron)?;
-            anonymized += 1;
-        } else {
-            kept += 1;
-        }
-    }
-    Ok((anonymized, kept))
+    patrons: &[(PatronId, bool)],
+    room: &mut usize,
+    applied: &mut RetentionApplied,
+) -> Result<usize, CommandFailed<WriteRefusal>> {
+    let free: Vec<PatronId> = patrons
+        .iter()
+        .filter_map(|(patron, free)| free.then_some(*patron))
+        .collect();
+    applied.kept += patrons.len() - free.len();
+    applied.more |= free.len() > *room;
+    let now = free.get(..*room).unwrap_or(&free);
+    crate::patron_privacy::anonymize_all(connection, now)?;
+    *room -= now.len();
+    Ok(now.len())
 }
 
 #[cfg(test)]

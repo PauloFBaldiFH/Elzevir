@@ -44,6 +44,14 @@ pub(crate) enum Event {
     },
     RuntimeCleanupFailed,
     AdminHandlerFailed,
+    /// The date of the computer is in doubt, and what depends on it waits.
+    ClockDoubted {
+        why: &'static str,
+    },
+    /// The date is trusted again.
+    ClockTrusted {
+        by: &'static str,
+    },
     OverdueFinesCharged {
         overdue: u64,
         charged: u64,
@@ -388,6 +396,15 @@ fn reports_scheduled(instance: &str, counts: Option<[u64; 4]>) {
     }
 }
 
+/// The date of the computer in doubt, and trusted again (docs/specs/operations/clock.md).
+fn clock_doubted(instance: &str, why: &'static str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "clock.doubted", why, "the date of this computer is in doubt; fines, notices and deletions wait until somebody confirms it");
+}
+
+fn clock_trusted(instance: &str, by: &'static str) {
+    tracing::info!(target: TARGET, institution = "local", instance, event = "clock.trusted", by, "the date of this computer is trusted again");
+}
+
 /// The loans overdue and the fines brought up to date.
 fn overdue_fines(instance: &str, done: Option<(u64, u64)>) {
     match done {
@@ -645,6 +662,10 @@ fn capture_unavailable(instance: &str) {
     tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.capture_unavailable", "staff photo capture unavailable at startup");
 }
 
+fn admin_handler_failed(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "admin.handler_failed", "administrative handler failed");
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ReturnClaims(done) => return_claims(instance, done),
@@ -663,13 +684,13 @@ pub(crate) fn emit(instance: &str, event: Event) {
         | Event::IndexerPanicked => {
             indexer(instance, event);
         }
-        Event::AdminHandlerFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "admin.handler_failed", "administrative handler failed");
-        }
+        Event::AdminHandlerFailed => admin_handler_failed(instance),
         Event::OverdueFinesCharged { overdue, charged } => {
             overdue_fines(instance, Some((overdue, charged)));
         }
         Event::OverdueFinesFailed => overdue_fines(instance, None),
+        Event::ClockDoubted { why } => clock_doubted(instance, why),
+        Event::ClockTrusted { by } => clock_trusted(instance, by),
         Event::LongOverdueMarked { lost, charged } => {
             long_overdue(instance, Some((lost, charged)));
         }

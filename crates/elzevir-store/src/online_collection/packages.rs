@@ -212,13 +212,22 @@ fn taken(
 }
 
 fn add(connection: &Connection, details: &PackageDetails) -> Result<PackageId, Failed> {
-    let details = taken(connection, None, details)?;
+    write(connection, None, &taken(connection, None, details)?)
+}
+
+/// Writes a new package with the number of `id`, or with the next one.
+pub(super) fn write(
+    connection: &Connection,
+    id: Option<PackageId>,
+    details: &PackageDetails,
+) -> Result<PackageId, Failed> {
     connection
         .execute_cached(
             "INSERT INTO online_packages
-                 (name, platform_id, vendor_id, content, choice, note, in_use)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                 (id, name, platform_id, vendor_id, content, choice, note, in_use)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
+                id.map(|id| id.0),
                 details.name,
                 details.platform.map(|platform| platform.0),
                 details.vendor.map(|vendor| vendor.0),

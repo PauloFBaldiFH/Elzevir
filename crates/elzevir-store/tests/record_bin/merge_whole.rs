@@ -78,6 +78,10 @@ const FATES: &[(&str, Merging)] = &[
         Bin("the cataloger's list: whoever merged has just handled the record"),
     ),
     (
+        "instance_form_templates",
+        Bin("the form chosen for the absorbed record: the kept one opens as it did"),
+    ),
+    (
         "interlibrary_arrivals",
         Keeps("the book of a partner, whose record is never merged"),
     ),

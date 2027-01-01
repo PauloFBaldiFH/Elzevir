@@ -302,7 +302,7 @@ impl FileConfig {
 impl Settings {
     /// The address the staff open Elzevir at, for a site that has to send a browser back to
     /// it: the one configured, or what the public address and the staff topology say. A
-    /// separate listener has an address that nothing else tells.
+    /// separate listener, and the protected address of the network, are told by nothing else.
     pub(crate) fn address_of_staff(&self) -> Option<String> {
         use crate::access_config::StaffMode;
         if self.staff_address.is_some() {
@@ -316,7 +316,7 @@ impl Settings {
                 address.set_host(Some(staff_host)).ok()?;
                 Some(address.as_str().trim_end_matches('/').to_owned())
             }
-            StaffMode::SeparateListener { .. } => None,
+            StaffMode::SeparateListener { .. } | StaffMode::EncryptedNetwork { .. } => None,
         }
     }
 }
@@ -516,7 +516,8 @@ pub(crate) enum NetworkRefusal {
 }
 
 /// Changes who opens the library from other computers of the network and nothing else:
-/// `here` is this computer alone, `catalog` leaves the staff area on it, `all` opens both.
+/// `here` is this computer alone, `catalog` leaves the staff area on it, `protected` opens
+/// both with the staff area over HTTPS, and `all` opens both without protection.
 /// `staff_port` finds a free port of this computer for a staff area of its own.
 pub(crate) fn with_reach(
     source: &str,
@@ -540,7 +541,7 @@ pub(crate) fn with_reach(
             config.server.listen = (Ipv4Addr::LOCALHOST, port).into();
             config.staff = StaffMode::SameAddress {};
         }
-        "catalog" | "all" => {
+        "catalog" | "protected" | "all" => {
             // An address chosen for one network interface stays.
             if config.server.listen.ip().is_loopback() {
                 config.server.listen = (Ipv4Addr::UNSPECIFIED, port).into();
@@ -550,7 +551,11 @@ pub(crate) fn with_reach(
                     return Err(NetworkRefusal::Protected);
                 }
                 config.staff = StaffMode::SameAddress {};
-            } else if matches!(config.staff, StaffMode::SameAddress {}) {
+            } else if reach == "protected" {
+                let mut listen = config.server.listen;
+                listen.set_port(staff_port(listen).ok_or(NetworkRefusal::Port)?);
+                config.staff = StaffMode::EncryptedNetwork { listen };
+            } else if !matches!(config.staff, StaffMode::SeparateListener { .. }) {
                 let here = (Ipv4Addr::LOCALHOST, port).into();
                 let port = staff_port(here).ok_or(NetworkRefusal::Port)?;
                 config.staff = StaffMode::SeparateListener {
