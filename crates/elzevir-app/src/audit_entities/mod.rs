@@ -434,6 +434,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::CaptureUsage(..)
         | WriteCommand::AssistantTurn(..)
         | WriteCommand::Repository(_)
+        // The library has nothing to look at before it is sent, and its author no history.
+        | WriteCommand::Submissions(_)
         // A previous copy is a folder beside the institution, not an entity with a
         // history; the audit row names it (backup.md, "The previous copy").
         | WriteCommand::PreviousCopyRemoved(_)
@@ -441,6 +443,17 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::RestoreLeftoversRemoved(_)
         // The result it keeps, or why there is none, shows on the page of the report.
         | WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
+        // Of the patron who sent it, as opening their record; an approval, of the record too.
+        WriteCommand::ReviewSubmission(review) => Touches::default()
+            .id(E::Patron, review.author.0)
+            .ids(
+                E::Instance,
+                as_variant!(output, WriteOutput::Reviewed)
+                    .copied()
+                    .flatten()
+                    .map(|record| record.0),
+            )
+            .or(Untouched::Run),
         WriteCommand::ReportDelivery(DeliveryCommand::Note(note)) => match note.outcome {
             // A message about to leave; what became of it is another line.
             O::Waiting => Touched::Nothing(Untouched::Internal),

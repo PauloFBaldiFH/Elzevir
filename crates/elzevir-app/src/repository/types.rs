@@ -100,6 +100,18 @@ impl TryFrom<&StaffIdentity> for Operator {
     }
 }
 impl Operator {
+    /// Who decides about the works authors send, and makes the deposit of the ones that are
+    /// approved (academic-output.md, item 25).
+    ///
+    /// # Errors
+    /// [`RepositoryError::PermissionDenied`].
+    pub fn reviewer(identity: &StaffIdentity) -> Result<Self> {
+        if identity.can(Permission::StaffInterface) && identity.can(Permission::RepositoryReview) {
+            Ok(Self(identity.id))
+        } else {
+            Err(RepositoryError::PermissionDenied)
+        }
+    }
     /// Trusted actor for the audit trail.
     #[must_use]
     pub fn id(self) -> StaffId {

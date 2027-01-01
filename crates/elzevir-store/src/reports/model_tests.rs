@@ -151,6 +151,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ),
     (
         "patron_categories",
+        "sends_works",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
         "self_renewal",
         "a rule of the category, not of what is reported",
     ),

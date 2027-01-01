@@ -16,13 +16,25 @@ fn retained(source: &Connection) -> Result<Option<&'static str>, StoreError> {
             |row| row.get::<_, bool>(0),
         )
     };
-    Ok(match (has("repo_versions")?, has("purchase_files")?) {
-        (false, _) => None,
-        (true, false) => Some("SELECT DISTINCT object_hash FROM repo_versions"),
-        (true, true) => Some(
-            "SELECT object_hash FROM repo_versions UNION SELECT object_hash FROM purchase_files",
-        ),
-    })
+    Ok(
+        match (
+            has("repo_versions")?,
+            has("purchase_files")?,
+            has("submission_files")?,
+        ) {
+            (false, ..) => None,
+            (true, false, _) => Some("SELECT DISTINCT object_hash FROM repo_versions"),
+            (true, true, false) => Some(
+                "SELECT object_hash FROM repo_versions
+                 UNION SELECT object_hash FROM purchase_files",
+            ),
+            (true, true, true) => Some(
+                "SELECT object_hash FROM repo_versions
+                 UNION SELECT object_hash FROM purchase_files
+                 UNION SELECT object_hash FROM submission_files",
+            ),
+        },
+    )
 }
 
 /// Whether the verified snapshot includes files the storage must keep.
@@ -37,7 +49,7 @@ pub fn snapshot_contains_objects(snapshot: &Path) -> Result<bool, StoreError> {
     Ok(source.query_row(&format!("SELECT EXISTS({retained})"), [], |row| row.get(0))?)
 }
 
-/// Unique objects referenced by any version or document of a purchase in an immutable database snapshot,
+/// Unique objects referenced by any version, document of a purchase or file of a sent work in an immutable database snapshot,
 /// in digest order. Enforces the archive writer's manifest budget before allocation grows.
 ///
 /// # Errors

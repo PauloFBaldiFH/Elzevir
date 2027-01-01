@@ -42,11 +42,13 @@ pub const SECTIONS: &[&str] = &[
     "notice_loan_notes",
     "notice_requests",
     "notice_bookings",
+    "notice_works",
     "message_preferences",
     "telegram_links",
     "sign_in_links",
     "system_access",
     "system_requests",
+    "sent_works",
     "suggestions",
     "interlibrary_requests",
     "record_reports",
@@ -174,7 +176,8 @@ pub fn openings(document: &Value, zone: &TimeZone) -> Vec<MonthOpenings> {
                 "patrons.view"
                 | "patrons.view_listed"
                 | "patrons.view_reading_history"
-                | "patrons.consult",
+                | "patrons.consult"
+                | "submissions.open",
             ) => {
                 month.opened += 1;
             }

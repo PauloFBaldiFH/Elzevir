@@ -19,6 +19,7 @@ use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill};
 use elzevir_domain::suggestion::SuggestionDecision;
+use elzevir_domain::work_notices::WorkNotice;
 use elzevir_web_templates::{I18n, PrintedNotice, StaffPrintNotices};
 use jiff::tz::TimeZone;
 use serde::Deserialize;
@@ -68,6 +69,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::LoanNote(_)
         | NoticeAbout::Request(_)
         | NoticeAbout::Booking(_)
+        | NoticeAbout::Work(_)
         | NoticeAbout::Welcome(_)
         | NoticeAbout::PasswordChange
         | NoticeAbout::Payment(_) => "notice-overdue-item",
@@ -162,6 +164,7 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::LoanNote(_) => NoticeTextKind::LoanNote,
         NoticeAbout::Request(about) => NoticeTextKind::Request(about.notice),
         NoticeAbout::Booking(about) => NoticeTextKind::Booking(about.notice),
+        NoticeAbout::Work(about) => NoticeTextKind::Work(about.notice),
         NoticeAbout::HoldPlaced(about) => {
             if about.to_library {
                 NoticeTextKind::HoldPlacedToLibrary
@@ -268,6 +271,19 @@ pub(crate) fn values_of(
             values.push((
                 "reason",
                 reason.unwrap_or_else(|| t.get("notice-suggestion-no-reason")),
+            ));
+        }
+        NoticeAbout::Work(about) => {
+            values.push(("title", about.title.clone()));
+            let said = match &*about.said {
+                "" => t.get("notice-work-no-message"),
+                said => said.to_owned(),
+            };
+            values.push(("message", said));
+            let opens = about.opens.map(|day| shown(t, day));
+            values.push((
+                "date",
+                opens.unwrap_or_else(|| t.get("notice-work-open-now")),
             ));
         }
         NoticeAbout::Welcome(card) => values.push(("card", card.clone())),
@@ -393,6 +409,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
                 "notice-booking-cancelled-body",
             ),
         },
+        NoticeTextKind::Work(notice) => work_keys(notice),
         NoticeTextKind::PartnerRequest => {
             return crate::interlibrary::partner_mail::built_in_text(t);
         }
@@ -446,6 +463,17 @@ const fn request_keys(notice: RequestNotice) -> (&'static str, &'static str) {
             "notice-request-given-up-body",
         ),
         RequestNotice::NoteChanged => ("notice-request-note-subject", "notice-request-note-body"),
+    }
+}
+
+/// The subject and the body of a message to who sent a work to the repository.
+const fn work_keys(notice: WorkNotice) -> (&'static str, &'static str) {
+    match notice {
+        WorkNotice::Received => ("notice-work-received-subject", "notice-work-received-body"),
+        WorkNotice::ToCorrect => ("notice-work-correct-subject", "notice-work-correct-body"),
+        WorkNotice::Approved => ("notice-work-approved-subject", "notice-work-approved-body"),
+        WorkNotice::Refused => ("notice-work-refused-subject", "notice-work-refused-body"),
+        WorkNotice::Opened => ("notice-work-opened-subject", "notice-work-opened-body"),
     }
 }
 

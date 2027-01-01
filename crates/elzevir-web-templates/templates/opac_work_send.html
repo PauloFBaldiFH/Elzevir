@@ -1,0 +1,33 @@
+{# Sending a work to the library (docs/specs/repository/academic-output.md, items 19 and 20). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("works-send") }}{% endblock %}
+{% block content %}
+<div class="opac-suggestions">
+<section class="panel suggestion-form" aria-labelledby="work-send-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a> · <a href="{{ list }}">{{ t.get("works-title") }}</a></p>
+  <h1 id="work-send-title" tabindex="-1" autofocus>{{ t.get("works-send") }}</h1>
+  <p>{{ title }}</p>
+  {% if let Some(notice) = notice %}<p class="login-error" role="alert">{{ notice.text }}</p>{% endif %}
+  {% if let Some(bar) = bar %}<p>{{ bar }}</p>{% endif %}
+  {% if !missing.is_empty() %}
+  <p>{{ t.get("works-still-missing") }}</p>
+  <ul>{% for one in missing %}<li>{{ one }}</li>{% endfor %}</ul>
+  <p><a class="tool-btn" href="{{ back }}">{{ t.get("works-back") }}</a></p>
+  {% else %}
+  <ul>{% for file in files %}<li><a href="{{ file.href }}" download>{{ file.name }}</a> · {% if file.main %}{{ t.get("works-file-main") }}{% else %}{{ t.get("works-file-supplement") }}{% endif %} · {{ file.size }}</li>{% endfor %}</ul>
+  <p>{{ t.get("works-send-hint") }}</p>
+  {% if bar.is_none() %}<form method="post" action="{{ back }}/enviar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="version" value="{{ version }}">
+    <textarea name="declaration" hidden aria-hidden="true">{{ declaration }}</textarea>
+    <blockquote id="work-declaration">{% for line in declaration.lines() %}<p>{{ line }}</p>{% endfor %}</blockquote>
+    <label><input type="checkbox" name="accepted" value="1" required aria-describedby="work-declaration"> {{ t.get("works-declaration-accept") }}</label>
+    <div class="suggestion-actions">
+      <button type="submit">{{ t.get("works-send-now") }}</button>
+      <a href="{{ back }}">{{ t.get("works-back") }}</a>
+    </div>
+  </form>{% endif %}
+  {% endif %}
+</section>
+</div>
+{% endblock %}

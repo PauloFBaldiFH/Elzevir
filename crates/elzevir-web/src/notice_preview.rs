@@ -10,7 +10,7 @@ use elzevir_app::interlibrary::requests::WorkAsked;
 use elzevir_app::notices::{
     BookingAbout, CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem,
     PendingNotice, PhoneChannel, PhoneReach, PlacedHoldAbout, RequestAbout, SerialIssueAbout,
-    SuggestionAbout, SuggestionHold,
+    SuggestionAbout, SuggestionHold, WorkAbout,
 };
 use elzevir_app::registries::BranchContact;
 use elzevir_domain::account::{DebitType, PaymentKind};
@@ -22,6 +22,7 @@ use elzevir_domain::interlibrary::RequestKind;
 use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill, uses};
 use elzevir_domain::suggestion::SuggestionDecision;
+use elzevir_domain::work_notices::WorkNotice;
 use elzevir_web_templates::{I18n, NoticePreview, NoticePreviewCase, NoticePreviewMessage};
 use jiff::{ToSpan, Zoned};
 
@@ -98,6 +99,7 @@ impl Sample<'_> {
             "author" => self.t.get("notice-suggestion-no-author"),
             "reason" => self.t.get("notice-suggestion-no-reason"),
             "published" => self.t.get("notice-serial-alert-no-date"),
+            "message" => self.t.get("notice-work-no-message"),
             _ => String::new(),
         };
         if said.is_empty() {
@@ -253,6 +255,7 @@ impl Sample<'_> {
             | NoticeAbout::LoanNote(_)
             | NoticeAbout::Request(_)
             | NoticeAbout::Booking(_)
+            | NoticeAbout::Work(_)
             | NoticeAbout::Welcome(_)
             | NoticeAbout::PasswordChange
             | NoticeAbout::Payment(_) => Vec::new(),
@@ -318,6 +321,7 @@ impl Sample<'_> {
                 },
                 card: self.t.get("card-sample-1-card-number"),
             }),
+            NoticeTextKind::Work(notice) => NoticeAbout::Work(self.work(notice, complete)),
             NoticeTextKind::Suggestion(decision) => NoticeAbout::Suggestion(SuggestionAbout {
                 decision,
                 title: self.t.get("notices-sample-title-1"),
@@ -354,6 +358,21 @@ impl Sample<'_> {
                 return None;
             }
         })
+    }
+
+    /// A work sent to the repository, with what the library says of it.
+    fn work(&self, notice: WorkNotice, complete: bool) -> WorkAbout {
+        let said = complete || notice != WorkNotice::Approved;
+        WorkAbout {
+            notice,
+            title: self.t.get("notices-sample-title-1"),
+            said: if said {
+                self.t.get("notices-sample-work")
+            } else {
+                String::new()
+            },
+            opens: complete.then(|| self.now.date()),
+        }
     }
 
     /// A payment of two debits, the second paid in part, so that a text shows both amounts of

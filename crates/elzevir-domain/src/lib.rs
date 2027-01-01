@@ -131,4 +131,5 @@ pub mod uncounted_debts;
 pub mod value_list;
 pub mod withdrawal;
 pub mod work_network;
+pub mod work_notices;
 pub mod written_forms;

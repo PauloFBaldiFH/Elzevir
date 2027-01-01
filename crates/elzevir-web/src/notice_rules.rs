@@ -661,6 +661,7 @@ fn offered(state: &AppState, kind: NoticeTextKind) -> bool {
         NoticeTextKind::Request(_) => state.modules.requests().is_some(),
         NoticeTextKind::Booking(_) => state.modules.has_bookings(),
         NoticeTextKind::AskedBack => state.modules.has_recalls(),
+        NoticeTextKind::Work(_) => state.modules.works().is_some(),
         NoticeTextKind::PartnerRequest => {
             state.ask_mail.is_some() && state.modules.requests().is_some()
         }

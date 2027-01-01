@@ -277,6 +277,9 @@ pub enum Permission {
     InterlibraryView,
     /// Handles those requests.
     InterlibraryRequests,
+    /// Decides about the works authors send to the repository
+    /// (docs/specs/repository/academic-output.md, item 23).
+    RepositoryReview,
     /// Sees the platforms and the packages the library subscribes to
     /// (docs/specs/acquisitions/electronic-resources.md, item 3).
     ///
@@ -457,7 +460,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 92] = [
+    pub const ALL: [Self; 93] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -527,6 +530,7 @@ impl Permission {
         Self::InterlibraryPartners,
         Self::InterlibraryView,
         Self::InterlibraryRequests,
+        Self::RepositoryReview,
         Self::OnlineCollectionView,
         Self::OnlineAgreements,
         Self::OnlinePackages,
@@ -620,6 +624,7 @@ impl Permission {
             Self::InterlibraryPartners => "interlibrary_partners",
             Self::InterlibraryView => "interlibrary_view",
             Self::InterlibraryRequests => "interlibrary_requests",
+            Self::RepositoryReview => "repository_review",
             Self::OnlineCollectionView => "online_collection_view",
             Self::OnlineAgreements => "online_agreements",
             Self::OnlinePackages => "online_packages",
@@ -719,6 +724,7 @@ impl Permission {
             "interlibrary_partners" => Some(Self::InterlibraryPartners),
             "interlibrary_view" => Some(Self::InterlibraryView),
             "interlibrary_requests" => Some(Self::InterlibraryRequests),
+            "repository_review" => Some(Self::RepositoryReview),
             "online_collection_view" => Some(Self::OnlineCollectionView),
             "online_agreements" => Some(Self::OnlineAgreements),
             "online_packages" => Some(Self::OnlinePackages),
