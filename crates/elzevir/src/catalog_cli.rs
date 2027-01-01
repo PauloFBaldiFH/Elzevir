@@ -317,6 +317,7 @@ fn require_iso2709(input: &mut impl BufRead) -> Result<(), String> {
         (ImportFormat::Unknown, Evidence::GzipSignature) => "gzip",
         (ImportFormat::Unknown, Evidence::PostgresArchive) => "PostgreSQL archive",
         (ImportFormat::Unknown, Evidence::BibliotecaFacilBackup) => "Biblioteca Fácil backup",
+        (ImportFormat::Unknown, Evidence::IsisBase) => "ISIS base",
         (ImportFormat::Unknown, _) => "unknown or ambiguous",
     };
     Err(format!(

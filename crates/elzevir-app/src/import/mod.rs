@@ -19,6 +19,8 @@ pub mod harvest;
 mod identifiers;
 pub mod independent;
 pub mod inspection;
+pub mod isis;
+pub mod isis_text;
 pub mod joint_catalog;
 pub mod koha_sql;
 pub mod left;

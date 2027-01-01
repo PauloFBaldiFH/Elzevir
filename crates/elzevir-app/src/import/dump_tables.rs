@@ -14,6 +14,8 @@ use super::batches::MAX_SOURCE_MEMBERS;
 use super::biblioteca_facil;
 use super::declared_keys::{DeclaredKeys, MemberReference};
 use super::inspection::{SelectedTable, mariadb_tables, write_mariadb_tables};
+use super::isis::{self, IsisFiles};
+use super::isis_text::IsisText;
 use super::postgres;
 use super::preview::MAX_IMPORT_FILE_BYTES;
 use super::table::{MAX_TABLE_CELL_BYTES, MAX_TABLE_ROW_BYTES, MAX_TABLE_ROWS};
@@ -33,14 +35,29 @@ pub enum DumpReader {
     SqlValues,
     /// The backup of Biblioteca Fácil, a `.bkp` file.
     BibliotecaFacil,
+    /// The `.mst` of a base of ISIS, read with its `.xrf`.
+    Isis,
 }
 
 impl DumpReader {
+    /// The reader for a member called `name` that starts with `prefix`. A
+    /// `.mst` that is no known base is refused as one, not read as SQL.
+    #[must_use]
+    pub fn of_member(name: &str, prefix: &[u8]) -> Self {
+        if isis::base_name(name).is_some() {
+            return Self::Isis;
+        }
+        Self::of(prefix)
+    }
+
     /// The reader for a dump that starts with `prefix`.
     #[must_use]
     pub fn of(prefix: &[u8]) -> Self {
         if biblioteca_facil::is_backup(prefix) {
             return Self::BibliotecaFacil;
+        }
+        if isis::is_base(prefix) {
+            return Self::Isis;
         }
         let postgres = postgres::is_archive(prefix)
             || prefix.split(|byte| *byte == b'\n').any(|line| {
@@ -74,6 +91,9 @@ pub struct DumpTable {
     /// Whether some `INSERT` has no column names to go by.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unnamed: bool,
+    /// Columns with a cell that holds several values.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub lists: BTreeSet<String>,
     /// Primary and foreign keys the dump declares for it.
     #[serde(flatten)]
     pub keys: DeclaredKeys,
@@ -96,6 +116,9 @@ pub struct DumpTables {
     pub tables: Vec<DumpTable>,
     /// Large objects of an archive, which are not table rows.
     pub large_objects: u64,
+    /// How the text of a base of ISIS is read, as proposed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<IsisText>,
 }
 
 /// One table the operator picked.
@@ -131,12 +154,30 @@ pub struct Extraction {
     /// written to the same set.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub foreign_keys: Vec<MemberReference>,
+    /// How the text of a base of ISIS was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<IsisText>,
+    /// Columns with a cell that holds several values, by position in the
+    /// member; the separator is in `text`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lists: Vec<usize>,
+    /// SHA-256 of the other files that were read with the dump.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub companions: Vec<String>,
 }
 
-/// Lists the tables of a dump.
+/// What is wrong with a base of ISIS whose other files were not given.
+const ALONE: &str = "a base of ISIS is read with its .xrf file";
+
+/// Lists the tables of a dump. A base of ISIS needs its other `files`.
 /// # Errors
 /// What the dump's reader refuses, located and without values.
-pub fn list(input: impl BufRead, reader: DumpReader) -> Result<DumpTables, String> {
+pub fn list(
+    input: impl BufRead,
+    reader: DumpReader,
+    files: Option<&IsisFiles<'_>>,
+) -> Result<DumpTables, String> {
+    let mut text = None;
     let (tables, large_objects) = match reader {
         DumpReader::PostgresCopy => {
             let inventory = postgres::inventory(input).map_err(|error| error.to_string())?;
@@ -150,6 +191,7 @@ pub fn list(input: impl BufRead, reader: DumpReader) -> Result<DumpTables, Strin
                     deleted: 0,
                     partial: BTreeSet::new(),
                     unnamed: false,
+                    lists: BTreeSet::new(),
                     keys: table.keys,
                 })
                 .collect();
@@ -160,11 +202,17 @@ pub fn list(input: impl BufRead, reader: DumpReader) -> Result<DumpTables, Strin
             biblioteca_facil::scan(input, MAX_IMPORT_FILE_BYTES as u64, |_, _| Ok(()))?,
             0,
         ),
+        DumpReader::Isis => {
+            let (tables, read_as) = isis::list(input, files.ok_or(ALONE)?)?;
+            text = Some(read_as);
+            (tables, 0)
+        }
     };
     Ok(DumpTables {
         reader,
         tables,
         large_objects,
+        text,
     })
 }
 
@@ -238,13 +286,13 @@ fn kept(table: &DumpTable, choice: &TableChoice) -> Vec<bool> {
 }
 
 /// Writes each chosen table to its output, `listed` being the listing of the
-/// same dump, and at most `limit` bytes in all.
+/// same dump, whose `text` says how a base of ISIS is read, and at most `limit` bytes in all.
 /// # Errors
 /// As [`check`], and a value that cannot be written, with its table, column
 /// and row.
 pub fn extract<W: Write>(
     input: impl BufRead,
-    listed: &DumpTables,
+    (listed, files): (&DumpTables, Option<&IsisFiles<'_>>),
     choices: &[TableChoice],
     outputs: Vec<W>,
     limit: u64,
@@ -264,14 +312,35 @@ pub fn extract<W: Write>(
     match listed.reader {
         DumpReader::PostgresCopy => copy_rows(input, &mut writers, &mut left)?,
         DumpReader::SqlValues => value_rows(input, &mut writers, &mut left)?,
-        DumpReader::BibliotecaFacil => backup_rows(input, &mut writers, &mut left)?,
+        DumpReader::BibliotecaFacil => {
+            let places = places(&writers);
+            biblioteca_facil::scan(input, MAX_IMPORT_FILE_BYTES as u64, |name, cells| {
+                listed_row(&places, &mut writers, &mut left, name, cells)
+            })?;
+        }
+        DumpReader::Isis => {
+            let places = places(&writers);
+            let (files, text) = files.zip(listed.text).ok_or(ALONE)?;
+            isis::rows(input, files, &listed.tables, text, |name, cells| {
+                listed_row(&places, &mut writers, &mut left, name, cells)
+            })?;
+        }
     }
     let mut written = writers
         .into_iter()
         .map(TableWriter::finish)
         .collect::<Result<Vec<_>, _>>()?;
     for (extraction, choice) in written.iter_mut().zip(choices) {
-        let keys = &find(listed, &choice.table)?.keys;
+        let table = find(listed, &choice.table)?;
+        let lists: Vec<_> = table.lists.iter().cloned().collect();
+        extraction.text = listed.text;
+        extraction.lists = lists
+            .chunks(1)
+            .filter_map(|column| positions(listed, choice, column))
+            .flatten()
+            .collect();
+        extraction.lists.sort_unstable();
+        let keys = &table.keys;
         extraction.primary_key = keys
             .primary
             .as_ref()
@@ -317,29 +386,29 @@ fn places<W>(writers: &[TableWriter<'_, W>]) -> BTreeMap<String, usize> {
     names.zip(0..).collect()
 }
 
-fn backup_rows<W: Write>(
-    input: impl BufRead,
+/// Writes one row whose cells are in the order of the listing, when its
+/// table was chosen.
+fn listed_row<W: Write>(
+    places: &BTreeMap<String, usize>,
     writers: &mut [TableWriter<'_, W>],
     left: &mut u64,
+    name: &str,
+    cells: Vec<biblioteca_facil::Cell>,
 ) -> Result<(), String> {
-    let places = places(writers);
-    biblioteca_facil::scan(input, MAX_IMPORT_FILE_BYTES as u64, |name, cells| {
-        let Some(writer) = places.get(name).and_then(|place| writers.get_mut(*place)) else {
-            return Ok(());
-        };
-        if cells.len() != writer.kept.len() {
-            return Err("the dump changed since its tables were listed".into());
-        }
-        let cells = cells
-            .into_iter()
-            .zip(&writer.kept)
-            .filter(|(_, kept)| **kept)
-            .enumerate()
-            .map(|(place, (cell, _))| cell.map_err(|reason| writer.refusal(place, reason)))
-            .collect::<Result<Vec<_>, _>>()?;
-        writer.row(cells, left)
-    })?;
-    Ok(())
+    let Some(writer) = places.get(name).and_then(|place| writers.get_mut(*place)) else {
+        return Ok(());
+    };
+    if cells.len() != writer.kept.len() {
+        return Err("the dump changed since its tables were listed".into());
+    }
+    let cells = cells
+        .into_iter()
+        .zip(&writer.kept)
+        .filter(|(_, kept)| **kept)
+        .enumerate()
+        .map(|(place, (cell, _))| cell.map_err(|reason| writer.refusal(place, reason)))
+        .collect::<Result<Vec<_>, _>>()?;
+    writer.row(cells, left)
 }
 
 fn copy_rows<W: Write>(
@@ -436,6 +505,9 @@ impl<'t, W: Write> TableWriter<'t, W> {
                 empty: 0,
                 primary_key: None,
                 foreign_keys: Vec::new(),
+                text: None,
+                lists: Vec::new(),
+                companions: Vec::new(),
             },
         }
     }
