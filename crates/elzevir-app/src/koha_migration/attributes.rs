@@ -257,6 +257,7 @@ fn field_type(
             opac_shown: flag(row, "opac_display"),
             searchable: flag(row, "staff_searchable"),
             printed_on_cards: false,
+            purpose: None,
         },
         category: text(row, "category_code"),
         option_codes,

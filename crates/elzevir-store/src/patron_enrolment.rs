@@ -84,6 +84,7 @@ fn accept_registration(
         == crate::due_notices::read(connection, DueNoticeOwner::Category(waiting))
             .map_err(StoreError::from)?;
     let update = PatronUpdate {
+        sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
         patron,
         row_version,
         category_notices: false,

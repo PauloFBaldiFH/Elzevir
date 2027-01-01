@@ -33,7 +33,9 @@
 {% when _ %}{% if let Some(extra) = &field.extra %}
   <fieldset class="patron-extra"{% if extra.invalid %} aria-invalid="true"{% endif %}{% if let Some(described) = field.described() %} aria-describedby="{{ described }}"{% endif %}>
     <legend>{{ extra.name }}{% if extra.required %} *{% endif %}{% if let Some(category) = &extra.only_for %} <span class="form-hint">({{ t.get("patron-extra-only-for") }} {{ category }})</span>{% endif %}</legend>
-    {% if extra.kind == "list" %}
+    {% if let Cover::Covered { may_show } = extra.cover %}<p>{{ t.get("patron-extra-covered") }}</p>
+      {% if may_show %}<button type="submit" class="quiet" name="show_field" value="{{ extra.id }}" formnovalidate aria-label="{{ t.get_with("patron-extra-show-field", "field", extra.name) }}"{% if field.focused %} autofocus{% endif %}>{{ t.get("patron-extra-show") }}</button>{% else %}<p class="form-hint">{{ t.get("patron-extra-covered-permission") }}</p>{% endif %}
+    {% else if extra.kind == "list" %}
       {% if extra.several %}
         {% for (id, label, chosen) in extra.options %}<label><input type="checkbox" name="extra.{{ extra.id }}.{{ id }}" value="{{ id }}"{% if *chosen %} checked{% endif %}{% if field.focused && loop.first %} autofocus{% endif %}> {{ label }}</label>{% endfor %}
       {% else %}
@@ -45,6 +47,8 @@
     {% else %}
       {% for value in extra.boxes %}<input type="{{ extra.kind }}" name="extra.{{ extra.id }}.{{ loop.index0 }}" value="{{ value }}"{% if extra.kind == "text" %} maxlength="255"{% endif %} aria-label="{{ extra.name }}"{% if field.focused && loop.first %} autofocus{% endif %}>{% endfor %}
     {% endif %}
+    {% if matches!(extra.cover, Cover::Shown { .. }) %}<input type="hidden" name="shown_field" value="{{ extra.id }}">{% endif %}
+    {% if let Some(purpose) = &extra.purpose %}<small id="extra-{{ extra.id }}-purpose">{{ t.get("patron-extra-sensitive") }} {{ purpose }}</small>{% endif %}
     {% if let Some(format) = &extra.format %}<small id="extra-{{ extra.id }}-format">{{ format }}</small>{% endif %}
     {% if extra.erasing != Erasing::NotOffered %}<label><input type="checkbox" name="erase_extra" value="{{ extra.id }}"{% if extra.erasing == Erasing::Marked %} checked{% endif %}> {{ t.get_with("patron-extra-erase", "field", extra.name) }}</label>{% endif %}
     {% if let Some(hint) = field.hint() %}<p class="form-hint" id="{{ field.hint_id() }}">{{ hint }}</p>{% endif %}

@@ -613,6 +613,7 @@ mod tests {
         PatronFieldLine {
             id: PatronFieldId(7),
             spec: crate::patron_fields::PatronFieldSpec {
+                purpose: None,
                 name: "Class".to_owned(),
                 kind,
                 repeatable: false,

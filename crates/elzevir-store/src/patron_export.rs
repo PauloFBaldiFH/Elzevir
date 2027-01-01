@@ -105,7 +105,8 @@ const LISTS: &[(&str, &str)] = &[
     // The values of the additional fields, by field name (patron-attributes.md, item 15).
     (
         "additional_fields",
-        "SELECT f.name AS field, coalesce(o.label, v.text) AS value FROM patron_field_values v
+        "SELECT f.name AS field, coalesce(o.label, v.text) AS value, f.purpose
+         FROM patron_field_values v
          JOIN patron_fields f ON f.id = v.field_id
          LEFT JOIN patron_field_options o ON o.id = v.option_id
          WHERE v.patron_id = ?1 ORDER BY f.name COLLATE NAMES, v.id",
@@ -377,11 +378,12 @@ const LISTS: &[(&str, &str)] = &[
         "SELECT at, kind FROM audit_log
          WHERE kind IN ('patrons.view', 'patrons.consult', 'patrons.reveal_cpf',
                         'patrons.reveal_contacts', 'patrons.view_reading_history',
-                        'patrons.export')
+                        'patrons.export', 'patrons.reveal_sensitive')
            AND coalesce(json_extract(command, '$.Patrons.View'),
                         json_extract(command, '$.Patrons.Consult'),
                         json_extract(command, '$.Patrons.RevealCpf'),
                         json_extract(command, '$.Patrons.RevealContacts'),
+                        json_extract(command, '$.Patrons.RevealSensitive.patron'),
                         json_extract(command, '$.Patrons.ViewReadingHistory'),
                         json_extract(command, '$.Patrons.Export')) = ?1
             OR (kind = 'patrons.view_listed'

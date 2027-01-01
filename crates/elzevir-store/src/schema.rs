@@ -1937,6 +1937,9 @@ const MIGRATIONS: &[&str] = &[
     // 526: until when a deposit does not reach the public, and its licence
     // (academic-output.md, sections 2 and 3), a column added by `repository::add_licence`.
     include_str!("repository/embargo.sql"),
+    // 527: what an additional patron field of sensitive data is needed for, a column added by
+    // `patron_fields::add_purpose_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1950,6 +1953,8 @@ const FORM_SOURCES_VERSION: i64 = 518;
 const PATRON_TEMPLATE_VERSION: i64 = 521;
 /// The migration of the format of an additional patron field.
 const FIELD_FORMATS_VERSION: i64 = 525;
+/// The migration of the mark of sensitive data.
+const SENSITIVE_FIELDS_VERSION: i64 = 527;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;

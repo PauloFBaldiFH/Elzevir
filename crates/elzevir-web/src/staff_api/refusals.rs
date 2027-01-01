@@ -64,17 +64,22 @@ pub(super) fn refused(refusal: PatronRefusal, lists: &Lists) -> Response {
             ExtraProblem::Repeated => "one_value_only",
             ExtraProblem::Taken => "taken",
         };
-        // An additional field is required by its own definition, not by a choice.
-        let body = Body {
-            error: "refused",
-            reason,
-            field: Some(name),
-            rule: None,
-        };
-        return (StatusCode::CONFLICT, Json(body)).into_response();
+        return of_additional(reason, name);
     }
     let (reason, field) = coded(refusal);
     answer(reason, field)
+}
+
+/// `409` for the additional field `name`. What it requires is its own definition, not a
+/// choice.
+pub(super) fn of_additional(reason: &'static str, name: &str) -> Response {
+    let body = Body {
+        error: "refused",
+        reason,
+        field: Some(name),
+        rule: None,
+    };
+    (StatusCode::CONFLICT, Json(body)).into_response()
 }
 
 /// The reason and the field of `refusal`.

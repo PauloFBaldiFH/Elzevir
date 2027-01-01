@@ -244,6 +244,11 @@ const PAST: &[(&str, E, Found)] = &[
     ("patrons.update", E::Patron, Id("$.Patrons.Update.patron")),
     ("patrons.view", E::Patron, Id("$.Patrons.View")),
     ("patrons.reveal_cpf", E::Patron, Id("$.Patrons.RevealCpf")),
+    (
+        "patrons.reveal_sensitive",
+        E::Patron,
+        Id("$.Patrons.RevealSensitive.patron"),
+    ),
     ("patrons.anonymize", E::Patron, Id("$.Patrons.Anonymize")),
     ("patrons.export", E::Patron, Id("$.Patrons.Export")),
     ("patrons.set_password", E::Patron, Id("$.target")),

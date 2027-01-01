@@ -249,6 +249,10 @@ fn patron_command(permission: Permission, today: jiff::civil::Date) -> WriteComm
             WriteCommand::Patrons(PatronCommand::Anonymize(PatronId(1)))
         }
         Permission::PatronPrivacy => WriteCommand::Patrons(PatronCommand::Export(PatronId(1))),
+        Permission::SensitivePatronData => WriteCommand::Patrons(PatronCommand::RevealSensitive {
+            patron: PatronId(1),
+            field: elzevir_domain::patron::PatronFieldId(1),
+        }),
         _ => panic!("{permission:?} is not a patron permission"),
     }
 }
@@ -442,7 +446,8 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::EditPatrons
         | Permission::MergePatrons
         | Permission::AnonymizePatrons
-        | Permission::PatronPrivacy => patron_command(permission, at.date()),
+        | Permission::PatronPrivacy
+        | Permission::SensitivePatronData => patron_command(permission, at.date()),
         Permission::ReportStudio => report_command(author),
         Permission::NewsAndPages => WriteCommand::Content(ContentCommand::Remove {
             id: ContentId(1),
@@ -770,6 +775,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::MergePatrons,
         Permission::AnonymizePatrons,
         Permission::PatronPrivacy,
+        Permission::SensitivePatronData,
         Permission::ReportStudio,
         Permission::NewsAndPages,
         Permission::SerialSettings,

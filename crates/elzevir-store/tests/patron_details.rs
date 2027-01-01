@@ -219,6 +219,7 @@ fn approving_puts_only_the_fields_asked_on_the_record() {
         .apply(
             STAFF,
             PatronCommand::Update(Box::new(PatronUpdate {
+                sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
                 patron: library.ana,
                 row_version: record.row_version,
                 category_notices: false,

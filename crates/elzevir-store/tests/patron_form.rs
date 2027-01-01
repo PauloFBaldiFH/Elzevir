@@ -241,6 +241,7 @@ fn a_required_field_is_refused_when_empty() {
     // The patron on file is untouched; the next edit asks for the fields.
     let row_version = library.store.patron(before).unwrap().unwrap().row_version;
     let edit = PatronUpdate {
+        sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
         patron: before,
         row_version,
         category_notices: false,
@@ -367,6 +368,7 @@ fn a_card_number_has_the_length_of_the_library() {
             ..library.fields(cardnumber)
         };
         library.patron(PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
             patron: old,
             row_version,
             category_notices: false,
@@ -457,6 +459,7 @@ fn an_age_limit_refuses_a_registration() {
     let edit = |surname: &str, date_of_birth| {
         let row_version = library.store.patron(grown).unwrap().unwrap().row_version;
         library.patron(PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
             patron: grown,
             row_version,
             category_notices: false,

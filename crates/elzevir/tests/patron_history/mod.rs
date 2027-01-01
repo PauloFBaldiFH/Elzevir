@@ -55,6 +55,7 @@ fn changed(data: &Path, ana: i64) {
     submit(
         &store,
         WriteCommand::Patrons(PatronCommand::Update(Box::new(PatronUpdate {
+            sensitive: elzevir_app::patron_fields::SensitiveFields::default(),
             patron: PatronId(ana),
             row_version: patron.row_version,
             category_notices: false,

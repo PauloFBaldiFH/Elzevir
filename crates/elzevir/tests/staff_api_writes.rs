@@ -244,6 +244,7 @@ fn another_form(store: &ElzevirStore, student: PatronCategoryId) {
         opac_shown: false,
         searchable: false,
         printed_on_cards: false,
+        purpose: None,
     };
     sent(PatronCommand::ChangeField(Box::new(FieldChange::Create(
         course,
@@ -329,6 +330,7 @@ fn a_value_outside_the_format_of_its_field_says_so() {
             opac_shown: false,
             searchable: false,
             printed_on_cards: false,
+            purpose: None,
         };
         let create = PatronCommand::ChangeField(Box::new(FieldChange::Create(number)));
         submit(store, WriteCommand::Patrons(create));
@@ -343,6 +345,50 @@ fn a_value_outside_the_format_of_its_field_says_so() {
     assert_eq!(how_many(&library, held), 0);
 
     changes(&library, near, &tag(&library, near), &sent("1204"), 200);
+    assert_eq!(how_many(&library, held), 1);
+}
+
+/// Items 20 and 21b: what is sensitive goes in once, and the API neither gives it back nor
+/// writes over it, and another change leaves it there.
+#[test]
+fn what_is_sensitive_is_neither_given_nor_changed() {
+    let mut library = library();
+    let near = library.near.0;
+    library.while_stopped(|store| {
+        let health = PatronFieldSpec {
+            name: "Accessibility".to_owned(),
+            kind: FieldKind::TEXT,
+            repeatable: false,
+            unique: false,
+            required: false,
+            categories: Vec::new(),
+            opac_shown: false,
+            searchable: false,
+            printed_on_cards: false,
+            purpose: Some("To prepare the room".to_owned()),
+        };
+        let create = PatronCommand::ChangeField(Box::new(FieldChange::Create(health)));
+        submit(store, WriteCommand::Patrons(create));
+    });
+    let sent = |value: Value| json!({"fields": [{"name": "Accessibility", "value": value}]});
+    let covered = json!([{"name": "Accessibility", "value": null, "covered": true}]);
+    let given = sent(json!("Large print"));
+    changes(&library, near, &tag(&library, near), &given, 200);
+    let path = format!("{PATRONS}/{near}");
+    let fields = || library.asks("GET", (PATRON, &path), "", 200)["fields"].take();
+    assert_eq!(fields(), covered);
+
+    for value in [json!("Braille"), Value::Null] {
+        let refused = changes(&library, near, &tag(&library, near), &sent(value), 409);
+        assert_eq!(
+            (&refused["reason"], &refused["field"]),
+            (&json!("covered"), &json!("Accessibility"))
+        );
+    }
+    let other = json!({"preferred_name": "Nova"});
+    changes(&library, near, &tag(&library, near), &other, 200);
+    assert_eq!(fields(), covered);
+    let held = "SELECT count(*) FROM patron_field_values WHERE text = 'Large print'";
     assert_eq!(how_many(&library, held), 1);
 }
 

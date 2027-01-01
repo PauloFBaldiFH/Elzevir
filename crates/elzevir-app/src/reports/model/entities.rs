@@ -1247,7 +1247,9 @@ pub(super) static PATRON: Entity = Entity {
 };
 
 /// The fields a library adds are rows, so a report names one of them by a filter on `field`.
-pub(super) static PATRON_FIELD_VALUE: Entity = Entity {
+pub(super) static PATRON_FIELD_VALUE: Entity = PATRON_FIELD_VALUE_BASE;
+
+const PATRON_FIELD_VALUE_BASE: Entity = Entity {
     name: "patron_field_value",
     label: "studio-entity-patron-field-value",
     owner: Owner::Patrons,
@@ -1283,6 +1285,16 @@ pub(super) static PATRON_FIELD_VALUE: Entity = Entity {
         whole: false,
     }],
     many: &[],
+};
+
+/// The values of the fields marked as sensitive data: a report names them apart, and only for
+/// who may see them (docs/specs/circulation/patron-attributes.md, item 30).
+pub(super) static PATRON_SENSITIVE_VALUE: Entity = Entity {
+    name: "patron_sensitive_value",
+    label: "studio-entity-patron-sensitive-value",
+    // One of several would do, so only this one: the value asks for the patrons too.
+    needs: &[Permission::SensitivePatronData],
+    ..PATRON_FIELD_VALUE_BASE
 };
 
 /// Active holds are in one table and ended ones in another, so a hold is a row of either.

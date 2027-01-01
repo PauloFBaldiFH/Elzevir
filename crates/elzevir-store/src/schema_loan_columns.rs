@@ -15,8 +15,8 @@ use super::{
     OVERLAY_VERSION, PATRON_TEMPLATE_VERSION, PREVIOUS_LOAN_VERSION, READING_LISTS_VERSION,
     RECALLS_VERSION, RECEIPT_NUMBERS_VERSION, REGISTRATION_MAILS_VERSION,
     RENEWAL_EXCEPTIONS_VERSION, RENTAL_FEES_VERSION, SECOND_FACTOR_VERSION, SELF_SERVICE_VERSION,
-    SUBSCRIPTION_COPY_VERSION, SYSTEM_ACCOUNTS_VERSION, TERMINAL_CHOICES_VERSION,
-    VOLUME_HOLDS_VERSION, YOUNGER_THAN_AUDIENCE_VERSION,
+    SENSITIVE_FIELDS_VERSION, SUBSCRIPTION_COPY_VERSION, SYSTEM_ACCOUNTS_VERSION,
+    TERMINAL_CHOICES_VERSION, VOLUME_HOLDS_VERSION, YOUNGER_THAN_AUDIENCE_VERSION,
 };
 use crate::StoreError;
 
@@ -76,6 +76,7 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         FORM_DEMANDS_VERSION => crate::form_templates::add_columns(connection)?,
         FORM_SOURCES_VERSION => crate::form_templates::add_source_columns(connection)?,
         FIELD_FORMATS_VERSION => crate::patron_fields::add_format_columns(connection)?,
+        SENSITIVE_FIELDS_VERSION => crate::patron_fields::add_purpose_column(connection)?,
         PATRON_TEMPLATE_VERSION => crate::patron_template::migrate(connection)?,
         HOSTS_AGAIN_VERSION => crate::host_links::link_all_again(connection)?,
         OPENING_HOURS_VERSION => {

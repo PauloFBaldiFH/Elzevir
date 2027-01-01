@@ -98,6 +98,7 @@ Task 8.1 is delivered in four parts:
     | report studio, SQL reports | `reports.create_reports` | `reports/guided_reports.pl` |
     | run the institution's reports, report export | `reports.execute_reports` | `reports/guided_reports.pl` |
     | use the AI assistant | `superlibrarian` alone (item 56) | — |
+    | see sensitive patron data | nobody, a superlibrarian included: Koha has no such mark ([additional fields](../circulation/patron-attributes.md), item 28) | — |
 
     Koha permissions with no Elzevir work (the other acquisitions, suggestion and tool permissions, and the rest) give nothing.
 18. **Profiles.** Accounts with the same permissions follow one profile. An existing profile with exactly those permissions is used; otherwise the switch creates `Koha 1`, `Koha 2` and so on, the most followed first, skipping names in use. The library renames them on the profiles page. Past 100 profiles (item 2), an account keeps its own permissions.

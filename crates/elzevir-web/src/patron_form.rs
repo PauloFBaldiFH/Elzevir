@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::account_messages::AccountMessage;
 use elzevir_app::patron_enrolment::LinksLeft;
 use elzevir_app::patron_fields::{
-    ExtraProblem, ExtraValue, FieldKind, PatronExtra, PatronFieldLine,
+    ExtraProblem, ExtraValue, FieldKind, PatronExtra, PatronFieldLine, SensitiveFields,
 };
 use elzevir_app::patrons::{
     NewDependent, Patron, PatronCommand, PatronDesk, PatronDeskError, PatronField, PatronFields,
@@ -24,7 +24,7 @@ use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldId, PatronFieldOp
 use elzevir_domain::patron_form::FormField;
 use elzevir_domain::patron_template::PatronTemplate;
 use elzevir_web_templates::{
-    AnonymizeSection, DueNoticesSection, Erasing, ExtraInput, FirstCategoryView, I18n,
+    AnonymizeSection, Cover, DueNoticesSection, Erasing, ExtraInput, FirstCategoryView, I18n,
     PasswordSection, PatronFormValues, StaffPatronForm,
 };
 use jiff::civil::Date;
@@ -88,6 +88,11 @@ pub(crate) struct PatronForm {
     drawn_for: i64,
     /// What was typed in fields that this form does not show (item 28): name and value.
     carried: Vec<(String, String)>,
+    /// The sensitive field the button asks to see
+    /// (docs/specs/circulation/patron-attributes.md, item 28).
+    show: Option<PatronFieldId>,
+    /// The sensitive fields that the form shows.
+    shown: Vec<PatronFieldId>,
 }
 
 impl PatronForm {
@@ -151,6 +156,8 @@ impl PatronForm {
             "take_expiry" => form.moved.taken.expiry = true,
             "take_notices" => form.moved.taken.notices = true,
             "erase_extra" => form.erase.push(number()),
+            "show_field" => form.show = Some(PatronFieldId(number())),
+            "shown_field" => form.shown.push(PatronFieldId(number())),
             other => {
                 if let Some(field) = other
                     .strip_prefix("extra.")
@@ -268,7 +275,9 @@ impl PatronForm {
             limit.is_none_or(|line| line.spec.applies_to(fields.category))
         };
         let erased = |field: PatronFieldId| self.erase.contains(&field.0);
-        let held = |field: PatronFieldId| stored.extra.iter().any(|extra| extra.field == field);
+        let held = |field: PatronFieldId| {
+            stored.extra.iter().any(|extra| extra.field == field) || self.shown.contains(&field)
+        };
         let mut extra = std::mem::take(&mut fields.extra);
         extra.retain(|value| !erased(value.field) && (applies(value.field) || held(value.field)));
         let kept: Vec<PatronExtra> = stored
@@ -280,6 +289,46 @@ impl PatronForm {
             .collect();
         extra.extend(kept);
         fields.extra = extra;
+    }
+
+    /// The sensitive fields of `stored` with a value that the form does not show.
+    fn covered(&self, stored: &Patron) -> Vec<PatronFieldId> {
+        let covered = stored.covered.iter().copied();
+        covered
+            .filter(|field| !self.shown.contains(field))
+            .collect()
+    }
+
+    /// Leaves out what only who may see sensitive data sends, and what came for a field that
+    /// stays covered: its value is changed by who asked to see it (item 29).
+    fn keep_covered(&mut self, stored: &Patron, may_show: bool) {
+        self.shown
+            .retain(|field| may_show && stored.covered.contains(field));
+        let covered = self.covered(stored);
+        let open = |field: i64| !covered.contains(&PatronFieldId(field));
+        self.extra.retain(|(field, _)| open(*field));
+        self.erase.retain(|field| open(*field));
+    }
+
+    /// What a save with the values of `fields` says of the sensitive ones; `held` are the
+    /// values on record of the ones shown.
+    fn sensitive(
+        &self,
+        stored: &Patron,
+        fields: &PatronFields,
+        held: &[PatronExtra],
+    ) -> SensitiveFields {
+        let of = |values: &[PatronExtra], field: PatronFieldId| {
+            let values = values.iter().filter(|extra| extra.field == field);
+            values.map(|extra| extra.value.clone()).collect::<Vec<_>>()
+        };
+        let shown = self.shown.iter().copied();
+        let changed = shown.filter(|field| of(held, *field) != of(&fields.extra, *field));
+        SensitiveFields {
+            changed: changed.collect(),
+            shown: self.shown.clone(),
+            covered: self.covered(stored),
+        }
     }
 
     /// The guarantor the form names, for a dependent.
@@ -390,26 +439,60 @@ pub(crate) fn stored_values(patron: &Patron) -> PatronFormValues {
         expires: day(fields.expires),
         staff_note: fields.staff_note.clone().unwrap_or_default(),
         history_kept: fields.reading_history == ReadingHistory::Kept,
-        extra: fields
-            .extra
-            .iter()
-            .map(|extra| {
-                let value = match &extra.value {
-                    ExtraValue::Text(text) => text.clone(),
-                    ExtraValue::Date(day) => day.to_string(),
-                    ExtraValue::Option(option) => option.0.to_string(),
-                };
-                (extra.field.0, value)
-            })
-            .collect(),
+        extra: fields.extra.iter().map(as_typed).collect(),
         erase: Vec::new(),
         refused_field: 0,
     }
 }
 
+/// The value of an additional field as the form has it.
+fn as_typed(extra: &PatronExtra) -> (i64, String) {
+    let value = match &extra.value {
+        ExtraValue::Text(text) => text.clone(),
+        ExtraValue::Date(day) => day.to_string(),
+        ExtraValue::Option(option) => option.0.to_string(),
+    };
+    (extra.field.0, value)
+}
+
 /// What the name of a field begins with when its value only goes along (patron-form.md,
 /// item 28).
 const CARRIED: &str = "carried.";
+
+/// The sensitive fields of the patron at the form (patron-attributes.md, item 28).
+#[derive(Default)]
+pub(crate) struct SensitiveOnForm {
+    /// The ones with a value that the form does not show.
+    covered: Vec<PatronFieldId>,
+    /// The ones that somebody asked to see.
+    shown: Vec<PatronFieldId>,
+    /// The one asked just now.
+    now: Option<PatronFieldId>,
+}
+
+impl From<Vec<PatronFieldId>> for SensitiveOnForm {
+    fn from(covered: Vec<PatronFieldId>) -> Self {
+        Self {
+            covered,
+            ..Self::default()
+        }
+    }
+}
+
+impl SensitiveOnForm {
+    /// Whether the form covers `field`, for who may ask to see it or not.
+    fn cover(&self, field: PatronFieldId, may_show: bool) -> Cover {
+        if self.covered.contains(&field) {
+            Cover::Covered { may_show }
+        } else if self.shown.contains(&field) {
+            Cover::Shown {
+                now: self.now == Some(field),
+            }
+        } else {
+            Cover::Open
+        }
+    }
+}
 
 /// What a form page shows besides the values.
 pub(crate) struct FormPage {
@@ -419,6 +502,7 @@ pub(crate) struct FormPage {
     pub(crate) values: PatronFormValues,
     /// The fields typed in, which a form that leaves one out carries along.
     pub(crate) typed: Vec<FormField>,
+    pub(crate) sensitive: SensitiveOnForm,
     pub(crate) saved: bool,
     pub(crate) refused: Option<&'static str>,
     pub(crate) status: StatusCode,
@@ -605,12 +689,10 @@ pub(crate) async fn form_page_with(
     let first_category =
         (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let applying = elzevir_app::patron_template::extras(&fields, Some(category));
-    let mut extra_fields = extra_inputs(
-        &state.inner.i18n,
-        fields,
-        &categories,
-        (&page.values, on_file),
-    );
+    let may_show = session.identity.can(Permission::SensitivePatronData);
+    let cover = |field| page.sensitive.cover(field, may_show);
+    let values = (&page.values, on_file);
+    let mut extra_fields = extra_inputs(&state.inner.i18n, fields, &categories, values, &cover);
     let mut template = kept.template;
     if kept.own || first {
         template = only_of_category(template, &mut extra_fields, &applying);
@@ -677,7 +759,9 @@ fn only_of_category(
     applying: &[PatronFieldId],
 ) -> PatronTemplate {
     extras.retain(|extra| {
-        applying.contains(&PatronFieldId(extra.id)) || extra.erasing != Erasing::NotOffered
+        applying.contains(&PatronFieldId(extra.id))
+            || extra.erasing != Erasing::NotOffered
+            || extra.cover != Cover::Open
     });
     let ids: Vec<_> = extras.iter().map(|extra| PatronFieldId(extra.id)).collect();
     template.completed(&ids)
@@ -690,6 +774,7 @@ fn extra_inputs(
     fields: Vec<PatronFieldLine>,
     categories: &[elzevir_app::patrons::PatronCategory],
     (values, on_file): (&PatronFormValues, bool),
+    cover: &impl Fn(PatronFieldId) -> Cover,
 ) -> Vec<ExtraInput> {
     fields
         .into_iter()
@@ -751,6 +836,8 @@ fn extra_inputs(
                 several: line.spec.repeatable,
                 boxes,
                 erasing,
+                cover: cover(line.id),
+                purpose: line.spec.purpose,
                 invalid: values.refused_field == id,
             }
         })
@@ -952,6 +1039,7 @@ fn new_page(
             ..form.values()
         },
         typed: Vec::new(),
+        sensitive: SensitiveOnForm::default(),
         saved: false,
         refused,
         status,
@@ -1023,6 +1111,7 @@ pub(crate) async fn edit_patron(
         row_version: patron.row_version,
         values: stored_values(&patron),
         typed: Vec::new(),
+        sensitive: patron.covered.clone().into(),
         saved: params.saved.is_some(),
         refused: None,
         status: StatusCode::OK,
@@ -1070,6 +1159,11 @@ fn typed_page(
         row_version: form.row_version,
         values,
         typed: form.sent.clone(),
+        sensitive: SensitiveOnForm {
+            covered: form.covered(stored),
+            shown: form.shown.clone(),
+            now: form.show,
+        },
         saved: false,
         refused: refusal.map(PatronRefusal::message_key),
         status: refusal.map_or(StatusCode::CONFLICT, status_of),
@@ -1082,6 +1176,59 @@ fn typed_page(
         anonymize: Some(crate::patron_privacy::section(session, id, None)),
         due_notices: Some(crate::due_notices::section(state, stored, None, None)),
     }
+}
+
+/// What the patron has in the sensitive fields.
+async fn sensitive_values(
+    desk: &Arc<dyn PatronDesk>,
+    patron: PatronId,
+) -> Result<Vec<PatronExtra>, Response> {
+    let desk = Arc::clone(desk);
+    match tokio::task::spawn_blocking(move || desk.sensitive_values(patron)).await {
+        Ok(Ok(values)) => Ok(values),
+        Ok(Err(error)) => Err(failed(&error)),
+        Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    }
+}
+
+/// The form as typed, with what the patron has in the sensitive field that the button asks to
+/// see. The command that records it comes first, and refuses who may not
+/// (docs/specs/circulation/patron-attributes.md, item 28).
+async fn show_field(
+    state: &AppState,
+    session: &ActiveSession,
+    desk: Arc<dyn PatronDesk>,
+    mut form: PatronForm,
+    stored: &Patron,
+) -> Response {
+    let asked = form.show.filter(|field| stored.covered.contains(field));
+    if !session.identity.can(Permission::SensitivePatronData) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if let Some(field) = asked.filter(|field| !form.shown.contains(field)) {
+        let (patron, actor) = (stored.id, session.identity.id);
+        let writer = Arc::clone(&desk);
+        let noted = tokio::task::spawn_blocking(move || {
+            writer.apply(actor, PatronCommand::RevealSensitive { patron, field })
+        });
+        match noted.await {
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => return failed(&error),
+            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        }
+        let held = match sensitive_values(&desk, patron).await {
+            Ok(held) => held,
+            Err(response) => return response,
+        };
+        let held = held.iter().filter(|extra| extra.field == field);
+        form.extra.extend(held.map(as_typed));
+        form.shown.push(field);
+    }
+    let page = FormPage {
+        status: StatusCode::OK,
+        ..typed_page(state, session, &form, stored, None)
+    };
+    form_page(state, session, desk, page).await
 }
 
 /// `POST /equipe/leitores/{id}/editar`: the day of enrolment stays as stored.
@@ -1109,6 +1256,11 @@ pub(crate) async fn update_patron(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    let may_show = session.identity.can(Permission::SensitivePatronData);
+    form.keep_covered(&stored, may_show);
+    if form.show.is_some() {
+        return show_field(&state, &session, desk, form, &stored).await;
+    }
     let action = format!("/equipe/leitores/{id}/editar");
     let refused =
         |refusal: PatronRefusal| typed_page(&state, &session, &form, &stored, Some(refusal));
@@ -1144,7 +1296,16 @@ pub(crate) async fn update_patron(
             }
             Err(response) => return response,
         };
+    let held = if form.shown.is_empty() {
+        Vec::new()
+    } else {
+        match sensitive_values(&desk, stored.id).await {
+            Ok(held) => held,
+            Err(response) => return response,
+        }
+    };
     let update = PatronUpdate {
+        sensitive: form.sensitive(&stored, &fields, &held),
         patron: PatronId(id),
         row_version: form.row_version,
         category_notices,

@@ -359,6 +359,8 @@ impl NewForm {
             fields: names
                 .fields
                 .iter()
+                // Sensitive data stays covered (patron-attributes.md, item 30).
+                .filter(|field| !field.spec.sensitive())
                 .filter(|field| !field.spec.unique)
                 .map(|field| self.field(t, names, field))
                 .collect(),
