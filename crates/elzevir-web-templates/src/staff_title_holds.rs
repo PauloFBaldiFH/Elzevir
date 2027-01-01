@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{DeskOption, HoldItemChoice, HoldTitle, I18n, Notice};
+use crate::{DeskOption, HoldItemChoice, HoldTitle, HoldVolumeChoice, I18n, Notice};
 
 /// What the catalog and the library lists offer for holds on their titles.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -58,6 +58,8 @@ pub struct StaffTitleHolds<'a> {
     /// The Items of the only title, to hold some of them instead of the next available
     /// (item 67); empty with several titles.
     pub items: Vec<HoldItemChoice>,
+    /// The volumes of the only title, one of which the hold asks for.
+    pub volumes: Vec<HoldVolumeChoice>,
     /// Whether several Items may be chosen.
     pub several_items: bool,
     /// The titles still to hold.

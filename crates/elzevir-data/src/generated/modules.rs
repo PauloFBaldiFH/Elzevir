@@ -213,6 +213,7 @@ impl Module {
                     "/equipe/circulacao/agendamentos/{booking}",
                     "/equipe/circulacao/agendamentos/titulo/{instance}",
                     "/equipe/circulacao/agendamentos/materiais",
+                    "/conta/agendamentos",
                 ],
                 commands: &["bookings."],
                 choices: &[],

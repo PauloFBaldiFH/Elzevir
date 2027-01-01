@@ -1405,6 +1405,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.holds.hold_by_volume",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["EnableItemGroups", "EnableItemGroupHolds"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-hold-by-volume",
+      "search_words": "choice-hold-by-volume-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
       "key": "circulation.holds.default_end",
       "type": "boolean",
       "koha_default": false,
@@ -3149,6 +3164,21 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "opac.account.patrons_by_institution_only",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OPACShibOnly"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-patron-account",
+      "question": "choice-patrons-by-institution-only",
+      "search_words": "choice-patrons-by-institution-only-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "opac.account.renewals",
       "type": "boolean",
       "koha_default": true,
@@ -3996,6 +4026,21 @@
       "consumers": ["desk", "opac"]
     },
     {
+      "key": "staff.accounts.staff_by_institution_only",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["staffShibOnly"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-staff-by-institution-only",
+      "search_words": "choice-staff-by-institution-only-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "staff.accounts.session_minutes",
       "type": "whole_number",
       "unit": "minutes",
@@ -4832,6 +4877,23 @@
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
       "consumers": ["catalog"]
+    },
+    {
+      "key": "technical.cataloging.player_sites",
+      "type": "text",
+      "format": "sites",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-player-sites-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-player-sites",
+      "search_words": "choice-player-sites-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
     },
     {
       "key": "technical.cataloging.import_protected",

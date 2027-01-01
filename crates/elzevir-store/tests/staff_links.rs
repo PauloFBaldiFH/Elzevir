@@ -7,7 +7,11 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceValue, CirculationSettingsCommand, CirculationSettingsRefusal,
+    CirculationSettingsStore, Impact,
+};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::sign_in_providers::{
     INVITATION_LASTS, InvitationDigest, LinkCommand, LinkError, LinkRefusal, LinkedBy,
     ProviderCommand, ProviderEntry, ProviderError, ProviderId, ProviderOutput, ProviderRefusal,
@@ -15,7 +19,8 @@ use elzevir_app::sign_in_providers::{
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, StaffProfiles};
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use elzevir_data::policy_choice::ChoiceKey;
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
 
 const NOW: Timestamp = Timestamp::UNIX_EPOCH;
@@ -300,7 +305,7 @@ fn a_disabled_account_is_not_invited_and_loses_its_invitation() {
             staff: desk,
             active,
         };
-        library.store.change(keeper, command).unwrap();
+        StaffProfiles::change(&library.store, keeper, command).unwrap();
     };
     set(false);
     assert_eq!(
@@ -377,4 +382,113 @@ fn a_provider_with_people_keeps_its_address_and_takes_the_links_when_it_goes() {
     assert_eq!(library.linked(&university, "f3a1"), None);
     let links = library.store.of_account(library.desk, NOW).unwrap();
     assert!(links.providers.is_empty());
+}
+
+impl Library {
+    /// Accepts nothing but the institution's sign-in from who is linked, or takes it back.
+    fn only(&self, on: bool) -> Result<(), CirculationSettingsRefusal> {
+        let choice = ChoiceKey::StaffByInstitutionOnly;
+        let save = CirculationSettingsCommand::Save {
+            choice: Choice(choice),
+            value: ChoiceValue::Boolean(on),
+            row_version: self.store.rows().unwrap().version(choice),
+            reason: None,
+        };
+        let command = WriteCommand::CirculationSettings(save);
+        let sent = self.store.submit_as(self.keeper.0, command).unwrap();
+        match sent.wait() {
+            Ok(_) => Ok(()),
+            Err(CommandFailed::Rejected(WriteRefusal::CirculationSettings(refusal))) => {
+                Err(refusal)
+            }
+            Err(other) => panic!("{other:?}"),
+        }
+    }
+
+    fn marks(&self, staff: StaffId) {
+        let mark = ProfileCommand::SetEmergency {
+            staff,
+            emergency: true,
+        };
+        StaffProfiles::change(&self.store, self.keeper, mark).unwrap();
+    }
+
+    fn instead(&self, staff: StaffId) -> Vec<ProviderId> {
+        self.store.instead_of_password(staff).unwrap()
+    }
+}
+
+#[test]
+fn who_is_linked_enters_only_by_it_when_the_library_says_so() {
+    let (library, university) = Library::new();
+    let (desk, clerk) = (library.desk, library.clerk);
+    library
+        .links(desk, &university, "ana", LinkedBy::Themselves)
+        .unwrap();
+    // Without a way back in, it cannot be turned on.
+    let no_way = CirculationSettingsRefusal::NoEmergencyAccess;
+    assert_eq!(library.only(true), Err(no_way));
+    library.marks(library.keeper);
+    let keeper = library.keeper;
+    library
+        .links(keeper, &university, "eva", LinkedBy::Themselves)
+        .unwrap();
+    assert_eq!(library.instead(desk), []);
+    let choice = ChoiceKey::StaffByInstitutionOnly;
+    let today = NOW.to_zoned(jiff::tz::TimeZone::UTC);
+    let impact = library
+        .store
+        .impact(choice, ChoiceValue::Boolean(true), &today)
+        .unwrap();
+    assert_eq!(impact, Some(Impact::PasswordsNoLongerOpen { passwords: 1 }));
+
+    library.only(true).unwrap();
+    assert_eq!(library.instead(desk), [university.id]);
+    // The emergency account keeps its password, and so does who is linked to nobody.
+    assert_eq!(library.instead(keeper), []);
+    assert_eq!(library.instead(clerk), []);
+
+    // Their only way in is not undone by them, who would go back to the password.
+    let provider = university.named();
+    let own = LinkCommand::UnlinkOwn {
+        staff: desk,
+        provider: provider.clone(),
+    };
+    let only_way = refused(LinkRefusal::OnlyWay);
+    assert_eq!(library.store.change_link(desk, own.clone()), only_way);
+    // With another way, one of the two is.
+    let another = library.offers("Another");
+    library
+        .links(desk, &another, "ana", LinkedBy::Themselves)
+        .unwrap();
+    library.store.change_link(desk, own).unwrap();
+    assert_eq!(library.instead(desk), [another.id]);
+
+    // A provider that nobody enters by takes no password away.
+    library.offer(&another, false).unwrap();
+    assert_eq!(library.instead(desk), []);
+    library.offer(&library.one(another.id), true).unwrap();
+    assert_eq!(library.instead(desk), [another.id]);
+    library.only(false).unwrap();
+    assert_eq!(library.instead(desk), []);
+}
+
+#[test]
+fn a_choice_that_came_without_an_emergency_account_takes_no_password_away() {
+    let (library, university) = Library::new();
+    let desk = library.desk;
+    library
+        .links(desk, &university, "ana", LinkedBy::Themselves)
+        .unwrap();
+    // As the switch from Koha brings it, which asks nothing.
+    let values = vec![(
+        Choice(ChoiceKey::StaffByInstitutionOnly),
+        ChoiceValue::Boolean(true),
+    )];
+    let command =
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha { values });
+    library.store.submit(command).unwrap().wait().unwrap();
+    assert_eq!(library.instead(desk), []);
+    library.marks(library.keeper);
+    assert_eq!(library.instead(desk), [university.id]);
 }

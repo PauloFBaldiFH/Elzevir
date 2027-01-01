@@ -116,6 +116,8 @@ pub struct StaffRow {
     pub record_sign_ins: Option<bool>,
     /// `staff.accounts.wrong_passwords_before_wait` (Koha: `FailedLoginAttempts`).
     pub wrong_passwords_before_wait: Option<u32>,
+    /// `staff.accounts.staff_by_institution_only` (Koha: `staffShibOnly`).
+    pub staff_by_institution_only: Option<bool>,
     /// `staff.accounts.session_minutes` (Koha: `timeout`).
     pub session_minutes: Option<u32>,
     /// `staff.accounts.ask_branch` (Koha: `ForceLibrarySelection`).
@@ -174,6 +176,7 @@ impl StaffRow {
         protect_system_accounts: None,
         record_sign_ins: None,
         wrong_passwords_before_wait: None,
+        staff_by_institution_only: None,
         session_minutes: None,
         ask_branch: None,
         branch_by_network: None,
@@ -227,6 +230,7 @@ pub struct StaffPolicy {
     protect_system_accounts: Resolved<bool>,
     record_sign_ins: Resolved<bool>,
     wrong_passwords_before_wait: Resolved<u32>,
+    staff_by_institution_only: Resolved<bool>,
     session_minutes: Resolved<u32>,
     ask_branch: Resolved<bool>,
     branch_by_network: Resolved<bool>,
@@ -298,6 +302,10 @@ impl StaffPolicy {
             transfers_need_every_branch: row.saved_or(
                 row.transfers_need_every_branch,
                 koha_boolean(ChoiceKey::TransfersNeedEveryBranch),
+            ),
+            staff_by_institution_only: row.saved_or(
+                row.staff_by_institution_only,
+                koha_boolean(ChoiceKey::StaffByInstitutionOnly),
             ),
             branches_kept_apart: row.saved_or(
                 row.branches_kept_apart,
@@ -425,6 +433,13 @@ impl StaffPolicy {
     #[must_use]
     pub const fn branches_kept_apart(&self) -> Resolved<bool> {
         self.branches_kept_apart
+    }
+
+    /// Whether an account linked to a person of the institution's sign-in enters by it alone
+    /// (docs/specs/operations/institutional-login.md, item 33; Koha: `staffShibOnly`, off).
+    #[must_use]
+    pub const fn staff_by_institution_only(&self) -> Resolved<bool> {
+        self.staff_by_institution_only
     }
 
     /// Whether the accounts that chose nothing hear the sounds of the desk

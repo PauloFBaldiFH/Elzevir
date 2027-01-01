@@ -2,6 +2,8 @@
 //! The queue of notices as the sender reads it (docs/specs/circulation/notices.md).
 
 use elzevir_domain::auto_renewal::AutoRenewal;
+use elzevir_domain::booking::BookedPeriod;
+use elzevir_domain::booking_notices::BookingNotice;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::language::Language;
@@ -239,6 +241,20 @@ pub struct CancelledHoldAbout {
     pub reason: String,
 }
 
+/// The booking a message is about, as it was then
+/// (docs/specs/circulation/bookings.md, section 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BookingAbout {
+    /// Which message.
+    pub notice: BookingNotice,
+    /// The title.
+    pub title: String,
+    /// When.
+    pub period: BookedPeriod,
+    /// Why the library cancelled it, when it said.
+    pub reason: Option<String>,
+}
+
 /// The hold a message that it was placed is about, as it was then
 /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, items 4 to 6).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -335,6 +351,8 @@ pub enum NoticeAbout {
     /// Something came of a request to another library
     /// (docs/specs/circulation/interlibrary-loan.md, item 58).
     Request(RequestAbout),
+    /// Something came of a booking (docs/specs/circulation/bookings.md, section 6).
+    Booking(BookingAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

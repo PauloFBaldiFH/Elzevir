@@ -34,7 +34,7 @@
       "table": "holds",
       "links": ["patron_id"],
       "personal": ["note"],
-      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "channel", "wanted_until", "starts_on", "request_id", "passed_on", "branch_desk_id", "recall_loan_id", "recall_asked_at", "recall_due_before"],
+      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "channel", "wanted_until", "starts_on", "request_id", "passed_on", "branch_desk_id", "recall_loan_id", "recall_asked_at", "recall_due_before", "volume"],
       "export": ["holds"],
       "movement": {"patron_id": "holds"},
       "anonymize": "refused",
@@ -99,7 +99,7 @@
       "table": "ended_holds",
       "links": ["patron_id"],
       "personal": [],
-      "other": ["id", "instance_id", "item_id", "pickup_id", "placed_on", "ended_at", "outcome", "cancellation_reason", "channel"],
+      "other": ["id", "instance_id", "item_id", "pickup_id", "placed_on", "ended_at", "outcome", "cancellation_reason", "channel", "volume"],
       "export": ["ended_holds"],
       "movement": {"patron_id": "holds"},
       "anonymize": "unlink"
@@ -217,6 +217,15 @@
       "why": "What a message says of a request to another library, only until it goes; anonymizing deletes the rows (interlibrary-loan.md, item 65)."
     },
     {
+      "table": "notice_bookings",
+      "through": "notices",
+      "personal": ["title", "reason"],
+      "other": ["notice_id", "starts", "ends"],
+      "export": ["notice_bookings"],
+      "anonymize": "custom",
+      "why": "What a message says of a booking, only until it goes; anonymizing deletes the rows (bookings.md, item 27)."
+    },
+    {
       "table": "notice_loan_notes",
       "through": "notices",
       "personal": ["note"],
@@ -267,6 +276,15 @@
       "personal": ["number", "chat_id"],
       "other": ["linked_at"],
       "export": ["telegram_links"],
+      "movement": {},
+      "anonymize": "delete"
+    },
+    {
+      "table": "patron_sign_in_links",
+      "links": ["patron_id"],
+      "personal": ["subject"],
+      "other": ["provider_id", "linked_at"],
+      "export": ["sign_in_links"],
       "movement": {},
       "anonymize": "delete"
     },

@@ -1287,6 +1287,22 @@ pub(crate) fn add_kept_items_column(connection: &Connection) -> rusqlite::Result
     add_staff_flags(connection, &["branches_kept_apart"])
 }
 
+/// Migration 515: whether whoever is linked to a person of the institution's sign-in enters by
+/// it alone, the staff and the patrons apart (institutional-login.md, item 33), empty at first,
+/// so the password kept here goes on working beside it.
+pub(crate) fn add_institution_only_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(connection, &["staff_by_institution_only"])?;
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "patrons_by_institution_only",
+            "ALTER TABLE opac_account_settings ADD COLUMN patrons_by_institution_only INTEGER
+             CHECK (patrons_by_institution_only IN (0, 1))",
+        )],
+    )
+}
+
 /// Whose rules decide a loan and which branch stands for an Item (migration 405;
 /// policy-choices.md, item 94), empty at first, which is Koha's default.
 const LOAN_BRANCH_COLUMNS: [(&str, &str); 2] = [
@@ -1961,6 +1977,19 @@ const OPENING_HOURS_COLUMNS: [(&str, &str); 1] = [(
 /// Migration 501: adds the column of the choice above.
 pub(crate) fn add_opening_hours_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &OPENING_HOURS_COLUMNS)
+}
+
+/// Whether a hold may ask for one volume of a title (migration 513;
+/// docs/specs/circulation/volume-holds.md, item 2), empty at first.
+const HOLD_BY_VOLUME_COLUMNS: [(&str, &str); 1] = [(
+    "hold_by_volume",
+    "ALTER TABLE circulation_settings ADD COLUMN hold_by_volume INTEGER
+         CHECK (hold_by_volume IN (0, 1))",
+)];
+
+/// Migration 513: adds the column of the choice above.
+pub(crate) fn add_hold_by_volume_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_BY_VOLUME_COLUMNS)
 }
 
 /// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at

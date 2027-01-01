@@ -2,7 +2,8 @@
 //! Public views shared by the offline pilot and the OPAC.
 use super::{
     CurrentVersion, Deposit, DepositId, DepositPage, DepositState, Download, FileAccess, FileId,
-    FileRole, InstanceId, ObjectInfo, RepositoryError, Result, UploadReceipt, VersionRef,
+    FileRole, InstanceId, ObjectInfo, Playing, RepositoryError, Result, Seekable, UploadReceipt,
+    VersionRef,
 };
 use std::io::Read;
 
@@ -19,6 +20,11 @@ pub trait PublicRepository: super::DiscoveryReader {
     /// # Errors
     /// Concealed version or unavailable object.
     fn download(&self, version: VersionRef) -> Result<Download>;
+    /// The recording of a version, to be sent in pieces.
+    ///
+    /// # Errors
+    /// Concealed version, a file no browser plays, or unavailable object.
+    fn play(&self, version: VersionRef) -> Result<Playing>;
 }
 
 impl Deposit {
@@ -61,11 +67,18 @@ impl Deposit {
     pub(super) fn into_page(self) -> DepositPage {
         let mut heads: Vec<_> = self.files.into_values().collect();
         heads.sort_by(|a, b| a.rank().cmp(&b.rank()));
+        let shown: Vec<FileId> = heads.iter().map(|head| head.description.id).collect();
+        let texts = heads
+            .iter()
+            .filter_map(|head| Some((head.description.id, head.text_of?)))
+            .filter(|(_, text)| shown.contains(&text.recording))
+            .collect();
         let files = heads
             .into_iter()
             .map(|f| {
                 let current = f.current.map(|receipt| CurrentVersion {
                     version: receipt.version,
+                    name: receipt.upload.display_name,
                     media_type: receipt.upload.media_type,
                     bytes: receipt.object.bytes,
                 });
@@ -78,6 +91,7 @@ impl Deposit {
             state: self.state,
             collections: self.collections.into_iter().collect(),
             files,
+            texts,
         }
     }
 
@@ -92,15 +106,38 @@ impl Deposit {
         seq: Option<u64>,
         open: impl FnOnce(ObjectInfo) -> Result<Box<dyn Read + Send>>,
     ) -> Result<Download> {
+        let receipt = self.public_receipt(visible, file, seq)?;
+        Ok(Download::from_receipt(receipt, open(receipt.object)?))
+    }
+
+    /// Open the current public recording at `version`, under the same rules.
+    ///
+    /// # Errors
+    /// A concealed version, a file no browser plays, or an unavailable object.
+    pub fn public_playing(
+        &self,
+        visible: bool,
+        version: VersionRef,
+        open: impl FnOnce(ObjectInfo) -> Result<Box<dyn Seekable>>,
+    ) -> Result<Playing> {
+        let receipt = self.public_receipt(visible, version.file, Some(version.seq))?;
+        Playing::from_receipt(receipt, open)
+    }
+
+    /// The current version of a public file, when it may be read.
+    fn public_receipt(
+        &self,
+        visible: bool,
+        file: FileId,
+        seq: Option<u64>,
+    ) -> Result<&UploadReceipt> {
         self.public_visibility(visible, false)?;
-        let receipt = self
-            .files
+        self.files
             .get(&file)
             .filter(|head| head.description.access == FileAccess::Public)
             .and_then(|head| head.current.as_ref())
             .filter(|r| seq.is_none_or(|s| r.version.seq == s))
-            .ok_or(RepositoryError::NotVisible)?;
-        Ok(Download::from_receipt(receipt, open(receipt.object)?))
+            .ok_or(RepositoryError::NotVisible)
     }
 }
 impl Download {
@@ -112,28 +149,5 @@ impl Download {
             bytes: receipt.object.bytes,
             reader,
         }
-    }
-}
-
-/// The media type a browser may show inline for a file of `media_type`, or `None` when the
-/// file is only offered as an attachment: PDF and raster images, which cannot run scripts
-/// (docs/specs/repository/deposit.md, stage 5, item 13).
-///
-/// Koha: `Koha::UploadedFile::httpheaders` (PDF inline, the rest attached).
-#[must_use]
-pub fn viewable_inline(media_type: &str) -> Option<&'static str> {
-    let essence = media_type
-        .split(';')
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase();
-    match essence.as_str() {
-        "application/pdf" => Some("application/pdf"),
-        "image/png" => Some("image/png"),
-        "image/jpeg" => Some("image/jpeg"),
-        "image/gif" => Some("image/gif"),
-        "image/webp" => Some("image/webp"),
-        _ => None,
     }
 }

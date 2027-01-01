@@ -88,7 +88,9 @@ pub(crate) fn forgotten(connection: &Connection, notice: NoticeId) -> rusqlite::
                 OR (n.kind IN (?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 'OVERDUE') AND NOT EXISTS (
                     SELECT 1 FROM notice_items c WHERE c.notice_id = n.id))
                 OR (n.kind LIKE 'ILL\\_%' ESCAPE '\\' AND NOT EXISTS (
-                    SELECT 1 FROM notice_requests c WHERE c.notice_id = n.id))))",
+                    SELECT 1 FROM notice_requests c WHERE c.notice_id = n.id))
+                OR (n.kind LIKE 'BOOKING\\_%' ESCAPE '\\' AND NOT EXISTS (
+                    SELECT 1 FROM notice_bookings c WHERE c.notice_id = n.id))))",
         params![
             notice.0,
             NoticeTextKind::HoldCancelled.as_str(),
@@ -120,6 +122,7 @@ pub(crate) fn forget_sent(connection: &Connection, notice: NoticeId) -> rusqlite
         "DELETE FROM notice_placed_holds WHERE notice_id = ?1",
         "DELETE FROM notice_loan_notes WHERE notice_id = ?1",
         "DELETE FROM notice_requests WHERE notice_id = ?1",
+        "DELETE FROM notice_bookings WHERE notice_id = ?1",
     ] {
         connection.prepare_cached(sql)?.execute([notice.0])?;
     }
@@ -137,6 +140,8 @@ pub(crate) fn forget_patron(connection: &Connection, patron: PatronId) -> rusqli
         "DELETE FROM notice_loan_notes
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)",
         "DELETE FROM notice_requests
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)",
+        "DELETE FROM notice_bookings
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)",
     ] {
         connection.execute(sql, [patron.0])?;

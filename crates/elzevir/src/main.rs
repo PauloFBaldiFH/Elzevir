@@ -58,6 +58,7 @@ mod koha_appearance_cli;
 mod koha_attributes_cli;
 mod koha_authorities_cli;
 mod koha_baskets_cli;
+mod koha_bookings_cli;
 mod koha_budgets_cli;
 mod koha_card_batches_cli;
 mod koha_card_layouts_cli;
@@ -1198,6 +1199,7 @@ fn with_sign_in(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) -> 
     state.with_institutional_login(elzevir_web::InstitutionalLogin {
         providers: Arc::new(providers),
         links: Arc::clone(store) as _,
+        patrons: Arc::clone(store) as _,
         flow: line
             .ok()
             .map(|line| Arc::new(elzevir_identity::OpenIdConnect::new(Arc::new(line))) as _),
@@ -1215,6 +1217,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_record_use(Arc::clone(store) as _)
         .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
+        .with_library_style(Arc::clone(store) as _)
         .with_public_records(Arc::clone(store) as _)
         .with_record_reports(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)

@@ -1893,6 +1893,21 @@ const MIGRATIONS: &[&str] = &[
     // 510: what a field starts with, and which rules only templates ask for
     // (record-templates.md, items 9a and 18), added by `form_templates::add_columns`.
     "",
+    // 511: the captions and transcripts of the recordings of a deposit.
+    include_str!("repo_file_texts.sql"),
+    // 512: the patrons by it (the same, section 5).
+    include_str!("patron_links.sql"),
+    // 513: the volume of each Item (volume-holds.md, item 1); the volume of a hold and the choice
+    // of taking them are columns added in code when missing.
+    include_str!("volume_holds.sql"),
+    // 514: the library's own style for the public pages.
+    include_str!("library_style.sql"),
+    // 515: whether it is the only one accepted, for the staff and the patrons apart (the same,
+    // item 33), columns added by `circulation_columns::add_institution_only_columns`.
+    "",
+    // 516: what the messages about a booking say (bookings.md, item 27), and the numbers of
+    // those that came from Koha.
+    include_str!("booking_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2248,6 +2263,8 @@ const RECALLS_VERSION: i64 = 495;
 const HARVEST_COLUMNS_VERSION: i64 = 497;
 /// Migration that adds the choice of how a loan by the hour meets the closing time.
 const OPENING_HOURS_VERSION: i64 = 501;
+/// The migration of the holds that ask for one volume.
+const VOLUME_HOLDS_VERSION: i64 = 513;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.
@@ -2266,6 +2283,8 @@ const AUTHORITY_RECORD_VERSION: i64 = 481;
 const GOING_BACK_VERSION: i64 = 482;
 /// The migration of the fields an import treats apart.
 const OVERLAY_VERSION: i64 = 483;
+/// The migration of entering by the institution's sign-in alone.
+const INSTITUTION_ONLY_VERSION: i64 = 515;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2916,11 +2935,13 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     if version == HARVEST_COLUMNS_VERSION {
         crate::harvest_sources::add_columns(connection)?;
     }
+    crate::repository::add_columns(connection, version)?;
     loan_columns::add(connection, version)
 }
 
 #[path = "schema_backfills.rs"]
 mod backfills;
+
 #[path = "schema_loan_columns.rs"]
 mod loan_columns;
 

@@ -495,10 +495,7 @@ pub(crate) async fn form_page_with(
     let boxes = crate::due_notices::Boxes::of(state).await;
     let card_length = crate::patron_form_rules::card_length(state).await;
     let (form, first_only) = crate::patron_form_rules::with_password_rule(state).await;
-    let password = page.password.map(|section| PasswordSection {
-        first_only,
-        ..section
-    });
+    let password = crate::patron_password::with_ways(state, page.password, first_only).await;
     let mut response = render(&StaffPatronForm {
         extra_fields,
         card_length,

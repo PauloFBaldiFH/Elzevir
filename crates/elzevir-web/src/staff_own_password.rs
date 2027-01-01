@@ -16,6 +16,7 @@ use elzevir_domain::staff_password;
 use elzevir_web_templates::StaffOwnPassword;
 use serde::Deserialize;
 
+use crate::institutional_login::refuses_password_of;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::{
@@ -62,8 +63,16 @@ async fn form(
         Ok((session, _)) => session,
         Err(response) => return *response,
     };
-    let changed = done.feito.is_some();
-    page(&state, &session, changed, None, StatusCode::OK)
+    // Who enters only by the institution's login has no use for a password kept here
+    // (institutional-login.md, item 33).
+    match refuses_password_of(&state, session.identity.id).await {
+        Some(true) => elsewhere(&state, &session, StatusCode::OK),
+        Some(false) => {
+            let changed = done.feito.is_some();
+            page(&state, &session, changed, None, StatusCode::OK)
+        }
+        None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 fn page(
@@ -79,6 +88,20 @@ fn page(
         login: &session.identity.login,
         changed,
         refused,
+        elsewhere: false,
+    });
+    (status, crate::patron_login::no_store(html)).into_response()
+}
+
+/// The page of who enters by the institution's login alone: where their password is changed.
+fn elsewhere(state: &AppState, session: &ActiveSession, status: StatusCode) -> Response {
+    let html = render(&StaffOwnPassword {
+        t: &state.inner.i18n,
+        csrf: &session.csrf,
+        login: &session.identity.login,
+        changed: false,
+        refused: None,
+        elsewhere: true,
     });
     (status, crate::patron_login::no_store(html)).into_response()
 }
@@ -135,6 +158,7 @@ async fn change(
             );
             return refuse(text, StatusCode::TOO_MANY_REQUESTS);
         }
+        Err(PasswordRefused::ByInstitution) => return elsewhere(&state, &session, wrong),
         Err(PasswordRefused::Wrong(_)) => return refuse(t.get("own-password-wrong"), wrong),
         Err(PasswordRefused::Unavailable) => {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();

@@ -45,7 +45,8 @@ use crate::record_reports::{RecordReportCommand, ReportRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::sign_in_providers::{
-    LinkCommand, LinkRefusal, ProviderCommand, ProviderOutput, ProviderRefusal,
+    LinkCommand, LinkRefusal, PatronLinkCommand, PatronLinkRefusal, ProviderCommand,
+    ProviderOutput, ProviderRefusal,
 };
 use crate::sip_terminals::{TerminalCommand, TerminalOutput, TerminalRefusal};
 use crate::source_servers::ServerCommand;
@@ -546,6 +547,12 @@ enum AuditPayload<'a> {
     PasswordRecovery {
         patron: Option<PatronId>,
     },
+    /// Never the number of the person there (institutional-login.md, item 31).
+    PatronSignIn {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        patron: Option<PatronId>,
+        provider: &'a str,
+    },
     Details {
         patron: PatronId,
         fields: Vec<&'a str>,
@@ -600,6 +607,10 @@ enum AuditPayload<'a> {
     /// than the day, and a term marked as noise may be a name (searches-without-result.md,
     /// items 10 and 18).
     MissedSearches {},
+    /// Its length alone: the text of each published style is kept with the styles.
+    LibraryStyle {
+        bytes: usize,
+    },
     /// Who suggested and from which record, never what was typed: the note is the
     /// reader's own words (suggestions.md, item 3).
     Suggestion {
@@ -953,6 +964,9 @@ pub enum WriteRefusal {
     /// A change to the links of the staff to them was refused.
     #[error("{0}")]
     StaffLinks(#[from] LinkRefusal),
+    /// A patron was not linked at the institution's sign-in, or not unlinked.
+    #[error(transparent)]
+    PatronLinks(#[from] PatronLinkRefusal),
     /// A module was not switched.
     #[error(transparent)]
     Modules(#[from] ModuleRefusal),
@@ -1142,6 +1156,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::MigrateKohaGuarantors(_) => "patrons.migrate_koha_guarantors",
         PatronCommand::ImportSheet(_) => "patrons.import_sheet",
         PatronCommand::Recovery(command) => command.kind(),
+        PatronCommand::SignInLink(command) => command.kind(),
         PatronCommand::SelfRegister(_) => "patrons.self_register",
         PatronCommand::RegistrationRequest(request) => request.kind(),
         PatronCommand::RegistrationsTold { .. } => "patrons.registrations_told",
@@ -1295,6 +1310,7 @@ impl WriteCommand {
             // Requests name patrons: only their count is written.
             Self::BringKohaInterlibrary(batch) => Some(batch.len()),
             Self::BringKohaOnline(batch) => Some(batch.len()),
+            Self::ImportPatrons(command) => Some(command.rows.len()),
             Self::BringKohaCourse(course) => Some(course.entries.len() + course.items.len()),
             // Card batches name patrons: only their count is written (patron-cards.md,
             // item 44).
@@ -1416,9 +1432,6 @@ impl WriteCommand {
                 rows: page.rows.len(),
             },
             Self::CancelImportBatch(removed) => AuditPayload::ImportBatch(removed),
-            Self::ImportPatrons(cmd) => AuditPayload::Registration {
-                rows: cmd.rows.len(),
-            },
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
             Self::HarvestSources(command) if let Some(step) = command.step() => harvest_audit(step),
@@ -1451,6 +1464,9 @@ impl WriteCommand {
                 instance: *instance,
                 sha256: cover.sha256(),
                 bytes: cover.image().bytes.len(),
+            },
+            Self::Appearance(AppearanceCommand::Style(command)) => AuditPayload::LibraryStyle {
+                bytes: command.bytes(),
             },
             Self::Appearance(command) if let Some(image) = command.image() => AuditPayload::Image {
                 sha256: image.sha256(),
@@ -1643,10 +1659,7 @@ impl WriteCommand {
             // opens their records, so operating the desk passes too, as `allowed` says
             // (patron-cards.md, item 37; staff-profiles.md, item 43b).
             Self::CardBatches(_) => Permission::SeePatrons,
-            // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
-            // the whole team's, as in the draft, and only what the public sees needs the
-            // portal's permission (docs/specs/interface/noticeboard.md, item 3).
-            Self::Board(command) if !command.is_public() => Permission::StaffInterface,
+            Self::Board(command) => command.permission(),
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
             | Self::DeleteReportResult(..)
@@ -1712,8 +1725,7 @@ impl WriteCommand {
             | Self::QualityRules(_)
             | Self::RecordDefaults(_) => Permission::CatalogPolicy,
             Self::FormTemplates(command) => command.permission(),
-            // Koha: `manage_sysprefs` for how the portal looks.
-            Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
+            Self::Appearance(command) => command.permission(),
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
             // Koha: `circulate_remaining_permissions` (offline.md, item 28).
@@ -1993,6 +2005,13 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 crate::password_recovery::RecoveryCommand::Start { patron, .. } => Some(*patron),
                 _ => None,
             },
+        },
+        PatronCommand::SignInLink(command) => AuditPayload::PatronSignIn {
+            patron: match command {
+                PatronLinkCommand::Unlink { patron, .. } => Some(*patron),
+                PatronLinkCommand::Link(_) => None,
+            },
+            provider: &command.provider().name,
         },
         // Neither the person's data nor the password hash (patron-account.md, item 38), nor
         // whoever signed in (lgpd.md, item 33b).

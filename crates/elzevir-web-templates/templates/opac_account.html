@@ -15,11 +15,15 @@
   {% if let Some(href) = card %}<p><a class="button-link" href="{{ href }}">{{ t.get("opac-card-title") }}</a></p>{% endif %}
   {% if let Some(href) = details %}<p><a href="{{ href }}">{{ t.get("opac-details-title") }}</a></p>{% endif %}
   {% if let Some(href) = password %}<p><a href="{{ href }}">{{ t.get("opac-password-change") }}</a></p>{% endif %}
+  {% if !ways.is_empty() %}<h2>{{ t.get("opac-ways") }}</h2>
+  {% for way in ways %}<form method="post" action="/conta/entradas"><p>{{ way.name }} <span class="muted">{{ way.since }}</span></p><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" name="provider" value="{{ way.id }}" class="quiet" aria-label="{{ t.get_with("opac-way-undo-label", "provider", way.name) }}">{{ t.get("staff-link-undo") }}</button></form>{% endfor %}
+  <p class="muted">{{ t.get("opac-way-undo-hint") }}</p>{% endif %}
   {# The Privacy page is offered on every account (docs/specs/opac/patron-account.md, item 64). #}
   <p><a href="/conta/privacidade">{{ t.get("opac-privacy") }}</a></p>
   {% if let Some(href) = policy %}<p><a href="{{ href }}">{{ t.get("opac-policy") }}</a></p>{% endif %}
   {% if let Some(href) = suggestions %}<p><a href="{{ href }}">{{ t.get("opac-account-suggestions") }}</a></p>{% endif %}
   {% if let Some(href) = interlibrary %}<p><a href="{{ href }}">{{ t.get("opac-ill-title") }}</a></p>{% endif %}
+  {% if let Some(href) = bookings %}<p><a href="{{ href }}">{{ t.get("opac-bookings-title") }}</a></p>{% endif %}
   {% if let Some(href) = discharges %}<p><a href="{{ href }}">{{ t.get("opac-discharge-title") }}</a></p>{% endif %}
   {% if let Some(href) = lists %}<p><a href="{{ href }}">{{ t.get("opac-account-lists") }}</a></p>{% endif %}
   {% if let Some(href) = serial_alerts %}<p><a href="{{ href }}">{{ t.get("opac-account-serial-alerts") }}</a></p>{% endif %}

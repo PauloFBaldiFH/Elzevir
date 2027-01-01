@@ -41,7 +41,7 @@ pub type OverdueKey = (Option<String>, String);
 
 pub use acquisitions::{acquisition_permissions, notice_texts};
 pub use budgets::{FoundFund, budgets, funds};
-pub use circulation::{FoundHold, FoundLoan, HoldState};
+pub use circulation::{FoundBooking, FoundHold, FoundLoan, HoldState};
 pub use currencies::currencies;
 pub use fund_amounts::{
     FoundBudgetCosts, FundFigures, elzevir_fund_figures, fund_amounts, koha_fund_figures,
@@ -80,6 +80,8 @@ pub struct Footprint {
     pub loans: BTreeMap<String, Vec<FoundLoan>>,
     /// Current holds, by the `biblionumber` of the Instance, in priority order.
     pub holds: BTreeMap<String, Vec<FoundHold>>,
+    /// The bookings that came from Koha, by `booking_id`.
+    pub bookings: BTreeMap<u64, FoundBooking>,
     /// Patron accounts, by `borrowernumber`: the balance in cents and the number of lines.
     pub accounts: BTreeMap<String, (i64, usize)>,
     /// Returned loans, by `issue_id`: whether the patron is kept with it.
@@ -237,6 +239,8 @@ pub enum Table {
     Holds,
     /// The open `recalls`, by `recall_id`.
     Recalls,
+    /// The open `bookings`, by `booking_id`.
+    Bookings,
     /// The accounts of `accountlines`, by `borrowernumber`.
     Accounts,
     /// `old_issues`, by `issue_id`.
@@ -472,6 +476,7 @@ pub fn verify(
         circulation::loans(plan, found),
         circulation::holds(plan, found),
         circulation::recalls(plan, found),
+        circulation::bookings(plan, found),
         circulation::accounts(plan, found),
         circulation::returned(plan, found),
         rules::rules(plan, found),

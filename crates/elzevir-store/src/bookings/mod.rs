@@ -12,6 +12,7 @@ use elzevir_domain::booking::{
     BookableItem, BookedPeriod, BookingFacts, BookingId, LoanBesideBooking, OpenBooking,
     Preparation, WantedBooking, check_booking, loan_beside,
 };
+use elzevir_domain::booking_notices::BookingNotice;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::patron::PatronId;
@@ -26,6 +27,7 @@ use crate::renewals::zoned;
 use crate::{CommandFailed, StoreError};
 
 pub(crate) mod lists;
+mod messages;
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -210,6 +212,17 @@ pub(crate) fn apply(
             reason,
             at,
         } => cancel(connection, *booking, *reason, at)?,
+        BookingCommand::OwnCancel {
+            booking,
+            patron,
+            at,
+        } => {
+            // Somebody else's booking answers as one that is gone.
+            if Some(find(connection, *booking)?.0.patron) != *patron {
+                return Err(refused(BookingRefused::NotOpen));
+            }
+            cancel(connection, *booking, None, at)?
+        }
         BookingCommand::Close { at } => close(connection, (at, policy)).map_err(storage)?,
         BookingCommand::SetPolicies { policies, at } => {
             set_policies(connection, policies, (at, policy))?
@@ -294,8 +307,10 @@ fn make(
             ],
         )
         .map_err(storage)?;
+    let booking = BookingId(connection.last_insert_rowid());
+    messages::tell(connection, booking, (BookingNotice::Made, None), when.0).map_err(storage)?;
     Ok(BookingOutput::Booking(Box::new(BookingDone {
-        booking: BookingId(connection.last_insert_rowid()),
+        booking,
         patron,
         instance,
         item: Some(item),
@@ -343,6 +358,10 @@ fn change(
     when: When<'_>,
 ) -> Result<BookingOutput, Failed> {
     let (before, instance, now) = find(connection, booking)?;
+    let pickup = connection
+        .prepare_cached("SELECT pickup_id FROM bookings WHERE id = ?1")
+        .and_then(|mut found| found.query_row([booking.0], |row| Ok(BranchId(row.get(0)?))))
+        .map_err(storage)?;
     if now != row_version {
         return Err(refused(BookingRefused::Changed));
     }
@@ -362,6 +381,11 @@ fn change(
             ],
         )
         .map_err(storage)?;
+    // Another copy is no news to the patron.
+    if period != before.open.period || wish.pickup != pickup {
+        messages::tell(connection, booking, (BookingNotice::Changed, None), when.0)
+            .map_err(storage)?;
+    }
     // The days it leaves may serve a booking without a copy.
     settle(connection, instance, when).map_err(storage)?;
     let mut changed = done(&before, instance, Some(item));
@@ -369,12 +393,12 @@ fn change(
     Ok(BookingOutput::Booking(Box::new(changed)))
 }
 
-/// Ends an open booking, which goes to those that ended.
-fn end(
+/// Ends an open booking at `at`, which goes to those that ended.
+pub(crate) fn end(
     connection: &Connection,
     booking: BookingId,
     (outcome, reason, loan): (&str, Option<&str>, Option<i64>),
-    at: &Zoned,
+    at: &str,
 ) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO ended_bookings (id, patron_id, instance_id, item_id, asked_item, pickup_id,
@@ -382,7 +406,7 @@ fn end(
          SELECT id, patron_id, instance_id, coalesce(item_id, asked_item_id),
                 asked_item_id IS NOT NULL, pickup_id, starts, ends, made_at, ?2, ?3, ?4, ?5
          FROM bookings WHERE id = ?1",
-        params![booking.0, at.to_string(), outcome, reason, loan],
+        params![booking.0, at, outcome, reason, loan],
     )?;
     connection.execute("DELETE FROM bookings WHERE id = ?1", [booking.0])?;
     Ok(())
@@ -403,11 +427,13 @@ fn cancel(
         ),
         None => None,
     };
+    let said = (BookingNotice::Cancelled, reason.as_deref());
+    messages::tell(connection, booking, said, at).map_err(storage)?;
     end(
         connection,
         booking,
         ("cancelled", reason.as_deref(), None),
-        at,
+        &at.to_string(),
     )
     .map_err(storage)?;
     Ok(BookingOutput::Booking(Box::new(done(
@@ -434,7 +460,7 @@ fn close(connection: &Connection, when: When<'_>) -> rusqlite::Result<BookingOut
             connection,
             booking.open.id,
             ("not_collected", None, None),
-            when.0,
+            &when.0.to_string(),
         )?;
         ended.push(done(&booking, instance, booking.open.item));
     }
@@ -729,7 +755,12 @@ pub(crate) fn collect(
     loan: i64,
     at: &Zoned,
 ) -> rusqlite::Result<()> {
-    end(connection, booking, ("collected", None, Some(loan)), at)
+    end(
+        connection,
+        booking,
+        ("collected", None, Some(loan)),
+        &at.to_string(),
+    )
 }
 
 /// Opens again the booking the checkout of `loan` collected, once the checkout is undone.
@@ -794,7 +825,12 @@ pub(crate) fn cancel_all(
         .query_map([patron.0], |row| Ok(BookingId(row.get(0)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for booking in open {
-        end(connection, booking, ("cancelled", None, None), at)?;
+        end(
+            connection,
+            booking,
+            ("cancelled", None, None),
+            &at.to_string(),
+        )?;
     }
     Ok(())
 }

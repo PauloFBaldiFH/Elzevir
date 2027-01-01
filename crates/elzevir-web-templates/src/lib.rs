@@ -41,8 +41,8 @@ pub use staff_invoices::{
     StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
-    DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
-    StaffDeposit, StaffDepositCard, StaffDepositFile,
+    DepositCardFile, DepositCardVersion, DeskFileFormat, DeskText, DeskVersionRow, FileView,
+    Player, StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 pub use staff_return_claims::{
     ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,
@@ -68,6 +68,7 @@ mod covers;
 mod photo_subjects;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
 pub use photo_subjects::{PhotoSubject, StaffPhotoSubjects};
+mod library_style;
 mod link_lines;
 mod list_choices;
 pub use link_lines::{LinkLines, TitleLine};
@@ -299,18 +300,22 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRecord};
 pub use full_text::{ElsewhereLink, FullTextGroup, FullTextKind, ResolverLink};
+pub use library_style::{
+    LibraryStyleSample, StaffLibraryStyle, StyleFormer, StyleLeftOut, StylePart,
+};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use marc_left_out::{MarcLeftOutNote, MarcLeftOutPage, MarcLeftOutRecord, MarcLeftOutRow};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{
-    CardImage, HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
-    OpacAnyEditionForm, OpacAnyEditionLink, OpacEditionChoice, OpacGuarantorView, OpacHoldForm,
-    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
-    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRecall, OpacRecallLink,
-    OpacRecallView, OpacRegistration, OpacRelative, OpacRequestEdition, OpacSeveralHolds,
-    OpacVirtualCard, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth,
+    CardImage, HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, HoldVolumeChoice,
+    NewPasswordStep, OpacAccount, OpacAnyEditionForm, OpacAnyEditionLink, OpacBookingRow,
+    OpacBookings, OpacEditionChoice, OpacGuarantorView, OpacHoldForm, OpacHoldPickup, OpacHoldRow,
+    OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
+    OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRecall, OpacRecallLink, OpacRecallView,
+    OpacRegistration, OpacRelative, OpacRequestEdition, OpacSeveralHolds, OpacVirtualCard,
+    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, PrivacyProof,
     RegistrationStep, RegistrationValues,
 };
 pub use opac_authors::{AuthorBlock, AuthorFactLine};
@@ -418,8 +423,9 @@ pub use staff_block_deletion::{
     RecordsDeletedPage,
 };
 pub use staff_bookings::{
-    BookableItemRow, BookablePolicyRow, BookingCopyRow, BookingForm, BookingRow, BookingView,
-    PatronBookingRow, StaffBookable, StaffBooking, StaffBookingTitle, StaffBookings,
+    BookableItemRow, BookablePolicyRow, BookingCalendar, BookingCalendarRow, BookingCopyRow,
+    BookingForm, BookingRow, BookingView, PatronBookingRow, StaffBookable, StaffBooking,
+    StaffBookingTitle, StaffBookings,
 };
 pub use staff_branch_desks::{BranchDeskForm, StaffBranchDesks};
 pub use staff_branch_shipments::{
@@ -529,8 +535,9 @@ pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
 pub use staff_institutional_login::{
-    AccountSignIn, BranchAtSignIn, InvitationPage, LinkConfirmation, LinkedRow, OwnSignIn,
-    ProviderForm, ProviderOffer, ProviderPage, ProviderRow, ProviderTested, ProvidersPage,
+    AccountSignIn, BranchAtSignIn, ExceptionAuthorized, FindByChoice, InvitationPage,
+    LinkConfirmation, LinkedRow, OpacLeaving, OwnSignIn, PatronOfferPart, PatronWay, ProviderForm,
+    ProviderOffer, ProviderPage, ProviderRow, ProviderTested, ProvidersPage,
 };
 pub use staff_interlibrary::{
     IllArrival, IllAsk, IllAsks, IllBatchPage, IllBatchRow, IllBatchesPage, IllChoice, IllComment,
@@ -950,6 +957,9 @@ struct Site {
     // The address of the help for the fields of the catalog's forms, empty for the
     // ontology's own pages (docs/specs/catalog/editing.md, item 70).
     field_help: RwLock<String>,
+    // The address of the library's own style, for the public pages that take one
+    // (docs/specs/interface/library-style.md, item 1).
+    library_style: RwLock<Option<String>>,
 }
 
 impl Site {
@@ -973,6 +983,7 @@ impl Site {
             own_searches: AtomicBool::default(),
             page_problems: AtomicBool::default(),
             field_help: RwLock::default(),
+            library_style: RwLock::default(),
         }
     }
 }
@@ -1181,6 +1192,25 @@ impl I18n {
             .brand
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = brand;
+    }
+
+    /// The address of the library's own style, when it has one.
+    #[must_use]
+    pub fn library_style(&self) -> Option<String> {
+        self.site
+            .library_style
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Gives the public pages the style at `address` from now on, or none.
+    pub fn set_library_style(&self, address: Option<String>) {
+        *self
+            .site
+            .library_style
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = address;
     }
 
     /// The blocks every reader sees, as the pages show them now.
@@ -2283,11 +2313,9 @@ pub struct DigitalFile {
     pub size: String,
     /// Where its current version is downloaded.
     pub download_url: String,
-    /// Where it is shown in the browser, for PDF and images only
+    /// How the record's panel shows it, when a browser can
     /// (docs/specs/repository/deposit.md, stage 5, item 13).
-    pub view_url: Option<String>,
-    /// How the record's panel shows it: `document` in a frame or `image`.
-    pub viewer: &'static str,
+    pub view: Option<FileView>,
 }
 
 /// The page for a record that does not exist.

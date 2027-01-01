@@ -2,6 +2,7 @@
 //! Which person of the institution's sign-in is which staff account, on SQLite
 //! (docs/specs/operations/institutional-login.md, section 4).
 
+use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::sign_in_providers::{
     AccountLinks, AccountProvider, InvitationDigest, LinkCommand, LinkError, LinkRefusal, LinkedBy,
@@ -9,6 +10,7 @@ use elzevir_app::sign_in_providers::{
 };
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffId};
 use elzevir_app::staff_profiles::ProfileRefusal;
+use elzevir_domain::staff_policy::StaffPolicy;
 use jiff::Timestamp;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params, types::Type};
 
@@ -76,6 +78,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LinkCommand) -> Result<WriteOutp
         }
         LinkCommand::UnlinkOwn { staff, provider } => {
             own(tx, *staff)?;
+            let only = instead_of_password(db, *staff).map_err(storage)?;
+            if only == [provider.id] {
+                return Err(refused(LinkRefusal::OnlyWay));
+            }
             unlink(db, *staff, provider)?;
         }
     }
@@ -127,6 +133,47 @@ pub(crate) fn take_invitation_back(db: &Connection, staff: StaffId) -> Result<()
     Ok(())
 }
 
+/// The providers `staff` enters by instead of its password (item 33). An emergency account
+/// keeps its password, and so does everybody while no account is a way in: what came from
+/// Koha, or a restored copy, may have the choice without one.
+fn instead_of_password(db: &Connection, staff: StaffId) -> rusqlite::Result<Vec<ProviderId>> {
+    let only = StaffPolicy::resolve(&crate::policy::staff_row(db)?)
+        .staff_by_institution_only()
+        .value;
+    if !only || !crate::staff_accounts::a_way_in(db, None)? {
+        return Ok(Vec::new());
+    }
+    db.prepare_cached(
+        "SELECT p.id FROM staff_sign_in_links l
+         JOIN staff_sign_in_providers s ON s.provider_id = l.provider_id
+         JOIN sign_in_providers p ON p.id = l.provider_id
+         WHERE l.staff_id = ?1 AND p.tested_at IS NOT NULL AND p.secret_file IS NOT NULL
+           AND l.staff_id NOT IN (SELECT staff_id FROM emergency_staff)
+         ORDER BY p.id",
+    )?
+    .query_map([staff.0], |row| row.get(0).map(ProviderId))?
+    .collect()
+}
+
+/// How many linked accounts have a password that stops opening when nothing but the
+/// institution's sign-in is accepted (item 33).
+pub(crate) fn passwords_that_end(db: &Connection) -> rusqlite::Result<Impact> {
+    let passwords: i64 = db.query_row(
+        "SELECT count(*) FROM staff_accounts a
+         WHERE a.password_hash <> ''
+           AND a.id NOT IN (SELECT staff_id FROM emergency_staff)
+           AND a.id IN (SELECT l.staff_id FROM staff_sign_in_links l
+                        JOIN staff_sign_in_providers s ON s.provider_id = l.provider_id
+                        JOIN sign_in_providers p ON p.id = l.provider_id
+                        WHERE p.tested_at IS NOT NULL AND p.secret_file IS NOT NULL)",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(Impact::PasswordsNoLongerOpen {
+        passwords: passwords.unsigned_abs(),
+    })
+}
+
 /// How many accounts are linked at `provider`.
 pub(crate) fn count(db: &Connection, provider: ProviderId) -> Result<u32, Failed> {
     linked_accounts(db, provider).map_err(storage)
@@ -166,7 +213,8 @@ fn invited(
         .map(|(staff, login, _)| (staff, login)))
 }
 
-fn moment(text: &str) -> rusqlite::Result<Timestamp> {
+/// A moment as it is stored.
+pub(crate) fn moment(text: &str) -> rusqlite::Result<Timestamp> {
     text.parse().map_err(|error: jiff::Error| {
         rusqlite::Error::FromSqlConversionFailure(0, Type::Text, error.into())
     })
@@ -328,6 +376,12 @@ impl StaffLinks for ElzevirStore {
     fn linked_at(&self, provider: ProviderId) -> Result<u32, ProviderError> {
         self.readers()
             .read(|db| linked_accounts(db, provider))
+            .map_err(|_: rusqlite::Error| ProviderError::Unavailable)
+    }
+
+    fn instead_of_password(&self, staff: StaffId) -> Result<Vec<ProviderId>, ProviderError> {
+        self.readers()
+            .read(|db| instead_of_password(db, staff))
             .map_err(|_: rusqlite::Error| ProviderError::Unavailable)
     }
 

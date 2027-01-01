@@ -8,14 +8,15 @@
 use elzevir_app::account_messages::{PaymentAbout, PaymentLine};
 use elzevir_app::interlibrary::requests::WorkAsked;
 use elzevir_app::notices::{
-    CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice,
-    PhoneChannel, PhoneReach, PlacedHoldAbout, RequestAbout, SerialIssueAbout, SuggestionAbout,
-    SuggestionHold,
+    BookingAbout, CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem,
+    PendingNotice, PhoneChannel, PhoneReach, PlacedHoldAbout, RequestAbout, SerialIssueAbout,
+    SuggestionAbout, SuggestionHold,
 };
 use elzevir_app::registries::BranchContact;
 use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
+use elzevir_domain::booking::BookedPeriod;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::interlibrary::RequestKind;
 use elzevir_domain::interlibrary_notices::RequestNotice;
@@ -251,6 +252,7 @@ impl Sample<'_> {
             | NoticeAbout::HoldPlaced(_)
             | NoticeAbout::LoanNote(_)
             | NoticeAbout::Request(_)
+            | NoticeAbout::Booking(_)
             | NoticeAbout::Welcome(_)
             | NoticeAbout::PasswordChange
             | NoticeAbout::Payment(_) => Vec::new(),
@@ -335,6 +337,15 @@ impl Sample<'_> {
             NoticeTextKind::HoldCancelled => NoticeAbout::HoldCancelled(CancelledHoldAbout {
                 title: self.t.get("notices-sample-title-1"),
                 reason: self.t.get("notices-sample-hold-reason"),
+            }),
+            NoticeTextKind::Booking(notice) => NoticeAbout::Booking(BookingAbout {
+                notice,
+                title: self.t.get("notices-sample-title-1"),
+                period: BookedPeriod::days(
+                    self.now.saturating_add(7.days()).date(),
+                    self.now.saturating_add(9.days()).date(),
+                ),
+                reason: given("notices-sample-hold-reason"),
             }),
             NoticeTextKind::Claim
             | NoticeTextKind::Order

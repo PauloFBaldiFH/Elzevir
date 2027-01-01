@@ -104,6 +104,15 @@ fn a_copy_is_booked_from_the_title_changed_and_cancelled() {
     assert_status(&made, 303);
     let page = get(address, &who, &title);
     assert!(page.contains("The booking was made."), "{page}");
+    // The calendar has three days taken for that copy, and none for the other.
+    assert_eq!(page.matches("<td class=\"muted\">Booked</td>").count(), 3);
+    let later = get(
+        address,
+        &who,
+        &format!("{title}?desde={}", today() + 14.days()),
+    );
+    assert!(!later.contains(">Booked</td>"), "{later}");
+    assert!(later.contains("Days before"), "{later}");
 
     // The days turned around are refused, and what was typed stays.
     let fields = form("W0002", (last, first));
@@ -135,6 +144,7 @@ fn a_copy_is_booked_from_the_title_changed_and_cancelled() {
     // The list, the record of the patron and the page of the booking.
     let page = get(address, &who, &format!("{LIST}?unidade=todas"));
     assert!(page.contains("Leitor 01"), "{page}");
+    assert!(page.contains("2 open bookings"), "{page}");
     let booking = after(&page, &format!("<a href=\"{LIST}/")).to_owned();
     let record = get(address, &who, &format!("/equipe/leitores/{}", ids[0]));
     assert!(record.contains("id=\"bookings-of-patron\""), "{record}");

@@ -23,6 +23,7 @@ use crate::patrons::PatronCommand;
 use crate::purchase_suggestions::SuggestionCommand;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::routing_lists::{RoutingChange, RoutingListCommand};
+use crate::sign_in_providers::PatronLinkCommand;
 
 /// The patrons a command names before it runs.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -90,6 +91,13 @@ pub fn named(command: &WriteCommand) -> Named<'_> {
     }
 }
 
+fn recovery(command: &RecoveryCommand) -> Named<'_> {
+    match command {
+        RecoveryCommand::Start { patron, .. } => Named::patron(*patron),
+        RecoveryCommand::Finish { .. } | RecoveryCommand::Withdraw { .. } => Named::default(),
+    }
+}
+
 fn patrons(command: &PatronCommand) -> Named<'_> {
     match command {
         PatronCommand::Add(fields) => Named {
@@ -130,9 +138,11 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         | PatronCommand::SetAutoRenew { patron, .. }
         | PatronCommand::SetNoticeLanguage { patron, .. }
         | PatronCommand::SetGuarantorView { patron, .. } => Named::patron(*patron),
-        PatronCommand::Recovery(command) => match command {
-            RecoveryCommand::Start { patron, .. } => Named::patron(*patron),
-            RecoveryCommand::Finish { .. } | RecoveryCommand::Withdraw { .. } => Named::default(),
+        PatronCommand::Recovery(command) => recovery(command),
+        PatronCommand::SignInLink(command) => match command {
+            // Whoever arrives finds only their own record.
+            PatronLinkCommand::Link(_) => Named::default(),
+            PatronLinkCommand::Unlink { patron, .. } => Named::patron(*patron),
         },
         PatronCommand::Enrolment(command) => match command {
             EnrolmentCommand::Renew { patron, .. }
@@ -222,8 +232,8 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         CirculationCommand::Recall(command) => {
             command.by_patron().map_or_else(Named::default, one)
         }
-        CirculationCommand::Booking(crate::bookings::BookingCommand::Make { patron, .. }) => {
-            one(*patron)
+        CirculationCommand::Booking(command) => {
+            command.patron().map_or_else(Named::default, one)
         }
         CirculationCommand::LoanNote(command) => command
             .audited()
@@ -257,7 +267,6 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_)
         | CirculationCommand::MoveHold(_)
-        | CirculationCommand::Booking(_)
         // Settings of the institution, and what the server or the Koha switch does.
         | CirculationCommand::SetRules(_)
         | CirculationCommand::SetStartingRules { .. }

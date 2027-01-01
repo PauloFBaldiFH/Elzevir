@@ -239,9 +239,9 @@
 /equipe/leitores/categorias	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/pedidos-de-devolucao	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/pedidos-de-devolucao/{hold}	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/circulacao/agendamentos	yes	yes	yes	n/a	?	n/a	yes	n/a	n/a	yes
-/equipe/circulacao/agendamentos/{booking}	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
-/equipe/circulacao/agendamentos/titulo/{instance}	yes	yes	yes	n/a	?	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/agendamentos	yes	yes	yes	n/a	yes:crates/elzevir/tests/hold_queue/bookings.rs	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/agendamentos/{booking}	yes	yes:crates/elzevir/tests/hold_queue/bookings.rs	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/agendamentos/titulo/{instance}	yes	yes	yes	n/a	n/a:the open bookings of one title, every one of them	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/agendamentos/materiais	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/pecas	yes	yes	yes	yes	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/exemplar	yes	yes	yes	yes	n/a	n/a	yes	n/a	n/a	yes
@@ -362,6 +362,7 @@
 /equipe/portal/buscas-sem-resultado/ruido	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/portal/buscas-sem-resultado/autoridade	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/portal/problemas	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/admin/estilo	yes	yes	yes	n/a	n/a:the parts that a style can name, always whole	yes	yes	yes	yes	yes
 /equipe/admin/aparencia	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/modulo/circulacao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/modulo/leitores	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes

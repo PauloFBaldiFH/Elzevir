@@ -4,8 +4,9 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::sign_in_providers::{
-    ClientSecret, MAX_PROVIDERS, ProviderCommand, ProviderEntry, ProviderError, ProviderId,
-    ProviderOutput, ProviderRefusal, SecretState, SignInProvider, SignInProviders,
+    ClientSecret, FindBy, MAX_PROVIDERS, PatronOffer, ProviderCommand, ProviderEntry,
+    ProviderError, ProviderId, ProviderOutput, ProviderRefusal, SecretState, SignInProvider,
+    SignInProviders,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use jiff::Timestamp;
@@ -17,8 +18,9 @@ type Failed = CommandFailed<WriteRefusal>;
 
 /// All that is kept of a provider.
 const EVERYTHING: &str = "SELECT p.*, EXISTS(
-        SELECT 1 FROM staff_sign_in_providers s WHERE s.provider_id = p.id) AS for_staff
-    FROM sign_in_providers p";
+        SELECT 1 FROM staff_sign_in_providers s WHERE s.provider_id = p.id) AS for_staff,
+        o.find_by, o.field
+    FROM sign_in_providers p LEFT JOIN patron_sign_in_providers o ON o.provider_id = p.id";
 
 fn storage(error: rusqlite::Error) -> Failed {
     StoreError::from(error).into()
@@ -60,7 +62,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProviderCommand) -> Result<Write
             if before.entry.secret_address() != entry.secret_address() {
                 // At another address, or for another client, the same number may be of
                 // somebody else (item 20).
-                match crate::staff_links::count(db, *id)? {
+                match crate::staff_links::count(db, *id)? + crate::patron_links::count(db, *id)? {
                     0 => {}
                     linked => return Err(refused(ProviderRefusal::Linked(linked))),
                 }
@@ -101,6 +103,18 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProviderCommand) -> Result<Write
                 return Err(refused(ProviderRefusal::NotTested));
             }
             offer_to_staff(db, *id, *offered)?
+        }
+        ProviderCommand::OfferToPatrons {
+            id,
+            row_version,
+            offer,
+        } => {
+            let before = at_version(db, *id, *row_version)?;
+            if offer.is_some() && before.tested_at.is_none() {
+                return Err(refused(ProviderRefusal::NotTested));
+            }
+            crate::patron_links::offer(db, *id, offer.as_ref())?;
+            next_version(db, *id)?
         }
     };
     Ok(WriteOutput::SignInProviders(output))
@@ -229,6 +243,11 @@ fn offer_to_staff(
         "DELETE FROM staff_sign_in_providers WHERE provider_id = ?1"
     };
     db.execute(sql, [id.0]).map_err(storage)?;
+    next_version(db, id)
+}
+
+/// Counts a change of whom the provider is offered to.
+fn next_version(db: &Connection, id: ProviderId) -> Result<ProviderOutput, Failed> {
     let row_version = db
         .query_row(
             "UPDATE sign_in_providers SET row_version = row_version + 1
@@ -262,6 +281,15 @@ fn provider(row: &Row<'_>) -> rusqlite::Result<SignInProvider> {
         },
         tested_at,
         for_staff: row.get("for_staff")?,
+        for_patrons: row
+            .get::<_, Option<String>>("find_by")?
+            .as_deref()
+            .and_then(FindBy::parse)
+            .map(|find_by| {
+                let field = row.get("field")?;
+                Ok::<_, rusqlite::Error>(PatronOffer { find_by, field })
+            })
+            .transpose()?,
     })
 }
 

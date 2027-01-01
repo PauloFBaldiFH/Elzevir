@@ -15,13 +15,13 @@
     <select id="pickup" name="pickup">
     {% for pickup in pickups %}<option value="{{ pickup.id }}"{% if pickup.selected %} selected{% endif %}{% if pickup.closed %} disabled{% endif %}>{% if pickup.closed %}{{ t.get_with("opac-hold-pickup-on-shelf", "branch", pickup.name) }}{% else %}{{ pickup.name }}{% endif %}</option>{% endfor %}
     </select>
-    {% endif %}{% if !items.is_empty() %}
+    {% endif %}{% if !volumes.is_empty() %}{% include "hold_volumes.html" %}{% endif %}{% if !items.is_empty() %}
     <fieldset>
       <legend>{% if several_items %}{{ t.get("opac-hold-which-several") }}{% else %}{{ t.get("opac-hold-which") }}{% endif %}</legend>
-      {% if several_items %}{% if any_item %}<p class="muted">{{ t.get("opac-hold-none-is-next") }}</p>
+      {% if several_items %}{% if any_item && volumes.is_empty() %}<p class="muted">{{ t.get("opac-hold-none-is-next") }}</p>
       {% endif %}{% for item in items %}<label><input type="checkbox" name="item" value="{{ item.id }}"{% if item.chosen %} checked{% endif %}> {{ item.label }}{% if let Some(why) = item.why %} <span class="opac-hold-why">{{ why }}</span>{% endif %}</label>
-      {% endfor %}{% else %}{% if any_item %}<label><input type="radio" name="item" value="" checked> {{ t.get("opac-hold-next-available") }}</label>
-      {% endif %}{% for item in items %}<label><input type="radio" name="item" value="{{ item.id }}"{% if !any_item %} required{% endif %}> {{ item.label }}</label>
+      {% endfor %}{% else %}{% if any_item && volumes.is_empty() %}<label><input type="radio" name="item" value="" checked> {{ t.get("opac-hold-next-available") }}</label>
+      {% endif %}{% for item in items %}<label><input type="radio" name="item" value="{{ item.id }}"{% if !any_item && volumes.is_empty() %} required{% endif %}> {{ item.label }}</label>
       {% endfor %}{% endif %}
     </fieldset>
     {% endif %}

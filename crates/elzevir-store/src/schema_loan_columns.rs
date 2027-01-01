@@ -9,11 +9,12 @@ use super::{
     CASH_CHOICES_VERSION, CASH_REGISTERS_VERSION, CATALOG_FORM_VERSION, CATALOGING_CHOICES_VERSION,
     CHECKIN_TOLD_VERSION, COURSE_END_VERSION, COURSES_VERSION, DEBTS_NOT_COUNTED_VERSION,
     FORM_DEMANDS_VERSION, GOING_BACK_VERSION, GUARANTOR_COPY_VERSION, HIDDEN_FROM_PUBLIC_VERSION,
-    HOLD_FEES_VERSION, HOSTS_AGAIN_VERSION, ITEM_PARTS_VERSION, ON_SITE_LOANS_VERSION,
-    ON_SITE_USE_VERSION, OPENING_HOURS_VERSION, OVERLAY_VERSION, PREVIOUS_LOAN_VERSION,
-    READING_LISTS_VERSION, RECALLS_VERSION, RECEIPT_NUMBERS_VERSION, REGISTRATION_MAILS_VERSION,
-    RENEWAL_EXCEPTIONS_VERSION, RENTAL_FEES_VERSION, SUBSCRIPTION_COPY_VERSION,
-    TERMINAL_CHOICES_VERSION, YOUNGER_THAN_AUDIENCE_VERSION,
+    HOLD_FEES_VERSION, HOSTS_AGAIN_VERSION, INSTITUTION_ONLY_VERSION, ITEM_PARTS_VERSION,
+    ON_SITE_LOANS_VERSION, ON_SITE_USE_VERSION, OPENING_HOURS_VERSION, OVERLAY_VERSION,
+    PREVIOUS_LOAN_VERSION, READING_LISTS_VERSION, RECALLS_VERSION, RECEIPT_NUMBERS_VERSION,
+    REGISTRATION_MAILS_VERSION, RENEWAL_EXCEPTIONS_VERSION, RENTAL_FEES_VERSION,
+    SUBSCRIPTION_COPY_VERSION, TERMINAL_CHOICES_VERSION, VOLUME_HOLDS_VERSION,
+    YOUNGER_THAN_AUDIENCE_VERSION,
 };
 use crate::StoreError;
 
@@ -75,6 +76,10 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         OPENING_HOURS_VERSION => {
             crate::circulation_columns::add_opening_hours_column(connection)?;
         }
+        VOLUME_HOLDS_VERSION => {
+            crate::hold_volumes::add_columns(connection)?;
+            crate::circulation_columns::add_hold_by_volume_column(connection)?;
+        }
         RECALLS_VERSION => {
             crate::recalls::add_columns(connection)?;
             crate::circulation_columns::add_recall_column(connection)?;
@@ -89,7 +94,7 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         CATALOGING_CHOICES_VERSION => {
             crate::catalog_columns::add_cataloging_choice_columns(connection)?;
         }
-        _ => {}
+        _ => add_institution_columns(connection, version)?,
     }
     if version == RENTAL_FEES_VERSION {
         crate::circulation_columns::add_rental_fee_columns(connection)?;
@@ -112,6 +117,15 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == COURSE_END_VERSION {
         crate::circulation_columns::add_course_end_columns(connection)?;
+    }
+    Ok(())
+}
+
+/// The columns of what joins the library to its institution: the sign-in of its people, its
+/// other systems and its works.
+fn add_institution_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == INSTITUTION_ONLY_VERSION {
+        crate::circulation_columns::add_institution_only_columns(connection)?;
     }
     Ok(())
 }

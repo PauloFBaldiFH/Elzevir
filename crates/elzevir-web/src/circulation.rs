@@ -1015,6 +1015,8 @@ struct HoldForm {
     later: bool,
     /// Whether it takes a request for any edition (any-edition.md, item 22).
     any_edition: bool,
+    /// Whether it asks for any Item of one volume (volume-holds.md, item 4).
+    volumes: bool,
 }
 
 /// What the record shows beside the operations: whether an Item may be used in the library
@@ -1068,6 +1070,7 @@ async fn beside(
                     pickup: policy.default_pickup().value,
                     later: policy.holds_for_later_day().value,
                     any_edition: policy.any_edition().value,
+                    volumes: policy.hold_by_volume().value,
                 },
                 policy.staff_set_automatic_renewal().value,
             )
@@ -1232,6 +1235,7 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         held: crate::patron_holds::counted(&holds),
         takes_any_edition: beside.hold_form.any_edition,
+        takes_volumes: beside.hold_form.volumes,
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
         hold_note: outcome.hold_note,
@@ -1612,7 +1616,7 @@ async fn exception_given(
     Err(Ok(Outcome {
         notices: vec![refused(message)],
         barcode: form.code().trim().to_owned(),
-        exception: Some(posted.fields(session, reasons)),
+        exception: Some(posted.fields(state, session, reasons)),
         exception_op: op,
         exception_focus: true,
         ..Outcome::default()
@@ -2031,7 +2035,7 @@ async fn refused_checkout(
             outcome.exception_op = op;
             outcome.exception_focus = asks_for_the_reason(refusal);
             let typed = form.exception().unwrap_or_default();
-            outcome.exception = Some(typed.fields(session, offered_reasons(state).await?));
+            outcome.exception = Some(typed.fields(state, session, offered_reasons(state).await?));
         }
     }
     Ok(outcome)

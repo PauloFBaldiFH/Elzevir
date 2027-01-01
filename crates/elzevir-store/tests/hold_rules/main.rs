@@ -49,6 +49,7 @@ mod recalls;
 mod sent_twice;
 mod sent_when_cancelled;
 mod suggester_hold;
+mod volumes;
 
 const AT: &str = "2026-11-20T10:00:00-03:00[America/Sao_Paulo]";
 

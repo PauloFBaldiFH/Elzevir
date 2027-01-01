@@ -231,6 +231,8 @@ pub struct OpacRow {
     pub public_catalog: Option<bool>,
     /// `opac.portal.patron_accounts` (Koha: `opacuserlogin`).
     pub patron_accounts: Option<bool>,
+    /// `opac.account.patrons_by_institution_only` (Koha: `OPACShibOnly`).
+    pub patrons_by_institution_only: Option<bool>,
     /// `opac.account.renewals` (Koha: `OpacRenewalAllowed`).
     pub renewals: Option<bool>,
     /// `opac.account.hold_requests` (Koha: `OPACHoldRequests`).
@@ -346,6 +348,7 @@ impl OpacRow {
         maintenance: None,
         public_catalog: None,
         patron_accounts: None,
+        patrons_by_institution_only: None,
         renewals: None,
         hold_requests: None,
         approved_at_once: None,
@@ -516,6 +519,7 @@ pub struct OpacPolicy {
     maintenance: Resolved<bool>,
     public_catalog: Resolved<bool>,
     patron_accounts: Resolved<bool>,
+    patrons_by_institution_only: Resolved<bool>,
     renewals: Resolved<bool>,
     hold_requests: Resolved<bool>,
     approved_at_once: Resolved<bool>,
@@ -639,6 +643,10 @@ impl OpacPolicy {
             maintenance: row.saved_or_koha(row.maintenance, ChoiceKey::Maintenance),
             public_catalog: row.saved_or_koha(row.public_catalog, ChoiceKey::PublicCatalog),
             patron_accounts: row.saved_or_koha(row.patron_accounts, ChoiceKey::PatronAccounts),
+            patrons_by_institution_only: row.saved_or_koha(
+                row.patrons_by_institution_only,
+                ChoiceKey::PatronsByInstitutionOnly,
+            ),
             renewals: row.saved_or_koha(row.renewals, ChoiceKey::Renewals),
             hold_requests: row.saved_or_koha(row.hold_requests, ChoiceKey::HoldRequests),
             public_reading_lists: row
@@ -895,6 +903,13 @@ impl OpacPolicy {
     #[must_use]
     pub const fn patron_accounts(&self) -> Resolved<bool> {
         self.patron_accounts
+    }
+
+    /// Whether a patron linked to a person of the institution's sign-in enters by it alone
+    /// (docs/specs/operations/institutional-login.md, item 33; Koha: `OPACShibOnly`, off).
+    #[must_use]
+    pub const fn patrons_by_institution_only(&self) -> Resolved<bool> {
+        self.patrons_by_institution_only
     }
 
     /// Whether patrons renew their loans from the account (Koha: `OpacRenewalAllowed`, on;

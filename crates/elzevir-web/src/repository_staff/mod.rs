@@ -13,7 +13,9 @@ use axum::{
 };
 pub(crate) use canvas::{deposit_states, state_key};
 use elzevir_app::repository as r;
-use elzevir_web_templates::{DeskFileFormat, DeskVersionRow, StaffDeposit, StaffDepositFile};
+use elzevir_web_templates::{
+    DeskFileFormat, DeskText, DeskVersionRow, StaffDeposit, StaffDepositFile,
+};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -24,6 +26,7 @@ pub(super) struct Desk {
     port: Arc<dyn r::RepositoryDesk>,
     upload: Arc<Semaphore>,
     reads: Arc<Semaphore>,
+    plays: Arc<Semaphore>,
 }
 impl Desk {
     pub(super) fn new(port: Arc<dyn r::RepositoryDesk>) -> Self {
@@ -31,6 +34,7 @@ impl Desk {
             port,
             upload: Arc::new(Semaphore::new(1)),
             reads: Arc::new(Semaphore::new(2)),
+            plays: crate::delivery::play_slots(),
         }
     }
 }
@@ -235,12 +239,15 @@ async fn view(
     .collect();
     let mut heads: Vec<_> = data.deposit.files.into_values().collect();
     canvas::order(&mut heads);
+    let mut texts = texts(&heads);
     let files = heads
         .into_iter()
         .map(|f| {
+            let text = texts.remove(&f.description.id);
             let rows = versions.remove(&f.description.id).unwrap_or_default();
             let moves = groups.get(&f.description.id).copied().unwrap_or_default();
             desk_file(t, zone, (&key, published, moves), f, rows)
+                .map(|shown| StaffDepositFile { text, ..shown })
         })
         .collect::<Result<_, Failure>>()?;
     let collections = data
@@ -267,6 +274,51 @@ async fn view(
         collections,
         filter: q.filter,
     }))
+}
+/// For each supplement that may be the text of a recording of the deposit, the recordings and
+/// the one it goes with ("Audio and video on the record", item 5). A recording is not a text,
+/// and a file that has texts is a recording.
+fn texts(heads: &[r::FileHead]) -> BTreeMap<r::FileId, DeskText> {
+    let plays = |head: &r::FileHead| {
+        head.current.as_ref().is_some_and(|sent| {
+            r::shown_inline(&sent.upload.media_type, &sent.upload.display_name)
+                .is_some_and(|(_, showing)| showing.plays())
+        })
+    };
+    // A recording whose version was withdrawn keeps its texts, so it is still offered.
+    let has_texts = |id| {
+        heads
+            .iter()
+            .any(|head| head.text_of.is_some_and(|text| text.recording == id))
+    };
+    let recordings: Vec<_> = heads
+        .iter()
+        .filter(|head| plays(head) || has_texts(head.description.id))
+        .map(|head| &head.description)
+        .collect();
+    if recordings.is_empty() {
+        return BTreeMap::new();
+    }
+    heads
+        .iter()
+        .filter(|head| head.description.role == r::FileRole::Supplement)
+        .filter(|head| !recordings.iter().any(|one| one.id == head.description.id))
+        .map(|head| {
+            let recordings = (recordings.iter())
+                .map(|one| {
+                    let chosen = head.text_of.is_some_and(|text| text.recording == one.id);
+                    (format!("{:032x}", one.id.0), one.label.clone(), chosen)
+                })
+                .collect();
+            let transcript =
+                (head.text_of).is_some_and(|text| text.kind == r::TextKind::Transcript);
+            let text = DeskText {
+                recordings,
+                transcript,
+            };
+            (head.description.id, text)
+        })
+        .collect()
 }
 /// A file's card on the deposit screen, with its version history newest first (stage 5,
 /// item 19).
@@ -325,6 +377,7 @@ fn desk_file(
         versions,
         earlier,
         later,
+        text: None,
         id,
     })
 }
@@ -360,6 +413,9 @@ struct Change {
     file: Option<String>,
     seq: Option<u64>,
     together: Option<String>,
+    /// The recording a file is the text of, empty for none, and what the text is to it.
+    recording: Option<String>,
+    kind: Option<String>,
 }
 impl Change {
     fn edit(self) -> Result<r::DeskEdit, Failure> {
@@ -398,6 +454,18 @@ impl Change {
                     r::Step::Earlier
                 } else {
                     r::Step::Later
+                },
+            ),
+            "text" => r::DeskEdit::Text(
+                r::FileId(id(self.file.as_deref().ok_or_else(bad)?)?),
+                match self.recording.as_deref().ok_or_else(bad)? {
+                    "" => None,
+                    recording => Some(r::TextOf {
+                        recording: r::FileId(id(recording)?),
+                        kind: (self.kind.as_deref())
+                            .and_then(r::TextKind::from_code)
+                            .ok_or_else(bad)?,
+                    }),
                 },
             ),
             "retire" => r::DeskEdit::Retire(

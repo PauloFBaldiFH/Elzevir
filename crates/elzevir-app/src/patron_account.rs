@@ -242,6 +242,8 @@ pub struct EndedHold {
     pub ended: Date,
     /// How it ended.
     pub end: HoldEnd,
+    /// The volume the hold asked for (docs/specs/circulation/volume-holds.md, item 15).
+    pub volume: Option<String>,
 }
 
 /// One page of a patron's ended holds (spec, items 75 and 76).

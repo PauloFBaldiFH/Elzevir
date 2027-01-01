@@ -91,15 +91,18 @@ pub struct Person {
     pub email: Option<Email>,
     /// The name the person signs in with there.
     pub username: Option<String>,
+    /// What came in the field that the library reads the number of a patron from, when the
+    /// provider is offered to them (item 26).
+    pub number: Option<String>,
 }
 
 /// What a provider can do besides proving who somebody is (ADR 0049, items 15 and 16).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderOffers {
     /// It says when the person last typed the password.
     pub says_when: bool,
-    /// It ends its own session when asked.
-    pub signs_out: bool,
+    /// The address where it ends its own session, when it does that.
+    pub leaves_at: Option<String>,
 }
 
 /// A whole answer, checked.
@@ -111,6 +114,46 @@ pub struct Answer {
     pub proved_at: Option<Timestamp>,
     /// What this provider can do.
     pub offers: ProviderOffers,
+    /// The names of the fields that came, for whoever chooses one of them.
+    pub fields: Vec<String>,
+}
+
+impl Attempt {
+    /// When the person was sent to the provider.
+    #[must_use]
+    pub fn sent_at(&self) -> Timestamp {
+        self.until - ATTEMPT_LASTS
+    }
+}
+
+/// How far the clock of a provider may be from this one.
+const CLOCKS_DIFFER: SignedDuration = SignedDuration::from_mins(2);
+
+/// Why an answer does not confirm an act (item 36).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum NotConfirmed {
+    /// The provider does not say when the password was typed.
+    #[error("the provider does not say when the person signed in")]
+    Unsaid,
+    /// It was typed before the person was sent there.
+    #[error("the person signed in before being asked")]
+    Before,
+}
+
+impl Answer {
+    /// Checks that the person typed the password there after being sent, at `sent` (ADR 0049,
+    /// item 15): being signed in there from before confirms nothing.
+    ///
+    /// # Errors
+    ///
+    /// See [`NotConfirmed`].
+    pub fn confirms(&self, sent: Timestamp) -> Result<(), NotConfirmed> {
+        let proved_at = self.proved_at.ok_or(NotConfirmed::Unsaid)?;
+        if proved_at < sent - CLOCKS_DIFFER {
+            return Err(NotConfirmed::Before);
+        }
+        Ok(())
+    }
 }
 
 /// What is wrong with an answer that came and was not accepted (item 9).
@@ -210,4 +253,39 @@ pub trait ProviderFlow: Send + Sync {
         returned: &Returned,
         now: Timestamp,
     ) -> Result<Answer, FlowFailure>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_password_typed_after_the_person_was_sent_confirms() {
+        let sent: Timestamp = "2026-12-31T12:00:00Z".parse().unwrap();
+        let answer = |proved_at| Answer {
+            person: Person {
+                issuer: "https://login.example".to_owned(),
+                subject: "f3a1".to_owned(),
+                name: None,
+                email: None,
+                username: None,
+                number: None,
+            },
+            proved_at,
+            offers: ProviderOffers {
+                says_when: proved_at.is_some(),
+                leaves_at: None,
+            },
+            fields: Vec::new(),
+        };
+        let typed = |seconds: i64| {
+            let at = sent + SignedDuration::from_secs(seconds);
+            answer(Some(at)).confirms(sent)
+        };
+        assert_eq!(typed(20), Ok(()));
+        // The two clocks may differ a little, and no more than that.
+        assert_eq!(typed(-120), Ok(()));
+        assert_eq!(typed(-121), Err(NotConfirmed::Before));
+        assert_eq!(answer(None).confirms(sent), Err(NotConfirmed::Unsaid));
+    }
 }

@@ -1,5 +1,6 @@
 {# docs/specs/opac/showcases-of-use.md, items 5 to 7. #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ t.get("popular-title") }}{% endblock %}
 {% block content %}
 <h1>{{ t.get("popular-title") }}</h1>

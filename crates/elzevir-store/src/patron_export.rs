@@ -265,10 +265,23 @@ const LISTS: &[(&str, &str)] = &[
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY notice_id",
     ),
+    (
+        "notice_bookings",
+        "SELECT * FROM notice_bookings
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
     // The patron's Telegram chats (message-preferences.md, item 27).
     (
         "telegram_links",
         "SELECT * FROM telegram_links WHERE patron_id = ?1",
+    ),
+    // Who they are at the institution's sign-in (institutional-login.md, item 31).
+    (
+        "sign_in_links",
+        "SELECT p.name AS provider, l.subject, l.linked_at
+         FROM patron_sign_in_links l JOIN sign_in_providers p ON p.id = l.provider_id
+         WHERE l.patron_id = ?1 ORDER BY p.name, l.linked_at",
     ),
     // The new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
     ("serial_alerts", crate::serial_alerts::EXPORTED),

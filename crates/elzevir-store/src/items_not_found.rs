@@ -13,6 +13,7 @@ use elzevir_domain::hold::HoldId;
 use rusqlite::{Connection, params};
 
 use crate::cached::CachedStatements;
+use crate::hold_volumes::of_volume;
 use crate::holds::date;
 use crate::{CommandFailed, StoreError};
 
@@ -32,14 +33,18 @@ pub(crate) fn mark(
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let marked = connection
         .execute_cached(
-            "INSERT OR IGNORE INTO items_not_found (item_id, noted_at, noted_by)
+            concat!(
+                "INSERT OR IGNORE INTO items_not_found (item_id, noted_at, noted_by)
              SELECT i.id, ?3, ?4 FROM holds h JOIN items i ON i.instance_id = h.instance_id
              WHERE h.id = ?1 AND i.id = ?2 AND h.found IS NULL
-               AND (h.item_id IS NULL OR h.item_id = i.id)
+               AND (h.item_id IS NULL OR h.item_id = i.id) AND ",
+                of_volume!(),
+                "
                AND i.lost = 0 AND i.withdrawn = 0
                AND NOT EXISTS (SELECT 1 FROM items_out l WHERE l.item_id = i.id)
                AND NOT EXISTS (SELECT 1 FROM transfers t
-                               WHERE t.item_id = i.id AND t.arrived_at IS NULL)",
+                               WHERE t.item_id = i.id AND t.arrived_at IS NULL)"
+            ),
             params![
                 asked.hold.0,
                 asked.item.0,
@@ -105,7 +110,7 @@ fn marked(
 /// on a shelf for them, and none is on loan, on its way or set aside, to come back.
 fn stuck(connection: &Connection, branch: Option<BranchId>) -> rusqlite::Result<Vec<StuckHold>> {
     connection
-        .prepare_cached(
+        .prepare_cached(concat!(
             "WITH waiting AS (
                  SELECT h.id, h.instance_id, h.item_id, h.pickup_id,
                         coalesce(h.starts_on, h.placed_on) AS since
@@ -121,7 +126,10 @@ fn stuck(connection: &Connection, branch: Option<BranchId>) -> rusqlite::Result<
                         OR EXISTS (SELECT 1 FROM holds s
                                    WHERE s.item_id = i.id AND s.found IS NOT NULL) AS coming
                  FROM waiting w JOIN items i ON i.instance_id = w.instance_id
-                 WHERE (w.item_id IS NULL OR w.item_id = i.id)
+                 JOIN holds h ON h.id = w.id
+                 WHERE (w.item_id IS NULL OR w.item_id = i.id) AND ",
+            of_volume!(),
+            "
                    AND i.lost = 0 AND i.withdrawn = 0 AND i.not_for_loan = 0
              )
              SELECT w.id, w.instance_id, n.title, b.name, w.since,
@@ -132,7 +140,7 @@ fn stuck(connection: &Connection, branch: Option<BranchId>) -> rusqlite::Result<
              JOIN branches b ON b.id = w.pickup_id
              WHERE NOT EXISTS (SELECT 1 FROM copies c WHERE c.hold = w.id AND c.coming)
              ORDER BY w.since, w.id",
-        )?
+        ))?
         .query_map([branch.map(|branch| branch.0)], |row| {
             let since: String = row.get(4)?;
             let (missing, refused): (u32, u32) = (row.get(5)?, row.get(6)?);

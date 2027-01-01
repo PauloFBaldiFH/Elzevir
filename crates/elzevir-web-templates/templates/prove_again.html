@@ -1,0 +1,4 @@
+{# How a patron proves again who they are, for the act of the form it is in: at the institution's sign-in, or with the password kept here (docs/specs/operations/institutional-login.md, item 36). #}
+{% macro prove_again(proof, hint, focus) %}{% if proof.proved %}<p class="codes-alert codes-saved" role="status">{{ t.get("opac-confirm-done") }}</p>{% else %}{% for (name, address) in &proof.ways %}<p><a class="button-link" href="{{ address }}">{{ t.get_with("opac-confirm-by", "provider", name) }}</a></p>{% endfor %}
+    {% if proof.password %}<label>{{ t.get("opac-privacy-password") }}
+      <input type="password" name="senha" required maxlength="128" autocomplete="current-password" aria-describedby="{{ hint }}"{% if focus %} autofocus{% endif %}></label>{% endif %}{% endif %}{% endmacro %}

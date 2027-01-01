@@ -248,6 +248,7 @@ pub(super) fn sign_in_provider(command: &ProviderCommand, output: &WriteOutput) 
         ProviderCommand::Edit { id, .. }
         | ProviderCommand::Remove { id, .. }
         | ProviderCommand::Tested { id, .. }
+        | ProviderCommand::OfferToPatrons { id, .. }
         | ProviderCommand::OfferToStaff { id, .. } => Some(*id),
         ProviderCommand::Add(_) => match as_variant!(output, WriteOutput::SignInProviders) {
             Some(ProviderOutput::Saved { id, .. }) => Some(*id),

@@ -89,7 +89,7 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
         .iter()
         .map(|hold| HoldRow {
             id: hold.id.0,
-            title: hold.title.clone(),
+            title: crate::hold_volume_form::titled(&hold.title, hold.volume.as_deref()),
             barcode: hold.barcode.clone(),
             pickup: hold.pickup.clone(),
             days: days(t, hold),
@@ -401,6 +401,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             "barcode" => barcode = value,
             "level" if value == "item" => level = Some(On::One(HoldLevel::Item)),
             "level" if value == "record" => level = Some(On::One(HoldLevel::Record)),
+            "level" if value == "volume" => level = Some(On::One(HoldLevel::Volume)),
             "level" if value == "any" => level = Some(On::AnyEdition),
             "pickup" => pickup = Pickup::read(&value),
             // The browser sends an empty date when none was chosen.
@@ -705,7 +706,7 @@ async fn exception_form(
     let posted = posted.unwrap_or_default();
     Ok(HoldExceptionForm {
         kept,
-        fields: posted.fields(session, offered_reasons(state).await?),
+        fields: posted.fields(state, session, offered_reasons(state).await?),
     })
 }
 
@@ -811,6 +812,7 @@ mod tests {
             date: None,
             request: None,
             comes_from: None,
+            volume: None,
         }
     }
 

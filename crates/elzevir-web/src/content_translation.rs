@@ -14,7 +14,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use elzevir_app::content_translations::{ContentTranslation, StoredTranslation, WrittenLanguage};
 use elzevir_app::contents::{
-    Content, ContentCommand, ContentError, ContentId, ContentLibrary, ContentRefusal, ContentTitle,
+    Content, ContentBody, ContentCommand, ContentError, ContentId, ContentLibrary, ContentRefusal,
+    ContentTitle,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::language::Language;
@@ -24,7 +25,8 @@ use jiff::Timestamp;
 use crate::AppState;
 use crate::contents::{
     ContentFields, RemoveFields, Said, Subject, Typed, UNPROCESSABLE, apply, edited, fields_of,
-    form, open, refusal_text, refused_block, stored, typed_block, typed_body, typed_refusal,
+    form, may_write, open, refusal_text, refused_block, stored, typed_block, typed_body,
+    typed_refusal,
 };
 use crate::contents_shown::{Drawn, PageAddresses, body_html};
 use crate::security::tokens_match;
@@ -257,7 +259,7 @@ async fn save(
         contents,
         content,
         language,
-        ..
+        written,
     } = match named(&state, &headers, id, &tag).await {
         Ok(named) => named,
         Err(response) => return *response,
@@ -273,7 +275,15 @@ async fn save(
         Err(redrawn) => return redrawn,
     };
     let t = &state.inner.i18n;
-    let said = match said(&content, &typed) {
+    let kept: Vec<&ContentBody> = [&content.draft.body]
+        .into_iter()
+        .chain(written.as_ref().map(|text| &text.said.body))
+        .collect();
+    let allowed = said(&content, &typed).and_then(|said| {
+        may_write(&session, &said.body, &kept)?;
+        Ok(said)
+    });
+    let said = match allowed {
         Ok(said) => said,
         Err(refusal) => {
             let fields = typed.opening(typed_block(&refusal));

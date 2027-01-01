@@ -12,7 +12,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::hold_queue::{
-    MAX_REASON_CHARS, PageOf, ROWS_PER_PAGE, TitleHold, TitleOrder, TitleQueue, titles_page,
+    MAX_REASON_CHARS, PageOf, ROWS_PER_PAGE, TitleHold, TitleOrder, TitleQueue, VolumeWanted,
+    titles_page,
 };
 use elzevir_app::holds::Suspension;
 use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError};
@@ -496,6 +497,18 @@ fn pickups(queue: &TitleQueue, chosen: Option<BranchId>) -> Vec<DeskOption> {
         .collect()
 }
 
+/// The volume the hold asks for, and whether the title has it no more.
+fn wanted_volume(t: &I18n, wanted: Option<&VolumeWanted>) -> String {
+    wanted.map_or_else(String::new, |wanted| {
+        let key = if wanted.gone {
+            "queue-volume-gone"
+        } else {
+            "queue-volume"
+        };
+        t.get_with(key, "volume", &wanted.volume)
+    })
+}
+
 fn row(
     t: &I18n,
     elsewhere: &Elsewhere,
@@ -519,6 +532,7 @@ fn row(
         placed_on: shown(t, hold.placed_on),
         pickup: hold.pickup.clone(),
         wants: match (&hold.barcode, hold.one_item) {
+            (_, false) if hold.volume.is_some() => wanted_volume(t, hold.volume.as_ref()),
             (Some(barcode), true) => t.get_with("queue-one-item", "barcode", barcode),
             (None, true) => t.get("queue-one-item-unmarked"),
             (_, false) => t.get("queue-any-item"),

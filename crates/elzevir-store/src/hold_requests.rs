@@ -142,6 +142,7 @@ pub(crate) fn offer(
                 patron,
                 instance: edition.instance,
                 target: HoldTarget::Record,
+                volume: None,
                 pickup,
                 placer: HoldPlacer::Patron,
                 // The offer comes before the patron writes any.
@@ -253,6 +254,7 @@ pub(crate) fn hold_any_edition(
         patron: asked.patron,
         instance,
         target: HoldTarget::Record,
+        volume: None,
         pickup,
         placer,
         days: Some((asked.from, asked.until)),

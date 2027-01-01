@@ -61,11 +61,37 @@
   {% if offered %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ t.get("signin-staff-saved") }}</p>{% endif %}
   <p>{% if offer.in_force %}{{ t.get("signin-staff-on") }}{% else if offer.offered %}{{ t.get("signin-staff-waits") }}{% else %}{{ t.get("signin-staff-off") }}{% endif %}{% if let Some(text) = linked %} {{ text }}{% endif %}</p>
   <p class="form-hint">{{ t.get("signin-staff-hint") }}</p>
+  <p class="form-hint">{% if offer.only %}{{ t.get("signin-staff-only") }}{% else %}{{ t.get("signin-staff-beside") }}{% endif %} <a href="/equipe/admin/escolhas">{{ t.get("signin-only-change") }}</a></p>
   {% if offer.offered || offer.tested %}<form method="post" action="{{ offer.action }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
     {% if offer.offered %}<button type="submit" name="equipe" value="nao">{{ t.get("signin-staff-take-back") }}</button>{% else %}<button type="submit" name="equipe" value="sim">{{ t.get("signin-staff-offer") }}</button>{% endif %}
   </form>{% else %}<p>{{ t.get("signin-staff-needs-test") }}</p>{% endif %}
+</section>
+{% endif %}
+{% if let Some(offer) = patrons %}
+<section class="currency-form" id="leitores" aria-labelledby="signin-patrons-title">
+  <h2 id="signin-patrons-title">{{ t.get("signin-patrons") }}</h2>
+  {% if offered_to_patrons %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ t.get("signin-staff-saved") }}</p>{% endif %}
+  <p>{% if offer.in_force %}{{ t.get("signin-patrons-on") }}{% else if offer.offered && offer.return_address.is_some() %}{{ t.get("signin-patrons-waits") }}{% else %}{{ t.get("signin-patrons-off") }}{% endif %}{% if let Some(text) = offer.linked %} {{ text }}{% endif %}</p>
+  <p class="form-hint">{% if offer.only %}{{ t.get("signin-patrons-only") }}{% else %}{{ t.get("signin-patrons-beside") }}{% endif %} <a href="/equipe/admin/escolhas">{{ t.get("signin-only-change") }}</a></p>
+  {% if let Some(address) = offer.return_address %}<p>{{ t.get("signin-patrons-return-address") }} <code>{{ address }}</code></p>{% else %}<p class="codes-alert servers-warning">{{ t.get("signin-patrons-no-address") }}</p>{% endif %}
+  {% if offer.offered || (offer.tested && offer.return_address.is_some()) %}<form class="vendor-form" method="post" action="{{ offer.action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+    <fieldset>
+      <legend>{{ t.get("signin-patrons-find") }}</legend>
+      <p class="form-hint">{{ t.get("signin-patrons-find-hint") }}</p>
+      {% for choice in offer.choices %}<label class="currency-check"><input type="radio" name="achar" value="{{ choice.value }}"{% if choice.chosen %} checked{% endif %}><span>{{ choice.name }} <span class="muted">{{ choice.found }}</span></span></label>
+      {% endfor %}
+    </fieldset>
+    <label class="currency-field vendor-name-field"><span>{{ t.get("signin-patrons-field") }}</span><input type="text" name="campo" value="{{ offer.field }}" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="signin-patrons-field-hint"{% if offer.wrong_field %} aria-invalid="true" autofocus{% endif %}></label>
+    <p class="form-hint" id="signin-patrons-field-hint">{{ t.get("signin-patrons-field-hint") }}</p>
+    <div class="currency-buttons">
+      {% if offer.tested %}<button type="submit" name="leitores" value="sim">{% if offer.offered %}{{ t.get("signin-patrons-save") }}{% else %}{{ t.get("signin-patrons-offer") }}{% endif %}</button>{% endif %}
+      {% if offer.offered %}<button type="submit" name="leitores" value="nao" class="quiet">{{ t.get("signin-patrons-take-back") }}</button>{% endif %}
+    </div>
+  </form>{% else if !offer.tested %}<p>{{ t.get("signin-patrons-needs-test") }}</p>{% endif %}
 </section>
 {% endif %}
 {% if let Some(url) = remove %}
@@ -74,7 +100,7 @@
   <form method="post" action="{{ url }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if let Some(row_version) = form.row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
-    <p>{{ t.get("signin-remove-warning") }}{% if let Some(text) = linked %} {{ text }} {{ t.get("signin-remove-linked") }}{% endif %}</p>
+    <p>{{ t.get("signin-remove-warning") }}{% if let Some(text) = linked %} {{ text }}{% endif %}{% if let Some(offer) = patrons %}{% if let Some(text) = offer.linked %} {{ text }}{% endif %}{% if linked.is_some() || offer.linked.is_some() %} {{ t.get("signin-remove-linked") }}{% endif %}{% endif %}</p>
     <button type="submit" class="danger">{{ t.get("signin-remove-confirm") }}</button>
   </form>
 </details>

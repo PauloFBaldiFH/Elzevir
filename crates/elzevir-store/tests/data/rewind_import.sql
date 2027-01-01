@@ -1,3 +1,25 @@
+-- Undo migration 516 (the messages about a booking).
+DROP TABLE koha_booking_keys;
+DROP TABLE notice_bookings;
+-- Undo migration 515 (the institution's sign-in alone).
+ALTER TABLE staff_settings DROP COLUMN staff_by_institution_only;
+ALTER TABLE opac_account_settings DROP COLUMN patrons_by_institution_only;
+-- Undo migration 514 (the library's own style).
+DROP TABLE library_style;
+DROP TABLE library_style_versions;
+DELETE FROM staff_permissions WHERE permission = 'opac_style';
+DELETE FROM staff_profile_permissions WHERE permission = 'opac_style';
+-- Undo migration 513 (the holds by volume).
+ALTER TABLE circulation_settings DROP COLUMN hold_by_volume;
+ALTER TABLE ended_holds DROP COLUMN volume;
+ALTER TABLE holds DROP COLUMN volume;
+DROP VIEW item_volumes;
+-- Undo migration 512 (the patrons by the institution's sign-in).
+DROP TABLE patron_sign_in_links;
+DROP TABLE patron_sign_in_providers;
+-- Undo migration 511 (the captions and transcripts of recordings).
+DROP TABLE repo_file_texts;
+ALTER TABLE technical_settings DROP COLUMN player_sites;
 -- Undo migration 510 (what a record template demands and starts with).
 ALTER TABLE form_template_fields DROP COLUMN starting;
 ALTER TABLE quality_rules DROP COLUMN for_all;

@@ -16,6 +16,7 @@ use elzevir_app::loans::{
 use elzevir_app::modules::{
     Module, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings as _,
 };
+use elzevir_app::notices::{NoticeAbout, NoticeQueue as _};
 use elzevir_app::patrons::HistoryPart;
 use elzevir_app::staff::StaffId;
 use elzevir_app::trail::TrailReader as _;
@@ -752,4 +753,109 @@ fn a_booking_that_ended_forgets_its_patron() {
         })
         .unwrap();
     assert_eq!(named, 0);
+}
+
+/// Items 25 to 27: what the patron is told, from which branch, and what is kept of it.
+#[test]
+fn the_patron_is_told_of_what_changes_for_them() {
+    let bookings = Bookings::new(2);
+    let database = bookings.library.dir.path().join("elzevir.db");
+    let patron = bookings.library.patron("1");
+    let edit = |sql: &str| {
+        let connection = rusqlite::Connection::open(&database).unwrap();
+        connection.execute_batch(sql).unwrap();
+    };
+    let messages = || {
+        let connection = rusqlite::Connection::open(&database).unwrap();
+        let mut statement = connection
+            .prepare(
+                "SELECT n.kind || ' ' || n.status || ' ' || date(x.starts) || ' ' || date(x.ends)
+                        || ' ' || coalesce(x.reason, '-')
+                 FROM notices n JOIN notice_bookings x ON x.notice_id = n.id ORDER BY n.id",
+            )
+            .unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<String>>>()
+            .unwrap()
+    };
+    let days = |first, last| format!("{} {}", day(first), day(last));
+
+    edit("UPDATE patrons SET email = NULL");
+    let made = bookings.make(patron, (Some(1), (5, 6))).unwrap();
+    let mut told = vec![format!("BOOKING_CONFIRMATION failed {} -", days(5, 6))];
+    assert_eq!(messages(), told);
+
+    edit("UPDATE patrons SET email = 'fulano@example.org'");
+    let change = |item, wanted| {
+        bookings
+            .book(BookingCommand::Change {
+                booking: made.booking,
+                row_version: bookings.open()[0].row_version,
+                wish: bookings.wish(item, wanted),
+                at: moment(0),
+            })
+            .unwrap();
+    };
+    // Another copy for the same days is nothing to write about.
+    change(Some(2), (5, 6));
+    assert_eq!(messages(), told);
+    change(Some(2), (5, 8));
+    told.push(format!("BOOKING_MODIFICATION pending {} -", days(5, 8)));
+    assert_eq!(messages(), told);
+    bookings
+        .book(BookingCommand::Cancel {
+            booking: made.booking,
+            reason: None,
+            at: moment(0),
+        })
+        .unwrap();
+    told.push(format!("BOOKING_CANCELLATION pending {} -", days(5, 8)));
+    assert_eq!(messages(), told);
+    let mails = bookings.library.store.pending_emails(10).unwrap();
+    let about: Vec<_> = (mails.iter())
+        .filter(|mail| matches!(mail.about, NoticeAbout::Booking(_)))
+        .collect();
+    assert_eq!(about.len(), 2);
+
+    // One nobody collected ends without a word, as in Koha.
+    bookings.make(patron, (Some(1), (1, 1))).unwrap();
+    let before = messages().len();
+    bookings.close(2);
+    assert_eq!(messages().len(), before);
+}
+
+/// Item 28: the patron ends their own booking, and no other.
+#[test]
+fn a_patron_cancels_only_their_own_booking() {
+    let bookings = Bookings::new(1);
+    let [owner, other] = ["1", "2"].map(|card| bookings.library.patron(card));
+    let made = bookings.make(owner, (None, (5, 6))).unwrap();
+    let cancel = |patron| {
+        bookings
+            .library
+            .store
+            .patron_hold(CirculationCommand::Booking(BookingCommand::OwnCancel {
+                booking: made.booking,
+                patron: Some(patron),
+                at: moment(0),
+            }))
+    };
+    for _ in 0..2 {
+        let refused = cancel(other).unwrap_err();
+        assert!(
+            matches!(
+                refused,
+                elzevir_app::circulation_rules::CirculationDeskError::Refused(
+                    CirculationRefusal::Booking(BookingRefused::NotOpen)
+                )
+            ),
+            "{refused:?}"
+        );
+    }
+    assert_eq!(bookings.open().len(), 1);
+    cancel(owner).unwrap();
+    assert!(bookings.open().is_empty());
+    assert!(cancel(owner).is_err());
 }

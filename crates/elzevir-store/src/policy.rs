@@ -49,6 +49,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_activity::Activities;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
+use elzevir_domain::player_sites::PlayerSites;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::previous_loan::AskPreviousLoan;
@@ -171,8 +172,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     approved_at_once, over_limit_waits,
                     copies_show, branch_facets, request_mails, request_mail_address,
                     place_looks_at, own_branch_first,
-                    branch_pages,
-                    news_of_any_branch,
+                    branch_pages, news_of_any_branch,
                     (SELECT count(*) > 1
                             OR coalesce(max(coalesce(address, phone, email, url)), '') <> ''
                        FROM branches
@@ -182,7 +182,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     status_names,
                     self_registration_unique_email, registration_mail,
                     registration_mail_address, hidden_records_networks, hidden_notes,
-                    author_information
+                    author_information, patrons_by_institution_only
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -226,6 +226,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     hidden_records_networks: text(row, 62)?.as_deref().map(LibraryNetworks::read),
                     hidden_notes: text(row, 63)?.as_deref().map(HiddenNotes::from_text),
                     author_information: text(row, 64)?.as_deref().map(ShownFacts::from_text),
+                    patrons_by_institution_only: flag(row, 65)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
@@ -279,7 +280,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     authority_hierarchy, related_terms_in_search,
                     consider_heading_use, show_heading_use,
                     import_protected, import_fills, import_joins, import_keeps_missing,
-                    online_notice_days
+                    online_notice_days, player_sites
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -315,6 +316,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     import_joins: text(row, 28)?.as_deref().map(FieldGroups::from_text),
                     import_keeps_missing: text(row, 29)?.as_deref().map(FieldGroups::from_text),
                     online_notice_days: row.get(30)?,
+                    // The writer keeps only what is read; another text is no site.
+                    player_sites: text(row, 31)?.as_deref().and_then(PlayerSites::parse),
                 })
             },
         )
@@ -368,7 +371,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     hide_patron_contacts, staff_see_history, staff_search_order,
                     part_order, organization_code,
                     branches_kept_apart,
-                    notice_texts_at_session_branch, browse_results, last_patrons
+                    notice_texts_at_session_branch, browse_results, last_patrons,
+                    staff_by_institution_only
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -404,6 +408,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     notice_texts_at_session_branch: flag(row, 23)?,
                     browse_results: flag(row, 24)?,
                     last_patrons: row.get(25)?,
+                    staff_by_institution_only: flag(row, 26)?,
                 })
             },
         )
@@ -514,7 +519,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_renewal_limit_override, allow_renewal_debt_override,
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
                     copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin, confirm_parts,
-                    debts_not_counted, recall_goes_first, opening_hours
+                    debts_not_counted, recall_goes_first, opening_hours, hold_by_volume
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -724,6 +729,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     debts_not_counted: text(row, 182)?.as_deref().map(UncountedDebts::from_text),
                     recall_goes_first: flag(row, 183)?,
                     opening_hours: named(row, 184, ConsiderLibraryHours::from_koha)?,
+                    hold_by_volume: flag(row, 185)?,
                 })
             },
         )

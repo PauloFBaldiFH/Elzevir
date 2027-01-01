@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::backdrop::{Background, BackgroundChoice, BackgroundImage, IconImage};
 use crate::content_images::{ImageBytes, ImageId};
 use crate::full_text::FullText;
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// Most characters of the library's name (spec, item 1).
 pub const MAX_NAME_CHARS: usize = 80;
@@ -367,12 +367,25 @@ pub enum AppearanceCommand {
         /// The version the person edited.
         row_version: i64,
     },
+    /// The library's own style for the public pages, under a permission of its own
+    /// (docs/specs/interface/library-style.md, item 12).
+    Style(crate::library_style::StyleCommand),
     /// The switch: Koha's `LibraryName`, which leaves the logo and accent as they are
     /// (spec, item 8).
     MigrateKohaName(LibraryName),
 }
 
 impl AppearanceCommand {
+    /// What it asks for. Koha: `manage_sysprefs` for how the portal looks; here the style
+    /// has a permission of its own (docs/specs/interface/library-style.md).
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::Style(_) => Permission::OpacStyle,
+            _ => Permission::OpacAppearance,
+        }
+    }
+
     /// The kind recorded in `audit_log`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -391,6 +404,7 @@ impl AppearanceCommand {
             Self::Discovery { .. } => "appearance.discovery",
             Self::FullText { .. } => "appearance.full_text",
             Self::Elsewhere { .. } => "appearance.elsewhere",
+            Self::Style(command) => command.kind(),
             Self::MigrateKohaName(_) => "appearance.migrate_koha",
         }
     }
@@ -413,6 +427,7 @@ impl AppearanceCommand {
             | Self::Discovery { .. }
             | Self::FullText { .. }
             | Self::Elsewhere { .. }
+            | Self::Style(_)
             | Self::MigrateKohaName(_) => None,
         }
     }

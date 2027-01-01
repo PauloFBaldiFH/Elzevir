@@ -7,6 +7,9 @@
     reason = "integration helpers fail the test on error"
 )]
 
+#[path = "library_style_page/mod.rs"]
+mod library_style;
+
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};

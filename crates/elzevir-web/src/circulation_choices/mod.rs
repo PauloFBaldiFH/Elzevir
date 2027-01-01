@@ -361,6 +361,13 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             };
             return t.get_numbers(key, &[("patrons", patrons)]);
         }
+        Impact::PasswordsNoLongerOpen { passwords } => {
+            let key = match choice {
+                ChoiceKey::StaffByInstitutionOnly => "choice-preview-staff-passwords-end",
+                _ => "choice-preview-patron-passwords-end",
+            };
+            return t.get_numbers(key, &[("passwords", passwords)]);
+        }
         Impact::PatronsToMove { patrons } => {
             return t.get_numbers("choice-preview-patrons-to-move", &[("patrons", patrons)]);
         }
@@ -573,6 +580,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::RelatedTermsInSearch => rows.technical.related_terms_in_search.is_some(),
         ChoiceKey::ContentWarningField => rows.technical.content_warning_field.is_some(),
         ChoiceKey::FieldHelpAddress => rows.technical.field_help_address.is_some(),
+        ChoiceKey::PlayerSites => rows.technical.player_sites.is_some(),
         ChoiceKey::ImportProtected => rows.technical.import_protected.is_some(),
         ChoiceKey::ImportFills => rows.technical.import_fills.is_some(),
         ChoiceKey::ImportJoins => rows.technical.import_joins.is_some(),
@@ -639,6 +647,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
+        ChoiceKey::StaffByInstitutionOnly => rows.staff.staff_by_institution_only.is_some(),
+        ChoiceKey::PatronsByInstitutionOnly => rows.opac.patrons_by_institution_only.is_some(),
         ChoiceKey::SessionMinutes => rows.staff.session_minutes.is_some(),
         ChoiceKey::AskBranch => rows.staff.ask_branch.is_some(),
         ChoiceKey::BranchByNetwork => rows.staff.branch_by_network.is_some(),
@@ -738,6 +748,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::CourseEndNoticeDays => row.course_end_notice_days.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OpeningHours => row.opening_hours.is_some(),
+        ChoiceKey::HoldByVolume => row.hold_by_volume.is_some(),
         ChoiceKey::RecallGoesFirst => row.recall_goes_first.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),
         ChoiceKey::DifferenceClosedAlone => row.difference_closed_alone.is_some(),
@@ -899,6 +910,7 @@ const fn text_field(format: TextFormat) -> (&'static str, &'static str) {
         TextFormat::Lines => ("choice-lines", "choice-lines-hint"),
         TextFormat::MarcField => ("choice-marc-field", "choice-marc-field-hint"),
         TextFormat::TermPage => ("choice-term-page", "choice-term-page-hint"),
+        TextFormat::Sites => ("choice-sites", "choice-sites-hint"),
     }
 }
 
@@ -1369,6 +1381,7 @@ pub(crate) fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> Str
             "choice",
             &t.get(key.info().question),
         ),
+        CirculationSettingsRefusal::NoEmergencyAccess => t.get("choices-error-no-emergency"),
         CirculationSettingsRefusal::NothingInProfile => t.get("profile-error-nothing"),
         CirculationSettingsRefusal::ProfileReason => t.get("profile-error-reason"),
         CirculationSettingsRefusal::NotUndoable => t.get("profile-error-undo"),
@@ -1483,6 +1496,10 @@ pub(crate) async fn save(
                         format: TextFormat::TermPage,
                         ..
                     } => "choices-error-term-page",
+                    ChoiceType::Text {
+                        format: TextFormat::Sites,
+                        ..
+                    } => "choices-error-sites",
                     _ => "choices-error-networks",
                 },
                 Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",

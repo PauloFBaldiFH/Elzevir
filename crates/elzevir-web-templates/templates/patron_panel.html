@@ -12,7 +12,7 @@
     <button type="button" disabled>{{ t.get("opac-login-submit") }}</button>
   </form>
   <p class="muted" id="login-soon">{{ t.get("opac-login-soon") }}</p>
-  {% when PatronPanel::SignIn with { csrf, card, error, back, recovery, registration } %}
+  {% when PatronPanel::SignIn with { csrf, card, error, ways, back, recovery, registration } %}
   <h2 id="login-title">{{ t.get("opac-login-title") }}</h2>
   <p class="muted">{{ t.get("opac-login-hint") }}</p>
   {% if !t.portal().public_catalog %}<p>{{ t.get("opac-closed-sign-in") }}</p>{% endif %}
@@ -25,6 +25,7 @@
     <input type="password" name="password" required maxlength="128" autocomplete="current-password" placeholder="{{ t.get("opac-login-password") }}" aria-label="{{ t.get("opac-login-password") }}">
     <button type="submit">{{ t.get("opac-login-submit") }}</button>
   </form>
+  {% for (name, url) in ways %}<p><a class="button-link" href="{{ url }}" rel="nofollow">{{ t.get_with("opac-by-provider", "provider", name) }}</a></p>{% endfor %}
   {% if recovery %}<p class="muted"><a href="/conta/senha">{{ t.get("opac-password-forgot") }}</a></p>{% endif %}
   {% if registration %}<p class="muted"><a href="/conta/cadastro">{{ t.get("opac-registration-open") }}</a></p>{% endif %}
   {% when PatronPanel::SignedIn with { greeting, csrf, savings } %}

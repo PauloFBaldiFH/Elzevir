@@ -123,8 +123,8 @@ struct Metadata {
     secret_goes: SecretGoes,
     /// The return names its issuer (RFC 9207).
     names_itself: bool,
-    /// It ends its own session when asked (RP-Initiated Logout 1.0).
-    signs_out: bool,
+    /// Where it ends its own session (RP-Initiated Logout 1.0).
+    leaves_at: Option<String>,
 }
 
 /// What a provider said about itself, and when.
@@ -216,7 +216,7 @@ impl OpenIdConnect {
                 .get("authorization_response_iss_parameter_supported")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
-            signs_out: address("end_session_endpoint").is_some(),
+            leaves_at: address("end_session_endpoint"),
         })
     }
 }

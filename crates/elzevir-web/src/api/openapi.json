@@ -2361,6 +2361,145 @@
           }
         ]
       }
+    },
+    "/api/v1/patron/bookings": {
+      "get": {
+        "operationId": "bookings",
+        "summary": "The patron's open bookings, by the day they begin.",
+        "tags": [
+          "patron"
+        ],
+        "security": [
+          {
+            "patronToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bookings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Booking"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The library takes no bookings, or the server has no patron accounts or circulation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The patron accounts or circulation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patron/bookings/{id}": {
+      "delete": {
+        "operationId": "cancelBooking",
+        "summary": "Cancel a booking.",
+        "tags": [
+          "patron"
+        ],
+        "security": [
+          {
+            "patronToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The booking was cancelled."
+          },
+          "404": {
+            "description": "The library takes no bookings, the server has no patron accounts or circulation, or the booking is not an open one of the patron.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The patron accounts or circulation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The hold.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2944,6 +3083,7 @@
               "too_long",
               "item_not_allowed",
               "item_required",
+              "volume",
               "not_allowed",
               "not_offered",
               "in_parts",
@@ -3274,6 +3414,7 @@
           "pickup_may_change",
           "note",
           "request",
+          "volume",
           "recall"
         ],
         "properties": {
@@ -3348,6 +3489,11 @@
             "nullable": true,
             "description": "The request for any edition of a Work that the hold is part of: holds with the same number are met by one Item, and count as one hold. Null for an ordinary hold."
           },
+          "volume": {
+            "type": "string",
+            "nullable": true,
+            "description": "The volume the hold asks for, met by any Item of that volume; null for any other hold."
+          },
           "recall": {
             "type": "object",
             "nullable": true,
@@ -3395,6 +3541,11 @@
             "type": "integer",
             "nullable": true,
             "description": "The Item chosen, for an Item hold; absent or null for the next Item available."
+          },
+          "volume_of": {
+            "type": "integer",
+            "nullable": true,
+            "description": "An Item of the volume wanted, for the next Item available of that volume, where the library takes holds by volume. Not sent together with item."
           },
           "first_day": {
             "type": "string",
@@ -3873,6 +4024,47 @@
           }
         },
         "additionalProperties": false
+      },
+      "Booking": {
+        "type": "object",
+        "required": [
+          "booking",
+          "instance",
+          "title",
+          "first_day",
+          "last_day",
+          "pickup"
+        ],
+        "properties": {
+          "booking": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The booking."
+          },
+          "instance": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The title."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day."
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day, when it is due."
+          },
+          "pickup": {
+            "type": "string",
+            "description": "The branch where it is picked up."
+          }
+        }
       }
     },
     "securitySchemes": {

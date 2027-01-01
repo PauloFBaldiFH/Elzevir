@@ -158,7 +158,9 @@ pub fn koha_permissions(
             Permission::CatalogPolicy => settings() && sub(PARAMETERS, "manage_classifications"),
             Permission::CatalogServers => sub(PARAMETERS, "manage_search_targets"),
             Permission::SelfCheckTerminals => module(SIP2),
-            Permission::OpacAppearance | Permission::PrivacyPolicy => settings(),
+            Permission::OpacAppearance | Permission::OpacStyle | Permission::PrivacyPolicy => {
+                settings()
+            }
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
             Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),

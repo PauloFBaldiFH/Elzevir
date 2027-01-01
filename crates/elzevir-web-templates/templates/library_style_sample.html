@@ -1,0 +1,46 @@
+{# The parts a style may name, with invented texts, in a frame of the editor (docs/specs/interface/library-style.md, item 13): no scripts. #}
+<!doctype html>
+<html lang="{{ t.lang() }}" data-accent="{{ t.brand().accent }}" data-theme="{{ theme }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t.get("style-sample") }}</title>
+  <link rel="stylesheet" href="/static/elzevir.css">
+  <link rel="stylesheet" href="{{ sheet }}">
+</head>
+<body>
+<header class="topbar opac-bar"><div class="top-row"><div class="brand-side"><span class="brand">{% include "brand_mark.html" %}</span></div></div></header>
+<main>
+  <div class="content-body site-block home-wide-block"><p>{{ t.get("style-sample-block") }}</p></div>
+  <aside class="mural">
+    <div class="heading-line"><h2 class="eyebrow">{{ t.get("home-mural") }}</h2></div>
+    <div class="note-stack"><article class="postit note-yellow"><p class="note-text">{{ t.get("style-sample-news") }}</p></article></div>
+  </aside>
+  <ol class="recent-strip"><li class="recent-card"><a href="#new"><strong class="recent-title">{{ t.get("style-sample-title") }}</strong><span class="recent-meta">{{ t.get("style-sample-author") }}</span></a></li></ol>
+  <div class="opac-results-head"><p class="muted">{{ t.get("style-sample-count") }}</p></div>
+  <ol class="results opac-cards"><li class="result opac-hit">
+    <span class="cover-stack opac-hit-cover result-cover"><span class="book-cover" aria-hidden="true"><span>{{ t.get("style-sample-title") }}</span></span></span>
+    <div class="opac-hit-body">
+      <a class="result-title" href="#result">{{ t.get("style-sample-title") }}</a>
+      <div class="result-meta"><span>{{ t.get("style-sample-author") }}</span></div>
+      <p class="opac-hit-warning"><strong>{{ t.get("opac-record-content-warning") }}:</strong> {{ t.get("style-sample-warning") }}</p>
+    </div>
+    <div class="opac-hit-copies"><span class="availability available">{{ t.get("style-sample-available") }}</span></div>
+  </li></ol>
+  <article class="opac-canvas opac-cards">
+    <div class="record-toolbar"><h1 class="record-crumb">{{ t.get("style-sample-title") }}</h1></div>
+    <div class="card card-work">
+      <div class="field-row"><span class="field-label">{{ t.get("opac-record-contributors") }}</span><span class="field-value">{{ t.get("style-sample-author") }}</span></div>
+      <div class="field-row"><span class="field-label">{{ t.get("opac-record-subjects") }}</span><span class="field-value"><a href="#subject">{{ t.get("style-sample-subject") }}</a></span></div>
+      <div class="field-row content-warning"><span class="field-label">{{ t.get("opac-record-content-warning") }}</span><span class="field-value">{{ t.get("style-sample-warning") }}</span></div>
+    </div>
+  </article>
+  <article class="content-body content-read">
+    <h1 class="content-title">{{ t.get("style-sample-page") }}</h1>
+    <h2>{{ t.get("style-sample-heading") }}</h2>
+    <p>{{ t.get("style-sample-block") }} <a href="#page">{{ t.get("style-sample-link") }}</a></p>
+  </article>
+</main>
+<footer class="site-footer"><p>{{ t.get("style-sample-foot") }} <a href="#foot">{{ t.get("style-sample-link") }}</a></p></footer>
+</body>
+</html>

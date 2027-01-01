@@ -104,7 +104,7 @@ fn view(t: &I18n, elsewhere: &Elsewhere, slip: HoldSlip) -> HoldSlipView {
             str::to_owned,
         ),
         cardnumber: elsewhere.card(slip.patron, slip.cardnumber),
-        title: slip.title,
+        title: crate::hold_volume_form::titled(&slip.title, slip.volume.as_deref()),
         author: slip.author,
         barcode: slip.barcode,
         call_number: slip.call_number,

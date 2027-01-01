@@ -174,6 +174,8 @@ pub struct StaffPatron<'a> {
     pub held: u64,
     /// Whether the library takes holds on any edition of a Work.
     pub takes_any_edition: bool,
+    /// Whether a hold may ask for any Item of one volume.
+    pub takes_volumes: bool,
     /// The reasons a cancellation may give, by id and name (holds.md, item 21).
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
@@ -392,6 +394,11 @@ pub struct ExceptionFields {
     /// The login of who authorizes it, asked with their password when the account that
     /// operates may not open an exception.
     pub authorizer: Option<String>,
+    /// The institution's sign-ins where that person proves who they are instead: the name, and
+    /// where each begins (docs/specs/operations/institutional-login.md, item 38).
+    pub authorizer_ways: Vec<(String, String)>,
+    /// The login of who already did, for the next exception.
+    pub authorized: Option<String>,
 }
 
 /// The list of codes of the patron's record (docs/specs/catalog/barcode-scan.md, items 21
@@ -1318,6 +1325,11 @@ pub struct DuplicateRow {
 /// The OPAC password part of the patron form (docs/specs/opac/patron-account.md, item 2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasswordSection {
+    /// The patron.
+    pub patron: i64,
+    /// The institution's sign-ins they enter by, besides
+    /// (docs/specs/operations/institutional-login.md, item 30).
+    pub ways: Vec<crate::PatronWay>,
     /// Where its form posts.
     pub action: String,
     /// Whether the patron has a password.

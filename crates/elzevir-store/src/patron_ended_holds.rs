@@ -45,7 +45,7 @@ pub(crate) fn page(
                 CASE WHEN NOT EXISTS (SELECT 1 FROM opac_hidden_instances h
                                       WHERE h.id = n.id) THEN n.id END, b.name,
                 substr(t.placed_on, 1, 10), substr(t.ended_at, 1, 10), t.outcome,
-                t.cancellation_reason
+                t.cancellation_reason, t.volume
          FROM ended_holds t
          JOIN branches b ON b.id = t.pickup_id
          LEFT JOIN instances n ON n.id = t.instance_id
@@ -74,6 +74,7 @@ fn hold_of(row: &Row<'_>) -> rusqlite::Result<EndedHold> {
         placed: day_at(row, 4)?,
         ended: day_at(row, 5)?,
         end,
+        volume: row.get(8)?,
     })
 }
 

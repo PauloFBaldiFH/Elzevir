@@ -58,6 +58,15 @@ pub enum BookingCommand {
         /// Now.
         at: Zoned,
     },
+    /// The patron ends their own booking (item 28).
+    OwnCancel {
+        /// The booking.
+        booking: BookingId,
+        /// Whose it is; `None` once the history forgot them.
+        patron: Option<PatronId>,
+        /// Now.
+        at: Zoned,
+    },
     /// Ends the bookings nobody collected by their last day, and gives another copy to those
     /// whose Item cannot be there (items 5 and 9).
     Close {
@@ -93,9 +102,24 @@ impl BookingCommand {
             Self::SetPolicies { .. } | Self::SetItem { .. } | Self::Close { .. } => {
                 crate::staff::Permission::CirculationPolicy
             }
-            Self::Make { .. } | Self::Change { .. } | Self::Cancel { .. } => {
-                crate::staff::Permission::ManageBookings
-            }
+            Self::Make { .. }
+            | Self::Change { .. }
+            | Self::Cancel { .. }
+            | Self::OwnCancel { .. } => crate::staff::Permission::ManageBookings,
+        }
+    }
+
+    /// The patron it names; `None` where only the booking is known, or it is of no patron.
+    #[must_use]
+    pub const fn patron(&self) -> Option<PatronId> {
+        match self {
+            Self::Make { patron, .. } => Some(*patron),
+            Self::OwnCancel { patron, .. } => *patron,
+            Self::Change { .. }
+            | Self::Cancel { .. }
+            | Self::Close { .. }
+            | Self::SetPolicies { .. }
+            | Self::SetItem { .. } => None,
         }
     }
 
@@ -105,7 +129,7 @@ impl BookingCommand {
         match self {
             Self::Make { .. } => "bookings.make",
             Self::Change { .. } => "bookings.change",
-            Self::Cancel { .. } => "bookings.cancel",
+            Self::Cancel { .. } | Self::OwnCancel { .. } => "bookings.cancel",
             Self::Close { .. } => "bookings.close",
             Self::SetPolicies { .. } => "bookings.set_policies",
             Self::SetItem { .. } => "bookings.set_item",

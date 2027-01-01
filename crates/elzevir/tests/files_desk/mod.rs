@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use elzevir_app::repository::{
     Clock, DepositId, DeskEdit, DeskInstance, DeskView, Download, InstalledObject, InstanceId,
-    Integrity, ObjectHash, ObjectInfo, ObjectStore, Operator, Repository, RepositoryDesk,
-    RepositoryError, Result, Upload, UploadReceipt, VersionRef,
+    Integrity, ObjectHash, ObjectInfo, ObjectStore, Operator, Playing, Repository, RepositoryDesk,
+    RepositoryError, Result, Seekable, Upload, UploadReceipt, VersionRef,
 };
 use elzevir_store::ElzevirStore;
 use elzevir_store::repository::MetadataStore;
@@ -53,6 +53,10 @@ impl ObjectStore for NoBytes {
     fn open(&self, _: ObjectInfo) -> Result<Box<dyn Read + Send>> {
         Ok(Box::new(std::io::empty()))
     }
+
+    fn open_to_play(&self, _: ObjectInfo) -> Result<Box<dyn Seekable>> {
+        Ok(Box::new(std::io::empty()))
+    }
 }
 
 struct Desk(Repository<MetadataStore, NoBytes, Fixed>);
@@ -90,6 +94,10 @@ impl RepositoryDesk for Desk {
 
     fn download(&self, _: Operator, _: VersionRef) -> Result<Download> {
         Err(RepositoryError::ObjectUnavailable)
+    }
+
+    fn play(&self, actor: Operator, version: VersionRef, starts: bool) -> Result<Playing> {
+        self.0.play(actor, version, starts)
     }
 }
 

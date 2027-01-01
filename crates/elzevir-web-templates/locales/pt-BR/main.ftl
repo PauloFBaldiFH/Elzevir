@@ -1880,6 +1880,7 @@ koha-switch-step-notice-languages = Lida pela troca para o idioma dos avisos de 
 koha-switch-step-cash-registers = Lida pela troca para ligar o módulo Caixa.
 koha-switch-step-interlibrary = Lida na troca para trazer as bibliotecas parceiras e os pedidos, e ligar o módulo Empréstimo entre bibliotecas.
 koha-switch-step-course-reserves = Lida pela troca para ligar o módulo Reserva de curso.
+koha-switch-step-bookings = Lida pela troca para ligar o módulo Agendamentos, quando o Koha tinha o que agendar.
 koha-switch-step-recalls = Lida pela troca para ligar o módulo Livros pedidos de volta e para gravar por quantos dias o livro aguarda como regra de circulação.
 koha-switch-step-new-items = Lida pela troca para a localização inicial dos exemplares novos de cada unidade.
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
@@ -2233,7 +2234,6 @@ koha-left-topic-item-types-checkin-message = políticas de circulação com um r
 koha-left-topic-item-types-returned-alone = políticas de circulação com exemplares que o Koha devolvia sozinho no fim do prazo; aqui a equipe devolve
 koha-left-topic-branches-reply-to = unidades com endereço próprio para as respostas dos e-mails; aqui as respostas vão para o e-mail da unidade
 koha-left-topic-interlibrary-loans = mensagens que outros sistemas mandaram sobre empréstimos entre bibliotecas
-koha-left-topic-bookings = agendamentos de exemplares
 koha-left-topic-article-requests = pedidos de artigos
 koha-left-topic-clubs = clubes de leitores
 koha-left-topic-curbside-pickups = retiradas na calçada
@@ -2370,6 +2370,8 @@ choice-default-end-unit-weeks = Semanas
 choice-default-end-unit-months = Meses
 choice-default-end-unit-years = Anos
 choice-default-end-unit-search = reserva, fila, encerrar, vencer, unidade, dias, semanas, meses, anos, DefaultHoldExpirationdateUnitOfTime
+choice-hold-by-volume = Uma reserva pode pedir um volume da obra?
+choice-hold-by-volume-search = reserva, volume, volumes, tomo, parte, número, numeração, grupo de exemplares, EnableItemGroups, EnableItemGroupHolds
 choice-default-pickup = Com que unidade de retirada começa uma reserva feita pela equipe?
 choice-default-pickup-loggedinlibrary = A unidade onde a pessoa da equipe trabalha
 choice-default-pickup-homebranch = A unidade de origem do exemplar
@@ -2518,6 +2520,8 @@ choice-sign-in-with-cardnumber = O número da carteirinha
 choice-sign-in-with-cardnumber_or_email = O número da carteirinha ou o e-mail
 choice-sign-in-with-cardnumber_or_id_number = O número da carteirinha ou o CPF
 choice-sign-in-with-any = O número da carteirinha, o e-mail ou o CPF
+choice-patrons-by-institution-only = O leitor ligado ao login da instituição entra só por ele?
+choice-patrons-by-institution-only-search = opac, portal, conta, senha, login, entrar, instituição, google, microsoft, universidade, só, leitor, OPACShibOnly
 choice-opac-renewals = Os leitores renovam os empréstimos pelo OPAC?
 choice-opac-renewals-search = opac, portal, conta, renovar, renovação, empréstimo, pela internet, balcão, OpacRenewalAllowed
 choice-opac-holds = Os leitores fazem reservas pelo OPAC?
@@ -2794,6 +2798,9 @@ choice-content-warning-field = Em que campo MARC os seus arquivos guardam os avi
 choice-content-warning-field-search = aviso de conteúdo, gatilho, sensível, alerta, violência, nota, importação, MARC, 520, 584, 590, ContentWarningField
 choice-field-help-address = Que página explica um campo dos formulários de catalogação? Vazio abre a página da ontologia BIBFRAME.
 choice-field-help-address-search = ajuda, campo, formulário, documentação, manual, endereço, link, ontologia, BIBFRAME, F1, MarcFieldDocURL
+choice-player-sites = Quais sites da biblioteca têm gravações que tocam na página do registro? Vazio deixa todo endereço como link.
+choice-player-sites-no-origin = O Koha toca qualquer endereço que termine com a extensão de uma gravação, seja de quem for. Aqui a biblioteca diz quais sites são dela.
+choice-player-sites-search = áudio, vídeo, som, gravação, história oral, tocar, ouvir, assistir, site, servidor, endereço, localização eletrônica, HTML5MediaEnabled, HTML5MediaExtensions
 choice-unique-inventory-number = Cada número de tombo pertence a um exemplar só?
 choice-unique-inventory-number-search = tombo, número de tombo, patrimônio, exemplar, único, repetido, duplicado, UniqueItemFields
 choice-preview-inventory-numbers = { $items ->
@@ -2903,6 +2910,8 @@ choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a
 choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
 choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
 choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
+choice-staff-by-institution-only = A equipe ligada ao login da instituição entra só por ele?
+choice-staff-by-institution-only-search = senha, login, entrada, entrar, instituição, google, microsoft, universidade, só, emergência, equipe, staffShibOnly
 choice-ask-branch = Cada pessoa precisa escolher, ao entrar, a unidade em que vai trabalhar?
 choice-ask-branch-search = unidade, biblioteca, escolher, perguntar, entrada, login, sessão, equipe, ForceLibrarySelection
 choice-branch-by-network = A sessão da equipe começa na unidade da rede em que o computador está? A rede de cada unidade fica em Unidades e políticas.
@@ -3459,6 +3468,16 @@ choice-preview-accounts-end = { $patrons ->
     [one] Um leitor tem senha e não poderia mais entrar no OPAC para ver empréstimos, renovar ou reservar.
    *[other] { $patrons } leitores têm senha e não poderiam mais entrar no OPAC para ver empréstimos, renovar ou reservar.
 } As senhas ficam guardadas. Se o catálogo for só para quem entra com uma conta, só a equipe entra.
+choice-preview-staff-passwords-end = { $passwords ->
+    [0] Nenhuma conta está ligada ao login da instituição ainda, então todas as senhas continuam valendo. Quem for ligado depois entra só por aquele login.
+    [one] A senha de uma conta, ligada ao login da instituição, deixa de abrir. As contas de emergência continuam com a delas, e quem não está ligado também.
+   *[other] As senhas de { $passwords } contas, ligadas ao login da instituição, deixam de abrir. As contas de emergência continuam com a delas, e quem não está ligado também.
+}
+choice-preview-patron-passwords-end = { $passwords ->
+    [0] Nenhum leitor com senha está ligado ao login da instituição ainda, então todas as senhas continuam valendo. Quem for ligado depois entra só por aquele login.
+    [one] A senha de um leitor, ligado ao login da instituição, deixa de abrir no site público. Quem não está ligado continua com a sua.
+   *[other] As senhas de { $passwords } leitores, ligados ao login da instituição, deixam de abrir no site público. Quem não está ligado continua com a sua.
+}
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = Nome
@@ -3668,6 +3687,8 @@ choice-marc-field = Campo
 choice-marc-field-hint = Três algarismos, de 010 em diante, como 590. Deixe vazio para nenhum outro campo.
 choice-term-page = Endereço da página
 choice-term-page-hint = Um endereço que comece com https:// ou http://. Escreva {"{"}TERM{"}"} onde entra o nome do campo, como title, e {"{"}LANG{"}"} onde entra o idioma. Deixe vazio para a página da ontologia.
+choice-sites = Nomes dos sites
+choice-sites-hint = Até 5, separados por espaços, como audio.biblioteca.example. Só tocam os endereços que começam com https://. Deixe vazio para nenhum.
 choice-none = Nenhum
 choice-reason = Justificativa da mudança
 choice-reason-hint = Obrigatória: esta escolha mexe com dinheiro ou impede leitores. A justificativa fica no Histórico.
@@ -3778,7 +3799,9 @@ choices-error-code = "{ $choice }": digite um código de até 40 caracteres, sem
 choices-error-email = "{ $choice }": digite um endereço de e-mail, como aquisicao@biblioteca.example, ou deixe vazio.
 choices-error-marc-field = "{ $choice }": digite os três algarismos de um campo de 010 em diante, como 590, ou deixe vazio.
 choices-error-term-page = "{ $choice }": digite um endereço que comece com https:// ou http://, de até 500 caracteres, só com TERM e LANG entre chaves, ou deixe vazio.
+choices-error-sites = "{ $choice }": digite até 5 nomes de sites, como audio.biblioteca.example, sem porta e sem nada depois do nome, ou deixe vazio.
 choices-error-reason = "{ $choice }" mexe com dinheiro ou impede leitores: diga o motivo em "Justificativa da mudança" (até 500 caracteres) e salve de novo.
+choices-error-no-emergency = Nada foi mudado: nenhuma conta está marcada como acesso de emergência, e a biblioteca ficaria sem entrada se o login da instituição falhasse. Marque uma em Perfis e contas da equipe e salve de novo.
 choices-exception-reasons-link = Motivos de exceção no balcão
 exception-reasons-title = Motivos de exceção no balcão
 exception-reasons-back = Voltar às escolhas de política
@@ -3881,6 +3904,9 @@ notices-text-hold = Aviso de reserva disponível
 notices-text-holdplaced-patron = Confirmação de reserva nova
 notices-text-holdplaced = Reserva nova, para a biblioteca
 notices-text-hold-cancellation = Reserva cancelada pela biblioteca
+notices-text-booking-confirmation = Agendamento feito
+notices-text-booking-modification = Agendamento alterado
+notices-text-booking-cancellation = Agendamento cancelado
 notices-text-hold-reminder = Lembrete de reserva que ainda espera
 notices-text-welcome = Boas-vindas ao leitor novo
 notices-text-password-change = Aviso de que a senha mudou
@@ -4251,6 +4277,8 @@ queue-position = Posição
 queue-since = Feita em
 queue-wants = Pede
 queue-any-item = Qualquer exemplar
+queue-volume = Qualquer exemplar de “{ $volume }”
+queue-volume-gone = Pediu “{ $volume }”, que o título não tem mais: qualquer exemplar atende. Pergunte ao leitor o que ele quer.
 queue-one-item = Só { $barcode }
 queue-one-item-unmarked = Um exemplar, sem código de barras
 queue-state = Situação
@@ -5823,6 +5851,9 @@ desk-exception-authorize-login = Conta de quem autoriza
 desk-exception-authorize-missing = Nada foi feito: faltam a conta e a senha de quem autoriza a exceção.
 desk-exception-authorize-lacks = Nada foi feito: { $login } não tem a permissão Exceções no balcão. Próximo passo: pedir a quem tem.
 desk-exception-authorize-beyond = Nada foi feito: as permissões de { $login } não valem nesta unidade. Próximo passo: pedir a quem pode abrir uma exceção aqui.
+desk-exception-authorize-there = Quem entra pelo login da instituição autoriza por lá: a página abre ao lado desta. Depois volte aqui e envie este formulário de novo, sem a conta e a senha.
+desk-exception-authorize-by = Autorizar por { $provider }
+desk-exception-authorized-by = { $login } autorizou a próxima exceção. Envie este formulário sem a conta e a senha.
 desk-exception-error-reason = Escolha um dos motivos da biblioteca para a exceção.
 desk-exception-error-unknown = Esse motivo não é mais oferecido; escolha de novo na lista.
 desk-exception-error-note = Escreva o motivo da exceção.
@@ -6297,6 +6328,14 @@ booking-make = Agendar
 booking-nothing-to-book = Nenhum exemplar deste título pode ser agendado agora. Quem cuida da política de circulação escolhe o que pode, em “O que pode ser agendado”.
 booking-open-ones = Agendamentos abertos
 booking-none = Nenhum agendamento aberto para este título.
+booking-calendar = Calendário
+booking-calendar-hint = Como cada exemplar está em cada dia. Os dias de preparo entre dois agendamentos não aparecem aqui, mas o agendamento os conta.
+booking-calendar-free = Livre
+booking-calendar-booked = Agendado
+booking-calendar-out = Emprestado
+booking-calendar-not = Não se agenda
+booking-calendar-previous = Dias anteriores
+booking-calendar-next = Dias seguintes
 booking-copies = Exemplares
 booking-copy-state = Pode ser agendado
 booking-copy-yes = Sim
@@ -6314,6 +6353,12 @@ booking-no-reason = Sem motivo
 booking-made = O agendamento foi feito.
 booking-changed = O agendamento foi alterado.
 booking-cancelled = O agendamento foi cancelado.
+opac-bookings-title = Meus agendamentos
+opac-bookings-none = Você não tem agendamento. Para agendar um título em dias certos, fale com a biblioteca.
+opac-bookings-hint = O que a biblioteca guarda para você, e em quais dias. Quem cancela libera os dias para outra pessoa.
+opac-booking-cancel-named = Cancelar o agendamento de { $title }
+opac-booking-cancelled = O agendamento foi cancelado.
+opac-booking-not-open = Este agendamento não está mais aberto: foi retirado, cancelado ou o último dia passou.
 booking-of-patron = Agendamentos
 bookable-title = O que pode ser agendado
 bookable-hint = Marque as políticas de circulação cujos exemplares podem ser agendados. Um exemplar pode dizer o contrário por si. Um exemplar perdido, baixado, não emprestável ou danificado não é agendado enquanto estiver assim.
@@ -7786,6 +7831,8 @@ trail-patrons-view-reading-history = Histórico de leitura aberto
 trail-patrons-anonymize = Anonimizado
 trail-patrons-delete = Cadastro apagado
 trail-patrons-export = Dados exportados
+trail-patrons-link-sign-in = Ligado ao login { $name }
+trail-patrons-unlink-sign-in = Ligação com o login { $name } desfeita
 trail-patrons-set-password = Senha alterada
 trail-patrons-change-own-password = Senha alterada pelo leitor
 trail-patrons-forget-own-history = Histórico de leitura esquecido pelo leitor
@@ -8271,6 +8318,9 @@ trail-appearance-forms = Forma de datas, horas e valores alterada
 trail-appearance-discovery = Opções dos buscadores alteradas
 trail-appearance-full-text = Caminhos para o texto completo alterados
 trail-appearance-elsewhere = Outros catálogos alterados
+trail-library-style-draft = Estilo da biblioteca guardado como rascunho
+trail-library-style-publish = Estilo da biblioteca publicado
+trail-library-style-take-off = Estilo da biblioteca tirado das páginas
 trail-subscriptions-create = Assinatura criada
 trail-subscriptions-edit = Assinatura alterada
 trail-subscriptions-edit-history = Histórico da assinatura alterado
@@ -8339,6 +8389,16 @@ holds-place-title = Reservar
 holds-level-record = Qualquer exemplar do registro
 holds-level-item = Este exemplar
 holds-level-any = Qualquer edição da obra deste exemplar
+hold-volume-which = Qual volume
+hold-volume-hint = Este título tem volumes. “Qualquer volume” pode trazer um que já foi lido.
+hold-volume-any = Qualquer volume, o primeiro exemplar que ficar livre
+hold-volume-items = Só os exemplares marcados na lista de exemplares
+hold-volume-choose = Escolha o volume.
+hold-volume-gone = Nenhum exemplar é mais desse volume; escolha outro.
+hold-volume-one-by-one = Este título tem volumes: reserve-o sozinho, para escolher o volume.
+hold-volume-wanted = Só o volume “{ $volume }” atende esta reserva.
+holds-level-volume = Qualquer exemplar do mesmo volume deste
+hold-no-volumes = Este exemplar não diz o volume, ou a biblioteca não aceita reserva por volume. Reserve o título ou o exemplar.
 holds-request = Qualquer uma de { $count } edições, a primeira que ficar livre
 holds-request-came = Outra edição do mesmo pedido está separada: esta fila segue sem este leitor
 holds-cancel-request = Cancelar o pedido
@@ -8656,6 +8716,33 @@ notice-asked-back-body =
     { $items }
 
     Eles não podem ser renovados. Devolva até essa data, por favor.
+
+    { $library }
+notice-booking-made-subject = Agendamento feito: { $title }
+notice-booking-made-body =
+    Olá, { $name }.
+
+    “{ $title }” está agendado para você de { $first } a { $last }.
+
+    Retire em { $library }.
+
+    { $library }
+notice-booking-changed-subject = Seu agendamento mudou: { $title }
+notice-booking-changed-body =
+    Olá, { $name }.
+
+    Seu agendamento de “{ $title }” mudou. Agora ele é de { $first } a { $last }.
+
+    Retire em { $library }.
+
+    { $library }
+notice-booking-cancelled-subject = Agendamento cancelado: { $title }
+notice-booking-cancelled-body =
+    Olá, { $name }.
+
+    Seu agendamento de “{ $title }”, de { $first } a { $last }, foi cancelado.
+
+    Motivo: { $reason }
 
     { $library }
 notice-checkout-subject = Exemplares emprestados na { $library }
@@ -9035,12 +9122,14 @@ opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus aler
 opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
 opac-privacy-kept-notice-placed-holds = Reservas novas citadas nos seus avisos
 opac-privacy-kept-notice-requests = Seus pedidos a outras bibliotecas nas mensagens sobre eles
+opac-privacy-kept-notice-bookings = Seus agendamentos nas mensagens sobre eles
 opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-mail
 opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
+opac-privacy-kept-sign-in-links = Sua entrada com o login da instituição
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-interlibrary-requests = Livros e cópias que a biblioteca pede a outras bibliotecas para você
 opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
@@ -9119,6 +9208,13 @@ opac-privacy-download-hint = Um arquivo com tudo o que a biblioteca guarda sobre
 opac-privacy-password = Senha
 opac-privacy-download = Baixar meus dados
 opac-privacy-wrong-password = A senha não está certa.
+opac-confirm-by = Confirmar que é você, por { $provider }
+opac-confirm-done = A instituição confirmou que é você. Vale por 5 minutos e para uma vez só.
+opac-confirm-needed = Confirme no login da instituição que é você, pelo botão abaixo. A senha guardada aqui não abre mais a sua conta.
+opac-confirm-failed = O login da instituição não confirmou que é você. Tente de novo ou peça ajuda no balcão.
+opac-confirm-other = Quem entrou na instituição não é a pessoa desta conta. Tente de novo com o seu login.
+opac-confirm-unsaid = O login da instituição não diz quando a senha foi digitada, e por isso não serve para confirmar. Peça no balcão.
+opac-confirm-before = O login da instituição não pediu a sua senha de novo. Saia de lá e tente outra vez.
 opac-privacy-correct-title = Corrigir meus dados
 opac-privacy-correct = Pedir a alteração dos meus dados
 opac-privacy-correct-desk = Se algo no seu cadastro está errado, peça à biblioteca que corrija no balcão.
@@ -9759,6 +9855,9 @@ patron-password-save = Definir senha
 patron-password-remove = Tirar o acesso ao OPAC
 patron-password-saved = A senha do OPAC foi salva.
 patron-password-removed = O leitor não entra mais no OPAC.
+patron-password-none-linked = Este leitor não tem senha da biblioteca, e entra no OPAC só pelo login da instituição, abaixo.
+patron-password-remove-linked = Tirar a senha do OPAC
+patron-password-removed-linked = A senha do OPAC foi tirada. O leitor ainda entra pelo login da instituição, abaixo.
 patron-password-short = A senha precisa de pelo menos 8 caracteres.
 patron-password-long = A senha pode ter no máximo 128 caracteres.
 patron-password-guessable = A senha não pode ser o número da carteirinha nem o CPF.
@@ -9798,6 +9897,12 @@ desk-status-current = Vigente
 desk-status-older = Anterior
 desk-status-withdrawn = Retirada
 desk-operator-offline = Linha de comando
+desk-text-of = Texto da gravação
+desk-text-none = Nenhuma: é um arquivo à parte
+desk-text-kind = O que ele é
+desk-text-captions = Legendas (arquivo .vtt)
+desk-text-transcript = Transcrição
+desk-text-save = Salvar
 desk-move-earlier = Mover para cima
 desk-move-later = Mover para baixo
 desk-print-note = Esta instância é uma edição impressa: os arquivos são uma cópia digital dela.
@@ -9827,7 +9932,6 @@ digital-card-add-label = Criar um depósito digital para esta Instância
 digital-card-empty = Nenhum arquivo ainda
 digital-card-manage = Gerenciar
 digital-card-download = Baixar
-digital-card-view = Ver
 digital-card-close = Fechar o arquivo
 digital-card-new-notice = Para começar um depósito digital, abra a Instância a que ele pertence e use "+ Arquivos digitais" no bloco dela.
 desk-file-policy = O depósito pode ter um arquivo principal. Escolha acesso público para esse arquivo se pretende publicar. Arquivos administrativos exigem acesso restrito à equipe.
@@ -9843,6 +9947,7 @@ desk-error-deposit_already_exists = Já existe um depósito. Abra-o pelo número
 desk-error-not_visible = O depósito, arquivo, coleção ou versão solicitado está indisponível.
 desk-error-withdrawn = O depósito foi retirado.
 desk-error-invalid_state = A ação está indisponível para o arquivo ou depósito selecionado. Para publicar, confira se a instância está visível e o arquivo principal público tem uma versão vigente.
+desk-error-not_captions = As legendas precisam ser um arquivo WebVTT, que termina em .vtt. Converta o arquivo e tente de novo.
 desk-error-version_conflict = A versão vigente mudou. Reabra o depósito e confira a versão antes de enviar novamente.
 desk-error-operation_conflict = Este formulário já foi usado para outro envio. Reabra o depósito para iniciar um novo envio.
 desk-error-too_large = O arquivo excede o limite de envio de 1 GiB.
@@ -11608,6 +11713,7 @@ studio-field-suspended-until = Suspensa até
 studio-field-waiting-since = Aguarda retirada desde
 studio-field-waits-at-desk = Balcão onde aguarda
 studio-field-asked-back-on = Livro pedido de volta em
+studio-field-hold-volume = Volume pedido
 studio-field-pickup-by = Retirar até
 studio-field-hold-starts-on = Primeiro dia em que interessa
 studio-field-hold-wanted-until = Último dia em que ainda interessa
@@ -12821,7 +12927,10 @@ opac-record-file-format = Formato
 opac-record-file-size = Tamanho
 opac-record-file-actions = Ações
 opac-record-file-download = Baixar
-opac-record-file-view = Visualizar
+file-view = Visualizar
+file-listen = Ouvir
+file-watch = Assistir
+file-transcript = Transcrição:
 opac-digital = Digital
 file-format-pdf = PDF
 file-format-image = Imagem
@@ -14913,6 +15022,20 @@ contents-error-cell-text-empty = Escreva o texto da célula ou faça dela uma im
 contents-error-cell-text-long = O texto da célula tem mais de 20.000 caracteres.
 contents-error-cell-no-image = Adicione a imagem da célula ou faça dela um texto.
 contents-error-showcase-count = Escolha de 4 a 24 títulos.
+contents-block-type-html = HTML
+contents-block-about-html = Um trecho de HTML escrito pela biblioteca. O que não é seguro fica de fora.
+contents-html = HTML
+contents-html-hint = Textos, títulos, listas, tabelas, links e imagens passam. Scripts, formulários, quadros, estilos e classes não passam. Para uma imagem, acrescente-a em um bloco de Texto e copie o endereço dela, como /media/12.
+contents-html-left = Ficou de fora da página
+contents-html-left-unsafe = Linha { $line }: { $name }, com o que há dentro. Pode executar, carregar ou pedir algo.
+contents-html-left-tag = Linha { $line }: a marcação { $name } não está na lista. O texto dela fica.
+contents-html-left-misplaced = Linha { $line }: a marcação { $name } não cabe ali. O texto dela fica.
+contents-html-left-attribute = Linha { $line }: o atributo { $name } não está na lista, ou o valor dele não é aceito.
+contents-html-left-link = Linha { $line }: um link para um endereço que não é aceito. O texto dele fica.
+contents-html-left-image = Linha { $line }: uma imagem que este servidor não guarda. A descrição dela fica.
+contents-html-left-more = E mais { $count }.
+contents-error-html-empty = A página não mostraria nada deste HTML. Escreva nele um texto ou uma imagem.
+contents-error-html-not-allowed = Para escrever ou mudar HTML, o seu perfil precisa da permissão “Estilo da biblioteca”. Você ainda pode mover ou retirar o bloco.
 contents-error-image-description-empty = Descreva a imagem para leitores que não podem vê-la.
 contents-error-image-description-long = A descrição da imagem tem mais de 250 caracteres.
 contents-error-image-text-control = A descrição e a legenda da imagem ocupam uma linha só.
@@ -14996,6 +15119,7 @@ staff-permission-catalog_policy = Política do catálogo: códigos de barras aut
 staff-permission-catalog_servers = Servidores de catálogos: a lista de catálogos de outras bibliotecas de onde se copiam registros
 staff-permission-self_check_terminals = Terminais de autoatendimento: as máquinas em que os leitores emprestam, devolvem e pagam sozinhos
 staff-permission-opac_appearance = Portal e aparência: a cara do portal, notas públicas e a estação de captura
+staff-permission-opac_style = Estilo da biblioteca: cores, letras e HTML das páginas públicas
 staff-permission-cataloguing = Catalogação
 staff-permission-fast_cataloging = Registros mínimos no balcão
 staff-permission-public_lists = Listas da biblioteca no OPAC
@@ -15082,6 +15206,7 @@ staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os c�
 staff-permission-about-catalog_servers = Inclui, altera e retira os catálogos consultados ao procurar um registro novo. A mudança vale na hora para toda a equipe.
 staff-permission-about-self_check_terminals = Inclui, altera, desliga e retira os terminais de autoatendimento, cada um com sua conta e sua unidade. O terminal faz o que a conta dele pode fazer. Uma mudança encerra a conexão do terminal, que entra de novo.
 staff-permission-about-opac_appearance = Abre Aparência e IA para catalogação, e escreve recados públicos. Quem visita o portal vê a mudança na hora.
+staff-permission-about-opac_style = Escreve o estilo e o HTML que as páginas públicas mostram. Quem visita o portal vê assim que for publicado.
 staff-permission-about-cataloguing = Criar, editar e importar registros, exemplares e autoridades; inventário; unidades e políticas; lotes de etiquetas. Apagar exemplares é uma permissão à parte.
 staff-permission-about-fast_cataloging = No balcão, cria um registro mínimo para um livro da biblioteca que ninguém catalogou, para que possa ser emprestado. O registro fica oculto do público até quem cataloga revisar. Quem tem Catalogação não precisa dela.
 staff-permission-about-public_lists = Abre Listas da biblioteca: criar, preencher, publicar e apagar. O portal mostra as publicadas a todos.
@@ -15204,6 +15329,7 @@ staff-account-create = Criar conta
 staff-account-opened = Conta criada.
 own-password-title = Minha senha
 own-password-intro = Senha da conta { $login }. Ninguém mais vê o que você digita aqui.
+own-password-elsewhere = A conta { $login } entra só pelo login da instituição; por isso a senha dela é trocada lá, e não aqui.
 own-password-now = Senha atual
 own-password-new = Senha nova
 own-password-hint = Pelo menos 8 caracteres. Algumas palavras juntas são mais fáceis de lembrar e mais difíceis de adivinhar.
@@ -16466,6 +16592,7 @@ signin-test-email-verified = { $email } (conferido pela instituição)
 signin-test-email-unverified = { $email } (não conferido pela instituição)
 signin-test-username = Login
 signin-test-subject = Número da pessoa lá
+signin-test-fields = Campos que vieram
 signin-test-missing = não informado
 signin-test-says-when = Diz quando a senha foi digitada
 signin-test-signs-out = Também encerra a sessão de lá quando se pede
@@ -16491,7 +16618,10 @@ signin-staff = Para a equipe
 signin-staff-on = A equipe pode entrar no Elzevir por este login.
 signin-staff-off = A equipe não entra por este login.
 signin-staff-waits = Ele está oferecido à equipe, mas foi mudado depois do último teste. Ninguém entra por ele até um teste funcionar de novo.
-signin-staff-hint = Antes, cada conta precisa ser ligada à sua pessoa: na página da conta ou por cada um, em “Minha entrada”. A senha guardada aqui continua valendo.
+signin-staff-hint = Antes, cada conta precisa ser ligada à sua pessoa: na página da conta ou por cada um, em “Minha entrada”.
+signin-staff-beside = A senha guardada aqui continua valendo ao lado dele. Por isso, quem sai da instituição continua entrando por essa senha até a conta ser desativada.
+signin-staff-only = Quem está ligado entra só por ele. As contas de emergência continuam com a senha guardada aqui.
+signin-only-change = Mudar nas escolhas da biblioteca
 signin-staff-needs-test = Para oferecer à equipe, faça o teste antes.
 signin-staff-offer = Oferecer à equipe
 signin-staff-take-back = Parar de oferecer à equipe
@@ -16504,9 +16634,60 @@ signin-remove-linked = Elas deixam de entrar por ele, e quem está dentro por el
 signin-refused-not-tested = Nada foi mudado: este login foi mudado depois do último teste. Faça o teste e depois ofereça à equipe.
 signin-not-offered = Nada foi mudado: alguém mudou este login depois que você abriu a página, que agora mostra como ele está. Tente de novo se ainda fizer sentido.
 signin-refused-linked = { $count ->
-    [one] O endereço e o identificador do cliente não mudam enquanto { $count } conta está ligada a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue a conta a ele e depois retire este.
-   *[other] O endereço e o identificador do cliente não mudam enquanto { $count } contas estão ligadas a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue as contas a ele e depois retire este.
+    [one] O endereço e o identificador do cliente não mudam enquanto { $count } pessoa está ligada a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue a pessoa a ele e depois retire este.
+   *[other] O endereço e o identificador do cliente não mudam enquanto { $count } pessoas estão ligadas a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue as pessoas a ele e depois retire este.
 }
+signin-patrons = Para os leitores
+signin-patrons-on = Os leitores podem entrar no site público por este login.
+signin-patrons-off = Os leitores não entram por este login.
+signin-patrons-waits = Ele está oferecido aos leitores, mas foi mudado depois do último teste. Ninguém entra por ele até um teste funcionar de novo.
+signin-patrons-beside = A senha guardada aqui continua valendo ao lado dele. Por isso, quem sai da instituição continua entrando por essa senha.
+signin-patrons-only = Quem está ligado entra no site público só por ele.
+signin-patrons-linked = { $count ->
+    [one] { $count } leitor já entrou por ele.
+   *[other] { $count } leitores já entraram por ele.
+}
+signin-patrons-return-address = Para os leitores, a instituição cadastra também este endereço de retorno:
+signin-patrons-no-address = Os leitores ainda não podem entrar por ele, porque o servidor não sabe o endereço do site público. Próximo passo: peça a quem cuida do servidor que escreva server.public_address no arquivo de configuração do servidor.
+signin-patrons-needs-test = Para oferecer aos leitores, faça o teste antes.
+signin-patrons-find = Como achar o cadastro do leitor na primeira vez
+signin-patrons-find-hint = Da segunda vez em diante a pessoa entra direto, mesmo que este número mude. Quem não for achado recebe o aviso de procurar o balcão.
+signin-find-external-id = Pelo identificador externo (recomendado)
+signin-find-card-number = Pelo número da carteirinha
+signin-find-email = Pelo e-mail, quando a instituição diz que o conferiu. O endereço de quem sai pode ser dado a outra pessoa.
+signin-patrons-found = { $count ->
+    [0] Nenhum leitor tem isso preenchido.
+    [one] { $count } leitor tem isso preenchido.
+   *[other] { $count } leitores têm isso preenchido.
+}
+signin-patrons-field = Campo do login da instituição que traz esse número
+signin-patrons-field-hint = O teste, acima, mostra os nomes dos campos que vieram. Para o e-mail, deixe em branco.
+signin-patrons-offer = Oferecer aos leitores
+signin-patrons-save = Salvar como achar o cadastro
+signin-patrons-take-back = Parar de oferecer aos leitores
+signin-patrons-refused-not-tested = Nada foi mudado: este login foi mudado depois do último teste. Faça o teste e depois ofereça aos leitores.
+signin-refused-patron-field = Nada foi mudado: o nome do campo está em branco ou tem espaço no meio. Digite exatamente como o teste mostra.
+opac-by-provider = Entrar com { $provider }
+opac-by-provider-nobody = A instituição confirmou quem você é, mas a biblioteca não achou o seu cadastro por ela. Procure o balcão, ou entre com o número da carteirinha e a senha.
+opac-by-provider-down = O login da instituição não respondeu como devia. Tente mais tarde, ou entre com o número da carteirinha e a senha.
+opac-by-provider-denied = A entrada foi cancelada ou recusada na instituição. Tente de novo, ou entre com o número da carteirinha e a senha.
+opac-by-provider-other-institution = A conta que você usou não é da instituição. Tente de novo com a sua conta da instituição.
+opac-by-provider-unfit = A resposta do login da instituição não foi aceita. Tente de novo. Se continuar, avise a biblioteca.
+opac-by-provider-gone = Este caminho mudou ou não é mais oferecido. Use um dos que estão abaixo.
+opac-by-provider-lost = A entrada não foi concluída: demorou mais de 10 minutos, já tinha sido usada ou voltou em outro navegador. Tente de novo.
+opac-login-by-institution = Sua conta agora abre só pelo login da instituição. Use o link abaixo. Se ele não responder, procure o balcão.
+opac-ways = Login da instituição
+opac-way-undo-label = Desfazer a ligação com { $provider }
+opac-way-undo-hint = Se você desfizer, quem estiver dentro por ele sai. Na próxima vez, a biblioteca procura o seu cadastro de novo.
+opac-way-undone = A ligação com o login da instituição foi desfeita.
+opac-way-only = Nada foi desfeito: esta é a única entrada da sua conta. O balcão pode desfazer.
+opac-leaving = Você saiu da biblioteca
+opac-leaving-also = Agora abre a página da instituição, para encerrar a sua entrada lá também. Em computador compartilhado, espere até ela dizer que você saiu.
+opac-leaving-go = Sair também da instituição
+opac-leaving-stay = Voltar ao catálogo
+patron-ways = Login da instituição
+patron-way-undo-hint = Desfaça quando a pessoa ligada for a errada. Quem estiver dentro por ele sai, e a próxima entrada procura o cadastro de novo.
+patron-way-undone = A ligação com o login da instituição foi desfeita.
 staff-by-provider = Entrar com { $provider }
 staff-by-provider-branch = Onde você vai trabalhar?
 staff-by-provider-proved = { $provider } confirmou quem você é. Escolha a unidade para entrar.
@@ -16517,6 +16698,16 @@ staff-by-provider-other-institution = A conta usada em { $provider } não é da 
 staff-by-provider-unfit = A resposta de { $provider } não foi aceita, por isso ninguém entrou. Tente de novo. Se continuar, avise quem administra o sistema.
 staff-by-provider-gone = Este caminho mudou ou não é mais oferecido. Use um dos que estão abaixo.
 staff-by-provider-lost = A entrada não foi concluída: demorou mais de 10 minutos, já tinha sido usada ou voltou em outro navegador. Tente de novo.
+staff-login-by-institution = Esta conta entra só pelo login da instituição. Se ele não responder, procure quem tem a conta de emergência.
+authorize-by-provider-title = Autorizar uma exceção
+authorize-by-provider-done = { $login } autorizou a próxima exceção deste balcão. Vale por 5 minutos e para uma operação só.
+authorize-by-provider-back = Feche esta página, volte à do leitor e envie o formulário de lá de novo.
+authorize-by-provider-leaving = Em instantes esta página segue adiante para tirar você do login da instituição neste computador.
+authorize-by-provider-leave = Sair da instituição agora
+authorize-by-provider-stays = Você continua dentro do login da instituição neste computador, porque ele não oferece saída por aqui. Saia por lá antes de ir embora.
+authorize-by-provider-unsaid = Nada foi autorizado: { $provider } não diz quando a senha foi digitada. Use a conta e a senha de quem as tem.
+authorize-by-provider-before = Nada foi autorizado: { $provider } não pediu a senha de novo. Saia de lá e tente outra vez.
+authorize-by-provider-session = Nada foi autorizado: a sessão deste balcão terminou ou outra conta entrou. Entre e tente de novo.
 staff-own-sign-in = Minha entrada
 staff-own-sign-in-hint = Além da senha daqui, a conta { $login } pode entrar pelo login da instituição, depois de ligada.
 staff-own-sign-in-none = A biblioteca não oferece login da instituição à equipe.
@@ -16541,6 +16732,7 @@ staff-link-provider-changed = Nada foi mudado: este login mudou ou não é mais 
 staff-link-invitation-ended = Este convite não vale mais: já foi usado, passou dos 7 dias ou foi trocado por outro. Peça um novo a quem cuida das contas da equipe.
 staff-link-person-taken = Nada foi ligado: esta pessoa da instituição já está ligada a outra conta da biblioteca. Fale com quem cuida das contas da equipe.
 staff-link-account-taken = Nada foi ligado: esta conta já está ligada a outra pessoa neste login. Desfaça aquela ligação antes.
+staff-link-only-way = Nada foi desfeito: esta é a única entrada da sua conta. Peça a quem cuida das contas da equipe para desfazer.
 staff-invitation-title = Convite para ligar uma conta
 staff-invitation-for = Este convite é para a conta { $login }. Entre no login da instituição para ligar o seu a ela.
 staff-invitation-no-way = A biblioteca não oferece login da instituição à equipe agora. Fale com quem cuida das contas da equipe.
@@ -16562,6 +16754,12 @@ trail-sign-in-provider-tested = Teste que funcionou
 trail-sign-in-offer-to-staff = { $state ->
     [on] Oferecido à equipe
    *[off] Não é mais oferecido à equipe
+}
+trail-sign-in-offer-to-patrons = { $how ->
+    [off] Deixou de ser oferecido aos leitores
+    [email] Oferecido aos leitores, com o cadastro achado pelo e-mail
+    [card_number] Oferecido aos leitores, com o número da carteirinha vindo no campo { $field }
+   *[external_id] Oferecido aos leitores, com o identificador externo vindo no campo { $field }
 }
 trail-staff-invite-to-link = Convite para ligar a conta ao login da instituição
 trail-staff-take-invitation-back = Convite cancelado
@@ -18360,6 +18558,104 @@ quality-field = A biblioteca espera um valor aqui
 quality-filter = Falta preencher
 quality-filter-any = Qualquer campo esperado
 quality-filter-measuring = O acervo ainda está sendo lido para uma regra nova: esta lista pode crescer.
+
+## O estilo da biblioteca (docs/specs/interface/library-style.md).
+tool-library-style = Estilo da biblioteca
+style-title = Estilo da biblioteca
+style-intro = Muda a aparência das páginas públicas do OPAC: cores, letras, bordas e espaços. Nunca chega às páginas da equipe, à entrada nem à conta do leitor.
+style-shown = As páginas públicas estão com um estilo da biblioteca.
+style-not-shown = As páginas públicas estão sem estilo da biblioteca.
+style-source = Estilo
+style-hint = Escrito em CSS, com os nomes das partes que estão no fim desta página. O que não está na lista fica de fora e é avisado a você; o resto entra.
+style-preview = Ver antes
+style-publish = Publicar
+style-take-off = Tirar das páginas
+style-previewed = O estilo ficou guardado como rascunho. Veja abaixo; o público ainda não vê.
+style-published = Publicado. Quem abrir as páginas públicas já vê assim.
+style-taken-off = As páginas públicas estão sem estilo da biblioteca. O que estava lá continua na lista de estilos anteriores.
+style-former-opened = Este é um estilo anterior. Nada mudou ainda: veja antes ou publique.
+style-error-long = O estilo não foi guardado: ele passa de 64 KB. Diminua e envie de novo.
+style-error-stale = Nada foi guardado: alguém mudou o estilo enquanto isso. O que você escreveu continua aqui. Envie de novo para pôr no lugar do outro.
+style-left-out = O que ficou de fora
+style-left-out-about = Estes pedaços não entraram. O resto do estilo funciona sem eles.
+style-left-out-more = Mais { $count } pedaços ficaram de fora.
+style-line = Linha
+style-written = Escrito
+style-why = Motivo
+style-why-part = Nenhuma parte das páginas tem este nome. Veja a lista de partes.
+style-why-not-there = Esta parte não aceita esta propriedade. Veja o que cada parte aceita.
+style-why-property = Esta propriedade não é uma das que o estilo muda aqui.
+style-why-value = O valor não é um dos que esta propriedade aceita, ou passa dos limites.
+style-why-see-through = O texto precisa ser lido por cima: use uma cor que não seja transparente.
+style-why-address = Aqui só entra uma imagem enviada pela biblioteca, pelo endereço dela, como /media/12.
+style-why-at-rule = Aqui só entra "@media" com o tema ou a largura da página.
+style-why-broken = Isto não está escrito como CSS. Veja se falta uma chave ou um ponto e vírgula.
+style-faint = Difícil de ler
+style-faint-about = O estilo pode ser publicado assim, mas quem enxerga menos pode não conseguir ler estas partes.
+style-faint-line = { $part }, { $place }: o contraste é de { $contrast } para 1, e o mínimo para ler bem é 4,5 para 1.
+style-faint-image = { $part }, { $place }: o texto fica por cima de uma imagem. Veja se dá para ler em toda ela.
+style-in-light = no tema claro
+style-in-dark = no tema escuro
+style-under-pointer = { $place }, com o ponteiro em cima
+style-sample = Amostra
+style-sample-about = Todas as partes que o estilo muda, com textos inventados. Mostra o último estilo guardado em "Ver antes" ou, sem ele, o publicado.
+style-sample-light = Tema claro
+style-sample-dark = Tema escuro
+style-sample-block = A biblioteca abre de segunda a sexta, das 8h às 18h.
+style-sample-news = Hora do conto no sábado, às 10h.
+style-sample-title = O farol de vidro
+style-sample-author = Ana Ferraz
+style-sample-count = 1 título encontrado
+style-sample-subject = Faróis
+style-sample-warning = Cenas de uma tempestade.
+style-sample-available = Disponível
+style-sample-page = Como se inscrever
+style-sample-heading = O que trazer
+style-sample-link = Ver as unidades
+style-sample-foot = O endereço e o telefone da biblioteca.
+style-parts = As partes e o que cada uma aceita
+style-parts-about = Escreva o nome da parte e, entre chaves, o que muda. A disponibilidade do exemplar, os avisos e os formulários não estão na lista, por isso nenhum estilo os esconde.
+style-part = Parte
+style-part-is = O que é
+style-part-takes = Aceita
+style-takes-text = texto
+style-takes-ground = fundo
+style-takes-edge = borda
+style-takes-space = espaço
+style-example = result-title {"{"} color: #7a1f3d; font-family: Georgia, serif {"}"}
+    header {"{"} background-color: #7a1f3d; color: white {"}"}
+    @media (prefers-color-scheme: dark) {"{"}
+      result-title {"{"} color: #ffb3c7 {"}"}
+    {"}"}
+style-former = Estilos anteriores
+style-former-about = Todos os estilos publicados aqui, o mais recente primeiro. Abrir um deles não muda nada até ele ser publicado de novo.
+style-former-by = { $at }, por { $who }.
+style-former-open = Abrir
+style-foot = Estilo da biblioteca:
+style-foot-without = ver as páginas sem ele
+style-foot-with = ver com ele
+style-part-page = A página toda, atrás de tudo
+style-part-header = A barra do alto
+style-part-site-name = O nome da biblioteca na barra do alto
+style-part-footer = O rodapé
+style-part-footer-link = Os links do rodapé
+style-part-home-heading = Os títulos das partes da página inicial
+style-part-home-block = Os blocos da biblioteca na página inicial
+style-part-news-item = Os recados e as notícias da página inicial
+style-part-new-title-card = Os cartões de novidades na página inicial
+style-part-results-count = A linha que diz quantos títulos foram achados
+style-part-result-card = Um título nos resultados
+style-part-result-title = O nome do título nos resultados
+style-part-result-details = A data e o tipo de material nos resultados
+style-part-record-title = O título no alto do registro
+style-part-record-card = Cada cartão do registro
+style-part-record-label = Os nomes dos campos do registro
+style-part-record-value = O que cada campo do registro diz
+style-part-record-link = Os links dentro do registro
+style-part-reading = Notícias e páginas, abertas para ler
+style-part-reading-title = O título de uma notícia ou página
+style-part-reading-heading = Os subtítulos dentro de uma notícia ou página
+style-part-reading-link = Os links dentro de uma notícia ou página
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência

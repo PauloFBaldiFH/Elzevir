@@ -12,8 +12,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::sign_in_guard::Origin;
 use elzevir_app::sign_in_providers::{
-    ATTEMPT_LASTS, Answer, Attempt, FlowFailure, NamedProvider, Person, ProviderId, Returned,
-    SignInProvider, Unfit,
+    ATTEMPT_LASTS, Answer, Attempt, Begun, FlowFailure, NamedProvider, Person, ProviderId,
+    Returned, SignInProvider, Unfit,
 };
 use elzevir_app::staff::LoginRefused;
 use elzevir_web_templates::{BarBranch, BranchAtSignIn};
@@ -22,7 +22,7 @@ use serde::Deserialize;
 
 use super::attempts::{Going, Of, Proved, Purpose};
 use super::testing::{self, return_address};
-use super::{InstitutionalLogin, find, linking, read};
+use super::{InstitutionalLogin, authorizing, find, linking, read};
 use crate::security::{random_token, tokens_match};
 use crate::staff::{
     By, Door, cookie, current_session, expired_cookie, login_page, opened, origin, session_cookie,
@@ -48,7 +48,8 @@ pub(super) async fn providers(state: &AppState) -> Vec<SignInProvider> {
     };
     let mut providers = read(login).await.unwrap_or_default();
     providers.retain(SignInProvider::signs_staff_in);
-    state.institution.keep_offered(!providers.is_empty());
+    let named = providers.iter().map(SignInProvider::named).collect();
+    state.institution.keep_offered(named);
     providers
 }
 
@@ -62,7 +63,7 @@ pub(crate) async fn ways(state: &AppState) -> Vec<(String, String)> {
 }
 
 /// What begins with the address the provider sends the browser back to.
-fn page_of(id: ProviderId) -> String {
+pub(super) fn page_of(id: ProviderId) -> String {
     format!("/equipe/entrar/{id}")
 }
 
@@ -79,6 +80,24 @@ pub(super) enum NotSent {
     Broken,
 }
 
+/// An attempt at `provider` that comes back to the address `back`, the name of the browser
+/// it is of, and when it began.
+pub(super) async fn begun(
+    login: &InstitutionalLogin,
+    provider: SignInProvider,
+    back: String,
+    anew: bool,
+) -> Result<(Begun, String, Timestamp), NotSent> {
+    let flow = login.flow.clone().ok_or(NotSent::Broken)?;
+    let now = Timestamp::now();
+    let begun = tokio::task::spawn_blocking(move || flow.begin(&provider, &back, anew, now))
+        .await
+        .map_err(|_| NotSent::Broken)?
+        .map_err(NotSent::Failed)?;
+    let browser = random_token().map_err(|_| NotSent::Broken)?;
+    Ok((begun, browser, now))
+}
+
 /// Sends the browser at `origin` to `provider`, for `purpose`.
 pub(super) async fn go(
     state: &AppState,
@@ -87,15 +106,9 @@ pub(super) async fn go(
     origin: Origin,
 ) -> Result<Response, NotSent> {
     let (login, address) = ready(state).ok_or(NotSent::Broken)?;
-    let flow = login.flow.clone().ok_or(NotSent::Broken)?;
     let back = return_address(address, provider.id);
     let anew = matches!(purpose, Purpose::Test(_));
-    let now = Timestamp::now();
-    let begun = tokio::task::spawn_blocking(move || flow.begin(&provider, &back, anew, now))
-        .await
-        .map_err(|_| NotSent::Broken)?
-        .map_err(NotSent::Failed)?;
-    let browser = random_token().map_err(|_| NotSent::Broken)?;
+    let (begun, browser, now) = begun(login, provider, back, anew).await?;
     let of = Of {
         key: &begun.attempt.state.clone(),
         browser: &browser,
@@ -153,7 +166,7 @@ pub(super) async fn enter_by(
 }
 
 /// Whether the browser is at `address`.
-fn is_at(headers: &HeaderMap, address: &str) -> bool {
+pub(super) fn is_at(headers: &HeaderMap, address: &str) -> bool {
     let host = headers
         .get(header::HOST)
         .and_then(|host| host.to_str().ok());
@@ -202,7 +215,7 @@ pub(super) fn words(failure: &FlowFailure) -> &'static str {
 #[serde(default)]
 pub(super) struct Back {
     code: Option<String>,
-    state: String,
+    pub(super) state: String,
     iss: Option<String>,
     error: Option<String>,
 }
@@ -261,6 +274,9 @@ async fn arrive(
     if let Purpose::Test(staff) = going.purpose {
         return testing::arrive(state, headers, (going.attempt, staff), back, now).await;
     }
+    if let Purpose::Authorize(operator) = going.purpose {
+        return authorizing::arrive(state, headers, (going.attempt, operator), back, now).await;
+    }
     let before = going.attempt.provider.clone();
     let provider = before.named();
     let refused = |key| refused(state, key, Some(&provider.name));
@@ -286,7 +302,9 @@ async fn arrive(
                 (origin, now),
             )
         }
-        Purpose::SignIn | Purpose::Test(_) => enter(state, (provider, person), origin, now).await,
+        Purpose::SignIn | Purpose::Test(_) | Purpose::Authorize(_) => {
+            enter(state, (provider, person), origin, now).await
+        }
     }
 }
 
@@ -377,7 +395,7 @@ pub(super) async fn end(
 
 /// The account linked to `person`, when the library lets it in; otherwise the words of the
 /// refusal (items 16 and 21).
-async fn admitted(
+pub(super) async fn admitted(
     state: &AppState,
     provider: &NamedProvider,
     person: &Person,

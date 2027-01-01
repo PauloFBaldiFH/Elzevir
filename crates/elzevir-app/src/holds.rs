@@ -26,6 +26,8 @@ pub enum HoldLevel {
     Item,
     /// Any Item of the barcode's Instance.
     Record,
+    /// Any Item of the volume the barcode's Item is (volume-holds.md, item 4).
+    Volume,
 }
 
 /// Where a hold stands, for the lists that name it (docs/specs/operations/reports.md, "Holds
@@ -184,6 +186,7 @@ impl HoldRequest {
                 match self.level {
                     HoldLevel::Item => "item",
                     HoldLevel::Record => "record",
+                    HoldLevel::Volume => "volume",
                 },
                 &self.pickup.0.to_string(),
                 &day(self.from),
@@ -279,6 +282,8 @@ pub struct HoldSlip {
     pub waiting_since: Option<Date>,
     /// The last day to pick it up.
     pub last_day: Option<Date>,
+    /// The volume the hold asked for (docs/specs/circulation/volume-holds.md, item 15).
+    pub volume: Option<String>,
 }
 
 /// What a patron may do to give a hold up (holds.md, items 41 to 43).
@@ -500,6 +505,10 @@ pub enum HoldRefused {
     /// another Item.
     #[error("the item cannot fill this hold")]
     WrongItem,
+    /// The Item says no volume, or the library takes no hold by volume (volume-holds.md, items 2
+    /// and 7).
+    #[error("the item is of no volume that may be held")]
+    NoVolumes,
     /// The book is of a partner library and came for one request, so it is held for nobody
     /// else (interlibrary-loan.md, item 38).
     #[error("the book is of a partner library")]
@@ -598,6 +607,7 @@ impl HoldRefused {
             Self::UnknownReason => "hold-reason-error-unknown",
             Self::WrongItem => "hold-error-wrong-item",
             Self::OfPartner => "hold-error-of-partner",
+            Self::NoVolumes => "hold-no-volumes",
             Self::ItemOnLoan => "hold-error-item-on-loan",
             Self::ItemForAnother => "hold-error-item-for-another",
             Self::ItemWithdrawn => "hold-error-item-withdrawn",
@@ -711,6 +721,8 @@ pub struct PatronHold {
     pub request: Option<RequestId>,
     /// The branch the copy comes from (item 10).
     pub comes_from: Option<ComesFrom>,
+    /// The volume it asks for (volume-holds.md, item 15).
+    pub volume: Option<String>,
 }
 
 /// Where the copy of a hold comes from.
@@ -748,6 +760,8 @@ pub struct EndedHold {
     pub ending: HoldEnding,
     /// The cancellation reason's name as it was then.
     pub reason: Option<String>,
+    /// The volume the hold asked for (docs/specs/circulation/volume-holds.md, item 15).
+    pub volume: Option<String>,
 }
 
 /// Most ended holds a patron's history shows, the latest first.

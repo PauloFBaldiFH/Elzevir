@@ -473,6 +473,8 @@ struct HoldJson {
     pickup_may_change: bool,
     note: Option<String>,
     request: Option<i64>,
+    /// The volume it asks for (docs/specs/circulation/volume-holds.md, item 15).
+    volume: Option<String>,
     recall: Option<RecallJson>,
 }
 
@@ -504,6 +506,7 @@ fn hold_json((hold, recall): (PatronHold, Option<RowRecall>)) -> HoldJson {
         pickup_may_change: hold.pickup_may_change,
         note: hold.note,
         request: hold.request.map(|request| request.0),
+        volume: hold.volume,
         recall: recall.map(RecallJson::from),
     }
 }
@@ -553,6 +556,9 @@ pub(crate) struct HoldBody {
     /// The Item chosen; absent for the next Item available (`opacitemholds`).
     #[serde(default)]
     item: Option<i64>,
+    /// An Item of the volume wanted, for any Item of that volume; never beside `item`.
+    #[serde(default)]
+    volume_of: Option<i64>,
     /// The day it enters the queue (holds.md, item 3b).
     #[serde(default)]
     first_day: Option<Date>,
@@ -618,6 +624,7 @@ pub(super) const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "unavailable",
+        HoldRefused::NoVolumes => "volume",
         HoldRefused::Days(
             HoldDaysRefusal::LastDayPast(_)
             | HoldDaysRefusal::LastBeforeFirst { .. }
@@ -702,7 +709,9 @@ pub(crate) async fn place_hold(
         Ok(policy) => !policy.patrons_choose_pickup().value,
         Err(_) => return unavailable(),
     };
-    if body.pickup.is_none() && !library_chooses {
+    if (body.pickup.is_none() && !library_chooses)
+        || (body.item.is_some() && body.volume_of.is_some())
+    {
         return bad_request();
     }
     let at = now(&state);
@@ -715,7 +724,11 @@ pub(crate) async fn place_hold(
         };
         // A record hold names the record through any of its Items, as on the OPAC; an Item
         // hold names the Item chosen, which must be the record's.
-        let asked = match body.item {
+        let (chosen, one) = match body.volume_of {
+            Some(item) => (Some(item), HoldLevel::Volume),
+            None => (body.item, HoldLevel::Item),
+        };
+        let asked = match chosen {
             None => page
                 .items
                 .into_iter()
@@ -726,7 +739,7 @@ pub(crate) async fn place_hold(
                 .into_iter()
                 .find(|item| item.id.0 == chosen)
                 .and_then(|item| item.barcode)
-                .map(|barcode| (barcode, HoldLevel::Item)),
+                .map(|barcode| (barcode, one)),
         };
         let Some((barcode, level)) = asked else {
             return Ok(Some(Err("unavailable")));

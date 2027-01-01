@@ -364,6 +364,8 @@ pub struct CirculationRow {
     pub offline_payments: Option<bool>,
     /// `circulation.due_date.opening_hours` (Koha: `ConsiderLibraryHoursInCirculation`).
     pub opening_hours: Option<ConsiderLibraryHours>,
+    /// `circulation.holds.hold_by_volume` (Koha: `EnableItemGroupHolds`).
+    pub hold_by_volume: Option<bool>,
     /// `circulation.recalls.recall_goes_first`, which Koha does not have.
     pub recall_goes_first: Option<bool>,
     /// `circulation.cash.difference_closed_alone`, which Koha does not have.
@@ -710,6 +712,7 @@ impl CirculationRow {
         course_end_notice_days: None,
         offline_payments: None,
         opening_hours: None,
+        hold_by_volume: None,
         recall_goes_first: None,
         difference_closed_alone: None,
         require_cash_session: None,
@@ -949,6 +952,7 @@ pub struct CirculationPolicy {
     course_end_notice_days: Resolved<u32>,
     offline_payments: Resolved<bool>,
     opening_hours: Resolved<ConsiderLibraryHours>,
+    hold_by_volume: Resolved<bool>,
     recall_goes_first: Resolved<bool>,
     difference_closed_alone: Resolved<MoneyLimit>,
     require_cash_session: Resolved<bool>,
@@ -1396,6 +1400,10 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::OfflinePayments),
             ),
             opening_hours: saved_or_koha(row.saved(row.opening_hours), koha_opening_hours()),
+            hold_by_volume: saved_or_koha(
+                row.saved(row.hold_by_volume),
+                koha_boolean(ChoiceKey::HoldByVolume),
+            ),
             recall_goes_first: saved_or_koha(
                 row.saved(row.recall_goes_first),
                 koha_boolean(ChoiceKey::RecallGoesFirst),
@@ -2537,6 +2545,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn offline_payments(&self) -> Resolved<bool> {
         self.offline_payments
+    }
+
+    /// Whether a hold may ask for one volume of a title (Koha: `EnableItemGroupHolds`, off;
+    /// docs/specs/circulation/volume-holds.md, item 2).
+    #[must_use]
+    pub const fn hold_by_volume(&self) -> Resolved<bool> {
+        self.hold_by_volume
     }
 
     /// Whether a recall puts its hold before the others of its queue, as Koha does

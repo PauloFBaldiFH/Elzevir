@@ -1,0 +1,20 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/volume_holds.pl
+# volume	case	Item of volume 1	Item of volume 2	Item of no volume
+volume	holds of 2 1 any	hold of 1	hold of 2	hold of any
+volume	holds of any 1 2	hold of any	hold of any	hold of any
+volume	holds of 1	hold of 1	none	none
+volume	holds of 2	none	hold of 2	none
+# gone	case	hold kept	volume of the hold	the other Item answers
+gone	the group is deleted	yes	no	the hold
+gone	the last Item is deleted	yes	no	the hold
+# moved	case	answer
+moved	one Item in two groups	refused
+moved	an Item of another record	refused
+# limit	case	answer
+limit	one hold for each record, a second volume	tooManyHoldsForThisRecord
+limit	more holds for each record, a second volume	OK
+# loan	case	refused	asks	hold afterwards
+loan	another patron, the volume held	-	RESERVED resborrowernumber resbranchcode rescardnumber reserve_id resfirstname resreservedate ressurname
+loan	another patron, the other volume	-	-
+loan	who holds volume 1 borrows the other			filled
+loan	who holds volume 1 borrows volume 1			filled

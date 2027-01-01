@@ -65,14 +65,15 @@ impl OpenIdConnect {
         })?;
         let subject = check(&claims, attempt, now)?;
         of_the_institution(provider, &claims)?;
-        let more = self.more_about(&known.metadata, provider, &tokens, (&claims, subject));
+        let more = self.more_about(&known.metadata, provider, &tokens, subject);
         let proved_at = moment(&claims, "auth_time");
         Ok(Answer {
-            person: person(&provider.entry.issuer, subject, &claims, more.as_ref()),
+            person: person(provider, subject, &claims, more.as_ref()),
+            fields: fields(&claims, more.as_ref()),
             proved_at,
             offers: ProviderOffers {
                 says_when: proved_at.is_some(),
-                signs_out: known.metadata.signs_out,
+                leaves_at: known.metadata.leaves_at.clone(),
             },
         })
     }
@@ -124,19 +125,15 @@ impl OpenIdConnect {
     }
 
     /// What the provider tells about the person outside the signed answer. Many tell the
-    /// e-mail and the name only there (Core 1.0, section 5.4). Without it, the person is
-    /// proved all the same, and what is missing is missing.
+    /// e-mail, the name and the fields of the institution only there (Core 1.0, section 5.4).
+    /// Without it, the person is proved all the same, and what is missing is missing.
     fn more_about(
         &self,
         metadata: &Metadata,
         provider: &SignInProvider,
         tokens: &Value,
-        (claims, subject): (&Value, &str),
+        subject: &str,
     ) -> Option<Value> {
-        let whole = ["name", "email", "email_verified", "preferred_username"];
-        if whole.iter().all(|name| claims.get(*name).is_some()) {
-            return None;
-        }
         let bearer = text(tokens, "token_type")?.eq_ignore_ascii_case("bearer");
         let access = text(tokens, "access_token").filter(|_| bearer)?;
         let request = Request {
@@ -227,7 +224,73 @@ fn is_verified(said: &Value) -> bool {
     }
 }
 
-fn person(issuer: &str, subject: &str, claims: &Value, more: Option<&Value>) -> Person {
+/// The fields that say how the answer was made, and nothing about the person.
+const ABOUT_THE_ANSWER: [&str; 19] = [
+    "iss",
+    "sub",
+    "aud",
+    "exp",
+    "iat",
+    "nbf",
+    "nonce",
+    "jti",
+    "azp",
+    "sid",
+    "auth_time",
+    "acr",
+    "amr",
+    "at_hash",
+    "c_hash",
+    "s_hash",
+    "typ",
+    "ver",
+    "email_verified",
+];
+/// Most fields named, and the longest name of one.
+const MOST_FIELDS: usize = 40;
+const LONGEST_FIELD: usize = 100;
+
+/// The names of the fields that came with a text or a number, in order.
+fn fields(claims: &Value, more: Option<&Value>) -> Vec<String> {
+    let named = |said: &Value| -> Vec<String> {
+        let all = said.as_object().into_iter().flatten();
+        all.filter(|(name, value)| {
+            (value.is_string() || value.is_number())
+                && name.chars().count() <= LONGEST_FIELD
+                && !name.chars().any(char::is_control)
+                && !ABOUT_THE_ANSWER.contains(&name.as_str())
+        })
+        .map(|(name, _)| name.clone())
+        .collect()
+    };
+    let mut fields = named(claims);
+    fields.extend(more.map(named).unwrap_or_default());
+    fields.sort_unstable();
+    fields.dedup();
+    fields.truncate(MOST_FIELDS);
+    fields
+}
+
+/// What came in the field with the number of a patron, whole: a number cut short could be of
+/// somebody else.
+fn number(field: &str, claims: &Value, more: Option<&Value>) -> Option<String> {
+    let of = |said: &Value| {
+        let number = match said.get(field)? {
+            Value::String(text) => text.trim().to_owned(),
+            Value::Number(number) => number.to_string(),
+            _ => return None,
+        };
+        (!number.is_empty() && number.len() <= MAX_SUBJECT).then_some(number)
+    };
+    of(claims).or_else(|| of(more?))
+}
+
+fn person(
+    provider: &SignInProvider,
+    subject: &str,
+    claims: &Value,
+    more: Option<&Value>,
+) -> Person {
     let of = |said: &Value, name: &str| {
         let text = text(said, name)?.trim();
         (!text.is_empty()).then(|| short(text))
@@ -243,11 +306,16 @@ fn person(issuer: &str, subject: &str, claims: &Value, more: Option<&Value>) -> 
         Email { address, verified }
     });
     Person {
-        issuer: issuer.to_owned(),
+        issuer: provider.entry.issuer.clone(),
         subject: subject.to_owned(),
         name: told("name"),
         email,
         username: told("preferred_username"),
+        number: provider
+            .for_patrons
+            .as_ref()
+            .and_then(|offer| offer.field.as_deref())
+            .and_then(|field| number(field, claims, more)),
     }
 }
 

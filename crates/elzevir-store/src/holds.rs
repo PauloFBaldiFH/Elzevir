@@ -47,6 +47,7 @@ use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
 use crate::hold_cancellation_requests::giving_up;
 use crate::hold_requests::{close, other_set_aside, passed_over};
+use crate::hold_volumes::{kept_from, may_keep, of_volume};
 use crate::loans::USE_DAYS_MODE;
 use crate::next_id::next_id;
 use crate::notices::{WaitingHold, queue_hold_notice};
@@ -239,19 +240,19 @@ pub(crate) fn kept_for_booking(
     Ok(from <= waits_until(connection, (&aside, policy), today, circulation)?)
 }
 
-/// The queue without the holds [`kept_for_booking`] keeps from the Item. One already set aside
+/// The queue without the holds [`kept_from`] says the Item does not answer. One already set aside
 /// stays.
-fn before_bookings(
+fn answered_by(
     connection: &Connection,
     item: &HoldItem,
     mut queue: Vec<QueuedHold>,
     when: (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Vec<QueuedHold>> {
-    if crate::bookings::any(connection)? {
+    if may_keep(connection)? {
         let mut kept = BTreeSet::new();
         for hold in &queue {
             if !matches!(hold.state, QueueState::Found(_))
-                && kept_for_booking(connection, hold.id, (item.id, item.policy), when)?
+                && kept_from(connection, hold.id, (item.id, item.policy), when)?
             {
                 kept.insert(hold.id);
             }
@@ -547,7 +548,11 @@ pub(crate) fn place_hold(
         instance: InstanceId(instance),
         target: match request.level {
             HoldLevel::Item => HoldTarget::Item(ItemId(item)),
-            HoldLevel::Record => HoldTarget::Record,
+            HoldLevel::Record | HoldLevel::Volume => HoldTarget::Record,
+        },
+        volume: match request.level {
+            HoldLevel::Volume => Some(asked_volume(connection, ItemId(item), policy)?),
+            HoldLevel::Item | HoldLevel::Record => None,
         },
         pickup: request.pickup,
         placer,
@@ -561,6 +566,20 @@ pub(crate) fn place_hold(
     }
     place(connection, &hold, channel, policy)
         .map(|placed| WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed)))
+}
+
+/// The volume of the Item whose barcode came with the hold (volume-holds.md, items 4 and 7).
+fn asked_volume(
+    connection: &Connection,
+    item: ItemId,
+    policy: &CirculationPolicy,
+) -> Result<String, CommandFailed<WriteRefusal>> {
+    if !policy.hold_by_volume().value {
+        return Err(refused(HoldRefused::NoVolumes));
+    }
+    crate::hold_volumes::of_item(connection, item)
+        .map_err(storage)?
+        .ok_or_else(|| refused(HoldRefused::NoVolumes))
 }
 
 /// Where the patron's hold is picked up while the library does not let patrons choose
@@ -588,6 +607,8 @@ pub(crate) struct NewHold<'a> {
     pub(crate) patron: PatronId,
     pub(crate) instance: InstanceId,
     pub(crate) target: HoldTarget,
+    /// The volume asked for, with the target of the whole record.
+    pub(crate) volume: Option<String>,
     pub(crate) pickup: BranchId,
     pub(crate) placer: HoldPlacer,
     /// The first and the last day asked for. `None` when nobody was asked, and then the choices
@@ -651,7 +672,11 @@ fn with_hold_facts<T>(
     if joins.is_some() {
         holds.retain(|held| held.request != joins);
     }
-    let items = instance_items(connection, hold.instance.0, (today, policy)).map_err(storage)?;
+    let mut items =
+        instance_items(connection, hold.instance.0, (today, policy)).map_err(storage)?;
+    if let Some(volume) = &hold.volume {
+        crate::hold_volumes::only_of(connection, &mut items, volume).map_err(storage)?;
+    }
     let joined =
         Joined::read(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
     let start = day_and_note(hold, policy).map_err(refused)?;
@@ -736,10 +761,10 @@ pub(crate) fn insert(
         concat!(
             "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority,
                             placed_on, created_at, item_level, channel, wanted_until, expires_on,
-                            starts_on, note, request_id)
+                            starts_on, note, request_id, volume)
          VALUES (",
             next_id!(holds),
-            ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11, ?12, ?13)"
+            ", ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
         ),
         params![
             hold.patron.0,
@@ -757,7 +782,8 @@ pub(crate) fn insert(
             queue_end(starts.unwrap_or(today), until, policy.hold_end()).map(|day| day.to_string()),
             starts.map(|day| day.to_string()),
             note,
-            request.map(|request| request.0)
+            request.map(|request| request.0),
+            hold.volume
         ],
     )?;
     let placed = connection.last_insert_rowid();
@@ -886,7 +912,7 @@ pub(crate) fn patron_holds(
                  FROM transfers t JOIN branches f ON f.id = t.from_branch
                  WHERE t.item_id = h.item_id AND t.arrived_at IS NULL),
                 (SELECT f.name FROM hold_designations d JOIN branches f ON f.id = d.branch_id
-                 WHERE d.hold_id = h.id)
+                 WHERE d.hold_id = h.id), h.volume
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
@@ -924,6 +950,7 @@ pub(crate) fn patron_holds(
                 date: row.get(19)?,
                 request: row.get::<_, Option<i64>>(20)?.map(RequestId),
                 comes_from: comes_from(row, found, suspended.is_some(), one_pulls)?,
+                volume: row.get(23)?,
             })
         })?
         .collect()
@@ -985,7 +1012,7 @@ pub(crate) fn hold_at_checkin(
 ) -> rusqlite::Result<Option<CheckinHold>> {
     let kept_out = kept_out(connection, item.item.id, policy)?;
     let queue = instance_queue(connection, item.instance, (until, policy))?;
-    let queue = before_bookings(connection, &item.item, queue, (today, policy))?;
+    let queue = answered_by(connection, &item.item, queue, (today, policy))?;
     let joined = Joined::read(connection, [&item.item])?;
     let Some(found) = hold_for_item(rules, &joined.network(), &queue, &item.item, kept_out) else {
         return Ok(None);
@@ -1222,6 +1249,9 @@ pub(crate) fn set_item_aside(
     if hold.instance != instance || hold.item.is_some_and(|asked| asked != item) {
         return Err(refused(HoldRefused::WrongItem));
     }
+    if !crate::hold_volumes::answers(connection, id, ItemId(item)).map_err(storage)? {
+        return Err(refused(HoldRefused::WrongItem));
+    }
     if !hold.waiting
         && let Some(refusal) =
             no_longer_serves(connection, (id, ItemId(item)), circulation).map_err(storage)?
@@ -1418,7 +1448,7 @@ pub(crate) fn hold_for_checkout(
 ) -> rusqlite::Result<Option<ItemHold>> {
     let kept_out = kept_out(connection, item.id, policy)?;
     let queue = instance_queue(connection, instance, (today, policy))?;
-    let queue = before_bookings(connection, item, queue, (today, policy))?;
+    let queue = answered_by(connection, item, queue, (today, policy))?;
     let joined = Joined::read(connection, [item])?;
     let Some(found) = hold_for_item(rules, &joined.network(), &queue, item, kept_out) else {
         return Ok(None);
@@ -1433,7 +1463,9 @@ pub(crate) fn hold_for_checkout(
 
 /// Whether the other Items of the record can fill every hold waiting for it, so the loan of
 /// `item` may be renewed (docs/specs/circulation/renewal.md, item 2a). The holds on one
-/// chosen Item stay out, as they wait for that one alone.
+/// chosen Item stay out, as they wait for that one alone, and so do those on another volume,
+/// which `item` does not answer. When one of those left asks for the volume of `item`, only its
+/// copies are counted (volume-holds.md, item 10).
 ///
 /// Koha: `C4::Circulation::CanBookBeRenewed` with `AllowRenewalIfOtherItemsAvailable`.
 pub(crate) fn other_copies_fill_queue(
@@ -1444,20 +1476,27 @@ pub(crate) fn other_copies_fill_queue(
 ) -> rusqlite::Result<bool> {
     let mut others = instance_items(connection, instance, (now.date(), policy))?;
     others.retain(|other| other.item.id != item);
-    let waiting: Vec<PatronId> = connection
+    let waiting: Vec<(PatronId, Option<String>)> = connection
         .prepare_cached(concat!(
-            "SELECT h.patron_id FROM holds h
+            "SELECT h.patron_id, h.volume FROM holds h JOIN items i ON i.id = ?3
              WHERE h.instance_id = ?1 AND h.item_id IS NULL AND h.found IS NULL
                AND h.suspended = 0 AND (h.starts_on IS NULL OR h.starts_on <= ?2) AND NOT ",
             other_set_aside!(),
+            " AND ",
+            of_volume!(),
             " ORDER BY h.priority, h.id"
         ))?
-        .query_map(params![instance, now.date().to_string()], |row| {
-            row.get(0).map(PatronId)
+        .query_map(params![instance, now.date().to_string(), item.0], |row| {
+            Ok((PatronId(row.get(0)?), row.get(1)?))
         })?
         .collect::<rusqlite::Result<_>>()?;
     let mut queue = Vec::with_capacity(waiting.len());
-    for patron in waiting {
+    for (patron, volume) in waiting {
+        if let Some(volume) = volume
+            && crate::hold_volumes::of_item(connection, item)?.is_some()
+        {
+            crate::hold_volumes::only_of(connection, &mut others, &volume)?;
+        }
         let already_lent = already_lent(connection, patron, instance, policy)?;
         if let Some(patron) = hold_patron(connection, patron, (now.date(), policy))? {
             queue.push(WaitingPatron {
@@ -1600,9 +1639,9 @@ pub(crate) fn fill_at_checkout(
     let mut filled = crate::undo_checkout::whole_hold(connection, hold)?;
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome, channel)
+                                  ended_at, outcome, channel, volume)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED', h.channel
+                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED', h.channel, h.volume
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold.0, item.id.0, at],
@@ -1771,10 +1810,10 @@ pub(crate) fn end_hold(
 ) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome, cancellation_reason, channel)
+                                  ended_at, outcome, cancellation_reason, channel, volume)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
                 h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4,
-                h.channel
+                h.channel, h.volume
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold, at, outcome, reason],

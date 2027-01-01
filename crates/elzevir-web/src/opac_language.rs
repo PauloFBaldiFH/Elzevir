@@ -258,7 +258,7 @@ pub(crate) async fn choose(
 /// never leads out of this server.
 ///
 /// Koha: `Koha::Util::Navigation::local_referer`.
-fn page_left(headers: &HeaderMap) -> String {
+pub(crate) fn page_left(headers: &HeaderMap) -> String {
     let home = || "/".to_owned();
     let Some(from) = headers
         .get(header::REFERER)

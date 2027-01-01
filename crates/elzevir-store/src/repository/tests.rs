@@ -72,7 +72,7 @@ fn wal_schema_retention_and_memberships() {
             &c,
             "SELECT count(*) FROM pragma_table_list WHERE name GLOB 'repo_*' AND strict=1"
         ),
-        6
+        7
     );
     store.ensure_deletable(I).unwrap();
     assert_eq!(
@@ -323,4 +323,41 @@ fn every_digital_collection_is_listed_by_name() {
             (r::DigitalCollectionId(2), "Teses".to_owned()),
         ]
     );
+}
+
+#[test]
+fn the_text_of_a_recording_is_kept_audited_and_taken_away() {
+    // deposit.md, "Audio and video on the record", item 5.
+    let (_dir, store, c) = fixture();
+    add_primary(&store);
+    let captions = r::FileId(101);
+    let add = r::Edit::AddFile(r::FileDescription {
+        id: captions,
+        role: r::FileRole::Supplement,
+        access: r::FileAccess::Public,
+        label: "Captions".into(),
+    });
+    store.edit(actor(), 3, D, add).unwrap();
+    let say = |text| store.edit(actor(), 4, D, r::Edit::Accompany(captions, text));
+    let read = || store.snapshot(D).unwrap().0.files[&captions].text_of;
+    for kind in [r::TextKind::Captions, r::TextKind::Transcript] {
+        let text = Some(r::TextOf { recording: F, kind });
+        say(text).unwrap();
+        assert_eq!(read(), text);
+    }
+    assert_eq!(
+        count(
+            &c,
+            "SELECT count(*) FROM audit_log WHERE kind='repository.text'"
+        ),
+        2
+    );
+    say(None).unwrap();
+    assert_eq!(read(), None);
+    assert_eq!(count(&c, "SELECT count(*) FROM repo_file_texts"), 0);
+    let itself = Some(r::TextOf {
+        recording: captions,
+        kind: r::TextKind::Captions,
+    });
+    assert_eq!(say(itself), Err(E::InvalidState));
 }

@@ -1,5 +1,6 @@
 {# docs/specs/serials/history-and-alerts.md, item 11. #}
 {% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
 {% block title %}{{ t.get("opac-serial-issues-title") }} · {{ title }}{% endblock %}
 {% block content %}
 <div class="content-reading opac-serial-issues">

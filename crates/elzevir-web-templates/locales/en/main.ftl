@@ -671,7 +671,10 @@ opac-record-file-format = Format
 opac-record-file-size = Size
 opac-record-file-actions = Actions
 opac-record-file-download = Download
-opac-record-file-view = View
+file-view = View
+file-listen = Listen
+file-watch = Watch
+file-transcript = Transcript:
 opac-digital = Digital
 file-format-pdf = PDF
 file-format-image = Image
@@ -3839,6 +3842,7 @@ koha-switch-step-notice-languages = Read by the switch for the language of the n
 koha-switch-step-cash-registers = Read by the switch to turn on the module Cash register.
 koha-switch-step-interlibrary = Read by the switch to bring the partner libraries and the requests, and to turn on the module Interlibrary loan.
 koha-switch-step-course-reserves = Read by the switch to turn on the module Course reserves.
+koha-switch-step-bookings = Read by the switch to turn on the module Bookings, when Koha had something to book.
 koha-switch-step-recalls = Read by the switch to turn on the module Books asked back, and to write how many days a book waits as a circulation rule.
 koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
@@ -4192,7 +4196,6 @@ koha-left-topic-item-types-checkin-message = circulation policies with a message
 koha-left-topic-item-types-returned-alone = circulation policies whose items Koha returned by itself at the end of the loan; here the staff return them
 koha-left-topic-branches-reply-to = branches with their own address for replies to e-mail; here replies go to the branch's e-mail
 koha-left-topic-interlibrary-loans = messages other library systems sent about interlibrary loans
-koha-left-topic-bookings = item bookings
 koha-left-topic-article-requests = article requests
 koha-left-topic-clubs = patron clubs
 koha-left-topic-curbside-pickups = curbside pickups
@@ -4329,6 +4332,8 @@ choice-default-end-unit-weeks = Weeks
 choice-default-end-unit-months = Months
 choice-default-end-unit-years = Years
 choice-default-end-unit-search = hold, queue, end, expire, unit, days, weeks, months, years, DefaultHoldExpirationdateUnitOfTime
+choice-hold-by-volume = May a hold ask for one volume of a title?
+choice-hold-by-volume-search = hold, volume, volumes, part, number, enumeration, group of items, EnableItemGroups, EnableItemGroupHolds
 choice-default-pickup = Which pickup branch does a hold placed by the staff start with?
 choice-default-pickup-loggedinlibrary = The branch where the staff member works
 choice-default-pickup-homebranch = The home branch of the Item
@@ -4477,6 +4482,8 @@ choice-sign-in-with-cardnumber = The card number
 choice-sign-in-with-cardnumber_or_email = The card number or the e-mail
 choice-sign-in-with-cardnumber_or_id_number = The card number or the ID number
 choice-sign-in-with-any = The card number, the e-mail or the ID number
+choice-patrons-by-institution-only = Do the patrons linked to the institution’s login enter only by it?
+choice-patrons-by-institution-only-search = opac, account, password, login, sign-in, institution, google, microsoft, university, only, patron, OPACShibOnly
 choice-opac-renewals = Do patrons renew their loans in the OPAC?
 choice-opac-renewals-search = opac, account, renew, renewal, loan, online, desk, OpacRenewalAllowed
 choice-opac-holds = Do patrons place holds in the OPAC?
@@ -4753,6 +4760,9 @@ choice-content-warning-field = In which MARC field do your files keep content wa
 choice-content-warning-field-search = content warning, trigger, sensitive, advice, violence, note, import, MARC, 520, 584, 590, ContentWarningField
 choice-field-help-address = Which page explains a field of the forms of the catalog? Empty opens the page of the BIBFRAME ontology.
 choice-field-help-address-search = help, field, form, documentation, manual, address, link, ontology, BIBFRAME, F1, MarcFieldDocURL
+choice-player-sites = Which sites of the library have recordings that play on the record? Empty leaves every address as a link.
+choice-player-sites-no-origin = Koha plays any address that ends in the extension of a recording, whoever keeps it. Here the library says which sites are its own.
+choice-player-sites-search = audio, video, sound, recording, oral history, player, play, listen, watch, site, server, address, electronic location, HTML5MediaEnabled, HTML5MediaExtensions
 choice-unique-inventory-number = Does each inventory number belong to one Item only?
 choice-unique-inventory-number-search = inventory number, accession, Item, unique, repeated, duplicate, UniqueItemFields
 choice-preview-inventory-numbers = { $items ->
@@ -4862,6 +4872,8 @@ choice-wrong-passwords-before-wait = After how many wrong passwords in a row mus
 choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
 choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
 choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
+choice-staff-by-institution-only = Do the staff linked to the institution’s login enter only by it?
+choice-staff-by-institution-only-search = password, login, sign-in, institution, google, microsoft, university, only, emergency, staff, staffShibOnly
 choice-ask-branch = Must each person choose the branch where they will work when signing in?
 choice-ask-branch-search = branch, library, choose, ask, sign-in, login, session, staff, ForceLibrarySelection
 choice-branch-by-network = Does a staff session start at the branch whose network the computer is on? The network of each branch is in Branches and policies.
@@ -5416,6 +5428,16 @@ choice-preview-accounts-end = { $patrons ->
     [one] One patron has a password and could no longer sign in to the OPAC to see loans, renew or place holds.
    *[other] { $patrons } patrons have a password and could no longer sign in to the OPAC to see loans, renew or place holds.
 } The passwords are kept. If the catalog is only for who signs in, only the staff gets in.
+choice-preview-staff-passwords-end = { $passwords ->
+    [0] No account is linked to the institution’s login yet, so every password goes on opening. Whoever is linked later enters only by that login.
+    [one] The password of one account, linked to the institution’s login, stops opening. The emergency accounts keep theirs, and so does whoever is not linked.
+   *[other] The passwords of { $passwords } accounts, linked to the institution’s login, stop opening. The emergency accounts keep theirs, and so does whoever is not linked.
+}
+choice-preview-patron-passwords-end = { $passwords ->
+    [0] No patron with a password is linked to the institution’s login yet, so every password goes on opening. Whoever is linked later enters only by that login.
+    [one] The password of one patron, linked to the institution’s login, stops opening on the public site. Whoever is not linked keeps theirs.
+   *[other] The passwords of { $passwords } patrons, linked to the institution’s login, stop opening on the public site. Whoever is not linked keeps theirs.
+}
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name
@@ -5625,6 +5647,8 @@ choice-marc-field = Field
 choice-marc-field-hint = Three digits, from 010 on, such as 590. Leave it empty for no other field.
 choice-term-page = Address of the page
 choice-term-page-hint = An address that starts with https:// or http://. Write {"{"}TERM{"}"} where the name of the field goes, such as title, and {"{"}LANG{"}"} where the language goes. Leave it empty for the page of the ontology.
+choice-sites = Names of the sites
+choice-sites-hint = Up to 5, separated by spaces, such as audio.library.example. Only addresses that start with https:// play. Leave it empty for none.
 choice-none = None
 choice-reason = Reason for the change
 choice-reason-hint = Required: this choice moves money or blocks patrons. The reason stays in the History.
@@ -5735,7 +5759,9 @@ choices-error-code = "{ $choice }": type a code of up to 40 characters, without 
 choices-error-email = "{ $choice }": type one e-mail address, such as acquisitions@library.example, or leave it empty.
 choices-error-marc-field = "{ $choice }": type the three digits of a field from 010 on, such as 590, or leave it empty.
 choices-error-term-page = "{ $choice }": type an address that starts with https:// or http://, of up to 500 characters, with only TERM and LANG in braces, or leave it empty.
+choices-error-sites = "{ $choice }": type up to 5 names of sites, such as audio.library.example, with no port and nothing after the name, or leave it empty.
 choices-error-reason = "{ $choice }" moves money or blocks patrons: say why in "Reason for the change" (at most 500 characters) and save again.
+choices-error-no-emergency = Nothing was changed: no account is marked as an emergency access, so the library would have no way in if the institution’s login failed. Mark one under Staff profiles and accounts, and save again.
 choices-exception-reasons-link = Reasons for a desk exception
 exception-reasons-title = Reasons for a desk exception
 exception-reasons-back = Back to the policy choices
@@ -5838,6 +5864,9 @@ notices-text-hold = Hold waiting notice
 notices-text-holdplaced-patron = Confirmation of a new hold
 notices-text-holdplaced = New hold, to the library
 notices-text-hold-cancellation = Hold cancelled by the library
+notices-text-booking-confirmation = Booking made
+notices-text-booking-modification = Booking changed
+notices-text-booking-cancellation = Booking cancelled
 notices-text-hold-reminder = Reminder of a hold still waiting
 notices-text-welcome = Welcome to a new patron
 notices-text-password-change = Warning that the password changed
@@ -6208,6 +6237,8 @@ queue-position = Position
 queue-since = Placed on
 queue-wants = Asks for
 queue-any-item = Any Item
+queue-volume = Any Item of “{ $volume }”
+queue-volume-gone = Asked for “{ $volume }”, which the title has no more: any Item answers. Ask the patron what they want.
 queue-one-item = Only { $barcode }
 queue-one-item-unmarked = One Item, without a barcode
 queue-state = Status
@@ -7775,6 +7806,9 @@ desk-exception-authorize-login = Username of who authorizes
 desk-exception-authorize-missing = Nothing was done: the username and the password of who authorizes the exception are missing.
 desk-exception-authorize-lacks = Nothing was done: { $login } does not have the Desk exceptions permission. Next: ask someone who has it.
 desk-exception-authorize-beyond = Nothing was done: the permissions of { $login } do not hold at this branch. Next: ask someone who may open an exception here.
+desk-exception-authorize-there = Whoever enters by the institution’s login authorizes there: the page opens beside this one. Then come back here and send this form again without the username and the password.
+desk-exception-authorize-by = Authorize by { $provider }
+desk-exception-authorized-by = { $login } authorized the next exception. Send this form without the username and the password.
 desk-exception-error-reason = Choose one of the library's reasons for the exception.
 desk-exception-error-unknown = That reason is no longer offered; choose one from the list again.
 desk-exception-error-note = Write the reason for the exception.
@@ -8249,6 +8283,14 @@ booking-make = Book
 booking-nothing-to-book = No copy of this title may be booked now. Who sets the circulation policy chooses what may be booked, in “What may be booked”.
 booking-open-ones = Open bookings
 booking-none = No open booking for this title.
+booking-calendar = Calendar
+booking-calendar-hint = What each copy is on each day. The days of preparation between two bookings are not drawn; the booking counts them.
+booking-calendar-free = Free
+booking-calendar-booked = Booked
+booking-calendar-out = On loan
+booking-calendar-not = Not for booking
+booking-calendar-previous = Days before
+booking-calendar-next = Days after
 booking-copies = Copies
 booking-copy-state = May be booked
 booking-copy-yes = Yes
@@ -8266,6 +8308,12 @@ booking-no-reason = No reason
 booking-made = The booking was made.
 booking-changed = The booking was changed.
 booking-cancelled = The booking was cancelled.
+opac-bookings-title = My bookings
+opac-bookings-none = You have no booking. To book a title for given days, ask at the library.
+opac-bookings-hint = What the library keeps for you, and on which days. Whoever cancels gives the days to somebody else.
+opac-booking-cancel-named = Cancel the booking of { $title }
+opac-booking-cancelled = The booking was cancelled.
+opac-booking-not-open = This booking is no longer open: it was picked up or cancelled, or its last day is over.
 booking-of-patron = Bookings
 bookable-title = What may be booked
 bookable-hint = Mark the circulation policies whose items may be booked. An item may say otherwise for itself. An item that is lost, withdrawn, not for loan or damaged cannot be booked while it is so.
@@ -9740,6 +9788,8 @@ trail-patrons-view-reading-history = Reading history opened
 trail-patrons-anonymize = Anonymized
 trail-patrons-delete = Record deleted
 trail-patrons-export = Data exported
+trail-patrons-link-sign-in = Linked to the login { $name }
+trail-patrons-unlink-sign-in = Link to the login { $name } undone
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
 trail-patrons-forget-own-history = Reading history forgotten by the patron
@@ -10225,6 +10275,9 @@ trail-appearance-forms = Form of dates, times and amounts changed
 trail-appearance-discovery = What search engines are told changed
 trail-appearance-full-text = The ways to the full text changed
 trail-appearance-elsewhere = The other catalogs changed
+trail-library-style-draft = Library's own style kept as a draft
+trail-library-style-publish = Library's own style published
+trail-library-style-take-off = Library's own style taken off the pages
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
 trail-subscriptions-edit-history = Subscription history changed
@@ -10293,6 +10346,16 @@ holds-place-title = Place a hold
 holds-level-record = Any item of the record
 holds-level-item = This item
 holds-level-any = Any edition of the work of this item
+hold-volume-which = Which volume
+hold-volume-hint = This title comes in volumes. “Any volume” may bring one already read.
+hold-volume-any = Any volume, the first copy to come free
+hold-volume-items = Only the copies chosen in the list of items
+hold-volume-choose = Choose the volume.
+hold-volume-gone = No item is of that volume any more; choose another.
+hold-volume-one-by-one = This title comes in volumes: hold it by itself, to choose the volume.
+hold-volume-wanted = Only volume “{ $volume }” fills this hold.
+holds-level-volume = Any item of the same volume as this item
+hold-no-volumes = This item says no volume, or the library takes no hold by volume. Hold the title or the item instead.
 holds-request = Any of { $count } editions, the first to come free
 holds-request-came = Another edition of the same request is set aside: this queue goes on without this patron
 holds-cancel-request = Cancel the request
@@ -10606,6 +10669,33 @@ notice-asked-back-body =
     { $items }
 
     They cannot be renewed. Please return them by that date.
+
+    { $library }
+notice-booking-made-subject = Your booking is made: { $title }
+notice-booking-made-body =
+    Dear { $name },
+
+    “{ $title }” is booked for you from { $first } to { $last }.
+
+    Pick it up at { $library }.
+
+    { $library }
+notice-booking-changed-subject = Your booking has changed: { $title }
+notice-booking-changed-body =
+    Dear { $name },
+
+    Your booking of “{ $title }” has changed. It is now from { $first } to { $last }.
+
+    Pick it up at { $library }.
+
+    { $library }
+notice-booking-cancelled-subject = Your booking was cancelled: { $title }
+notice-booking-cancelled-body =
+    Dear { $name },
+
+    Your booking of “{ $title }” from { $first } to { $last } was cancelled.
+
+    Reason: { $reason }
 
     { $library }
 notice-checkout-subject = Items checked out at { $library }
@@ -10985,12 +11075,14 @@ opac-privacy-kept-notice-serial-issues = New issues named in your alerts
 opac-privacy-kept-notice-cancelled-holds = Cancelled holds named in your notices
 opac-privacy-kept-notice-placed-holds = New holds named in your notices
 opac-privacy-kept-notice-requests = Your requests to other libraries in the messages about them
+opac-privacy-kept-notice-bookings = Your bookings in the messages about them
 opac-privacy-kept-notice-payments = Payments named in your receipts by e-mail
 opac-privacy-kept-notice-payment-lines = Charges listed in your receipts by e-mail
 opac-privacy-kept-message-preferences = Your choices of messages
 opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
 opac-privacy-kept-telegram-links = Telegram chats linked to you
+opac-privacy-kept-sign-in-links = Your sign-in with the institution's login
 opac-privacy-kept-suggestions = Your purchase suggestions
 opac-privacy-kept-interlibrary-requests = Books and copies the library asks from other libraries for you
 opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
@@ -11069,6 +11161,13 @@ opac-privacy-download-hint = A file with everything the library keeps about you,
 opac-privacy-password = Password
 opac-privacy-download = Download my data
 opac-privacy-wrong-password = The password is not right.
+opac-confirm-by = Confirm that it is you, by { $provider }
+opac-confirm-done = The institution confirmed that it is you. This is good for 5 minutes and for one time.
+opac-confirm-needed = Confirm at the institution’s login that it is you, by the button below. The password kept here no longer opens your account.
+opac-confirm-failed = The institution’s login did not confirm that it is you. Try again, or ask at the desk.
+opac-confirm-other = The person who signed in at the institution is not the one of this account. Try again with your own.
+opac-confirm-unsaid = The institution’s login does not say when the password was typed, so it cannot confirm this. Ask at the desk.
+opac-confirm-before = The institution’s login did not ask for your password again. Sign out there and try again.
 opac-privacy-correct-title = Correct my data
 opac-privacy-correct = Ask to change my details
 opac-privacy-correct-desk = If something on your record is wrong, ask the library to correct it at the desk.
@@ -11709,6 +11808,9 @@ patron-password-save = Set password
 patron-password-remove = Remove OPAC access
 patron-password-saved = The OPAC password was saved.
 patron-password-removed = The patron can no longer sign in to the OPAC.
+patron-password-none-linked = This patron has no password of the library, and signs in to the OPAC only by the institution’s login, below.
+patron-password-remove-linked = Remove the OPAC password
+patron-password-removed-linked = The OPAC password was removed. The patron still signs in by the institution’s login, below.
 patron-password-short = The password needs at least 8 characters.
 patron-password-long = The password can have at most 128 characters.
 patron-password-guessable = The password cannot be the card number or the ID number.
@@ -11748,6 +11850,12 @@ desk-status-current = Current
 desk-status-older = Older
 desk-status-withdrawn = Withdrawn
 desk-operator-offline = Command line
+desk-text-of = Text of the recording
+desk-text-none = None: it is a file of its own
+desk-text-kind = What it is
+desk-text-captions = Captions (.vtt file)
+desk-text-transcript = Transcript
+desk-text-save = Save
 desk-move-earlier = Move up
 desk-move-later = Move down
 desk-print-note = This Instance is a printed edition: its files are a digital copy of it.
@@ -11777,7 +11885,6 @@ digital-card-add-label = Create a digital deposit for this Instance
 digital-card-empty = No files yet
 digital-card-manage = Manage
 digital-card-download = Download
-digital-card-view = View
 digital-card-close = Close the file
 digital-card-new-notice = To start a digital deposit, open the Instance it belongs to and use "+ Digital files" in its block.
 desk-file-policy = A deposit can have one primary file. Choose public access for that file to publish. Administrative files require staff-only access.
@@ -11793,6 +11900,7 @@ desk-error-deposit_already_exists = A deposit already exists. Open it using the 
 desk-error-not_visible = The requested deposit, file, collection or version is unavailable.
 desk-error-withdrawn = The deposit was withdrawn.
 desk-error-invalid_state = This action is unavailable for the selected file or deposit. To publish, verify that the instance is visible and the public primary file has a current version.
+desk-error-not_captions = The captions have to be a WebVTT file, which ends in .vtt. Convert the file and try again.
 desk-error-version_conflict = The current version has changed. Reopen the deposit and check it before uploading again.
 desk-error-operation_conflict = This upload form was already used for different data. Open the deposit again to start a new upload.
 desk-error-too_large = The file exceeds the upload limit of 1 GiB.
@@ -13408,6 +13516,7 @@ studio-field-suspended-until = Suspended until
 studio-field-waiting-since = Waiting since
 studio-field-waits-at-desk = Desk where it waits
 studio-field-asked-back-on = Book asked back on
+studio-field-hold-volume = Volume asked for
 studio-field-pickup-by = Pickup by
 studio-field-hold-starts-on = First day it is wanted
 studio-field-hold-wanted-until = Last day it is still wanted
@@ -14919,6 +15028,20 @@ contents-error-cell-text-empty = Write the cell's text, or make it an image.
 contents-error-cell-text-long = The cell's text has more than 20,000 characters.
 contents-error-cell-no-image = Add the cell's image, or make it a text.
 contents-error-showcase-count = Choose from 4 to 24 titles.
+contents-block-type-html = HTML
+contents-block-about-html = A piece of HTML that the library writes. What is not safe is left out.
+contents-html = HTML
+contents-html-hint = Texts, headings, lists, tables, links and pictures pass. Scripts, forms, frames, styles and classes do not. For a picture, add it in a Text block and copy its address, such as /media/12.
+contents-html-left = Left out of the page
+contents-html-left-unsafe = Line { $line }: { $name }, with what is inside. It can run, load or ask for something.
+contents-html-left-tag = Line { $line }: the tag { $name } is not on the list. Its text stays.
+contents-html-left-misplaced = Line { $line }: the tag { $name } does not fit there. Its text stays.
+contents-html-left-attribute = Line { $line }: the attribute { $name } is not on the list, or its value is not accepted.
+contents-html-left-link = Line { $line }: a link to an address that is not accepted. Its text stays.
+contents-html-left-image = Line { $line }: a picture that this server does not keep. Its description stays.
+contents-html-left-more = And { $count } more.
+contents-error-html-empty = The page would show nothing of this HTML. Write a text or a picture in it.
+contents-error-html-not-allowed = To write or change HTML, your profile needs the permission “Library's own style”. You can still move or remove the block.
 contents-error-image-description-empty = Describe the image for patrons who cannot see it.
 contents-error-image-description-long = The image's description has more than 250 characters.
 contents-error-image-text-control = The image's description and caption take a single line.
@@ -15002,6 +15125,7 @@ staff-permission-catalog_policy = Catalog policy: automatic barcodes, call numbe
 staff-permission-catalog_servers = Catalog servers: the list of catalogs of other libraries that records are copied from
 staff-permission-self_check_terminals = Self-check terminals: the machines where patrons borrow, return and pay by themselves
 staff-permission-opac_appearance = Portal and appearance: how the portal looks, public notes and the capture station
+staff-permission-opac_style = Library's own style: colors, letters, and HTML of the public pages
 staff-permission-cataloguing = Cataloging
 staff-permission-fast_cataloging = Minimal records at the desk
 staff-permission-public_lists = Library lists in the OPAC
@@ -15088,6 +15212,7 @@ staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and
 staff-permission-about-catalog_servers = Adds, changes and removes the catalogs that a search for a new record asks. The change holds for the whole team at once.
 staff-permission-about-self_check_terminals = Adds, changes, turns off and removes the self-check terminals, each with its account and its branch. A terminal does what its account may do. A change ends the terminal's connection, and it signs in again.
 staff-permission-about-opac_appearance = Opens Appearance and AI for cataloging, and writes public notes. Whoever visits the portal sees the change at once.
+staff-permission-about-opac_style = Writes the style and the HTML that the public pages show. Whoever visits the portal sees it once it is published.
 staff-permission-about-cataloguing = Add, edit and import records, Items and authorities; the inventory; branches and policies; label batches. Deleting Items is a permission of its own.
 staff-permission-about-fast_cataloging = On the desk, creates a minimal record for a book of the library that nobody cataloged, so that it can be lent. The record stays hidden from the public until whoever catalogs reviews it. Whoever has Cataloging does not need it.
 staff-permission-about-public_lists = Opens Library lists: create, fill, publish and delete them. The portal shows the published ones to everyone.
@@ -15210,6 +15335,7 @@ staff-account-create = Create account
 staff-account-opened = Account created.
 own-password-title = My password
 own-password-intro = Password of the account { $login }. No one else sees what you type here.
+own-password-elsewhere = The account { $login } enters only by the institution’s login, so its password is changed there and not here.
 own-password-now = Current password
 own-password-new = New password
 own-password-hint = At least 8 characters. A few words together are easier to remember and harder to guess.
@@ -16472,6 +16598,7 @@ signin-test-email-verified = { $email } (checked by the institution)
 signin-test-email-unverified = { $email } (not checked by the institution)
 signin-test-username = Login
 signin-test-subject = Number of the person there
+signin-test-fields = Fields that came
 signin-test-missing = not told
 signin-test-says-when = Says when the password was typed
 signin-test-signs-out = Also ends its own session when asked
@@ -16497,7 +16624,10 @@ signin-staff = For the staff
 signin-staff-on = The staff can enter Elzevir by this login.
 signin-staff-off = The staff do not enter by this login.
 signin-staff-waits = It is offered to the staff, but it was changed after the last test. Nobody enters by it until a test works again.
-signin-staff-hint = Each account has to be linked to its person before: on the page of the account, or by each person, in “My sign-in”. The password kept here goes on working.
+signin-staff-hint = Each account has to be linked to its person before: on the page of the account, or by each person, in “My sign-in”.
+signin-staff-beside = The password kept here goes on working beside it, so whoever leaves the institution goes on entering by that password until the account is disabled.
+signin-staff-only = Whoever is linked enters only by it. The emergency accounts keep the password kept here.
+signin-only-change = Change it in the library’s choices
 signin-staff-needs-test = To offer it to the staff, test it first.
 signin-staff-offer = Offer to the staff
 signin-staff-take-back = Stop offering to the staff
@@ -16510,9 +16640,60 @@ signin-remove-linked = They will no longer enter by it, and whoever is in by it 
 signin-refused-not-tested = Nothing was changed: this login was changed after its last test. Test it, then offer it to the staff.
 signin-not-offered = Nothing was changed: someone changed this login after you opened the page, which now shows it as it is. Try again if that still makes sense.
 signin-refused-linked = { $count ->
-    [one] The address and the client identifier do not change while { $count } account is linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the account to it, and then remove this one.
-   *[other] The address and the client identifier do not change while { $count } accounts are linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the accounts to it, and then remove this one.
+    [one] The address and the client identifier do not change while { $count } person is linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the person to it, and then remove this one.
+   *[other] The address and the client identifier do not change while { $count } people are linked to this login, because the same number could be somebody else there. Register the new login beside this one, link the people to it, and then remove this one.
 }
+signin-patrons = For the patrons
+signin-patrons-on = The patrons can enter the public site by this login.
+signin-patrons-off = The patrons do not enter by this login.
+signin-patrons-waits = It is offered to the patrons, but it was changed after the last test. Nobody enters by it until a test works again.
+signin-patrons-beside = The password kept here goes on working beside it, so whoever leaves the institution goes on entering by that password.
+signin-patrons-only = Whoever is linked enters the public site only by it.
+signin-patrons-linked = { $count ->
+    [one] { $count } patron already entered by it.
+   *[other] { $count } patrons already entered by it.
+}
+signin-patrons-return-address = For the patrons, the institution registers this return address too:
+signin-patrons-no-address = The patrons cannot enter by it yet, because the server does not know the address of the public site. Next step: ask whoever looks after the server to write server.public_address in the server’s configuration file.
+signin-patrons-needs-test = To offer it to the patrons, test it first.
+signin-patrons-find = How to find the patron’s record the first time
+signin-patrons-find-hint = From the second time on, the person enters straight away, even if this number changes. Whoever is not found is told to go to the desk.
+signin-find-external-id = By the external identifier (recommended)
+signin-find-card-number = By the card number
+signin-find-email = By the e-mail, when the institution says that it checked it. An address may be given to another person when somebody leaves.
+signin-patrons-found = { $count ->
+    [0] No patron has it filled in.
+    [one] { $count } patron has it filled in.
+   *[other] { $count } patrons have it filled in.
+}
+signin-patrons-field = Field of the institution’s login with this number
+signin-patrons-field-hint = The test above shows the names of the fields that came. For the e-mail, leave it blank.
+signin-patrons-offer = Offer to the patrons
+signin-patrons-save = Save how to find the record
+signin-patrons-take-back = Stop offering to the patrons
+signin-patrons-refused-not-tested = Nothing was changed: this login was changed after its last test. Test it, then offer it to the patrons.
+signin-refused-patron-field = Nothing was changed: the name of the field is blank or has a space in it. Type it exactly as the test shows it.
+opac-by-provider = Sign in with { $provider }
+opac-by-provider-nobody = The institution confirmed who you are, but the library did not find your record by it. Ask at the desk, or sign in with your card number and password.
+opac-by-provider-down = The institution’s login did not answer as it should. Try again later, or sign in with your card number and password.
+opac-by-provider-denied = The sign-in was cancelled or refused at the institution. Try again, or sign in with your card number and password.
+opac-by-provider-other-institution = The account you used is not of the institution. Try again with your account of the institution.
+opac-by-provider-unfit = The answer of the institution’s login was not accepted. Try again. If it goes on, tell the library.
+opac-by-provider-gone = This way in changed or is no longer offered. Use one of those below.
+opac-by-provider-lost = The sign-in was not completed: it took more than 10 minutes, was already used, or came back in another browser. Try again.
+opac-login-by-institution = Your account now opens only by the institution’s login. Use the link below. If it does not answer, ask at the desk.
+opac-ways = Institution’s login
+opac-way-undo-label = Undo the link to { $provider }
+opac-way-undo-hint = If you undo it, whoever is in by it is signed out. The next time you use it, the library looks for your record again.
+opac-way-undone = The link to the institution’s login was undone.
+opac-way-only = Nothing was undone: this is the only way into your account. The desk can undo it.
+opac-leaving = You signed out of the library
+opac-leaving-also = Now the institution’s page opens, to end your session there too. On a shared computer, wait until it says that you left.
+opac-leaving-go = Sign out of the institution too
+opac-leaving-stay = Back to the catalog
+patron-ways = Institution’s login
+patron-way-undo-hint = Undo it when the wrong person is linked. Whoever is in by it is signed out, and the next sign-in looks for the record again.
+patron-way-undone = The link to the institution’s login was undone.
 staff-by-provider = Enter with { $provider }
 staff-by-provider-branch = Where will you work?
 staff-by-provider-proved = { $provider } confirmed who you are. Choose the branch to go in.
@@ -16523,6 +16704,16 @@ staff-by-provider-other-institution = The account used at { $provider } is not o
 staff-by-provider-unfit = The answer of { $provider } was not accepted, so nobody was signed in. Try again. If it goes on, tell whoever administers the system.
 staff-by-provider-gone = This way in changed or is no longer offered. Use one of those below.
 staff-by-provider-lost = The sign-in was not completed: it took more than 10 minutes, was already used, or came back in another browser. Try again.
+staff-login-by-institution = This account enters only by the institution’s login. If it does not answer, ask whoever has the emergency account.
+authorize-by-provider-title = Authorize an exception
+authorize-by-provider-done = { $login } authorized the next exception at this desk. It is good for 5 minutes and for one operation.
+authorize-by-provider-back = Close this page, go back to the one of the patron, and send the form there again.
+authorize-by-provider-leaving = In a moment this page goes on to sign you out of the institution on this computer.
+authorize-by-provider-leave = Sign out of the institution now
+authorize-by-provider-stays = You are still signed in at the institution on this computer, because its login offers no way out from here. Sign out there before you leave.
+authorize-by-provider-unsaid = Nothing was authorized: { $provider } does not say when the password was typed. Use the username and the password of an account that has them.
+authorize-by-provider-before = Nothing was authorized: { $provider } did not ask for the password again. Sign out there and try again.
+authorize-by-provider-session = Nothing was authorized: the session of this desk ended, or another account entered. Sign in and try again.
 staff-own-sign-in = My sign-in
 staff-own-sign-in-hint = Besides the password of here, the account { $login } can enter by the institution’s login, once it is linked.
 staff-own-sign-in-none = The library offers no institution’s login to the staff.
@@ -16547,6 +16738,7 @@ staff-link-provider-changed = Nothing was changed: this login changed or is no l
 staff-link-invitation-ended = This invitation is no longer valid: it was already used, took more than 7 days, or was replaced by another. Ask whoever manages staff accounts for a new one.
 staff-link-person-taken = Nothing was linked: this person of the institution is already linked to another account of the library. Ask whoever manages staff accounts.
 staff-link-account-taken = Nothing was linked: this account is already linked to another person at this login. Undo that link first.
+staff-link-only-way = Nothing was undone: this is the only way your account enters by. Ask whoever manages staff accounts to undo it.
 staff-invitation-title = Invitation to link an account
 staff-invitation-for = This invitation is for the account { $login }. Sign in at the institution’s login to link yours to it.
 staff-invitation-no-way = The library offers no institution’s login to the staff now. Ask whoever manages staff accounts.
@@ -16568,6 +16760,12 @@ trail-sign-in-provider-tested = Test that worked
 trail-sign-in-offer-to-staff = { $state ->
     [on] Offered to the staff
    *[off] No longer offered to the staff
+}
+trail-sign-in-offer-to-patrons = { $how ->
+    [off] No longer offered to the patrons
+    [email] Offered to the patrons, whose record is found by the e-mail
+    [card_number] Offered to the patrons, whose card number comes in the field { $field }
+   *[external_id] Offered to the patrons, whose external identifier comes in the field { $field }
 }
 trail-staff-invite-to-link = Invitation to link the account to the institution’s login
 trail-staff-take-invitation-back = Invitation cancelled
@@ -18359,6 +18557,104 @@ quality-field = The library expects a value here
 quality-filter = To fill in
 quality-filter-any = Any expected property
 quality-filter-measuring = The catalog is still being read for a new rule: this list may still grow.
+
+## The library's own style (docs/specs/interface/library-style.md).
+tool-library-style = Library's own style
+style-title = Library's own style
+style-intro = Changes how the public pages of the OPAC look: colors, letters, borders, and spaces. It never reaches the staff pages, the sign-in, or the patron's account.
+style-shown = The public pages have a style of the library now.
+style-not-shown = The public pages have no style of the library now.
+style-source = Style
+style-hint = Written in CSS, with the names of the parts listed at the end of this page. What is not in the list is left out and told to you, and the rest goes in.
+style-preview = See it first
+style-publish = Publish
+style-take-off = Take it off the pages
+style-previewed = The style is kept as a draft. See it below; the public does not see it yet.
+style-published = Published. Whoever opens the public pages sees it from now on.
+style-taken-off = The public pages have no style of the library now. What was there stays in the list of earlier styles.
+style-former-opened = This is an earlier style. Nothing changed yet: see it first, or publish it.
+style-error-long = The style was not kept: it is longer than 64 KB. Make it shorter and send it again.
+style-error-stale = Nothing was kept: someone changed the style meanwhile. What you wrote is still here. Send it again to replace theirs.
+style-left-out = What was left out
+style-left-out-about = These pieces did not go in. The rest of the style works without them.
+style-left-out-more = { $count } more pieces were left out.
+style-line = Line
+style-written = Written
+style-why = Why
+style-why-part = No part of the pages has this name. See the list of parts.
+style-why-not-there = This part does not take this property. See what each part takes.
+style-why-property = This property is not one a style sets here.
+style-why-value = The value is not one this property takes, or it is past its limits.
+style-why-see-through = The text has to be read over it: use a color that nothing shows through.
+style-why-address = Only an image the library sent goes here, by its address, such as /media/12.
+style-why-at-rule = Only "@media" with the theme or the width of the page goes here.
+style-why-broken = This is not written as CSS. See if a brace or a semicolon is missing.
+style-faint = Hard to read
+style-faint-about = The style can be published like this, but whoever sees less well may not read these parts.
+style-faint-line = { $part }, { $place }: the contrast is { $contrast } to 1, and the least to read well is 4.5 to 1.
+style-faint-image = { $part }, { $place }: the text is over an image. See if it can be read in all of it.
+style-in-light = in the light theme
+style-in-dark = in the dark theme
+style-under-pointer = { $place }, under the pointer
+style-sample = Sample
+style-sample-about = Every part a style changes, with invented texts. It shows the style last kept with "See it first", or else the published one.
+style-sample-light = Light theme
+style-sample-dark = Dark theme
+style-sample-block = The library opens from Monday to Friday, from 8 am to 6 pm.
+style-sample-news = Story time on Saturday, at 10 am.
+style-sample-title = The lighthouse of glass
+style-sample-author = Ana Ferraz
+style-sample-count = 1 title found
+style-sample-subject = Lighthouses
+style-sample-warning = Scenes of a storm.
+style-sample-available = Available
+style-sample-page = How to become a member
+style-sample-heading = What to bring
+style-sample-link = See the branches
+style-sample-foot = The library's address and telephone.
+style-parts = The parts and what each takes
+style-parts-about = Write the name of the part and, between braces, what changes. The availability of a copy, the warnings, and the forms are not in the list, so no style hides them.
+style-part = Part
+style-part-is = What it is
+style-part-takes = Takes
+style-takes-text = text
+style-takes-ground = background
+style-takes-edge = border
+style-takes-space = space
+style-example = result-title {"{"} color: #7a1f3d; font-family: Georgia, serif {"}"}
+    header {"{"} background-color: #7a1f3d; color: white {"}"}
+    @media (prefers-color-scheme: dark) {"{"}
+      result-title {"{"} color: #ffb3c7 {"}"}
+    {"}"}
+style-former = Earlier styles
+style-former-about = Every style published here, the latest first. Opening one changes nothing until it is published again.
+style-former-by = { $at }, by { $who }.
+style-former-open = Open
+style-foot = The library's own style:
+style-foot-without = see the pages without it
+style-foot-with = see them with it
+style-part-page = The page itself, behind everything
+style-part-header = The bar at the top
+style-part-site-name = The library's name in the bar at the top
+style-part-footer = The foot of the page
+style-part-footer-link = The links at the foot
+style-part-home-heading = The headings of the home
+style-part-home-block = The library's own blocks on the home
+style-part-news-item = The notes and news of the home
+style-part-new-title-card = The cards of new titles on the home
+style-part-results-count = The line that says how many titles were found
+style-part-result-card = One title in the results
+style-part-result-title = The name of a title in the results
+style-part-result-details = The date and the kind of material in the results
+style-part-record-title = The title at the top of a record
+style-part-record-card = Each card of a record
+style-part-record-label = The names of the fields of a record
+style-part-record-value = What each field of a record says
+style-part-record-link = The links inside a record
+style-part-reading = News and pages, read whole
+style-part-reading-title = The title of a news item or page
+style-part-reading-heading = The headings inside a news item or page
+style-part-reading-link = The links inside a news item or page
 
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance

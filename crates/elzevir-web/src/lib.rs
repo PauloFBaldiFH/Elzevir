@@ -159,6 +159,7 @@ mod hold_history;
 mod hold_queue;
 mod hold_reasons;
 mod hold_slip;
+mod hold_volume_form;
 mod holds_to_pull;
 mod home_carousel;
 mod host_choice;
@@ -216,6 +217,7 @@ mod library_list_adding;
 mod library_lists;
 mod library_people;
 mod library_profile;
+mod library_style;
 mod link_lines;
 mod list_views;
 mod loan_counts;
@@ -329,6 +331,7 @@ mod patrons;
 mod payment_methods;
 mod personal_nav;
 mod pill_loans;
+mod player;
 mod policy_consent;
 mod policy_in_force;
 mod popular;
@@ -694,6 +697,8 @@ pub struct AppState {
     /// outside cover sources that are on (covers.md, item 12).
     policy: axum::http::HeaderValue,
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
+    /// The library's own style (docs/specs/interface/library-style.md).
+    library_style: library_style::Kept,
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
@@ -1029,6 +1034,7 @@ impl AppState {
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
             appearance: None,
+            library_style: library_style::Kept::default(),
             catalog_settings: None,
             opac_rules: None,
             copying: copy_ports::CopyPorts::default(),
@@ -2108,7 +2114,7 @@ fn routes(state: AppState) -> Router {
         .merge(board_routes())
         .merge(content_routes())
         .merge(suggestion_routes().merge(purchase_routes::invoice_pages()))
-        .merge(appearance_routes())
+        .merge(appearance_routes().merge(library_style::routes()))
         .merge(patron_routes().merge(account_pages()))
         .merge(admin_routes().merge(source_servers::routes()))
         .merge(authority_routes::routes())

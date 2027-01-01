@@ -190,9 +190,11 @@ fn row_view(t: &I18n, elsewhere: &Elsewhere, row: PullListRow) -> PullRowView {
         pulled_by: row
             .pulled_by
             .map(|(branch, reason)| t.get_with(pulled_by_key(reason), "branch", &branch)),
-        only_item: hold
-            .only_item
-            .map(|barcode| t.get_with("pull-only-item", "barcode", &barcode)),
+        only_item: match (&hold.only_item, &hold.volume) {
+            (Some(barcode), _) => Some(t.get_with("pull-only-item", "barcode", barcode)),
+            (None, Some(volume)) => Some(t.get_with("hold-volume-wanted", "volume", volume)),
+            (None, None) => None,
+        },
         note: hold
             .note
             .map(|note| t.get_with("holds-note-of", "note", &note)),

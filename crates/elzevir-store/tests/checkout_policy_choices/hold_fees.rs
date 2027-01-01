@@ -218,7 +218,7 @@ fn place_and_collect(start: &Closed, fields: &[&'static str]) -> (String, String
     // What the hold form says is what the hold answers.
     let told = told.and_then(|fees| {
         let fee = match level {
-            HoldLevel::Record => fees.title,
+            HoldLevel::Record | HoldLevel::Volume => fees.title,
             HoldLevel::Item => {
                 let item =
                     library.read(&format!("SELECT id FROM items WHERE barcode = '{barcode}'"));

@@ -108,7 +108,12 @@ pub(crate) fn is_way_in(
     connection: &Connection,
     staff: Option<StaffId>,
 ) -> Result<bool, StoreError> {
-    Ok(connection.query_row(
+    Ok(a_way_in(connection, staff)?)
+}
+
+/// The same, for a reader.
+pub(crate) fn a_way_in(connection: &Connection, staff: Option<StaffId>) -> rusqlite::Result<bool> {
+    connection.query_row(
         "SELECT EXISTS(
              SELECT 1 FROM emergency_staff e
              JOIN staff_accounts a ON a.id = e.staff_id AND a.password_hash <> ''
@@ -122,7 +127,7 @@ pub(crate) fn is_way_in(
             Permission::StaffAccounts.as_str(),
         ],
         |row| row.get(0),
-    )?)
+    )
 }
 
 /// Disables or enables `staff` (item 14).

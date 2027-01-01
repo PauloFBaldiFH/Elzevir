@@ -5,7 +5,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use elzevir_app::sign_in_providers::{
-    Email, Person, ProviderEntry, ProviderId, SecretState, Unfit,
+    Email, FindBy, PatronOffer, Person, ProviderEntry, ProviderId, SecretState, Unfit,
 };
 use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair as _};
 use serde_json::json;
@@ -191,6 +191,7 @@ fn registered() -> SignInProvider {
         },
         tested_at: None,
         for_staff: false,
+        for_patrons: None,
     }
 }
 
@@ -264,9 +265,67 @@ fn a_person_is_proved_by_a_whole_answer() {
                 verified: true,
             }),
             username: Some("ana".into()),
+            number: None,
         }
     );
-    assert!(!answer.offers.says_when && !answer.offers.signs_out);
+    assert!(!answer.offers.says_when && answer.offers.leaves_at.is_none());
+}
+
+#[test]
+fn the_number_of_a_patron_comes_from_the_field_the_library_chose() {
+    let talk = Talk::new();
+    let offered = |field: &str| SignInProvider {
+        for_patrons: Some(PatronOffer {
+            find_by: FindBy::ExternalId,
+            field: Some(field.to_owned()),
+        }),
+        ..registered()
+    };
+    let number = |field: &str| {
+        let begun = talk
+            .flow
+            .begin(&offered(field), BACK, false, now())
+            .unwrap();
+        talk.set("nonce", json!(begun.attempt.nonce));
+        talk.end(&begun.attempt, now()).unwrap()
+    };
+    talk.set("matricula", json!(" 2026001 "));
+    talk.set("number", json!(17));
+    talk.set("groups", json!(["students"]));
+    talk.set("long", json!("7".repeat(256)));
+    assert_eq!(
+        number("matricula").person.number.as_deref(),
+        Some("2026001")
+    );
+    assert_eq!(number("number").person.number.as_deref(), Some("17"));
+    // What is no number, or cannot be read whole, is none.
+    for other in ["groups", "long", "absent"] {
+        assert_eq!(number(other).person.number, None, "{other}");
+    }
+    assert_eq!(talk.sign_in().unwrap().person.number, None);
+    // Whoever chooses the field sees which came, by name alone.
+    let fields = talk.sign_in().unwrap().fields;
+    assert_eq!(
+        fields,
+        [
+            "email",
+            "long",
+            "matricula",
+            "name",
+            "number",
+            "preferred_username"
+        ]
+    );
+    // One told only outside the signed answer counts too, for the same person.
+    talk.unset("matricula");
+    let more = |subject: &str| Some(json!({ "sub": subject, "matricula": "2026002" }));
+    *talk.provider.more.lock().unwrap() = more("f3a1");
+    assert_eq!(
+        number("matricula").person.number.as_deref(),
+        Some("2026002")
+    );
+    *talk.provider.more.lock().unwrap() = more("outra");
+    assert_eq!(number("matricula").person.number, None);
 }
 
 /// The example of RFC 7515, appendix A.2: what it signs, and its public key.
@@ -388,7 +447,8 @@ fn the_password_is_asked_again_and_the_time_of_it_comes_back() {
         answer.proved_at,
         Some(Timestamp::from_second(NOW - 5).unwrap())
     );
-    assert!(answer.offers.says_when && answer.offers.signs_out);
+    assert!(answer.offers.says_when);
+    assert_eq!(answer.offers.leaves_at, Some(format!("{ISSUER}/leave")));
 }
 
 #[test]

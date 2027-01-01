@@ -2830,6 +2830,28 @@ const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.hold_by_volume`.
+const HOLD_BY_VOLUME: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_by_volume",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_by_volume",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EnableItemGroups", "EnableItemGroupHolds"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-by-volume",
+    search_words: "choice-hold-by-volume-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.hold_fee_mode`.
 const HOLD_FEE_MODE: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.hold_fee_mode",
@@ -4543,6 +4565,28 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `opac.account.patrons_by_institution_only`.
+const PATRONS_BY_INSTITUTION_ONLY: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.patrons_by_institution_only",
+    domain: ChoiceDomain::Opac,
+    column: "patrons_by_institution_only",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACShibOnly"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-patrons-by-institution-only",
+    search_words: "choice-patrons-by-institution-only-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.account.registration_mail`.
 const REGISTRATION_MAIL: ChoiceInfo = ChoiceInfo {
     key: "opac.account.registration_mail",
@@ -6178,6 +6222,28 @@ const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.staff_by_institution_only`.
+const STAFF_BY_INSTITUTION_ONLY: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.staff_by_institution_only",
+    domain: ChoiceDomain::Staff,
+    column: "staff_by_institution_only",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["staffShibOnly"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-staff-by-institution-only",
+    search_words: "choice-staff-by-institution-only-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.transfers_need_every_branch`.
 const TRANSFERS_NEED_EVERY_BRANCH: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.transfers_need_every_branch",
@@ -6872,6 +6938,29 @@ const IMPORT_PROTECTED: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.cataloging.player_sites`.
+const PLAYER_SITES: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.player_sites",
+    domain: ChoiceDomain::Technical,
+    column: "player_sites",
+    value: ChoiceType::Text {
+        format: TextFormat::Sites,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-player-sites-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-player-sites",
+    search_words: "choice-player-sites-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `technical.cataloging.related_terms_in_search`.
 const RELATED_TERMS_IN_SEARCH: ChoiceInfo = ChoiceInfo {
     key: "technical.cataloging.related_terms_in_search",
@@ -7469,6 +7558,8 @@ pub enum ChoiceKey {
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
     FillHoldsAtCheckin,
+    /// `circulation.holds.hold_by_volume`.
+    HoldByVolume,
     /// `circulation.holds.hold_fee_mode`.
     HoldFeeMode,
     /// `circulation.holds.hold_for_suggester`.
@@ -7625,6 +7716,8 @@ pub enum ChoiceKey {
     PasswordReset,
     /// `opac.account.patron_details`.
     PatronDetails,
+    /// `opac.account.patrons_by_institution_only`.
+    PatronsByInstitutionOnly,
     /// `opac.account.registration_mail`.
     RegistrationMail,
     /// `opac.account.registration_mail_address`.
@@ -7761,6 +7854,8 @@ pub enum ChoiceKey {
     RequestsOfOwnBranches,
     /// `staff.accounts.session_minutes`.
     SessionMinutes,
+    /// `staff.accounts.staff_by_institution_only`.
+    StaffByInstitutionOnly,
     /// `staff.accounts.transfers_need_every_branch`.
     TransfersNeedEveryBranch,
     /// `staff.accounts.wrong_passwords_before_wait`.
@@ -7815,6 +7910,8 @@ pub enum ChoiceKey {
     ImportKeepsMissing,
     /// `technical.cataloging.import_protected`.
     ImportProtected,
+    /// `technical.cataloging.player_sites`.
+    PlayerSites,
     /// `technical.cataloging.related_terms_in_search`.
     RelatedTermsInSearch,
     /// `technical.cataloging.show_heading_use`.
@@ -7851,7 +7948,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 301] = [
+    pub const ALL: [Self; 305] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7964,6 +8061,7 @@ impl ChoiceKey {
         Self::DefaultPickup,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
+        Self::HoldByVolume,
         Self::HoldFeeMode,
         Self::HoldForSuggester,
         Self::HoldsOnDamagedItems,
@@ -8042,6 +8140,7 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PasswordReset,
         Self::PatronDetails,
+        Self::PatronsByInstitutionOnly,
         Self::RegistrationMail,
         Self::RegistrationMailAddress,
         Self::Renewals,
@@ -8110,6 +8209,7 @@ impl ChoiceKey {
         Self::RecordSignIns,
         Self::RequestsOfOwnBranches,
         Self::SessionMinutes,
+        Self::StaffByInstitutionOnly,
         Self::TransfersNeedEveryBranch,
         Self::WrongPasswordsBeforeWait,
         Self::OrganizationCode,
@@ -8137,6 +8237,7 @@ impl ChoiceKey {
         Self::ImportJoins,
         Self::ImportKeepsMissing,
         Self::ImportProtected,
+        Self::PlayerSites,
         Self::RelatedTermsInSearch,
         Self::ShowHeadingUse,
         Self::UniqueInventoryNumber,
@@ -8274,6 +8375,7 @@ impl ChoiceKey {
             Self::DefaultPickup => &DEFAULT_PICKUP,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
+            Self::HoldByVolume => &HOLD_BY_VOLUME,
             Self::HoldFeeMode => &HOLD_FEE_MODE,
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
@@ -8352,6 +8454,7 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PasswordReset => &PASSWORD_RESET,
             Self::PatronDetails => &PATRON_DETAILS,
+            Self::PatronsByInstitutionOnly => &PATRONS_BY_INSTITUTION_ONLY,
             Self::RegistrationMail => &REGISTRATION_MAIL,
             Self::RegistrationMailAddress => &REGISTRATION_MAIL_ADDRESS,
             Self::Renewals => &RENEWALS,
@@ -8420,6 +8523,7 @@ impl ChoiceKey {
             Self::RecordSignIns => &RECORD_SIGN_INS,
             Self::RequestsOfOwnBranches => &REQUESTS_OF_OWN_BRANCHES,
             Self::SessionMinutes => &SESSION_MINUTES,
+            Self::StaffByInstitutionOnly => &STAFF_BY_INSTITUTION_ONLY,
             Self::TransfersNeedEveryBranch => &TRANSFERS_NEED_EVERY_BRANCH,
             Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
             Self::OrganizationCode => &ORGANIZATION_CODE,
@@ -8447,6 +8551,7 @@ impl ChoiceKey {
             Self::ImportJoins => &IMPORT_JOINS,
             Self::ImportKeepsMissing => &IMPORT_KEEPS_MISSING,
             Self::ImportProtected => &IMPORT_PROTECTED,
+            Self::PlayerSites => &PLAYER_SITES,
             Self::RelatedTermsInSearch => &RELATED_TERMS_IN_SEARCH,
             Self::ShowHeadingUse => &SHOW_HEADING_USE,
             Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,

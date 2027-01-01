@@ -21,11 +21,12 @@ const MAX_REPORTS: usize = 10_000;
 const MAX_NAME_CHARS: usize = 255;
 
 /// The categories of authorised values a step of the switch reads by name (item 12).
-const READ_CATEGORIES: [&str; 15] = [
+const READ_CATEGORIES: [&str; 16] = [
     "ADJ_REASON",
     "CCODE",
     "DAMAGED",
     "HOLD_CANCELLATION",
+    "BOOKING_CANCELLATION",
     "LOC",
     "LOST",
     "NOT_LOAN",
