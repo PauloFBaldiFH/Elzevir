@@ -7396,6 +7396,26 @@ const STAFF_ISSUE_COUNT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.staff_api.staff_api_call_days`.
+const STAFF_API_CALL_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "technical.staff_api.staff_api_call_days",
+    domain: ChoiceDomain::Technical,
+    column: "staff_api_call_days",
+    value: ChoiceType::WholeNumber { koha_default: 90 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-staff-api-call-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-api",
+    question: "choice-staff-api-call-days",
+    search_words: "choice-staff-api-call-days-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// A policy choice of `circulation` or `opac` or `staff` or `technical`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
@@ -8015,11 +8035,13 @@ pub enum ChoiceKey {
     RoutingLists,
     /// `technical.serials.staff_issue_count`.
     StaffIssueCount,
+    /// `technical.staff_api.staff_api_call_days`.
+    StaffApiCallDays,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 308] = [
+    pub const ALL: [Self; 309] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8328,6 +8350,7 @@ impl ChoiceKey {
         Self::RoutingAddsHolds,
         Self::RoutingLists,
         Self::StaffIssueCount,
+        Self::StaffApiCallDays,
     ];
 
     /// What the registry declares about this choice.
@@ -8645,6 +8668,7 @@ impl ChoiceKey {
             Self::RoutingAddsHolds => &ROUTING_ADDS_HOLDS,
             Self::RoutingLists => &ROUTING_LISTS,
             Self::StaffIssueCount => &STAFF_ISSUE_COUNT,
+            Self::StaffApiCallDays => &STAFF_API_CALL_DAYS,
         }
     }
 

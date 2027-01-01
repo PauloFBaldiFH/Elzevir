@@ -224,6 +224,7 @@ fn built() -> Site {
     .with_cash_desk(Arc::clone(&store) as _)
     .with_course_desk(Arc::clone(&store) as _)
     .with_online_collection(Arc::clone(&store) as _)
+    .with_staff_api(Arc::clone(&store) as _, Arc::clone(&store) as _)
     .with_partners(Arc::clone(&partners) as _)
     .with_partner_systems(Arc::clone(&partners) as _)
     .with_partner_answers(Arc::new(PartnerDoor(Arc::clone(&store) as _)))
@@ -459,7 +460,9 @@ impl Site {
             .replace("{instance}", &self.instance.to_string())
             .replace("{deposit}", &hex(DEPOSIT.0))
             .replace("{file}", &hex(FILE.0))
-            .replace("{seq}", "1");
+            .replace("{seq}", "1")
+            .replace("{account}", "1")
+            .replace("{id}", "1");
         assert!(!address.contains('{'), "fill in the parameter of {route}");
         address
     }

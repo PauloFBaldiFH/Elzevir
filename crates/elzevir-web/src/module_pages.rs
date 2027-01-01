@@ -11,7 +11,7 @@ use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::modules::{
     CashUse, CourseUse, ElectronicResourcesUse, InterlibraryUse, ModuleCommand, ModuleError,
-    ModuleRefusal, ModuleSettings, ModuleState, ModuleUse, OfflineUse, RepositoryUse,
+    ModuleRefusal, ModuleSettings, ModuleState, ModuleUse, OfflineUse, RepositoryUse, StaffApiUse,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::module::Module;
@@ -71,6 +71,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::ElectronicResources => "module-electronic-resources",
         Module::Recalls => "module-recalls",
         Module::Bookings => "module-bookings",
+        Module::StaffApi => "module-staff-api",
     }
 }
 
@@ -85,6 +86,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::ElectronicResources => "module-electronic-resources-about",
         Module::Recalls => "module-recalls-about",
         Module::Bookings => "module-bookings-about",
+        Module::StaffApi => "module-staff-api-about",
     }
 }
 
@@ -104,6 +106,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::ElectronicResources(kept) => return online_changes(t, kept, on),
         ModuleUse::Recalls(open) => return recall_changes(t, open, on),
         ModuleUse::Bookings(open) => return booking_changes(t, open, on),
+        ModuleUse::StaffApi(kept) => return api_changes(t, kept, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -202,6 +205,16 @@ fn online_changes(t: &I18n, kept: ElectronicResourcesUse, on: bool) -> Vec<Strin
     )]
 }
 
+/// The same for the staff API (docs/specs/operations/staff-api.md, item 1).
+fn api_changes(t: &I18n, kept: StaffApiUse, on: bool) -> Vec<String> {
+    let key = if on {
+        "module-staff-api-on"
+    } else {
+        "module-staff-api-off"
+    };
+    vec![t.get_numbers(key, &[("accounts", kept.accounts), ("keys", kept.keys)])]
+}
+
 /// The requests that keep the module from being switched off; `None` when there is none.
 fn open_requests(t: &I18n, open: u64) -> Option<String> {
     (open > 0).then(|| t.get_numbers("module-interlibrary-loan-open", &[("open", open)]))
@@ -264,7 +277,8 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         | ModuleUse::Courses(_)
         | ModuleUse::Interlibrary(_)
         | ModuleUse::ElectronicResources(_)
-        | ModuleUse::Recalls(_) => None,
+        | ModuleUse::Recalls(_)
+        | ModuleUse::StaffApi(_) => None,
     }
 }
 

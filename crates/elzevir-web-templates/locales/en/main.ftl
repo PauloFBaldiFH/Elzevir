@@ -4963,6 +4963,10 @@ choice-wrong-passwords-before-wait = After how many wrong passwords in a row mus
 choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
 choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
 choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
+choice-group-staff-api = API for other systems
+choice-staff-api-call-days = For how many days is the record of the calls of other systems kept? At least 30.
+choice-staff-api-call-days-search = api, system, integration, call, record, log, days, key, delete
+choice-staff-api-call-days-no-origin = Koha has no preference for this.
 choice-second-factor = Does the staff type a code from the phone, besides the password, to sign in?
 choice-second-factor-search = second factor, two factors, code, phone, authenticator, app, sign-in, password, security, staff, TwoFactorAuthentication
 choice-second-factor-disabled = No
@@ -9935,6 +9939,7 @@ trail-patrons-update-whole = Record changed (no earlier record in the History to
 trail-patrons-view = Record opened
 trail-patrons-consult = Asked about through the AI assistant
 trail-patrons-end-service = Service ended
+trail-patrons-view-listed = Read in a list by another system
 trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-reveal-contacts = Contacts shown
@@ -10266,6 +10271,10 @@ trail-staff-set-active = { $state ->
     [on] Account reactivated
    *[off] Account deactivated
 }
+trail-staff-api-open-account = Account of another system created
+trail-staff-api-describe-account = Account of another system changed
+trail-staff-api-add-key = Key { $name } made
+trail-staff-api-end-key = Key { $name } ended
 trail-staff-report-branch-granted = { $login } now sees the loan reports of { $branch }
 trail-staff-report-branch-revoked = { $login } no longer sees the loan reports of { $branch }
 trail-staff-navigation = Own navigation changed
@@ -11239,6 +11248,7 @@ opac-privacy-kept-notice-payment-lines = Charges listed in your receipts by e-ma
 opac-privacy-kept-message-preferences = Your choices of messages
 opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
+opac-privacy-kept-system-access = Which other systems of the institution opened your record, and when
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-sign-in-links = Your sign-in with the institution's login
 opac-privacy-kept-suggestions = Your purchase suggestions
@@ -15550,6 +15560,110 @@ staff-reach-branch-gone = A branch on the form no longer exists; nothing was cha
 staff-reach-refused-title = Not at this branch
 staff-reach-refused = This account has the permission "{ $permission }", and not at { $branch }. Nothing was changed.
 staff-reach-who-changes = Change the branch in the header and do it again, or ask whoever manages staff accounts to add this one.
+system-accounts-title = Accounts of other systems
+system-account-title = Account of another system
+system-accounts-hint = An account here belongs to another system of the institution, such as the academic one, and not to a person. It does not sign in: the other system calls Elzevir with a key, and does only what the profile of the account allows. Every call is on record.
+system-accounts-back = Accounts of other systems
+system-accounts-total = { $count ->
+    [0] No account yet.
+    [one] One account.
+   *[other] { $count } accounts.
+}
+system-account-new = New account of another system
+system-account-create = Create account
+system-account-created = Created. Now make a key and hand it to who looks after the other system.
+system-account-saved = Saved.
+system-account-gone = This account is not one of another system, or is no longer there. Nothing was changed.
+system-account-changed = Nothing was saved: someone else changed this account meanwhile. The page now shows it as it is; make your change again.
+system-account-no-password = Nothing was changed: this account belongs to another system, which calls with a key. It has no password, does not sign in, and cannot be an emergency account.
+system-account-what = What it is
+system-account-name = Name
+system-account-name-hint = What the History shows as who did each thing. Without spaces, for example academic-system.
+system-account-purpose = What it is for
+system-account-purpose-hint = For example: registers the students of each term.
+system-account-responsible = Who answers for it
+system-account-responsible-hint = The person or the office to look for when something goes wrong.
+system-account-networks = Addresses it calls from
+system-account-networks-hint = Optional. The network addresses of the other system, separated by commas, for example 192.0.2.10 or 192.0.2.0/24. When filled in, a call from any other is refused. Behind a tunnel or a proxy every call arrives from the same address, and this list protects nothing.
+system-account-profile = Profile
+system-account-profile-hint = The permissions of the profile say what the other system may do. Make a profile for it alone, with only what it needs.
+system-account-profile-save = Save profile
+system-account-choose = Choose
+system-account-may = What it may do
+system-account-may-this = With its profile, it may today:
+system-account-may-nothing = With its profile, it may do nothing yet by the API besides checking its own key.
+system-account-never = No profile lets another system change permissions, passwords, settings or the catalog: the API has no way to do it.
+system-account-standing = Status
+system-account-active = Enabled
+system-account-inactive = Disabled
+system-account-active-hint = While it is disabled, no key of it opens anything. Its keys, its record of calls and its History stay.
+system-account-enable = Enable
+system-account-disable = Disable
+system-account-keys = Keys
+system-account-last-used = Last used
+system-account-address = The other system calls at
+system-account-in-the-open = This address does not use HTTPS, so the key and the data of patrons can be read on the way. Before you hand over a key, see to the certificate of the staff address.
+system-account-no-address = The address where the staff open Elzevir is not set in elzevir.toml, so it is not shown here. The other system calls at that address, followed by /api/v1/staff/.
+system-account-refused-name = Nothing was saved: the name needs from 1 to 64 letters, digits, dots, hyphens or underscores, without spaces.
+system-account-refused-purpose = Nothing was saved: write what the account is for, in up to 200 characters.
+system-account-refused-responsible = Nothing was saved: write who answers for the account, in up to 200 characters.
+system-account-refused-networks = Nothing was saved: one of the addresses is not a network address, or there are too many. Write them as 192.0.2.10 or 192.0.2.0/24, separated by commas.
+system-account-refused-profile = Nothing was saved: choose the profile the account follows.
+system-account-refused-reach = Nothing was saved: choose in which branches its permissions hold.
+system-keys-hint = To change a key without stopping the other system: make the new one, put it there, and end the old one.
+system-keys-none = No key: nothing opens with this account.
+system-keys-until = The first ends on { $day }
+system-keys-full = It has all the keys an account may have. End one to make another.
+system-key-new = Make key
+system-key-made = Copy the two now: the secret is not kept and does not appear again. If it is lost, end this key and make another.
+system-key-identifier = Identifier
+system-key-secret = Secret
+system-key-life = It lasts
+system-key-life-90-days = 90 days
+system-key-life-1-year = One year
+system-key-life-2-years = Two years
+system-key-dates = Made on { $made }, ends on { $until }.
+system-key-last-used = Last used: { $when }.
+system-key-never-used = Never used.
+system-key-ends-soon = This key ends within a month. Make another and hand it over before that day.
+system-key-end = End key
+system-key-end-named = End the key { $key }
+system-key-ended = The key was ended: it opens nothing anymore.
+system-key-gone = Nothing was changed: that key had already ended.
+system-calls-title = Calls
+system-calls-total = { $count ->
+    [0] No call on record.
+    [one] One call on record.
+   *[other] { $count } calls on record.
+}
+system-calls-refused-total = { $count ->
+    [0] No refused call on record.
+    [one] One refused call on record.
+   *[other] { $count } refused calls on record.
+}
+system-calls-all = See all
+system-calls-refused = See only the refused ones
+system-calls-pages = Pages of calls
+system-call-at = When
+system-call-operation = What it asked
+system-call-answer = Answer
+system-call-origin = From
+system-call-key = Key
+system-call-took = Time
+system-call-yes = Done ({ $status })
+system-call-no = Refused ({ $status })
+system-call-busy-before = { $count ->
+    [one] Before it, one was turned away for too many at once.
+   *[other] Before it, { $count } were turned away for too many at once.
+}
+system-call-ms = { $ms } ms
+system-call-unknown = Unknown
+health-system-keys = Keys of other systems
+health-system-keys-about = Another system of the institution calls Elzevir with a key, which ends on a day.
+health-system-keys-ending = { $keys ->
+    [one] One key ends within a month, and the other system stops on that day. Make another and hand it over before.
+   *[other] { $keys } keys end within a month, and the other systems stop on those days. Make others and hand them over before.
+}
 staff-report-branches = Report branches
 staff-report-branches-scope = This account sees individual loans and returns only at the ticked branches. Granted now: { $count }.
 staff-report-branches-no-circulation = Report branches take effect only with the circulation permission, which this account does not have.
@@ -18137,6 +18251,10 @@ module-electronic-resources = Electronic resources
 module-electronic-resources-about = Keeps what the library subscribes to on the internet: the agreements with their dates, the platforms, and the packages of journals and books.
 module-electronic-resources-on = Acquisitions gains the page of the online collection, with three permissions. Nothing changes for patrons or in the catalog.
 module-electronic-resources-off = The pages of the online collection leave Acquisitions. Agreements kept there: { $agreements }. Packages kept there: { $packages }. Nothing is deleted, and all of it comes back with the module.
+module-staff-api = API for other systems
+module-staff-api-about = Lets another system of the institution, such as the academic one, read and write in Elzevir with an account and a key of its own, within what its profile allows.
+module-staff-api-on = Administration gains the page of the accounts of other systems. Enabled accounts already there: { $accounts }. Keys that open again: { $keys }.
+module-staff-api-off = No other system calls Elzevir anymore. Enabled accounts: { $accounts }. Keys that stop opening: { $keys }. Nothing is deleted, and everything comes back with the module.
 module-course-reserves = Course reserves
 module-course-reserves-about = Sets books aside for a course: while the period lasts they follow another circulation policy or stand elsewhere, and afterwards they go back by themselves.
 module-course-reserves-on = Circulation gains the page of the courses, with three permissions. Nothing changes for any book until somebody sets it aside for a course.

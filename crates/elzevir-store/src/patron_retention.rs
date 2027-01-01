@@ -106,6 +106,8 @@ pub(crate) fn apply(
     applied.history +=
         crate::last_borrowers::retain(connection, policy, (today, kept_from.as_deref()))
             .map_err(StoreError::from)?;
+    // What other systems called (docs/specs/operations/staff-api.md, item 29).
+    crate::system_accounts::delete_old_calls(connection, today).map_err(StoreError::from)?;
     crate::patron_activity::retain(connection, policy).map_err(StoreError::from)?;
     if let Some(cutoff) = kept_from {
         // Item 13: the stored moments start with the library's day, so the first ten

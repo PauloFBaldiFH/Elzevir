@@ -283,6 +283,14 @@ const LISTS: &[(&str, &str)] = &[
          FROM patron_sign_in_links l JOIN sign_in_providers p ON p.id = l.provider_id
          WHERE l.patron_id = ?1 ORDER BY p.name, l.linked_at",
     ),
+    // What other systems of the institution opened of them (staff-api.md, item 27).
+    (
+        "system_access",
+        "SELECT c.at, a.login AS system, c.method, c.path
+         FROM system_call_patrons p JOIN system_calls c ON c.id = p.call_id
+         JOIN staff_accounts a ON a.id = c.staff_id
+         WHERE p.patron_id = ?1 ORDER BY c.id",
+    ),
     // The new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
     ("serial_alerts", crate::serial_alerts::EXPORTED),
     // The card batches that name them, by number, description and position
@@ -369,6 +377,9 @@ const LISTS: &[(&str, &str)] = &[
                         json_extract(command, '$.Patrons.RevealContacts'),
                         json_extract(command, '$.Patrons.ViewReadingHistory'),
                         json_extract(command, '$.Patrons.Export')) = ?1
+            OR (kind = 'patrons.view_listed'
+                AND seq IN (SELECT audit_seq FROM audit_entities
+                            WHERE entity_kind = 5 AND entity_id = ?1))
          ORDER BY seq",
     ),
 ];

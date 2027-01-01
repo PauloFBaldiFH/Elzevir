@@ -207,6 +207,7 @@ pub(crate) fn impact(db: &Connection, chosen: SecondFactorUse) -> rusqlite::Resu
                             WHERE m.staff_id = a.id) AS required
                    FROM staff_accounts a
                   WHERE a.id NOT IN (SELECT staff_id FROM disabled_staff)
+                    AND a.id NOT IN (SELECT staff_id FROM system_accounts)
                     AND EXISTS(SELECT 1 FROM staff_permissions p
                                 WHERE p.staff_id = a.id AND p.permission = ?2))",
         params![

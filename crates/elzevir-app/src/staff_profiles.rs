@@ -312,6 +312,10 @@ pub enum ProfileRefusal {
     /// back in (item 63).
     #[error("an emergency account is enabled and manages staff accounts")]
     NotAWayIn,
+    /// The account is of another system: it has no password, and opens no page
+    /// (docs/specs/operations/staff-api.md, item 2).
+    #[error("the account is of another system")]
+    OfASystem,
     /// An account may not grant a report branch to itself (item 34).
     #[error("an account does not grant report branches to itself")]
     OwnReportBranch,
@@ -352,6 +356,7 @@ impl ProfileRefusal {
             Self::LastAdministrator => "staff-profile-last-administrator",
             Self::LastEmergency => "staff-emergency-last",
             Self::NotAWayIn => "staff-emergency-not-a-way-in",
+            Self::OfASystem => "system-account-no-password",
             Self::OwnReportBranch => "staff-report-branch-own",
             Self::OwnReach => "staff-reach-own",
             Self::EmptyReach => "staff-reach-empty",

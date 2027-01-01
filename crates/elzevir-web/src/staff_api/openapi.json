@@ -1,0 +1,1315 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Elzevir staff API",
+    "version": "1.0.0",
+    "description": "For the other systems of the institution, each with an account and a key of its own (docs/specs/operations/staff-api.md). It is not there while the library keeps the module off. Errors are {\"error\": code}. Every call is on record, except the reading of this contract.",
+    "license": {
+      "name": "GPL-3.0-or-later",
+      "url": "https://www.gnu.org/licenses/gpl-3.0.html"
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "key": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "The identifier and the secret of a key. They may also go in the form, as client_id and client_secret, and not in both places."
+      },
+      "token": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A token of POST /api/v1/staff/tokens. It lasts one hour, and ends before with its key, its account, or a restart of the server: on a 401, ask for another."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "not_found",
+              "bad_request",
+              "unauthorized",
+              "forbidden",
+              "unavailable",
+              "method_not_allowed",
+              "busy",
+              "invalid_client",
+              "invalid_request",
+              "unsupported_grant_type"
+            ]
+          },
+          "permission": {
+            "type": "string",
+            "description": "With forbidden: the permission the profile of the account lacks."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "address"
+            ],
+            "description": "With forbidden: the call did not come from one of the addresses of the account."
+          }
+        }
+      },
+      "Token": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "expires_in": {
+            "type": "integer",
+            "description": "In seconds."
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "required": [
+          "name",
+          "permissions",
+          "branches"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The permissions of its profile, with the names of x-elzevir-permission."
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "nullable": true,
+            "description": "The numbers of the branches where they hold; null when they hold in every one."
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "required": [
+          "item",
+          "instance",
+          "barcode",
+          "branch_id",
+          "public",
+          "holds",
+          "branch",
+          "location",
+          "call_number",
+          "available",
+          "read_here",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "type": "integer",
+            "description": "The number of the Item."
+          },
+          "instance": {
+            "type": "integer",
+            "description": "The number of the record."
+          },
+          "barcode": {
+            "type": "string",
+            "nullable": true
+          },
+          "branch_id": {
+            "type": "integer",
+            "description": "The branch it belongs to."
+          },
+          "public": {
+            "type": "boolean",
+            "description": "Whether the public sees it."
+          },
+          "holds": {
+            "type": "integer",
+            "description": "How many holds wait for it, the ones any Item of the record serves included."
+          },
+          "branch": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string",
+            "nullable": true
+          },
+          "call_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "read_here": {
+            "type": "boolean",
+            "description": "Not lent, but there to be read."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "lost",
+              "on_loan",
+              "in_transit",
+              "on_hold_shelf",
+              "withdrawn",
+              "damaged",
+              "restricted",
+              "not_for_loan",
+              "available"
+            ]
+          },
+          "due": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it is due, only while it is on loan."
+          },
+          "note": {
+            "type": "string",
+            "description": "The Item's public note, only when it has one. The staff note is never given."
+          }
+        }
+      },
+      "Items": {
+        "type": "object",
+        "required": [
+          "instance",
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "instance": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          }
+        }
+      },
+      "PatronLine": {
+        "type": "object",
+        "required": [
+          "patron",
+          "card",
+          "external_id",
+          "branch_id",
+          "branch",
+          "category_id",
+          "category",
+          "expires"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "patron": {
+            "type": "integer",
+            "description": "The number of the patron."
+          },
+          "card": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "branch_id": {
+            "type": "integer"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "integer"
+          },
+          "category": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day of the enrolment."
+          }
+        }
+      },
+      "Patrons": {
+        "type": "object",
+        "required": [
+          "total",
+          "page",
+          "has_next",
+          "patrons"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "has_next": {
+            "type": "boolean"
+          },
+          "patrons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PatronLine"
+            }
+          }
+        }
+      },
+      "Contacts": {
+        "type": "object",
+        "required": [
+          "email",
+          "second_email",
+          "phone",
+          "mobile_number",
+          "address"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "second_email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "mobile_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Patron": {
+        "type": "object",
+        "required": [
+          "patron",
+          "card",
+          "external_id",
+          "id_number",
+          "surname",
+          "first_name",
+          "preferred_name",
+          "branch_id",
+          "branch",
+          "category_id",
+          "category",
+          "expires",
+          "contacts",
+          "contacts_hidden",
+          "fields",
+          "restricted",
+          "owed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "patron": {
+            "type": "integer",
+            "description": "The number of the patron."
+          },
+          "card": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "id_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked."
+          },
+          "surname": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "branch_id": {
+            "type": "integer"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "integer"
+          },
+          "category": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "contacts": {
+            "nullable": true,
+            "description": "null while the library hides them from the staff.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Contacts"
+              }
+            ]
+          },
+          "contacts_hidden": {
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "array",
+            "description": "The additional fields of the library.",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "value"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "restricted": {
+            "type": "boolean",
+            "description": "Whether something keeps the patron from borrowing."
+          },
+          "owed": {
+            "type": "integer",
+            "description": "What is owed in all, in cents."
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/staff/openapi.json": {
+      "get": {
+        "summary": "This contract",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/tokens": {
+      "post": {
+        "summary": "A key for a token of one hour (RFC 6749, client credentials)",
+        "security": [
+          {
+            "key": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "grant_type"
+                ],
+                "properties": {
+                  "grant_type": {
+                    "type": "string",
+                    "enum": [
+                      "client_credentials"
+                    ]
+                  },
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "client_secret": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request or unsupported_grant_type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_client: there is no such key in force.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy: too many refused keys, or too many calls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/account": {
+      "get": {
+        "summary": "What the account is and may do, to try a key with",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/items/lookup": {
+      "post": {
+        "summary": "An Item by its barcode",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "barcode"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "barcode": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a field is missing, unknown or cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such Item, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/items/{id}": {
+      "get": {
+        "summary": "An Item",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the Item.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such Item, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/instances/{id}/items": {
+      "get": {
+        "summary": "The Items of a record, the ones the public does not see included",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the record, as in the public API.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Items.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Items"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such record, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/patrons": {
+      "get": {
+        "summary": "A page of patrons, only with their numbers, branch, category and end of the enrolment",
+        "description": "Only the patrons the account may see. Each one of the page counts as a record opened.",
+        "x-elzevir-permission": "see_patrons",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "query",
+            "description": "Only of this branch.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "description": "Only of this category.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "ends_from",
+            "in": "query",
+            "description": "Only whose enrolment ends on this day or later.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "ends_until",
+            "in": "query",
+            "description": "Only whose enrolment ends on this day or before.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "From 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "How many to a page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Patrons"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a field is missing, unknown or cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `see_patrons`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/patrons/lookup": {
+      "post": {
+        "summary": "A patron by the card number, the external identifier or the ID number, compared whole",
+        "description": "Exactly one of the three.",
+        "x-elzevir-permission": "see_patrons",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "card": {
+                    "type": "string"
+                  },
+                  "external_id": {
+                    "type": "string"
+                  },
+                  "id_number": {
+                    "type": "string",
+                    "description": "The CPF, with or without its punctuation."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The patron.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Patron"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version of the record.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a field is missing, unknown or cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `see_patrons`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such patron, the account does not see the branch of the patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/patrons/{id}": {
+      "get": {
+        "summary": "A patron",
+        "x-elzevir-permission": "see_patrons",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the patron.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The patron.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Patron"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The version of the record.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: ask for another token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden: the account lacks the permission `see_patrons`, or the call came from another address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such patron, the account does not see the branch of the patron, or the module is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "busy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds to try again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

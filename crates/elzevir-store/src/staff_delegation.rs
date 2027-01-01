@@ -147,6 +147,16 @@ pub(crate) fn guard_account(tx: &WriteTx<'_>, staff: StaffId) -> Result<(), Fail
     limited(tx)?.map_or(Ok(()), |actor| actor.may_change(staff))
 }
 
+/// Refuses an account of another system opened with a profile or at branches beyond the account
+/// that acts (staff-api.md, item 3).
+pub(crate) fn guard_new(tx: &WriteTx<'_>, profile: ProfileId, reach: &Reach) -> Result<(), Failed> {
+    let Some(actor) = limited(tx)? else {
+        return Ok(());
+    };
+    actor.within(reach)?;
+    actor.may_give_profile(profile)
+}
+
 /// The reach of an account opened by who works at some branches only: the same branches.
 pub(crate) fn of_a_new_account(tx: &WriteTx<'_>) -> Result<Reach, Failed> {
     Ok(limited(tx)?.map_or(Reach::Everywhere, |actor| Reach::Only(actor.branches)))

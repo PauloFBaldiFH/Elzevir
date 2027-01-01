@@ -1,6 +1,6 @@
 # System accounts and the staff API
 
-> Status: approved by Paulo on 2026-12-31. Card `U-04` of [doc 03](../../architecture/03-reconstruction-strategy.md), roadmap work `T-DOC-09`. Nothing here is implemented. It extends the [REST API](../opac/api.md), whose items 1 to 4 (address, contract, errors, dates and money) hold here too. Reference: Koha 26.05.06, `Koha/REST/V1/Auth.pm`, `Koha/REST/V1/OAuth.pm`, `api/v1/swagger/paths/patrons.yaml` and `holds.yaml`, and the table `api_keys`.
+> Status: approved by Paulo on 2026-12-31. Card `U-04` of [doc 03](../../architecture/03-reconstruction-strategy.md), roadmap work `T-DOC-09`. Part 1 of section 9 is implemented: the module, the accounts with their keys, the token, the record of the calls and the screen; the addresses of sections 4 and 6 (item 32) are not there yet. It extends the [REST API](../opac/api.md), whose items 1 to 4 (address, contract, errors, dates and money) hold here too. Reference: Koha 26.05.06, `Koha/REST/V1/Auth.pm`, `Koha/REST/V1/OAuth.pm`, `api/v1/swagger/paths/patrons.yaml` and `holds.yaml`, and the table `api_keys`.
 
 Another system of the institution works with the library without a person at a screen: the academic system registers who enrolled, a portal shows whether a book is in, an app places a hold for a student. It does so with an account of its own, which reaches only what the library gave it, and every call is on record.
 
@@ -8,7 +8,7 @@ Another system of the institution works with the library without a person at a s
 
 1. **What it is.** A staff account of another kind, for a program. It follows a profile and has a reach of branches like any other ([staff profiles](staff-profiles.md), items 3 and 42a), and may have "see patrons of other branches" (item 42b there). The rules of permission, reach and sight are the same functions, not copies.
 2. **What it is not.** It has no password and no session. It does not open the staff interface, a self-check terminal, or a report by address, whose keys stay as they are. The other way round, a session of the staff interface does not open the staff API.
-3. **Creating it.** On the page of the staff accounts, by whoever manages them: a name, what it is for, who answers for it at the institution, its profile and its reach. A reach is asked: "every branch" is chosen, never assumed. The guard of the **system** permission holds (staff profiles, item 48a).
+3. **Creating it.** On a page of its own in Administration, "Accounts of other systems", by whoever manages the staff accounts: a name, what it is for, who answers for it at the institution, its profile and its reach. A reach is asked: "every branch" is chosen, never assumed. The guard of the **system** permission holds (staff profiles, item 48a), and whoever works at some branches only creates and changes one within those branches and the permissions it has itself (item 48b).
 4. **Never for a program.** Whatever the profile says, the staff API has no address for: merging, anonymizing or deleting a patron; staff accounts and profiles; the library's rules and choices; money; reading history. The page of the account shows which permissions of its profile have an effect here.
 5. **Disabling it** stops the next call. It is never deleted, because the History names it.
 
@@ -18,6 +18,10 @@ Another system of the institution works with the library without a person at a s
 7. **Token.** `POST /api/v1/staff/tokens` with `grant_type=client_credentials`, and the key by `Authorization: Basic` or in the form, as in RFC 6749. The answer is `{"access_token", "token_type": "Bearer", "expires_in": 3600}`. The token lasts one hour, is kept in memory only, and ends with its key, its account, or a restart. The addresses below take only the token. Koha works in the same way, so a program written for it changes addresses and not its way of signing in.
 8. **Refused keys** wait as a refused sign-in does (staff profiles, items 21 to 25), and the answer does not say whether the identifier exists.
 9. **From where.** An account may be limited to a list of network addresses. The address is that of the connection, and forwarding headers are not believed, except from a proxy that the library named ([addresses](access-addresses.md), §9). Behind another tunnel or proxy every call has the same address, and the screen says that the list then protects nothing.
+6. **Keys.** A key is an identifier and a secret of 256 random bits. The secret is shown once and only its SHA-256 is kept. An account has up to 2 keys in force, so that one is changed without stopping the other system. A key is valid for 90 days, 1 year (the start) or 2 years, and in the last 30 days its account warns on the list and on its page, and so does the page of the server's health ([system health](system-health.md)), which the hub counts among what is pending. The notice center is of the notices to patrons, so it says nothing.
+7. **Token.** `POST /api/v1/staff/tokens` with `grant_type=client_credentials`, and the key by `Authorization: Basic` or in the form, as in RFC 6749. The answer is `{"access_token", "token_type": "Bearer", "expires_in": 3600}`. The token lasts one hour, is kept in memory only, and ends with its key, its account, or a restart. The addresses below take only the token. Koha works in the same way, so a program written for it changes addresses and not its way of signing in. A key has up to 20 tokens at once, and one more takes the place of the oldest. `GET /api/v1/staff/account` answers with the name, the permissions and the branches of the account, to try a key with, and `GET /api/v1/staff/openapi.json` is the contract.
+8. **Refused keys** wait as a refused sign-in does (staff profiles, items 21 to 25), and the answer does not say whether the identifier exists. They are counted apart from the refused passwords, so a wrong key never makes a person wait, with the same number the library chose. A wrong secret for a key that exists is on record at the account, whose page shows it.
+9. **From where.** An account may be limited to a list of network addresses. The address is that of the connection, and forwarding headers are not believed. Behind a tunnel or a proxy every call has the same address, and the screen says that the list then protects nothing. A call from another address is answered `forbidden` with `reason: address`, and an account has up to 20 of them.
 10. **Encrypted.** The page shows the address the other system uses. When the public address is not `https`, it warns that the key would travel in the open.
 
 ## 3. Rules of every call
@@ -27,7 +31,7 @@ Another system of the institution works with the library without a person at a s
 13. **Refusals** use the codes of the API: `unauthorized` (401), `forbidden` (403) with `permission`, the one that is missing, and `refused` (409) with `reason` and, when a rule or a choice decided, `rule`.
 14. **Two writers.** What can be changed comes with `ETag`. A change sends it back in `If-Match`. Without it the answer is 428, and with an old one 412, and nothing is written.
 15. **Repeating safely.** Each `POST` that creates something takes an `Idempotency-Key`. The same key from the same account within 24 hours gives the first answer again and creates nothing. The same key with other content is refused.
-16. **The desk comes first.** An account has up to 4 calls at a time and 300 a minute. Above that the answer is `busy` (429) with `Retry-After`. The limits are confirmed by a measure with eight desks at work before the pull request that opens the first write.
+16. **The desk comes first.** An account has up to 4 calls at a time and 300 a minute. Above that the answer is `busy` (429) with `Retry-After`. The calls turned away so are not written one by one, which would be the load the limit avoids: the next call on record says how many came before it. The limits are confirmed by a measure with eight desks at work before the pull request that opens the first write.
 17. **Lists** have `total`, `page` and `has_next`, up to 100 to a page.
 18. Answers with data of a person carry `Cache-Control: no-store`. A search for a person goes in the body, never in the address, because addresses stay in logs.
 
@@ -59,7 +63,7 @@ All start with `/api/v1/staff`. The names of the permissions are those of staff 
 | `GET /items/{id}` | One Item | the same |
 | `GET /instances/{id}/items` | The Items of a record, the ones hidden from the public included | the same |
 
-23. Any enabled system account may read availability, because every staff account may read the catalog. The answer has what the [public one](../opac/api.md) has (item 7 there), and also the barcode, whether the public sees it, and how many holds wait. It does not say who has the Item, nor give the note of the staff.
+23. Any enabled system account may read availability, because every staff account may read the catalog. The answer has what the [public one](../opac/api.md) has (item 7 there), and also the barcode, whether the public sees it, and how many holds wait. It does not say who has the Item, nor give the note of the staff. A barcode is read as the desk reads it, through the barcode filter of the library ([checkout](../circulation/checkout.md), item 12a).
 
 ### Holds
 
@@ -77,7 +81,7 @@ All start with `/api/v1/staff`. The names of the permissions are those of staff 
 
 ## 5. What is recorded
 
-26. **Every call**, refused ones included: when, which account and key, from which address, the method and the address *as the contract writes it* (`/patrons/{id}`), the answer, how long it took, and the number of the patron it opened. Never the body, a name, or a number of a document.
+26. **Every call**, refused ones included, except the reading of the contract, which is the same for everybody: when, which account and key, from which address, the method and the address *as the contract writes it* (`/patrons/{id}`), the answer, how long it took, and the number of the patron it opened. Never the body, a name, or a number of a document. The record is written before the answer leaves, and an answer that could not be recorded does not leave (`unavailable`). It is a table of its own and not the History, whose lines are of changes.
 27. **On the record of the person.** Opening a patron by the API counts as opening it on the screen: it is in the History of the record, with the system account, and in what the patron sees on the Privacy page. A page of `GET /patrons` counts for each patron in it.
 28. **What was written** shows in the History of the patron or of the hold, by the system account.
 29. **The screen of the account** shows the last calls, the refusals, and when each key was last used. Records of calls are kept for 90 days, or what the library chooses between 30 days and 2 years. The number of the patron leaves with anonymization.

@@ -1,0 +1,7 @@
+<fieldset class="permission-list"><legend>{{ t.get("staff-reach") }}</legend>
+<label><input type="radio" name="reach" value="everywhere" required{% if reach.chosen == "everywhere" %} checked{% endif %}> {{ t.get("staff-reach-everywhere") }}</label>
+<label><input type="radio" name="reach" value="only" required{% if reach.chosen == "only" %} checked{% endif %}> {{ t.get("staff-reach-only") }}</label>
+</fieldset>
+<fieldset class="permission-list"><legend>{{ t.get("staff-reach-branches") }}</legend>
+{% for branch in reach.branches %}<label><input type="checkbox" name="branch" value="{{ branch.id }}"{% if branch.ticked %} checked{% endif %}> {{ branch.name }}</label>
+{% endfor %}</fieldset>

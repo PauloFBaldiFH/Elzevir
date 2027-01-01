@@ -110,6 +110,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
         PatronCommand::ViewHoldQueue { .. } => PatronOutput::HoldQueueViewed,
         PatronCommand::ViewNotices { .. } => PatronOutput::NoticesViewed,
+        PatronCommand::ViewListed { .. } => PatronOutput::ListedViewed,
         PatronCommand::SetPassword {
             patron,
             password_hash,

@@ -2992,6 +2992,10 @@ choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a
 choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
 choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
 choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
+choice-group-staff-api = API para outros sistemas
+choice-staff-api-call-days = Por quantos dias fica guardado o registro das chamadas de outros sistemas? No mínimo 30.
+choice-staff-api-call-days-search = api, sistema, integração, chamada, registro, log, dias, chave, apagar
+choice-staff-api-call-days-no-origin = O Koha não tem preferência para isto.
 choice-second-factor = A equipe digita um código do celular, além da senha, para entrar?
 choice-second-factor-search = segundo fator, dois fatores, duas etapas, código, celular, autenticador, aplicativo, entrada, senha, segurança, equipe, TwoFactorAuthentication
 choice-second-factor-disabled = Não
@@ -7969,6 +7973,7 @@ trail-patrons-update-whole = Cadastro alterado (sem cadastro anterior no histór
 trail-patrons-view = Cadastro aberto
 trail-patrons-consult = Consultado pelo assistente de IA
 trail-patrons-end-service = Atendimento encerrado
+trail-patrons-view-listed = Lido em uma lista por outro sistema
 trail-patrons-view-notices = Visto na central de avisos
 trail-patrons-reveal-cpf = CPF mostrado
 trail-patrons-reveal-contacts = Contatos mostrados
@@ -8300,6 +8305,10 @@ trail-staff-set-active = { $state ->
     [on] Conta reativada
    *[off] Conta desativada
 }
+trail-staff-api-open-account = Conta de outro sistema criada
+trail-staff-api-describe-account = Conta de outro sistema alterada
+trail-staff-api-add-key = Chave { $name } criada
+trail-staff-api-end-key = Chave { $name } encerrada
 trail-staff-report-branch-granted = { $login } passa a ver os relatórios de empréstimos de { $branch }
 trail-staff-report-branch-revoked = { $login } deixa de ver os relatórios de empréstimos de { $branch }
 trail-staff-navigation = Navegação própria alterada
@@ -9277,6 +9286,7 @@ opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
+opac-privacy-kept-system-access = Quais outros sistemas da instituição abriram o seu cadastro, e quando
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-sign-in-links = Sua entrada com o login da instituição
 opac-privacy-kept-suggestions = Suas sugestões de compra
@@ -15544,6 +15554,110 @@ staff-reach-branch-gone = Uma unidade do formulário não existe mais; nada foi 
 staff-reach-refused-title = Não nesta unidade
 staff-reach-refused = Esta conta tem a permissão "{ $permission }", mas não em { $branch }. Nada foi mudado.
 staff-reach-who-changes = Troque a unidade no cabeçalho e faça de novo, ou peça a quem gerencia contas da equipe que acrescente esta.
+system-accounts-title = Contas de outros sistemas
+system-account-title = Conta de outro sistema
+system-accounts-hint = Uma conta daqui é de outro sistema da instituição, como o acadêmico, e não de uma pessoa. Ela não faz login: o outro sistema chama o Elzevir com uma chave e só faz o que o perfil da conta permite. Toda chamada fica registrada.
+system-accounts-back = Contas de outros sistemas
+system-accounts-total = { $count ->
+    [0] Nenhuma conta ainda.
+    [one] Uma conta.
+   *[other] { $count } contas.
+}
+system-account-new = Nova conta de outro sistema
+system-account-create = Criar conta
+system-account-created = Conta criada. Agora crie uma chave e entregue a quem cuida do outro sistema.
+system-account-saved = Salvo.
+system-account-gone = Esta conta não é de outro sistema, ou não existe mais. Nada foi mudado.
+system-account-changed = Nada foi salvo: outra pessoa mudou esta conta nesse meio-tempo. A página já mostra como ela está; faça a sua mudança de novo.
+system-account-no-password = Nada foi mudado: esta conta é de outro sistema, que chama com uma chave. Ela não tem senha, não faz login e não pode ser conta de emergência.
+system-account-what = O que é
+system-account-name = Nome
+system-account-name-hint = É o que o Histórico mostra como quem fez cada coisa. Sem espaços, por exemplo sistema-academico.
+system-account-purpose = Para que serve
+system-account-purpose-hint = Por exemplo: cadastra os alunos de cada semestre.
+system-account-responsible = Quem responde por ela
+system-account-responsible-hint = A pessoa ou o setor a procurar quando algo der errado.
+system-account-networks = Endereços de onde ela chama
+system-account-networks-hint = Opcional. Os endereços de rede do outro sistema, separados por vírgula, por exemplo 192.0.2.10 ou 192.0.2.0/24. Quando preenchido, uma chamada de qualquer outro endereço é recusada. Atrás de um túnel ou de um proxy, toda chamada chega do mesmo endereço, e esta lista não protege nada.
+system-account-profile = Perfil
+system-account-profile-hint = As permissões do perfil dizem o que o outro sistema pode fazer. Crie um perfil só para ele, apenas com o necessário.
+system-account-profile-save = Salvar perfil
+system-account-choose = Escolha
+system-account-may = O que ela pode fazer
+system-account-may-this = Com o perfil que tem, ela pode hoje:
+system-account-may-nothing = Com o perfil que tem, ela ainda não pode fazer nada pela API além de conferir a própria chave.
+system-account-never = Nenhum perfil deixa outro sistema mudar permissões, senhas, configurações ou o catálogo: a API não tem como fazer isso.
+system-account-standing = Situação
+system-account-active = Ativa
+system-account-inactive = Desativada
+system-account-active-hint = Enquanto estiver desativada, nenhuma chave dela abre nada. As chaves, o registro das chamadas e o Histórico continuam guardados.
+system-account-enable = Ativar
+system-account-disable = Desativar
+system-account-keys = Chaves
+system-account-last-used = Último uso
+system-account-address = O outro sistema chama em
+system-account-in-the-open = Este endereço não usa HTTPS, então a chave e os dados dos leitores podem ser lidos no caminho. Antes de entregar uma chave, resolva o certificado do endereço da equipe.
+system-account-no-address = O endereço em que a equipe abre o Elzevir não está no elzevir.toml, por isso não aparece aqui. O outro sistema chama nesse endereço, seguido de /api/v1/staff/.
+system-account-refused-name = Nada foi salvo: o nome precisa ter de 1 a 64 letras, números, pontos, hifens ou sublinhados, sem espaços.
+system-account-refused-purpose = Nada foi salvo: escreva para que a conta serve, em até 200 caracteres.
+system-account-refused-responsible = Nada foi salvo: escreva quem responde pela conta, em até 200 caracteres.
+system-account-refused-networks = Nada foi salvo: um dos endereços não é um endereço de rede, ou há endereços demais. Escreva como 192.0.2.10 ou 192.0.2.0/24, separados por vírgula.
+system-account-refused-profile = Nada foi salvo: escolha o perfil que a conta segue.
+system-account-refused-reach = Nada foi salvo: escolha em quais unidades as permissões valem.
+system-keys-hint = Para trocar uma chave sem parar o outro sistema: crie a nova, coloque-a lá e encerre a antiga.
+system-keys-none = Nenhuma chave: nada abre com esta conta.
+system-keys-until = A primeira termina em { $day }
+system-keys-full = Ela já tem todas as chaves que uma conta pode ter. Encerre uma para criar outra.
+system-key-new = Criar chave
+system-key-made = Copie os dois agora: o segredo não fica guardado e não aparece de novo. Se ele se perder, encerre esta chave e crie outra.
+system-key-identifier = Identificador
+system-key-secret = Segredo
+system-key-life = Vale por
+system-key-life-90-days = 90 dias
+system-key-life-1-year = Um ano
+system-key-life-2-years = Dois anos
+system-key-dates = Criada em { $made }, termina em { $until }.
+system-key-last-used = Último uso: { $when }.
+system-key-never-used = Nunca usada.
+system-key-ends-soon = Esta chave termina em menos de um mês. Crie outra e entregue antes desse dia.
+system-key-end = Encerrar chave
+system-key-end-named = Encerrar a chave { $key }
+system-key-ended = A chave foi encerrada: não abre mais nada.
+system-key-gone = Nada foi mudado: essa chave já tinha terminado.
+system-calls-title = Chamadas
+system-calls-total = { $count ->
+    [0] Nenhuma chamada registrada.
+    [one] Uma chamada registrada.
+   *[other] { $count } chamadas registradas.
+}
+system-calls-refused-total = { $count ->
+    [0] Nenhuma chamada recusada registrada.
+    [one] Uma chamada recusada registrada.
+   *[other] { $count } chamadas recusadas registradas.
+}
+system-calls-all = Ver todas
+system-calls-refused = Ver só as recusadas
+system-calls-pages = Páginas de chamadas
+system-call-at = Quando
+system-call-operation = O que pediu
+system-call-answer = Resposta
+system-call-origin = De onde
+system-call-key = Chave
+system-call-took = Tempo
+system-call-yes = Feito ({ $status })
+system-call-no = Recusado ({ $status })
+system-call-busy-before = { $count ->
+    [one] Antes dela, uma foi dispensada por excesso de chamadas.
+   *[other] Antes dela, { $count } foram dispensadas por excesso de chamadas.
+}
+system-call-ms = { $ms } ms
+system-call-unknown = Desconhecido
+health-system-keys = Chaves de outros sistemas
+health-system-keys-about = Outro sistema da instituição chama o Elzevir com uma chave, que tem dia para terminar.
+health-system-keys-ending = { $keys ->
+    [one] Uma chave termina em menos de um mês, e o outro sistema para nesse dia. Crie outra e entregue antes.
+   *[other] { $keys } chaves terminam em menos de um mês, e os outros sistemas param nesses dias. Crie outras e entregue antes.
+}
 staff-report-branches = Unidades de relatório
 staff-report-branches-scope = Esta conta vê empréstimos e devoluções individuais só nas unidades marcadas. Concedidas agora: { $count }.
 staff-report-branches-no-circulation = As unidades de relatório só valem com a permissão de circulação, que esta conta não tem.
@@ -18138,6 +18252,10 @@ module-electronic-resources = Recursos eletrônicos
 module-electronic-resources-about = Guarda o que a biblioteca assina na internet: os acordos com as suas datas, as plataformas e os pacotes de periódicos e de livros.
 module-electronic-resources-on = A Aquisição ganha a página do acervo online, com três permissões. Nada muda para os leitores nem no catálogo.
 module-electronic-resources-off = As páginas do acervo online saem da Aquisição. Acordos guardados: { $agreements }. Pacotes guardados: { $packages }. Nada é apagado, e tudo volta com o módulo.
+module-staff-api = API para outros sistemas
+module-staff-api-about = Deixa outro sistema da instituição, como o acadêmico, ler e gravar no Elzevir com uma conta e uma chave próprias, dentro do que o perfil dele permite.
+module-staff-api-on = A Administração ganha a página das contas de outros sistemas. Contas ativas que já existem: { $accounts }. Chaves que voltam a abrir: { $keys }.
+module-staff-api-off = Nenhum outro sistema chama mais o Elzevir. Contas ativas: { $accounts }. Chaves que deixam de abrir: { $keys }. Nada é apagado, e tudo volta com o módulo.
 module-course-reserves = Reserva de curso
 module-course-reserves-about = Separa livros para um curso ou disciplina: enquanto o período durar, eles seguem outra política de circulação ou ficam em outro lugar, e depois voltam sozinhos.
 module-course-reserves-on = A Circulação ganha a página dos cursos, com três permissões. Nada muda em nenhum livro até alguém separá-lo para um curso.

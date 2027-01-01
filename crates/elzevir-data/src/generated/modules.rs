@@ -24,6 +24,8 @@ pub enum Module {
     Recalls,
     /// `bookings`.
     Bookings,
+    /// `staff_api`.
+    StaffApi,
 }
 
 impl Module {
@@ -219,6 +221,29 @@ impl Module {
                 choices: &[],
                 permissions: &["manage_bookings"],
             },
+            Self::StaffApi => &ModuleInfo {
+                module: Self::StaffApi,
+                key: "staff_api",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/api/v1/staff/account",
+                    "/api/v1/staff/instances/{id}/items",
+                    "/api/v1/staff/items/lookup",
+                    "/api/v1/staff/items/{id}",
+                    "/api/v1/staff/openapi.json",
+                    "/api/v1/staff/patrons",
+                    "/api/v1/staff/patrons/lookup",
+                    "/api/v1/staff/patrons/{id}",
+                    "/api/v1/staff/tokens",
+                    "/equipe/admin/contas-de-sistema",
+                    "/equipe/admin/contas-de-sistema/nova",
+                    "/equipe/admin/contas-de-sistema/{account}",
+                ],
+                commands: &["staff_api."],
+                choices: &["technical.staff_api."],
+                permissions: &[],
+            },
         }
     }
 }
@@ -233,4 +258,5 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::ElectronicResources.info(),
     *Module::Recalls.info(),
     *Module::Bookings.info(),
+    *Module::StaffApi.info(),
 ];

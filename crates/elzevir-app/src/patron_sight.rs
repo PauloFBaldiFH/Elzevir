@@ -162,6 +162,7 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         // These record whom a list of the branch's work named: only patrons the account sees.
         PatronCommand::ViewWaitingHolds { patrons, .. }
         | PatronCommand::ViewHoldQueue { patrons, .. }
+        | PatronCommand::ViewListed { patrons }
         | PatronCommand::ViewNotices { patrons } => Named::every(patrons),
         PatronCommand::Batch(command) => match command {
             PatronBatchCommand::Open { change, .. } => match change {

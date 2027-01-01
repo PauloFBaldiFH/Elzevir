@@ -111,7 +111,13 @@ async fn show(state: &AppState, headers: &HeaderMap, failed: bool) -> Response {
     let t = &state.inner.i18n;
     let center = crate::staff_bar::circulates(state, &session);
     let opens_item = crate::item_status::marks_items(state, &session);
-    let parts = parts(t, tasks.as_ref(), &server, (center, hold.as_ref()), &now);
+    let mut parts = parts(t, tasks.as_ref(), &server, (center, hold.as_ref()), &now);
+    let keeps = crate::staff_api::offered(state, &session);
+    parts.extend(system_keys(
+        t,
+        crate::staff_api::ending_keys(state).await,
+        keeps,
+    ));
     let troubled = parts.iter().filter(|part| !part.troubles.is_empty());
     render(&StaffHealth {
         t,
@@ -187,14 +193,14 @@ pub(crate) async fn troubled_count(state: &AppState) -> Option<u64> {
     let server = tokio::task::spawn_blocking(move || reader.read())
         .await
         .ok()?;
+    let t = &state.inner.i18n;
     let hold = state.server.clock.as_ref().and_then(|clock| clock.held());
-    let parts = parts(
-        &state.inner.i18n,
-        tasks.as_ref(),
-        &server,
-        (false, hold.as_ref()),
-        &now,
-    );
+    let mut parts = parts(t, tasks.as_ref(), &server, (false, hold.as_ref()), &now);
+    parts.extend(system_keys(
+        t,
+        crate::staff_api::ending_keys(state).await,
+        false,
+    ));
     // The first part is of the tasks.
     let troubled = parts
         .iter()
@@ -217,6 +223,19 @@ fn part(t: &I18n, name: &str, now: Vec<String>, troubles: Vec<String>) -> Health
 /// A part that could not be read (item 4).
 fn unread(t: &I18n, name: &str) -> HealthPart {
     part(t, name, Vec::new(), vec![t.get("health-unread")])
+}
+
+/// The keys of other systems that end within the month (staff-api.md, item 6); nothing while
+/// none does. `keeps` is whether the operator may open their page.
+fn system_keys(t: &I18n, ending: Option<u64>, keeps: bool) -> Option<HealthPart> {
+    let ending = ending.filter(|ending| *ending > 0)?;
+    let trouble = t.get_numbers("health-system-keys-ending", &[("keys", ending)]);
+    let mut part = part(t, "system-keys", Vec::new(), vec![trouble]);
+    if keeps {
+        let page = crate::staff_api::LIST.to_owned();
+        part.link = Some((page, t.get("system-accounts-title")));
+    }
+    Some(part)
 }
 
 /// Every part, in the order of the page; `center` is whether the operator may open the

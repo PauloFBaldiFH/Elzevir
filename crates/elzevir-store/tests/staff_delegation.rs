@@ -9,6 +9,7 @@
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::modules::{ModuleCommand, ModuleSettings as _};
 use elzevir_app::second_factor::{
     SecondFactorCommand, SecondFactorError, SecondFactorRefusal, SecondFactors as _,
 };
@@ -20,6 +21,10 @@ use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileOutput, ProfileRefusal, Reach,
     StaffProfiles,
 };
+use elzevir_app::system_accounts::{
+    Described, NewKey, SystemAccountCommand, SystemAccountError, SystemAccountRefusal, Words,
+};
+use elzevir_data::module::Module;
 use elzevir_domain::catalog::BranchId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -295,6 +300,76 @@ fn the_manager_of_one_branch_takes_no_second_factor_from_another() {
     // One of its own branch it may, and is only told that there is nothing to take away.
     let desk = network.account(network.south_manager, "south-desk", network.desks);
     assert_eq!(remove(desk), refused(SecondFactorRefusal::NotOn));
+}
+
+#[test]
+fn the_manager_of_one_branch_opens_systems_and_makes_keys_within_it() {
+    // Here alone: it has a `change` too, as the profiles do.
+    use elzevir_app::system_accounts::SystemAccounts;
+
+    let network = network();
+    let module = ModuleCommand::Switch {
+        module: Module::StaffApi,
+        on: true,
+        row_version: 0,
+    };
+    network.store.change_module(StaffId(0), module).unwrap();
+    let described = || Described {
+        purpose: Words::new("Registers who enrolled").unwrap(),
+        responsible: Words::new("IT office").unwrap(),
+        networks: Vec::new(),
+    };
+    let open = |by, login: &str, profile, branches: &[BranchId]| {
+        let command = SystemAccountCommand::Open {
+            login: login.to_owned(),
+            described: described(),
+            profile,
+            reach: match branches {
+                [] => Reach::Everywhere,
+                _ => Reach::Only(branches.iter().copied().collect()),
+            },
+        };
+        SystemAccounts::change(&network.store, by, command)
+    };
+    let refused = |why| Err(SystemAccountError::Refused(why));
+    let (south, north) = (network.south, network.north);
+    let (head, manager) = (network.head, network.south_manager);
+    let reach = || SystemAccountRefusal::Account(ProfileRefusal::BeyondReach);
+    let own = || SystemAccountRefusal::Account(ProfileRefusal::BeyondOwn(Permission::Cataloguing));
+    for beyond in [&[][..], &[north], &[south, north]] {
+        assert_eq!(
+            open(manager, "academic", network.desks, beyond),
+            refused(reach())
+        );
+    }
+    let cataloguers = open(manager, "academic", network.cataloguers, &[south]);
+    assert_eq!(cataloguers, refused(own()));
+
+    let changes = |staff: StaffId| {
+        let key = NewKey {
+            identifier: format!("elz-{}", staff.0),
+            secret_hash: "0".repeat(64),
+            made_on: jiff::civil::date(2026, 12, 31),
+            until: jiff::civil::date(2027, 12, 31),
+        };
+        let identifier = key.identifier.clone();
+        [
+            SystemAccountCommand::Describe {
+                staff,
+                row_version: 1,
+                described: described(),
+            },
+            SystemAccountCommand::AddKey { staff, key },
+            SystemAccountCommand::EndKey { staff, identifier },
+        ]
+        .map(|command| SystemAccounts::change(&network.store, manager, command))
+    };
+    let elsewhere = open(head, "north-gate", network.desks, &[north]).unwrap();
+    assert_eq!(changes(elsewhere), [(); 3].map(|()| refused(reach())));
+    let stronger = open(head, "south-catalogue", network.cataloguers, &[south]).unwrap();
+    assert_eq!(changes(stronger), [(); 3].map(|()| refused(own())));
+    let mine = open(manager, "south-gate", network.desks, &[south]).unwrap();
+    assert_eq!(changes(mine), [Ok(mine), Ok(mine), Ok(mine)]);
 }
 
 #[test]

@@ -14,8 +14,8 @@ use super::{
     ON_SITE_USE_VERSION, OPENING_HOURS_VERSION, OVERLAY_VERSION, PATRON_TEMPLATE_VERSION,
     PREVIOUS_LOAN_VERSION, READING_LISTS_VERSION, RECALLS_VERSION, RECEIPT_NUMBERS_VERSION,
     REGISTRATION_MAILS_VERSION, RENEWAL_EXCEPTIONS_VERSION, RENTAL_FEES_VERSION,
-    SECOND_FACTOR_VERSION, SUBSCRIPTION_COPY_VERSION, TERMINAL_CHOICES_VERSION,
-    VOLUME_HOLDS_VERSION, YOUNGER_THAN_AUDIENCE_VERSION,
+    SECOND_FACTOR_VERSION, SUBSCRIPTION_COPY_VERSION, SYSTEM_ACCOUNTS_VERSION,
+    TERMINAL_CHOICES_VERSION, VOLUME_HOLDS_VERSION, YOUNGER_THAN_AUDIENCE_VERSION,
 };
 use crate::StoreError;
 
@@ -134,6 +134,7 @@ fn add_institution_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         NEWCOMERS_VERSION => crate::patron_links::add_newcomer_columns(connection)?,
         SECOND_FACTOR_VERSION => crate::circulation_columns::add_second_factor_columns(connection)?,
+        SYSTEM_ACCOUNTS_VERSION => crate::system_accounts::add_columns(connection)?,
         _ => {}
     }
     Ok(())

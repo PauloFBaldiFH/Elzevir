@@ -137,6 +137,10 @@ async fn show(
     };
     let (member, branches) = match read(profiles, staff).await {
         Ok(Some(read)) => read,
+        // The account of another system has a page of its own, which says so when it is not one.
+        Ok(None) if state.modules.staff_api().is_some() => {
+            return Redirect::to(&crate::staff_api::page_of(staff)).into_response();
+        }
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(()) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };

@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/checkout.md, item 12a).
 
 use elzevir_app::listing::{CatalogListing, ScanCode};
+use elzevir_app::staff_api_reads::{ItemNamed, StaffApiReads};
 
 use super::*;
 
@@ -27,12 +28,19 @@ fn every_door_reads_the_barcode_as_the_library_chose() {
             .unwrap()
             .is_some()
     };
+    let asked_by_a_system = || {
+        library
+            .store
+            .item(&ItemNamed::Barcode(scanned.to_owned()))
+            .unwrap()
+            .is_some()
+    };
     assert!(
         library
             .lend(scanned, "2026-11-19T10:00:00-03:00", false)
             .is_err()
     );
-    assert!(!found());
+    assert!(!found() && !asked_by_a_system());
     change(
         &library,
         CirculationSettingsCommand::Save {
@@ -47,7 +55,7 @@ fn every_door_reads_the_barcode_as_the_library_chose() {
         },
     )
     .unwrap();
-    assert!(found());
+    assert!(found() && asked_by_a_system());
     library
         .lend(scanned, "2026-11-19T10:00:00-03:00", false)
         .unwrap();
