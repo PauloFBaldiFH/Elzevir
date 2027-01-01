@@ -1223,7 +1223,8 @@ fn a_patron_on_file_changes_category(
     let typed = "phone=3333-5555";
     for (answer, left) in [("keep", "3333-5555"), ("erase", "")] {
         let asked = save(school, typed);
-        assert!(asked.starts_with("HTTP/1.0 200 "), "{asked}");
+        // As every question of a change of category: nothing was saved yet.
+        assert!(asked.starts_with("HTTP/1.0 409 "), "{asked}");
         assert!(asked.contains("does not have: Phone."), "{asked}");
         assert!(field(&asked, "phone").is_none());
         let fields = format!("moved_to={school}&left_out={answer}&carried.{typed}");
