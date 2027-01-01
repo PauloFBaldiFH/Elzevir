@@ -126,6 +126,10 @@ pub(crate) const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::WrongItem
         | HoldRefused::OfPartner
         | HoldRefused::ItemOnLoan
+        | HoldRefused::ItemForAnother
+        | HoldRefused::ItemWithdrawn
+        | HoldRefused::ItemLost
+        | HoldRefused::ItemOutOfUse
         | HoldRefused::OtherEdition
         // The list of waiting holds and the order of a queue are the desk's too.
         | HoldRefused::Move(_)

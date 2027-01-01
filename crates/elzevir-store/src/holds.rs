@@ -1142,18 +1142,11 @@ pub(crate) fn set_item_aside(
     if hold.instance != instance || hold.item.is_some_and(|asked| asked != item) {
         return Err(refused(HoldRefused::WrongItem));
     }
-    // Another desk may have lent the Item between the check-in and this confirmation: the
-    // hold then keeps its place in the queue. A hold already waiting is confirmed again.
-    // Koha: `C4::Reserves::ModReserveAffect` (`return 0 if $item->checkout && !$already_on_shelf`).
-    let on_loan: bool = connection
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM items_out WHERE item_id = ?1)",
-            [item],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
-    if on_loan && !hold.waiting {
-        return Err(refused(HoldRefused::ItemOnLoan));
+    if !hold.waiting
+        && let Some(refusal) =
+            no_longer_serves(connection, (id, ItemId(item)), circulation).map_err(storage)?
+    {
+        return Err(refused(refusal));
     }
     // Another desk may have set aside an Item of another edition for the same request: the
     // first one written is the request's (any-edition.md, item 8).
@@ -1214,6 +1207,42 @@ pub(crate) fn set_item_aside(
     };
     fix_priority(connection, instance).map_err(storage)?;
     Ok(set_aside)
+}
+
+/// Why the Item may no longer be set aside for a hold that does not wait yet: another desk lent
+/// it, set it aside for someone else or took it out of use between the check-in and this
+/// confirmation (holds.md, item 15). The hold then keeps its place in the queue.
+///
+/// Koha: `C4::Reserves::ModReserveAffect` (`return 0 if $item->checkout && !$already_on_shelf`),
+/// which looks at the loan alone.
+fn no_longer_serves(
+    connection: &Connection,
+    (hold, item): (HoldId, ItemId),
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<HoldRefused>> {
+    let (on_loan, for_another, withdrawn, lost): (bool, bool, bool, bool) = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM items_out WHERE item_id = i.id),
+                EXISTS (SELECT 1 FROM holds
+                        WHERE item_id = i.id AND found IS NOT NULL AND id <> ?2),
+                i.withdrawn <> 0, i.lost <> 0
+         FROM items i WHERE i.id = ?1",
+        params![item.0, hold.0],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+    )?;
+    Ok(if on_loan {
+        Some(HoldRefused::ItemOnLoan)
+    } else if for_another {
+        Some(HoldRefused::ItemForAnother)
+    } else if withdrawn {
+        Some(HoldRefused::ItemWithdrawn)
+    } else if lost && !policy.checkin().block_lost {
+        // A library whose return keeps an Item lost reads it in, and holds it, as it is.
+        Some(HoldRefused::ItemLost)
+    } else if kept_out(connection, item, policy)? {
+        Some(HoldRefused::ItemOutOfUse)
+    } else {
+        None
+    })
 }
 
 /// The last day the Item waits for its patron, from the day it began to wait.

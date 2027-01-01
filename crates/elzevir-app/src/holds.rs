@@ -472,6 +472,18 @@ pub enum HoldRefused {
     /// between the check-in and the confirmation (item 15).
     #[error("the item was lent in the meantime")]
     ItemOnLoan,
+    /// Another desk set the Item aside for someone else's hold in the meantime (item 15).
+    #[error("the item was set aside for another hold in the meantime")]
+    ItemForAnother,
+    /// The Item was withdrawn in the meantime (item 15).
+    #[error("the item was withdrawn in the meantime")]
+    ItemWithdrawn,
+    /// The Item was marked as lost in the meantime (item 15).
+    #[error("the item was marked as lost in the meantime")]
+    ItemLost,
+    /// The Item took a status that fills no hold in the meantime (items 13 and 15).
+    #[error("the item took a status that fills no hold in the meantime")]
+    ItemOutOfUse,
     /// An Item of another edition was set aside for the same request in the meantime
     /// (any-edition.md, item 8).
     #[error("another edition was set aside for the same request")]
@@ -550,6 +562,10 @@ impl HoldRefused {
             Self::WrongItem => "hold-error-wrong-item",
             Self::OfPartner => "hold-error-of-partner",
             Self::ItemOnLoan => "hold-error-item-on-loan",
+            Self::ItemForAnother => "hold-error-item-for-another",
+            Self::ItemWithdrawn => "hold-error-item-withdrawn",
+            Self::ItemLost => "hold-error-item-lost",
+            Self::ItemOutOfUse => "hold-error-item-out-of-use",
             Self::OtherEdition => "hold-error-other-edition",
             Self::NotInRequest => "hold-error-not-in-request",
             Self::SetAside => "hold-error-set-aside",
