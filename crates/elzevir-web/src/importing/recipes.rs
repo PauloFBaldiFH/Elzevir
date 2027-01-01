@@ -586,6 +586,13 @@ fn items_view(
                     ("import-recipe-invalid", count.invalid),
                     ("import-recipe-blank", count.blank),
                 ]
+                .into_iter()
+                .chain(
+                    count
+                        .copies
+                        .map(|copies| ("import-recipe-copies-found", copies)),
+                )
+                .collect()
             })
             .unwrap_or_default(),
         first_invalid: counted.and_then(|count| count.first_invalid),

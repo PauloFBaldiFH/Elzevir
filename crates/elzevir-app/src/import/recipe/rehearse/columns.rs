@@ -13,6 +13,7 @@ use serde::Serialize;
 use super::super::clean::{Clean, Form, Step, date_form, identifier_form};
 use super::super::clean::{takes_date, takes_identifier};
 use super::super::patrons::{Choice, PatronMapping};
+use super::super::project::{CopyNumbers, item_fields};
 use super::super::{Column, Decision, IGNORE, LINK, Member, PENDING, PRESERVE, TITLE};
 use super::super::{item_field, patron_rows};
 use super::{filled, item_values_fit};
@@ -113,6 +114,9 @@ enum Check<'r> {
         title: bool,
     },
     Item(&'static str),
+    /// The column that numbers the copies of a title, with any number of
+    /// values.
+    Copies,
     Patron {
         target: &'r str,
         enrolled: Option<Date>,
@@ -124,7 +128,7 @@ impl Check<'_> {
     /// Whether the destination takes these values of one row.
     fn admits(&self, values: &[String]) -> bool {
         match self {
-            Self::Free => true,
+            Self::Free | Self::Copies => true,
             Self::Description {
                 mapping,
                 title: true,
@@ -178,8 +182,10 @@ pub(super) struct Diagnosis<'r> {
 
 /// Where the decisions of a member send its columns.
 pub(super) enum Side<'r> {
-    /// The subject or the item member.
-    Catalog(&'r [Decision]),
+    /// The subject.
+    Titles(&'r [Decision]),
+    /// The item member.
+    Copies(&'r [Decision]),
     /// The patron member.
     Patrons(&'r PatronMapping),
     /// A member read only for its keys or links.
@@ -206,9 +212,15 @@ impl<'r> Diagnosis<'r> {
                 .flat_map(|key| &key.columns),
         );
         let decisions = match side {
-            Side::Catalog(decisions) => *decisions,
+            Side::Titles(decisions) | Side::Copies(decisions) => *decisions,
             Side::Patrons(mapping) => mapping.columns.as_slice(),
             Side::Keys => &[],
+        };
+        let numbering = match side {
+            Side::Titles(decisions) => {
+                CopyNumbers::column(&item_fields(decisions), &member.columns)
+            }
+            _ => None,
         };
         let states = member
             .columns
@@ -245,7 +257,11 @@ impl<'r> Diagnosis<'r> {
                     },
                     index,
                     column,
-                    target.map_or(Check::Free, |target| check(side, target)),
+                    match target {
+                        Some(_) if numbering.is_some_and(|(at, _)| at == index) => Check::Copies,
+                        Some(target) => check(side, target),
+                        None => Check::Free,
+                    },
                     key,
                 ))
             })
@@ -360,7 +376,10 @@ impl<'r> State<'r> {
         };
         Self {
             // Keys and patron fields read the whole cell.
-            splits: matches!(check, Check::Description { .. } | Check::Item(_)),
+            splits: matches!(
+                check,
+                Check::Description { .. } | Check::Item(_) | Check::Copies
+            ),
             count,
             index,
             column,
@@ -374,7 +393,7 @@ impl<'r> State<'r> {
 
     fn observe(&mut self, row: u64, cell: &str, accepted: Accepted) {
         let accepted = match self.check {
-            Check::Free => true,
+            Check::Free | Check::Copies => true,
             Check::Description { .. } => accepted.description,
             Check::Patron { .. } | Check::Map(_) => accepted.patron,
             Check::Item(_) => false,
