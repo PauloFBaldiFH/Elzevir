@@ -322,6 +322,7 @@ mod role_said;
 mod second_factor;
 mod self_registration;
 mod self_renewal;
+mod self_service;
 mod sent_once;
 mod serial_issues;
 mod serial_item_making;
@@ -429,6 +430,7 @@ mod suggestions;
 mod summary_holdings_import;
 mod system_accounts;
 mod system_health;
+mod system_requests;
 mod task_runs;
 mod title_order;
 mod titles_to_catalog;
@@ -472,6 +474,8 @@ use elzevir_app::failures::FailureWatch;
 /// and waits for it to optimize and checkpoint the database.
 pub struct Store<H: CommandHandler> {
     writer: writer::WriterHandle<H>,
+    /// Held by the one write of another system that is in the queue.
+    system_turn: std::sync::Mutex<()>,
     readers: ReadPool,
     /// The registries an Item refers to, kept until the database changes.
     code_lists: versioned::Versioned<elzevir_app::catalog::CodeLists>,
@@ -522,6 +526,7 @@ impl<H: CommandHandler> Store<H> {
             technical: _,
             modules: _,
             switching: _,
+            system_turn: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -558,6 +563,7 @@ impl<H: CommandHandler> Store<H> {
         let readers = ReadPool::open(path, config.readers)?.telling(Arc::clone(&config.failures));
         Ok(Self {
             writer,
+            system_turn: std::sync::Mutex::default(),
             readers,
             code_lists: versioned::Versioned::default(),
             shared_identifiers: versioned::Versioned::default(),
@@ -605,6 +611,27 @@ impl<H: CommandHandler> Store<H> {
     /// [`SubmitError::Closed`] when the writer has stopped.
     pub fn submit_waiting(&self, command: H::Command) -> Result<Pending<H>, SubmitError> {
         self.writer.submit_waiting(None, command)
+    }
+
+    /// Writes `command` of another system and waits for its result, one such command in the
+    /// queue at a time, whichever the system. A desk waits behind at most one of them, and
+    /// not behind what every system asked for at the same moment (staff-api.md, item 16).
+    /// Must not be called from async code: it blocks the thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::submit`]; what the command itself answered is inside.
+    pub fn write_in_turn(
+        &self,
+        actor: i64,
+        command: H::Command,
+    ) -> Result<Result<H::Output, CommandFailed<H::Rejection>>, SubmitError> {
+        // The turn guards no data, so a thread that panicked with it left nothing half done.
+        let _turn = self
+            .system_turn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Ok(self.submit_as(actor, command)?.wait())
     }
 
     /// A digest of every table's content, for comparing two databases built from the same

@@ -406,6 +406,7 @@ mod tests {
                 kind: kind.to_owned(),
                 at: None,
                 actor: None,
+                own_device: false,
                 command: command.to_owned(),
             })
         };

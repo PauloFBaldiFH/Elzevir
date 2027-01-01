@@ -1,0 +1,2 @@
+{# What was just done at the station, in large type. #}
+{% if let Some(said) = said %}<div class="station-said{% if said.refused %} station-refused{% endif %}" role="{% if said.refused %}alert{% else %}status{% endif %}"><p class="station-said-text">{{ said.text }}</p>{% if let Some(detail) = said.detail %}<p>{{ detail }}</p>{% endif %}</div>{% endif %}

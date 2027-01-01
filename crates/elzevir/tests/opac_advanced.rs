@@ -333,7 +333,7 @@ fn the_live_count_answers_without_a_sign_in() {
     // A group's own filters leave its counts: French and Spanish both counted, and more.
     assert!(answer["facets"]["language"]["spa"].as_u64().unwrap() > 0);
     assert!(answer["facets"]["language"]["por"].as_u64().unwrap() > 0);
-    assert_eq!(answer["families_text"], format!("{families} families"));
+    assert_eq!(answer["families_text"], format!("{families} works"));
 }
 
 /// The headings of a browse page: each one's text, link (unescaped) and records.

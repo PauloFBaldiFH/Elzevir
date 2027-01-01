@@ -16,6 +16,7 @@ use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuse
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::previous_loan::AskPreviousLoan;
+use elzevir_domain::self_service::OwnDeviceLoans;
 use elzevir_domain::suggestion::FieldUse;
 use field_lists::{folded_fields, form_fields, hidden_notes, limited_item_fields, shared_fields};
 use toml_text::{legacy_entry, legacy_secret, legacy_unknown, toml_text};
@@ -1440,6 +1441,10 @@ fn koha_choice_value(
         ChoiceKey::PolicyConsent => {
             return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
+        }
+        ChoiceKey::OwnDeviceLoans => {
+            let lends = OwnDeviceLoans::from_koha(koha_yes(text));
+            return Some(ChoiceValue::Option(OptionName(lends.name())));
         }
         ChoiceKey::TerminalLendsHeldItems => {
             return elzevir_domain::checkout::TerminalHeldItems::from_koha(text)

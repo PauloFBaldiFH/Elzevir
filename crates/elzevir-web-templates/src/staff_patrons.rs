@@ -1073,6 +1073,39 @@ pub struct CategoryLine {
     pub read: String,
 }
 
+/// The formats of a text that an additional field may ask for, by the name posted
+/// (docs/specs/circulation/patron-attributes.md, item 21).
+const TEXT_FORMATS: [&str; 7] = [
+    "text",
+    "digits",
+    "letters-digits",
+    "email",
+    "cpf",
+    "postal-code",
+    "phone",
+];
+
+/// What the values of a field have to be, as its form shows it; each empty for no limit.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FieldFormatForm {
+    /// The format of a text, by the name posted.
+    pub name: &'static str,
+    /// The fewest characters.
+    pub shortest: String,
+    /// The most characters.
+    pub longest: String,
+    /// The first day of a date.
+    pub earliest: String,
+    /// The last day of a date.
+    pub latest: String,
+}
+
+impl StaffPatronFields<'_> {
+    fn format_name(&self, name: &str) -> String {
+        self.t.get(&format!("patron-field-format-name-{name}"))
+    }
+}
+
 /// The additional patron fields (docs/specs/circulation/patron-attributes.md, item 3).
 #[derive(Template)]
 #[template(path = "staff_patron_fields.html")]
@@ -1104,6 +1137,10 @@ pub struct PatronFieldForm {
     pub name: String,
     /// `text`, `date` or `list`.
     pub kind: &'static str,
+    /// What its values have to be.
+    pub format: FieldFormatForm,
+    /// How many patrons hold a value outside it, as shown; none when none does.
+    pub outside: Option<String>,
     /// Its options, id and label, in order.
     pub options: Vec<(i64, String)>,
     /// Whether a patron can hold more than one value.
@@ -1417,6 +1454,8 @@ pub struct ExtraInput {
     pub name: String,
     /// `text`, `date` or `list`.
     pub kind: &'static str,
+    /// What it takes, in words; none for a field that takes anything.
+    pub format: Option<String>,
     /// Whether it asks for a value.
     pub required: bool,
     /// The names of the only categories it applies to, if it is limited.

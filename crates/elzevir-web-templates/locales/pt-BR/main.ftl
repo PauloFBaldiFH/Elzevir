@@ -1699,6 +1699,37 @@ patron-field-kind = Tipo
 patron-field-kind-text = Texto
 patron-field-kind-date = Data
 patron-field-kind-list = Lista
+patron-field-format = O que o campo aceita
+patron-field-format-hint = Um valor que já está em um cadastro e não se encaixa fica onde está e não trava outras mudanças. Só um valor novo precisa se encaixar.
+patron-field-format-text = Um texto pode ser
+patron-field-format-name-text = qualquer texto
+patron-field-format-name-digits = só números
+patron-field-format-name-letters-digits = só letras e números
+patron-field-format-name-email = um e-mail
+patron-field-format-name-cpf = um CPF
+patron-field-format-name-postal-code = um CEP
+patron-field-format-name-phone = um telefone
+patron-field-shortest = Mínimo de caracteres (vazio para nenhum)
+patron-field-longest = Máximo de caracteres (vazio para 255)
+patron-field-earliest = Uma data não pode ser antes de (vazio para nenhuma)
+patron-field-latest = Uma data não pode ser depois de (vazio para nenhuma)
+patron-field-outside = { $count ->
+    [one] { $count } leitor tem um valor que não se encaixa. Ele fica até alguém mudar.
+   *[other] { $count } leitores têm um valor que não se encaixa. Ele fica até alguém mudar.
+}
+patron-field-error-format = Nada foi salvo: nenhum valor se encaixa nestes limites. O mínimo de caracteres vai de 1 a 255 e não passa do máximo, e o primeiro dia não vem depois do último.
+patron-format-digits-hint = Só números.
+patron-format-letters-digits-hint = Só letras e números, sem espaços.
+patron-format-email-hint = Um e-mail, como nome@example.org.
+patron-format-cpf-hint = Os 11 números do CPF, com ou sem pontos.
+patron-format-postal-code-hint = Os 8 números do CEP.
+patron-format-phone-hint = Um telefone com 8 a 15 números.
+patron-format-length = De { $shortest } a { $longest } caracteres.
+patron-format-length-exact = Exatamente { $shortest } caracteres.
+patron-format-length-most = No máximo { $longest } caracteres.
+patron-format-length-least = No mínimo { $shortest } caracteres.
+patron-format-since = A partir de { $first }.
+patron-format-until = Até { $last }.
 patron-field-category = Vale para
 patron-field-category-hint = Marque as categorias que têm este campo. Sem nenhuma marcada, todo leitor tem.
 patron-field-repeatable = Repetível
@@ -1730,6 +1761,7 @@ patron-extra-kept = Salvar mantém o que está lá, mesmo com a caixa vazia. Só
 patron-extra-erase = Apagar o que está em “{ $field }”
 patron-extra-error-missing = Um campo obrigatório (marcado abaixo) está sem valor.
 patron-extra-error-invalid = Um campo (marcado abaixo) tem um valor inválido: uma data que não é data, um texto com mais de 255 caracteres ou uma opção que não existe mais.
+patron-extra-error-format = Nada foi salvo: um campo adicional tem um valor que ele não aceita. O que ele aceita está escrito embaixo do campo marcado abaixo.
 patron-extra-error-repeated = Um campo (marcado abaixo) aceita um valor só, ou no máximo 20.
 patron-extra-error-taken = Outro leitor já tem este valor num campo único (marcado abaixo).
 patron-error-cardnumber = Informe uma carteirinha de até 32 caracteres.
@@ -2005,6 +2037,7 @@ koha-switch-secret = Senha ou chave: nunca copiada.
 koha-switch-not-in-version = Não é uma preferência do Koha 26.05; guardada em [koha_legacy] como texto.
 koha-switch-fixed = O Elzevir age de um jeito fixo.
 koha-switch-interface = A interface do Elzevir faz isso do seu jeito.
+koha-switch-add-station = Nenhuma preferência fica no lugar: em Administração, Estações de autoatendimento, autorize o computador onde os leitores se atendem sozinhos.
 koha-switch-platform = A plataforma cuida disso.
 koha-switch-decides = Aplicada: decide no balcão, no OPAC e nos protocolos.
 koha-switch-note = Aplicada: a anotação da linha de regras.
@@ -3501,6 +3534,14 @@ choice-terminal-lends-held-items-queue = Só enquanto não foi separado para o l
 choice-terminal-lends-held-items-all = Sim, mesmo separado e à espera do leitor
 choice-terminal-lends-lent-items = O terminal de autoatendimento empresta um exemplar que ainda consta emprestado a outro leitor? Com "Sim", o exemplar é antes devolvido por esse leitor, com a multa do atraso, se houver.
 choice-terminal-lends-lent-items-search = emprestado, outro leitor, devolução, esquecido, empréstimo, terminal, autoatendimento, SIP2, AllowItemsOnLoanCheckoutSIP
+choice-own-device-loans = O leitor pode pegar livros sozinho pelo próprio celular ou computador, dentro da conta dele? Nada confere se ele está na biblioteca. Funciona com o módulo “Autoatendimento” ligado.
+choice-own-device-loans-search = celular, telefone, próprio aparelho, autoatendimento, pegar sozinho, conta, empréstimo, OPAC, OpacTrustedCheckout
+choice-own-device-loans-off = Não
+choice-own-device-loans-item_branch = Sim, e o empréstimo é feito na unidade onde o exemplar está
+choice-own-device-loans-patron_branch = Sim, e o empréstimo é feito na unidade do leitor
+choice-own-device-with-debt = Quem deve acima do limite dos empréstimos pode pegar livros pelo próprio celular ou computador, confirmando? Com “Não”, a pessoa vai ao balcão. Nunca libera uma dívida que o balcão também não pode liberar.
+choice-own-device-with-debt-search = dívida, multa, deve, limite, celular, telefone, próprio aparelho, autoatendimento, confirmar
+choice-own-device-with-debt-no-origin = O Koha não tem preferência para isso. Ele sempre deixa o leitor confirmar.
 choice-terminal-asks-to-cancel = A reserva que o leitor cancela no terminal de autoatendimento espera a equipe cancelar?
 choice-terminal-asks-to-cancel-search = reserva, cancelar, cancelamento, pedido, separada, aguardando, fila, terminal, autoatendimento, SIP2, HoldCancellationRequestSIP
 choice-terminal-asks-to-cancel-no = Não, é cancelada na hora
@@ -7983,6 +8024,7 @@ trail-summary = { $total ->
 }, página { $page } de { $pages }, do mais recente ao mais antigo.
 trail-pages = Páginas do histórico
 trail-no-account = sem conta da equipe (portal, API ou rotina automática)
+trail-own-device = o leitor, no próprio aparelho
 trail-blank = (vazio)
 trail-change = { $part }: { $was } → { $became }
 trail-change-unshown = { $part } alterado
@@ -7994,6 +8036,7 @@ trail-patron-gone-value = O leitor número { $patron } foi anonimizado ou não e
 trail-patron-gone-source = O histórico de um leitor anonimizado seria um histórico de leitura sem consentimento, por isso nenhuma tela o mostra (proteção de dados).
 trail-patron-gone-next = Procure o leitor novamente em Leitores.
 trail-patrons-add = Cadastrado
+trail-patrons-add-alike = Cadastrado por outro sistema, com alguém parecido já no cadastro
 trail-patrons-add-dependent = Cadastrado com fiador
 trail-patrons-update = Cadastro alterado:
 trail-patrons-update-whole = Cadastro alterado (sem cadastro anterior no histórico para comparar)
@@ -9314,6 +9357,7 @@ opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-system-access = Quais outros sistemas da instituição abriram o seu cadastro, e quando
+opac-privacy-kept-system-requests = Pedidos que outro sistema da instituição fez por você
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-sign-in-links = Sua entrada com o login da instituição
 opac-privacy-kept-suggestions = Suas sugestões de compra
@@ -13176,6 +13220,13 @@ facet-families = { $count ->
     [one] Uma família
    *[other] { $count } famílias
 }
+# O que o público lê: uma família é uma obra, com todas as suas edições.
+facet-works = { $count ->
+    [0] Nenhuma obra
+    [one] Uma obra
+   *[other] { $count } obras
+}
+facet-works-hint = Os números contam obras; a lista mostra cada edição.
 facet-remove = Retirar este filtro
 facet-clear = Limpar filtros
 list-label = Listas de obras
@@ -13842,6 +13893,11 @@ browse-none = Nenhum cabeçalho daqui em diante.
 browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
+search-fewer-words = Nenhum registro tem todas as palavras de “{ $query }”. Estes são os resultados sem: { $words }.
+advanced-show-works = { $count ->
+    [one] Mostrar uma obra
+   *[other] Mostrar { $count } obras
+}
 did-you-mean = Você quis dizer:
 lone-works-found = { $count ->
     [one] Uma Obra ainda sem Instância
@@ -18428,6 +18484,167 @@ terminal-bins-error-many = Nada foi salvo: a biblioteca já tem { $limit } regra
 terminal-bins-error-gone = Nada foi salvo: alguém apagou esta regra nesse meio-tempo.
 terminal-bins-error-stale = Nada foi salvo: alguém mudou esta regra nesse meio-tempo. O que você digitou continua aqui; salve de novo para ficar com o seu.
 terminal-bins-error-moved = Nada mudou de lugar: alguém alterou esta regra nesse meio-tempo. A ordem abaixo é a que está guardada.
+
+# The self-service stations (docs/specs/circulation/self-service.md): the screens of a station.
+station-title = Autoatendimento
+station-code-hint = Este computador ainda não é uma estação de autoatendimento. Digite o código que a equipe da biblioteca gerou para ele.
+station-code = Código da estação
+station-code-send = Continuar
+station-code-wrong = Nenhuma estação espera por este código. Ele vale uma vez só e por alguns minutos: confira, ou peça outro à equipe.
+station-code-wait = Códigos errados demais daqui. Espere 15 minutos e tente de novo.
+station-off = Esta estação está fechada por enquanto. Vá ao balcão da biblioteca.
+station-does-both = Pegue emprestado ou devolva livros aqui
+station-does-lend = Pegue livros emprestados aqui
+station-does-take-back = Devolva livros aqui
+station-lend-heading = Pegar emprestado
+station-back-heading = Devolver
+station-card = Seu cartão da biblioteca
+station-password = Senha
+station-enter = Entrar
+station-book = Código de barras do livro
+station-book-lend = Código de barras do livro que você quer levar
+station-lend = Pegar emprestado
+station-give-back = Devolver
+station-renew = Renovar
+station-renew-one = Renovar { $title }
+station-hello = Olá, { $name }
+station-finish = Terminar
+station-next = Começar de novo
+station-print = Imprimir
+station-clears = Esta tela vai se limpar. Aperte qualquer tecla para continuar.
+station-visit-over = O tempo acabou e a tela foi limpa. Passe seu cartão de novo.
+station-card-wrong = Cartão ou senha não reconhecidos. Tente de novo ou vá ao balcão da biblioteca.
+station-card-unknown = Cartão não reconhecido. Tente de novo ou vá ao balcão da biblioteca.
+station-card-wait = Tentativas demais. Espere alguns minutos ou vá ao balcão da biblioteca.
+station-unavailable = Não deu certo desta vez, e nada foi registrado. Tente de novo ou vá ao balcão da biblioteca.
+station-until = até { $due }
+station-late-since = atrasado, era para { $due }
+station-lent-heading = Emprestados agora
+station-loans-heading = Seus empréstimos
+station-loans-none = Você não tem nada emprestado.
+station-loans-show = Ver meus empréstimos
+station-holds-heading = Suas reservas
+station-holds-none = Você não tem reservas.
+station-holds-show = Ver minhas reservas
+station-several = Pegar vários livros de uma vez
+station-several-hint = Leia os códigos de barras um depois do outro e escolha “Pegar todos”
+station-several-lend = Pegar todos
+station-several-many = Nada foi emprestado: leia no máximo { $limit } livros de uma vez.
+station-several-costs = Os livros que têm custo somam { $amount }. Você quer levar?
+opac-own-device-title = Pegar um livro por aqui
+opac-own-device-hint = Com o livro na mão, dentro da biblioteca, digite ou leia o código de barras dele. O empréstimo entra no seu cartão na hora.
+opac-own-device-loans = Ver ou renovar na minha conta
+station-lent = { $title }: emprestado, até { $due }
+station-lent-shorter = O prazo é menor porque muitos leitores querem este título.
+station-lent-before = Você já pegou este título antes.
+station-yours = { $title } já está com você, até { $due }
+station-costs = Levar { $title } custa { $amount }. Você quer levar?
+station-debt = Você deve mais do que a biblioteca aceita para um empréstimo. Quer levar { $title } mesmo assim? O que você deve continua na sua conta.
+station-debt-costs = Você deve mais do que a biblioteca aceita para um empréstimo, e levar { $title } custa mais { $amount }. Quer levar mesmo assim? O que você deve continua na sua conta.
+station-costs-yes = Sim, quero levar
+station-costs-no = Não
+station-not-lent = { $title } não foi emprestado
+station-renewed = { $title }: renovado, até { $due }
+station-not-renewed = Não foi renovado
+station-renew-not-yours = Este livro não está emprestado para você.
+station-renew-too-many = Ele já foi renovado todas as vezes que podia.
+station-renew-too-soon = Ainda é cedo para renovar.
+station-renew-waited = Alguém está esperando este título.
+station-back = { $title }: devolvido
+station-back-to-staff = Entregue este livro à equipe da biblioteca.
+station-back-to-shelf = Deixe este livro no lugar dos devolvidos.
+station-back-elsewhere = Este livro não pode ser devolvido aqui. Devolva em { $branch }.
+station-back-staff = Este livro não pode ser devolvido aqui. Leve ao balcão da biblioteca.
+station-why-unknown = Nenhum livro tem este código de barras. Leia de novo ou leve o livro ao balcão.
+station-why-on-loan = Este livro ainda consta como emprestado. Leve ao balcão.
+station-why-held = Este livro está reservado. Leve ao balcão.
+station-why-not-for-loan = Este livro não é emprestado.
+station-why-in-kit = Este livro faz parte de um kit e só sai com ele. Leve ao balcão.
+station-why-limit = Você chegou ao limite de empréstimos.
+station-why-owes = Há uma dívida na sua conta. Vá ao balcão.
+station-why-late = Há um empréstimo atrasado na sua conta. Devolva ou vá ao balcão.
+station-why-blocked = Seu cartão não pode pegar emprestado agora. Vá ao balcão.
+station-why-staff = Só a equipe pode emprestar este livro. Leve ao balcão.
+station-end-total = { $count ->
+    [one] Você pegou { $count } livro
+   *[other] Você pegou { $count } livros
+}
+
+# The stations under Administration (items 2 to 5 and 16 there).
+stations-title = Estações de autoatendimento
+stations-hint = Uma estação de autoatendimento é um computador ou tablet com navegador em que os leitores pegam emprestado, renovam e devolvem livros sem ir ao balcão. A biblioteca autoriza cada uma, e nenhuma conta da equipe fica aberta nela.
+stations-new = Nova estação
+stations-one = Estação { $name }
+stations-back = Voltar às estações
+stations-total = { $count ->
+    [0] Nenhuma estação
+    [one] { $count } estação
+   *[other] { $count } estações
+}
+stations-name = Nome
+stations-branch = Unidade
+stations-does = O que ela faz
+stations-does-both = Empresta, renova e recebe devoluções
+stations-does-lend = Empresta e renova
+stations-does-take-back = Recebe devoluções
+stations-lends = Empresta e renova
+stations-takes-back = Recebe devoluções
+stations-browser = Navegador
+stations-last = Último uso
+stations-never = Nunca usada
+stations-off = Desligada
+stations-authorized = Autorizado desde { $when }
+stations-waiting = Esperando o código, até { $when }
+stations-no-browser = Nenhum navegador autorizado
+stations-identifies = Como o leitor se identifica
+stations-card-password = Cartão e senha
+stations-card-alone = Só o cartão
+stations-card-hint = Só com o cartão, quem achar um cartão perdido pode pegar livros com ele e ver os empréstimos.
+stations-shows-loans = Mostrar os empréstimos do leitor sem ele pedir
+stations-shows-holds = Mostrar as reservas do leitor sem ele pedir
+stations-renews-owing = Renovar mesmo quando o leitor deve mais do que a biblioteca aceita para renovar
+stations-several = Quem pode ler vários livros de uma vez
+stations-several-hint = Os leitores das categorias escolhidas aqui leem vários códigos e pegam todos de uma vez. Um por um, todos podem.
+stations-idle = Segundos sem uso até a tela se limpar
+stations-active = Ligada
+stations-code-is = Código desta estação:
+stations-code-hint = { $minutes ->
+    [one] Ele aparece só agora, vale uma vez e por { $minutes } minuto. No computador da estação, abra o endereço do catálogo desta biblioteca seguido de
+   *[other] Ele aparece só agora, vale uma vez e por { $minutes } minutos. No computador da estação, abra o endereço do catálogo desta biblioteca seguido de
+}
+stations-give-code = Gerar um código
+stations-give-code-hint = Um código novo tira a estação do navegador em que ela está agora.
+stations-revoke = Tirar a autorização
+stations-added = Estação incluída. Agora gere um código para autorizar o navegador dela.
+stations-saved = Estação salva.
+stations-revoked = O navegador não é mais esta estação.
+stations-removed = Estação apagada.
+stations-remove = Apagar esta estação
+stations-remove-warning = O navegador dela deixa de funcionar como estação. O que foi emprestado e devolvido nela continua no Histórico, com o nome dela.
+stations-remove-confirm = Apagar a estação
+stations-error-name = Nada foi salvo: o nome tem de 1 a { $limit } caracteres.
+stations-error-name-taken = Nada foi salvo: outra estação se chama { $name }.
+stations-error-idle = Nada foi salvo: o tempo é de { $from } a { $to } segundos.
+stations-error-nothing = Nada foi salvo: escolha pelo menos uma coisa para a estação fazer.
+stations-error-branch = Nada foi salvo: escolha a unidade da estação.
+stations-error-category = Nada foi salvo: alguém apagou uma categoria de leitores nesse meio-tempo. Confira quem pode ler vários livros de uma vez.
+stations-error-many = Nada foi salvo: a biblioteca já tem { $limit } estações, o máximo que guarda. Apague uma antes.
+stations-error-gone = Nada foi salvo: alguém apagou esta estação nesse meio-tempo.
+stations-error-stale = Nada foi salvo: alguém mudou esta estação nesse meio-tempo. O que você digitou continua aqui; salve de novo para ficar com o seu.
+trail-self-service-add = Estação de autoatendimento “{ $name }” incluída
+trail-self-service-change = Estação de autoatendimento “{ $name }” salva
+trail-self-service-remove = Estação de autoatendimento “{ $name }” apagada
+trail-self-service-give-code = Código gerado para a estação de autoatendimento “{ $name }”
+trail-self-service-revoke = Autorização da estação de autoatendimento “{ $name }” retirada
+trail-self-service-authorize = Um navegador foi autorizado como estação de autoatendimento
+module-self-service = Autoatendimento pelo navegador
+module-self-service-about = Um computador ou tablet da biblioteca em que os leitores pegam emprestado, renovam e devolvem livros sozinhos.
+module-self-service-on = A Administração ganha “Estações de autoatendimento”. Nada se abre aos leitores até alguém incluir uma estação e autorizar o navegador dela.
+module-self-service-off = { $stations ->
+    [0] “Estações de autoatendimento” sai da Administração.
+    [one] “Estações de autoatendimento” sai da Administração, e { $stations } estação para na hora. Ela continua guardada.
+   *[other] “Estações de autoatendimento” sai da Administração, e { $stations } estações param na hora. Elas continuam guardadas.
+}
 
 # The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 to 42).
 terminals-title = Terminais de autoatendimento

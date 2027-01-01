@@ -1926,6 +1926,14 @@ const MIGRATIONS: &[&str] = &[
     // 522: the accounts of other systems, their keys and their calls (staff-api.md), and a
     // column added by `system_accounts::add_columns`.
     include_str!("system_accounts.sql"),
+    // 523: what other systems asked to write, for a day (the same, item 15).
+    include_str!("system_requests.sql"),
+    // 524: the stations where patrons serve themselves, and the choice of who borrows on a
+    // device of their own (self-service.md, items 2 to 5 and 19).
+    include_str!("self_service.sql"),
+    // 525: the format of the values of an additional patron field, columns added by
+    // `patron_fields::add_format_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1937,6 +1945,8 @@ const FORM_DEMANDS_VERSION: i64 = 510;
 const FORM_SOURCES_VERSION: i64 = 518;
 /// The migration of the template of the patron form.
 const PATRON_TEMPLATE_VERSION: i64 = 521;
+/// The migration of the format of an additional patron field.
+const FIELD_FORMATS_VERSION: i64 = 525;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;
@@ -2289,6 +2299,9 @@ const OPENING_HOURS_VERSION: i64 = 501;
 const VOLUME_HOLDS_VERSION: i64 = 513;
 /// The migration of the Items kept in a kit, and of the choice of who holds one.
 const KIT_ITEMS_VERSION: i64 = 519;
+/// The migration of the self-service stations, and of the choice of who borrows on a device of
+/// their own.
+const SELF_SERVICE_VERSION: i64 = 524;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.

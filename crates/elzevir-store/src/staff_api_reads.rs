@@ -6,10 +6,11 @@ use std::collections::BTreeMap;
 
 use elzevir_app::staff::StaffId;
 use elzevir_app::staff_api_reads::{
-    ItemNamed, PatronLine, PatronNamed, PatronsAsked, PatronsFound, StaffApiReadError,
-    StaffApiReads, Waiting,
+    HoldLine, HoldState, HoldsAsked, HoldsFound, ItemNamed, PatronLine, PatronNamed, PatronsAsked,
+    PatronsFound, StaffApiReadError, StaffApiReads, Waiting,
 };
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::hold::{Found, HoldId};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -190,7 +191,105 @@ fn patrons(
     })
 }
 
+/// The same for the holds: `?1` is the sight, and each `NULL` asks nothing.
+const HOLDS_ASKED: &str = "FROM holds h
+     JOIN patrons p ON p.id = h.patron_id
+     JOIN instances n ON n.id = h.instance_id
+     JOIN branches b ON b.id = h.pickup_id
+     WHERE (?1 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?1)))
+       AND (?2 IS NULL OR h.id = ?2)
+       AND (?3 IS NULL OR h.patron_id = ?3)
+       AND (?4 IS NULL OR h.instance_id = ?4)
+       AND (?5 IS NULL OR h.pickup_id = ?5)
+       AND (?6 IS NULL OR coalesce(h.found, '') = ?6)";
+
+fn day(row: &Row<'_>, at: usize) -> rusqlite::Result<Option<Date>> {
+    row.get::<_, Option<String>>(at)?
+        .map(|day| crate::holds::date(&day, at))
+        .transpose()
+}
+
+fn hold_line(row: &Row<'_>) -> rusqlite::Result<HoldLine> {
+    let found: Option<String> = row.get(10)?;
+    let state = found
+        .as_deref()
+        .and_then(Found::from_code)
+        .map_or(HoldState::Pending, HoldState::SetAside);
+    let placed_on: String = row.get(8)?;
+    Ok(HoldLine {
+        id: HoldId(row.get(0)?),
+        patron: PatronId(row.get(1)?),
+        instance: InstanceId(row.get(2)?),
+        title: row.get(3)?,
+        item: row.get::<_, Option<i64>>(4)?.map(ItemId),
+        item_only: row.get(5)?,
+        pickup: BranchId(row.get(6)?),
+        pickup_name: row.get(7)?,
+        placed_on: crate::holds::date(&placed_on, 8)?,
+        starts_on: day(row, 9)?,
+        state,
+        position: row.get(11)?,
+        // Before it is set aside this column has the day it leaves the queue.
+        expires_on: day(row, 12)?.filter(|_| state != HoldState::Pending),
+        suspended: crate::holds::suspension(row.get(13)?, row.get(14)?, 14)?,
+    })
+}
+
+fn holds(
+    db: &Connection,
+    actor: StaffId,
+    asked: &HoldsAsked,
+    (offset, limit): (usize, usize),
+) -> Result<HoldsFound, StoreError> {
+    let db = db.unchecked_transaction()?;
+    let sight = crate::patron_sight::seen_by(&db, actor)?;
+    let state = asked.state.map(|state| match state {
+        HoldState::Pending => "",
+        HoldState::SetAside(found) => found.code(),
+    });
+    let rows = |count: usize| i64::try_from(count).unwrap_or(i64::MAX);
+    let named = params![
+        sight,
+        asked.hold.map(|hold| hold.0),
+        asked.patron.map(|patron| patron.0),
+        asked.instance.map(|instance| instance.0),
+        asked.pickup.map(|pickup| pickup.0),
+        state,
+    ];
+    let count = format!("SELECT count(*) {HOLDS_ASKED}");
+    let total: i64 = db.query_row_cached(&count, named, |row| row.get(0))?;
+    let page = format!(
+        "SELECT h.id, h.patron_id, h.instance_id, n.title, h.item_id, h.item_level, h.pickup_id,
+                b.name, h.placed_on, h.starts_on, h.found, h.priority, h.expires_on,
+                h.suspended, h.suspended_until
+         {HOLDS_ASKED}
+         ORDER BY h.instance_id, h.found IS NULL, h.priority, h.id
+         LIMIT {} OFFSET {}",
+        rows(limit),
+        rows(offset)
+    );
+    let lines = db
+        .prepare(&page)?
+        .query_map(named, hold_line)?
+        .collect::<Result<_, _>>()?;
+    Ok(HoldsFound {
+        lines,
+        total: total.unsigned_abs(),
+    })
+}
+
 impl StaffApiReads for ElzevirStore {
+    fn holds(
+        &self,
+        actor: StaffId,
+        asked: &HoldsAsked,
+        page: (usize, usize),
+    ) -> Result<HoldsFound, StaffApiReadError> {
+        self.readers()
+            .read(|db| holds(db, actor, asked, page))
+            .map_err(unavailable)
+    }
+
     fn item(&self, named: &ItemNamed) -> Result<Option<(InstanceId, ItemId)>, StaffApiReadError> {
         self.readers()
             .read(|db| item(db, named))

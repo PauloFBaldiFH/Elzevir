@@ -190,6 +190,8 @@
     "circulation.return_claims.claim_returned_term_days": "",
     "circulation.return_claims.claim_returned_warning_threshold": "",
     "circulation.return_claims.clean_up_return_claims_days": "",
+    "circulation.self_service.own_device_loans": "off",
+    "circulation.self_service.own_device_with_debt": false,
     "circulation.service.service_idle": "minutes_15",
     "circulation.terminals.terminal_asks_to_cancel": "no",
     "circulation.terminals.terminal_lends_held_items": "none",

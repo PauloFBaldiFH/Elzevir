@@ -444,7 +444,7 @@ fn a_common_name_shows_every_patron_in_pages_with_the_total() {
 fn the_suggestions_come_from_the_names_alone() {
     let library = Library::open();
     let field = library
-        .change_field(FieldChange::Create(spec(FieldKind::Text, true)))
+        .change_field(FieldChange::Create(spec(FieldKind::TEXT, true)))
         .unwrap();
     let mut other = library.fields("0003", "Outra", "Pessoa");
     other.extra = vec![PatronExtra {

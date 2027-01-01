@@ -89,7 +89,7 @@ impl Names {
                 .find(|option| option.id == Some(*id))
                 .map_or_else(|| gone(t, id.0), |option| option.label.clone()),
             (HeldValue::Option(id), _) => gone(t, id.0),
-            (HeldValue::Text(text), Some(FieldKind::Date)) => day_text(t, text),
+            (HeldValue::Text(text), Some(FieldKind::Date(_))) => day_text(t, text),
             (HeldValue::Text(text), _) => text.clone(),
         }
     }
@@ -384,7 +384,7 @@ impl NewForm {
                     &categories.join(", "),
                 )
             }),
-            date: matches!(field.spec.kind, FieldKind::Date),
+            date: matches!(field.spec.kind, FieldKind::Date(_)),
             options: match &field.spec.kind {
                 FieldKind::List(options) => Some(
                     options
@@ -392,7 +392,7 @@ impl NewForm {
                         .filter_map(|option| Some((option.id?.0, option.label.clone())))
                         .collect(),
                 ),
-                FieldKind::Text | FieldKind::Date => None,
+                FieldKind::Text(_) | FieldKind::Date(_) => None,
             },
             value: self.values.get(&field.id.0).cloned().unwrap_or_default(),
             may_clear: !field.spec.required,
@@ -524,8 +524,8 @@ impl NewForm {
         }
         let value = match (&field.spec.kind, typed) {
             (_, "") => None,
-            (FieldKind::Text, typed) => Some(ExtraValue::Text(typed.to_owned())),
-            (FieldKind::Date, typed) => Some(ExtraValue::Date(
+            (FieldKind::Text(_), typed) => Some(ExtraValue::Text(typed.to_owned())),
+            (FieldKind::Date(_), typed) => Some(ExtraValue::Date(
                 typed
                     .parse()
                     .map_err(|_| t.get("patron-batch-error-date"))?,

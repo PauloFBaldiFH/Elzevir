@@ -26,6 +26,8 @@ pub enum Module {
     Bookings,
     /// `staff_api`.
     StaffApi,
+    /// `self_service`.
+    SelfService,
 }
 
 impl Module {
@@ -228,6 +230,11 @@ impl Module {
                 hub: None,
                 routes: &[
                     "/api/v1/staff/account",
+                    "/api/v1/staff/holds",
+                    "/api/v1/staff/holds/{id}",
+                    "/api/v1/staff/holds/{id}/pickup",
+                    "/api/v1/staff/holds/{id}/position",
+                    "/api/v1/staff/holds/{id}/suspension",
                     "/api/v1/staff/instances/{id}/items",
                     "/api/v1/staff/items/lookup",
                     "/api/v1/staff/items/{id}",
@@ -235,6 +242,7 @@ impl Module {
                     "/api/v1/staff/patrons",
                     "/api/v1/staff/patrons/lookup",
                     "/api/v1/staff/patrons/{id}",
+                    "/api/v1/staff/patrons/{id}/enrolment",
                     "/api/v1/staff/tokens",
                     "/equipe/admin/contas-de-sistema",
                     "/equipe/admin/contas-de-sistema/nova",
@@ -242,6 +250,28 @@ impl Module {
                 ],
                 commands: &["staff_api."],
                 choices: &["technical.staff_api."],
+                permissions: &[],
+            },
+            Self::SelfService => &ModuleInfo {
+                module: Self::SelfService,
+                key: "self_service",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/admin/estacoes",
+                    "/equipe/admin/estacoes/historico",
+                    "/equipe/admin/estacoes/nova",
+                    "/equipe/admin/estacoes/{id}",
+                    "/autoatendimento",
+                    "/autoatendimento/autorizar",
+                    "/autoatendimento/entrar",
+                    "/autoatendimento/exemplar",
+                    "/autoatendimento/exemplares",
+                    "/autoatendimento/sair",
+                    "/conta/emprestar",
+                ],
+                commands: &["self_service."],
+                choices: &["circulation.self_service."],
                 permissions: &[],
             },
         }
@@ -259,4 +289,5 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::Recalls.info(),
     *Module::Bookings.info(),
     *Module::StaffApi.info(),
+    *Module::SelfService.info(),
 ];

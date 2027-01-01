@@ -2177,6 +2177,22 @@ const SUBJECT_FORMS: &str = "SELECT heading FROM (
          WHERE s.work_id = ?1)
      ORDER BY place, source, form";
 
+/// The title of `hub` when it is not the Work's own, `work_title`.
+fn hub_title(
+    c: &Connection,
+    hub: Option<i64>,
+    work_title: &str,
+) -> Result<Option<String>, ReadFailure> {
+    let Some(hub) = hub else {
+        return Ok(None);
+    };
+    let title: Option<String> = c
+        .prepare_cached("SELECT title FROM hubs WHERE id = ?1")?
+        .query_row(params![hub], |row| row.get(0))
+        .optional()?;
+    Ok(title.filter(|title| title != work_title))
+}
+
 fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>, ReadFailure> {
     let Some(row) = instance_row(c, id)? else {
         return Ok(None);
@@ -2223,6 +2239,10 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         .query_map(params![work], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     let described = described_texts(c, work, id.0, row.extent.as_deref())?;
+    let mut chain_titles: Vec<String> = hub_title(c, row.hub, &row.work_title)?
+        .into_iter()
+        .collect();
+    chain_titles.extend(described.chain_titles);
     let hosts = crate::host_view::hosts(c, id)?;
     Ok(Some(InstanceView {
         id,
@@ -2236,7 +2256,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         relations,
         title: row.title,
         other_titles: described.other_titles,
-        chain_titles: described.chain_titles,
+        chain_titles,
         series: row.series,
         series_titles: described.series_titles,
         edition: row.edition,
@@ -2276,7 +2296,8 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
 struct Described {
     /// The other titles (bibframe-completo.md, item 29, part 5a).
     other_titles: Vec<String>,
-    /// The titles before and after the Work (linking-entries.md, item 12).
+    /// The titles before and after the Work (linking-entries.md, item 12), then those of its
+    /// original, its other editions and related works (search.md, item 2).
     chain_titles: Vec<String>,
     /// The Instance's cancelled and wrong numbers (cancelled-numbers.md, item 1).
     cancelled_numbers: Vec<(IdentifierKind, String)>,
@@ -2319,7 +2340,10 @@ fn described_texts(
     ];
     Ok(Described {
         other_titles: elzevir_app::description::other_titles(&both),
-        chain_titles: elzevir_app::linking::chain_titles(both[0]),
+        chain_titles: elzevir_app::linking::chain_titles(both[0])
+            .into_iter()
+            .chain(elzevir_app::linking::original_titles(both[0]))
+            .collect(),
         cancelled_numbers: elzevir_app::marc_mapping::cancelled_numbers(both[1]),
         typed_notes: elzevir_app::description::public_typed_notes(&both),
         content_warnings: elzevir_app::description::content_warnings(&both),

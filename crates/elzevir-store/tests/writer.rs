@@ -46,7 +46,7 @@ enum Command {
 
 /// One for each test that fills the queue, which opens it: until then, `WaitForGate` holds
 /// the writer, so the test does not depend on how fast the machine is.
-static GATES: [AtomicBool; 4] = [const { AtomicBool::new(false) }; 4];
+static GATES: [AtomicBool; 5] = [const { AtomicBool::new(false) }; 5];
 
 #[derive(Debug, PartialEq, Eq)]
 struct Refused;
@@ -448,6 +448,21 @@ fn held(path: &Path, gate: usize, window: usize) -> Store<Counters> {
     store
 }
 
+/// How many additions were written before the desk's.
+fn before_the_desk(store: &Store<Counters>) -> i64 {
+    store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT count(*) FROM audit_log WHERE kind = 'add' AND seq <
+                 (SELECT seq FROM audit_log WHERE command LIKE '%desk%')",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap()
+}
+
 #[test]
 fn a_desk_waits_behind_no_more_bulk_work_than_the_window() {
     const WINDOW: usize = 8;
@@ -482,19 +497,43 @@ fn a_desk_waits_behind_no_more_bulk_work_than_the_window() {
         assert_eq!(desk.wait(), Ok(1));
         assert!(imports.into_iter().all(|import| import.join().unwrap()));
     });
-    let before: i64 = store
-        .readers()
-        .read(|c| {
-            c.query_row(
-                "SELECT count(*) FROM audit_log WHERE kind = 'add' AND seq <
-                 (SELECT seq FROM audit_log WHERE command LIKE '%desk%')",
-                [],
-                |row| row.get(0),
-            )
-        })
-        .unwrap();
+    let before = before_the_desk(&store);
     assert_eq!(before, 8, "as many as the window");
     assert_eq!(counters(&store)["import"], 200);
+}
+
+#[test]
+fn a_desk_waits_behind_no_more_than_one_write_of_other_systems() {
+    const SYSTEMS: i64 = 10;
+    let dir = tempfile::tempdir().unwrap();
+    let store = held(&dir.path().join("elzevir.db"), 4, 8);
+    let add = |key: &str| Command::Add {
+        key: key.to_owned(),
+        by: 1,
+    };
+    let asking = Barrier::new(11);
+    std::thread::scope(|scope| {
+        let systems: Vec<_> = (0..SYSTEMS)
+            .map(|system| {
+                let (store, asking) = (&store, &asking);
+                scope.spawn(move || {
+                    asking.wait();
+                    store.write_in_turn(system, add("system"))
+                })
+            })
+            .collect();
+        asking.wait();
+        // Time for every one of them to queue, if anything let them.
+        std::thread::sleep(Duration::from_millis(100));
+        let desk = store.submit(add("desk")).unwrap();
+        GATES[4].store(true, Ordering::SeqCst);
+        assert_eq!(desk.wait(), Ok(1));
+        for system in systems {
+            assert!(matches!(system.join().unwrap(), Ok(Ok(_))));
+        }
+    });
+    assert!(before_the_desk(&store) <= 1, "one system at a time");
+    assert_eq!(counters(&store)["system"], SYSTEMS);
 }
 
 #[test]

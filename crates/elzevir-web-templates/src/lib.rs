@@ -8,7 +8,7 @@ mod advanced_panel;
 mod bar_suggestions;
 pub use bar_suggestions::{BarSuggestion, BarSuggestions, LastPatrons};
 mod browse_headings;
-pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+pub use browse_headings::{FewerWordsLine, HeadingLine, HeadingsView, Suggestion};
 mod report_delivery;
 mod report_editor;
 mod report_institution;
@@ -18,6 +18,7 @@ mod report_schedules;
 mod report_statement;
 mod search_feed;
 mod self_renewal;
+mod self_service;
 mod staff_interlibrary;
 mod staff_invoices;
 mod staff_repository;
@@ -103,6 +104,11 @@ pub use self_check_bins::{
 pub use self_check_terminals::{
     BroughtTerminal, TerminalChoice, TerminalField, TerminalImportPage, TerminalLeftOut,
     TerminalPage, TerminalPreview, TerminalRow, TerminalsPage,
+};
+pub use self_service::{
+    OpacOwnDevice, StationAnswer, StationAsk, StationBatch, StationBook, StationBrowser,
+    StationCode, StationEnd, StationField, StationHold, StationPage, StationRow, StationStart,
+    StationVisit, StationsPage,
 };
 mod found_by;
 mod opac_authors;
@@ -274,7 +280,7 @@ mod subscription_batches;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, LastFields, PanelChoice, PanelGroup, PanelOption, PanelPlaces,
-    PanelRow, PanelSaving, PlaceOption,
+    PanelRow, PanelSaving, PlaceOption, families_key, show_key,
 };
 pub use ai_settings::{
     AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiTokens, AiUsageLine,
@@ -650,12 +656,12 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
     ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
     DuplicateRow, DuplicatesView, EnrolmentEnding, EntryAbout, EntryTyped, Erasing,
-    ExceptionFields, ExtraInput, ExtraValueLine, FieldRule, FirstCategoryView, GuarantorRow,
-    HoldExceptionForm, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
-    LoanCountLine, LoanLine, Notice, PartsForm, PasswordSection, PatronClaims, PatronFieldForm,
-    PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings, PaymentMethodRow,
-    ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SendForm, SheetChoices,
-    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    ExceptionFields, ExtraInput, ExtraValueLine, FieldFormatForm, FieldRule, FirstCategoryView,
+    GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow,
+    ListedCode, LoanCountLine, LoanLine, Notice, PartsForm, PasswordSection, PatronClaims,
+    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings,
+    PaymentMethodRow, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SendForm,
+    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
     StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts,
     StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
     StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet,
@@ -1922,6 +1928,9 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// That the words typed found nothing, when these are the results without some of them
+    /// (docs/specs/catalog/search.md, item 5d).
+    pub fewer: Option<FewerWordsLine>,
     /// What the library says to who found nothing
     /// (docs/specs/opac/searches-without-result.md, item 23), as safe HTML.
     pub no_results: Vec<String>,

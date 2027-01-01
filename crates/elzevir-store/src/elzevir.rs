@@ -62,11 +62,11 @@ impl CommandHandler for ElzevirHandler {
     type Rejection = WriteRefusal;
 
     fn kind(command: &WriteCommand) -> &'static str {
-        command.kind()
+        command.inner().kind()
     }
 
     fn audit_payload(command: &WriteCommand) -> impl serde::Serialize {
-        command.audit_payload()
+        command.inner().audit_payload()
     }
 
     fn listed(command: &WriteCommand) -> bool {
@@ -74,7 +74,7 @@ impl CommandHandler for ElzevirHandler {
     }
 
     fn alone(command: &WriteCommand) -> bool {
-        command.writes_a_page()
+        command.inner().writes_a_page()
     }
 
     fn apply(
@@ -89,8 +89,20 @@ impl CommandHandler for ElzevirHandler {
         {
             return Err(CommandFailed::Rejected(WriteRefusal::ModuleOff(module)));
         }
+        // What asks once is the write inside, from here on.
+        let once = match command {
+            WriteCommand::Once(once) => Some(once.as_ref()),
+            _ => None,
+        };
+        let command = command.inner();
         crate::staff_profiles::check_actor(tx, command)?;
+        if let Some(once) = once {
+            crate::system_requests::check(tx.connection(), once)?;
+        }
         let output = dispatch(tx, command)?;
+        if let Some(once) = once {
+            crate::system_requests::keep(tx.connection(), once, &output)?;
+        }
         // Every command goes into the history of what it touched
         // (docs/specs/catalog/history.md, section 4).
         crate::audit_entities::mark(
@@ -184,6 +196,7 @@ fn dispatch(
     command: &WriteCommand,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     match command {
+        WriteCommand::Once(once) => dispatch(tx, &once.command),
         WriteCommand::ChangeReportLibrary {
             owner,
             report_id,
@@ -264,6 +277,8 @@ fn dispatch(
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::HarvestSources(command) => crate::harvest_sources::apply(tx, command),
         WriteCommand::SipTerminals(command) => crate::sip_terminals::apply(tx, command),
+        WriteCommand::SelfService(command) => crate::self_service::apply(tx, command),
+        WriteCommand::AtStation(act) => crate::self_service::act(tx, act),
         WriteCommand::SignInProviders(command) => crate::sign_in_providers::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),

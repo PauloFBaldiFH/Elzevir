@@ -158,6 +158,8 @@ pub const SIP_TERMINALS: i64 = 10;
 pub const HARVEST_SOURCES: i64 = 11;
 /// The id of the record templates as an [`AuditEntity::Settings`] entity.
 pub const FORM_TEMPLATES: i64 = 12;
+/// The id of the self-service stations as an [`AuditEntity::Settings`] entity.
+pub const SELF_SERVICE: i64 = 13;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -417,6 +419,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use crate::reports::delivery::{DeliveryCommand, Outcome as O};
     use AuditEntity as E;
     match command {
+        WriteCommand::Once(once) => touched(&once.command, output),
         WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
             one(E::Settings, AI_CENTER)
         }
@@ -557,6 +560,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         }
         WriteCommand::HarvestSources(_) => one(E::Settings, HARVEST_SOURCES),
         WriteCommand::SipTerminals(command) => families::sip_terminal(command, output),
+        WriteCommand::SelfService(_) => one(E::Settings, SELF_SERVICE),
+        WriteCommand::AtStation(act) => touched(&act.command, output),
         WriteCommand::SignInProviders(command) => families::sign_in_provider(command, output),
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::Offline(_) => offline(output),
@@ -830,8 +835,10 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::ChangeTemplate(_)
         | PatronCommand::SetRelationships(_)
         | PatronCommand::RegistrationsTold { .. } => Touched::Nothing(Untouched::NoHistory),
-        PatronCommand::Add(_) => as_variant!(output, PatronOutput::Added)
-            .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0)),
+        PatronCommand::Add(_) | PatronCommand::AddAlike(_) => {
+            as_variant!(output, PatronOutput::Added)
+                .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0))
+        }
         PatronCommand::AddDependent(new) => as_variant!(output, PatronOutput::Added).map_or(
             Touched::Nothing(Untouched::Run),
             |added| {

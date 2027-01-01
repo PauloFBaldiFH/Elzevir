@@ -21,7 +21,9 @@ use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::policy::CirculationPolicy;
-use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew, can_renew_by_exception};
+use elzevir_domain::renewal::{
+    RenewalFacts, RenewalRefusal, RenewalSettings, can_renew, can_renew_by_exception,
+};
 use elzevir_domain::rental_fee::RentalFees;
 use elzevir_domain::repeated_reading::repeats;
 use elzevir_domain::rule_branch::LoanPlaces;
@@ -432,11 +434,13 @@ fn not_again(
 /// the new period starts at the due date or at the renewal, as the policy says
 /// (`ManualRenewalPeriodBase`).
 ///
+/// `settings` are those of the policy, save where a station looks past the debt.
+///
 /// Koha: `C4::Circulation::CanBookBeRenewed` and `C4::Circulation::AddRenewal`.
 pub(crate) fn renew(
     connection: &Connection,
     (request, actor): (&RenewRequest, Option<i64>),
-    policy: &CirculationPolicy,
+    (policy, settings): (&CirculationPolicy, &RenewalSettings),
 ) -> Applied {
     check_exception(connection, request, actor)?;
     let until = until(connection, (request, actor), policy)?;
@@ -483,9 +487,9 @@ pub(crate) fn renew(
     // The exception passes the rows the library opened, and every other reason still refuses
     // (desk-exceptions.md, items 17 and 46).
     let decided = if request.exception.is_some() && !request.override_limit {
-        can_renew_by_exception(&read, &policy.renewal())
+        can_renew_by_exception(&read, settings)
     } else {
-        can_renew(&read, &policy.renewal(), request.override_limit)
+        can_renew(&read, settings, request.override_limit)
     };
     decided.map_err(|refusal| refused(RenewRefusal::Refused(refusal)))?;
     let applied = apply(

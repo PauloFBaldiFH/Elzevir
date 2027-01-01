@@ -48,6 +48,9 @@ pub enum PatronCommand {
     /// Enrols a new patron and links the guarantor they come with, both or neither
     /// (docs/specs/circulation/guarantors.md, item 19).
     AddDependent(Box<NewDependent>),
+    /// Enrols a new patron though somebody alike is on file, for the reason another system
+    /// gave (docs/specs/operations/staff-api.md, item 21).
+    AddAlike(Box<NewAlike>),
     /// Replaces every field of a patron.
     Update(Box<PatronUpdate>),
     /// Records that a staff member opened the patron's record; changes nothing else
@@ -498,6 +501,15 @@ impl PatronFields {
     }
 }
 
+/// A new patron who is not the one alike on file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewAlike {
+    /// The patron.
+    pub fields: PatronFields,
+    /// Why they are two people.
+    pub reason: crate::system_accounts::Words,
+}
+
 /// A new patron someone on file answers for
 /// (docs/specs/circulation/guarantors.md, item 19).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -893,6 +905,10 @@ pub enum PatronRefusal {
     /// Another patron has this external identifier (docs/specs/circulation/patrons.md, item 47).
     #[error("another patron has this external identifier")]
     ExternalIdTaken,
+    /// The lengths or the days of a field's format leave no value
+    /// (docs/specs/circulation/patron-attributes.md, item 21).
+    #[error("the format of the field takes no value")]
+    BadFieldFormat,
     /// No such category.
     #[error("no such patron category")]
     UnknownCategory,
@@ -1099,6 +1115,7 @@ impl PatronRefusal {
             Self::HasMovement(_) => "patron-error-has-movement",
             Self::BadFieldName => "patron-field-error-name",
             Self::FieldNameTaken => "patron-field-error-name-taken",
+            Self::BadFieldFormat => "patron-field-error-format",
             Self::BadFieldOptions => "patron-field-error-options",
             Self::FieldKindInUse => "patron-field-error-kind-in-use",
             Self::FieldHasRepeats => "patron-field-error-repeats",
@@ -1688,6 +1705,16 @@ pub trait PatronDesk: Send + Sync {
     ///
     /// When storage fails.
     fn fields(&self) -> Result<Vec<crate::patron_fields::PatronFieldLine>, PatronDeskError>;
+
+    /// How many patrons hold a value outside the format of each additional field; only the
+    /// fields with any (docs/specs/circulation/patron-attributes.md, item 23).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn values_outside_format(
+        &self,
+    ) -> Result<Vec<(elzevir_domain::patron::PatronFieldId, u64)>, PatronDeskError>;
 
     /// The template of the desk form of `category`, its own or the Standard one, with every
     /// field; the Standard one without a category

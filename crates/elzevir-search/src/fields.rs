@@ -20,8 +20,8 @@ use tantivy::query::{
 use tantivy::schema::{Field, IndexRecordOption};
 use tantivy::tokenizer::{AsciiFoldingFilter, LowerCaser, TextAnalyzer};
 
-use crate::TantivyIndex;
 use crate::words::{Words, joined};
+use crate::{TantivyIndex, spelling};
 
 impl FieldSearch for TantivyIndex {
     fn search_fields(
@@ -111,10 +111,10 @@ impl TantivyIndex {
                 None => (WordMatch::All, term.truncation),
             },
             (WordMatch::Approximate, SearchField::Any) => {
-                return self.approximate(&self.any_word_fields(), &words);
+                return self.approximate(SearchField::Any, &self.any_word_fields(), &words);
             }
             (WordMatch::Approximate, field) if field.is_words() => {
-                return self.approximate(&self.word_fields(field), &words);
+                return self.approximate(field, &self.word_fields(field), &words);
             }
             (WordMatch::AllCompleted | WordMatch::Start | WordMatch::Approximate, _) => {
                 (WordMatch::All, term.truncation)
@@ -191,7 +191,7 @@ impl TantivyIndex {
     }
 
     /// The word fields a term of every field searches when it is not the search box.
-    fn any_word_fields(&self) -> Vec<Field> {
+    pub(crate) fn any_word_fields(&self) -> Vec<Field> {
         let f = &self.fields;
         vec![
             f.title,
@@ -210,8 +210,10 @@ impl TantivyIndex {
 
     /// Every word of `words` in one of `fields`, each allowed typing errors as it is longer
     /// (docs/specs/catalog/advanced-search.md, item 43): the word is read as the index
-    /// keeps it (folded and stemmed), and a stored word within that many edits matches.
-    fn approximate(&self, fields: &[Field], words: &str) -> Box<dyn Query> {
+    /// keeps it (folded and stemmed), and a stored word within that many edits matches. So
+    /// does one near it whole, as the spellings keep it: an error at the end of a word
+    /// stops the stemmer, and the two stems were further apart than the words.
+    fn approximate(&self, field: SearchField, fields: &[Field], words: &str) -> Box<dyn Query> {
         let Some(mut analyzer) = self.index.tokenizers().get(crate::schema::FOLDED) else {
             return Box::new(EmptyQuery);
         };
@@ -225,6 +227,10 @@ impl TantivyIndex {
                     let term = Term::from_field_text(*field, &token.text);
                     alternatives.push(Box::new(FuzzyTermQuery::new(term, edits, true)));
                 }
+            }
+            if let Some(term) = spelling::whole_word(field, word) {
+                let term = Term::from_field_text(self.fields.spelling, &term);
+                alternatives.push(Box::new(FuzzyTermQuery::new(term, edits, true)));
             }
             if !alternatives.is_empty() {
                 clauses.push((Occur::Must, any_of(alternatives.into_iter())));
@@ -270,7 +276,12 @@ impl TantivyIndex {
     }
 
     /// `words` in `fields`: all of them, any of them, or as a phrase.
-    fn words(&self, fields: &[Field], matching: WordMatch, words: &str) -> Box<dyn Query> {
+    pub(crate) fn words(
+        &self,
+        fields: &[Field],
+        matching: WordMatch,
+        words: &str,
+    ) -> Box<dyn Query> {
         if words.trim().is_empty() {
             return Box::new(EmptyQuery);
         }

@@ -48,6 +48,14 @@ impl Named<'_> {
         Self::every(&[patron])
     }
 
+    /// Somebody who is placed at `branch`.
+    fn placed(branch: BranchId) -> Self {
+        Self {
+            placed_at: Some(branch),
+            ..Self::default()
+        }
+    }
+
     fn every(patrons: &[PatronId]) -> Self {
         Self {
             patrons: patrons.to_vec(),
@@ -67,6 +75,7 @@ impl Named<'_> {
 /// names nobody: the Item is at the desk whoever had it, and the desk is asked instead.
 #[must_use]
 pub fn named(command: &WriteCommand) -> Named<'_> {
+    let command = command.inner();
     if let WriteCommand::Patrons(command) = command {
         patrons(command)
     } else if let WriteCommand::Circulation(command) = command {
@@ -99,10 +108,8 @@ fn recovery(command: &RecoveryCommand) -> Named<'_> {
 
 fn patrons(command: &PatronCommand) -> Named<'_> {
     match command {
-        PatronCommand::Add(fields) => Named {
-            placed_at: Some(fields.branch),
-            ..Named::default()
-        },
+        PatronCommand::Add(fields) => Named::placed(fields.branch),
+        PatronCommand::AddAlike(new) => Named::placed(new.fields.branch),
         PatronCommand::AddDependent(new) => Named {
             placed_at: Some(new.fields.branch),
             ..Named::patron(new.guarantor)

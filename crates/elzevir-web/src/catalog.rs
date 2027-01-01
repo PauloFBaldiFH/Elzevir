@@ -288,6 +288,9 @@ struct Read {
     /// The corrected rows, when a search with words found nothing (advanced-search.md,
     /// item 60).
     suggestion: Option<Rows>,
+    /// What a search that found nothing left out to find what the page shows (search.md,
+    /// item 5d).
+    fewer: Option<elzevir_web_templates::FewerWordsLine>,
 }
 
 impl Read {
@@ -588,7 +591,7 @@ fn read_rows(
 /// `list` is the work list asked for, as the store reads it. Blocking.
 fn read_page(
     readers: &Readers<'_>,
-    params: CatalogParams,
+    mut params: CatalogParams,
     list: Option<(WorkList, WorkListQuery)>,
     rows_only: bool,
 ) -> Result<Read, ()> {
@@ -600,13 +603,29 @@ fn read_page(
         ..
     } = *readers;
     let mut codes = catalog.codes().map_err(drop)?;
-    let asked = params.asked();
-    let plain = asked.is_plain();
+    let plain = params.asked().is_plain();
     // A work list has no facets; a scanned code's are dropped below. The counts already
     // use every core, so they run after the rows instead of on a thread of their own
     // (docs/performance/2026-12-otimizacao.md, step 1).
     let faceted = !(rows_only || plain && list.is_some());
-    let page = read_rows(readers, &params, list, plain)?;
+    let mut page = read_rows(readers, &params, list, plain)?;
+    // With all its words it finds nothing: without some of them it may.
+    let mut fewer = None;
+    if matches!(&page, Page::Search(found, Scan::Text) if found.total == 0)
+        && let Some(found) = elzevir_app::fewer_words::fewer_words(
+            index,
+            &params.rows,
+            params.asked(),
+            SearchScope::Staff,
+        )
+        .map_err(drop)?
+    {
+        params.q.clone_from(&found.rows.first.text);
+        params.rows = found.rows.clone();
+        fewer = Some(crate::browse_view::fewer_line(found));
+        page = read_rows(readers, &params, None, false)?;
+    }
+    let asked = params.asked();
     let counts = faceted
         .then(|| index.facets(&asked, SearchScope::Staff))
         .transpose()
@@ -643,6 +662,7 @@ fn read_page(
         saved,
         params,
         suggestion,
+        fewer,
     })
 }
 
@@ -697,6 +717,7 @@ pub(crate) async fn catalog(
             saved,
             params,
             suggestion,
+            fewer,
         },
         mut decor,
     )) = read_with_covers(
@@ -767,6 +788,7 @@ pub(crate) async fn catalog(
         headings: shown.headings,
         suggestion: suggestion
             .map(|fixed| crate::browse_view::suggestion(&fixed, params.listing())),
+        fewer,
         lone: decor.lone.map(|found| crate::lone_works::line(t, found)),
     };
     respond(&page, rows_only)

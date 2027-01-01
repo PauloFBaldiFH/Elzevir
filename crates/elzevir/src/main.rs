@@ -98,6 +98,7 @@ mod koha_purchase_fields_cli;
 mod koha_recalls_cli;
 mod koha_report_groups_cli;
 mod koha_search_filters_cli;
+mod koha_self_service_cli;
 mod koha_serials_cli;
 mod koha_sign_in_providers_cli;
 mod koha_source_servers_cli;
@@ -1264,9 +1265,18 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_harvest_sources(Arc::clone(store) as _)
         .with_module_settings(Arc::clone(store) as _)
         .with_cash_desk(Arc::clone(store) as _)
+        .with_self_service(elzevir_web::SelfServiceDesk::new(
+            Arc::clone(store) as _,
+            Arc::clone(store) as _,
+            Arc::clone(store) as _,
+        ))
         .with_course_desk(Arc::clone(store) as _)
         .with_online_collection(Arc::clone(store) as _)
-        .with_staff_api(Arc::clone(store) as _, Arc::clone(store) as _)
+        .with_staff_api(
+            Arc::clone(store) as _,
+            Arc::clone(store) as _,
+            Arc::clone(store) as _,
+        )
         .with_interlibrary_requests(Arc::clone(store) as _)
         .with_request_batches(Arc::clone(store) as _)
         .with_own_interlibrary_requests(Arc::clone(store) as _)

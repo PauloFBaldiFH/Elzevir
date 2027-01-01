@@ -251,6 +251,11 @@
       ],
       "routes": [
         "/api/v1/staff/account",
+        "/api/v1/staff/holds",
+        "/api/v1/staff/holds/{id}",
+        "/api/v1/staff/holds/{id}/pickup",
+        "/api/v1/staff/holds/{id}/position",
+        "/api/v1/staff/holds/{id}/suspension",
         "/api/v1/staff/instances/{id}/items",
         "/api/v1/staff/items/lookup",
         "/api/v1/staff/items/{id}",
@@ -258,6 +263,7 @@
         "/api/v1/staff/patrons",
         "/api/v1/staff/patrons/lookup",
         "/api/v1/staff/patrons/{id}",
+        "/api/v1/staff/patrons/{id}/enrolment",
         "/api/v1/staff/tokens",
         "/equipe/admin/contas-de-sistema",
         "/equipe/admin/contas-de-sistema/nova",
@@ -270,6 +276,34 @@
       "choices": [
         "technical.staff_api."
       ]
+    },
+    {
+      "key": "self_service",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "self_service/"
+      ],
+      "routes": [
+        "/equipe/admin/estacoes",
+        "/equipe/admin/estacoes/historico",
+        "/equipe/admin/estacoes/nova",
+        "/equipe/admin/estacoes/{id}",
+        "/autoatendimento",
+        "/autoatendimento/autorizar",
+        "/autoatendimento/entrar",
+        "/autoatendimento/exemplar",
+        "/autoatendimento/exemplares",
+        "/autoatendimento/sair",
+        "/conta/emprestar"
+      ],
+      "commands": [
+        "self_service."
+      ],
+      "choices": [
+        "circulation.self_service."
+      ],
+      "permissions": []
     }
   ]
 }

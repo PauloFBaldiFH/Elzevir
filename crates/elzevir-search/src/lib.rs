@@ -21,11 +21,14 @@ mod lone_works;
 mod loose_titles;
 mod merge;
 mod pages;
+mod plurals;
+mod ranking;
 mod reached;
 mod schema;
 mod spelling;
 mod storage;
 mod subscriptions;
+mod typed;
 mod visibility;
 mod whole;
 mod words;
@@ -55,27 +58,20 @@ use elzevir_app::search::{
 };
 use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
 use elzevir_domain::opac_policy::ItemPlace;
-use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
-use tantivy::collector::{Count, TopDocs};
 use tantivy::query::{
-    AllQuery, BooleanQuery, BoostQuery, Occur, Query, QueryParser, RangeQuery, RegexQuery,
-    TermQuery,
+    AllQuery, BooleanQuery, Occur, Query, QueryParser, RangeQuery, RegexQuery, TermQuery,
 };
 use tantivy::schema::{IndexRecordOption, Schema, Value};
-use tantivy::{
-    DocAddress, Document, Index, IndexReader, Order, Score, Searcher, TantivyDocument, Term,
-};
+use tantivy::{Document, Index, IndexReader, Searcher, TantivyDocument, Term};
 
 pub use crate::subscriptions::TantivySubscriptions;
 
 use crate::facets::FacetCollector;
 use crate::fields::classification_prefix;
 use crate::reached::Reached;
-use crate::schema::{
-    ACQUIRED_FIRST, ACQUIRED_LAST, AUTHOR_SORT, Fields, HUB_FAMILY, SHELF_SORT, TITLE_SORT,
-    YEAR_SORT,
-};
+use crate::schema::{Fields, HUB_FAMILY};
 use crate::storage::Writer;
+use crate::typed::searched_text;
 use crate::visibility::audience;
 
 /// Index writer memory per indexing thread. Tantivy needs at least 15 MB per thread.
@@ -292,6 +288,9 @@ impl TantivyIndex {
         document.add_text(f.work_title, &source.work_title);
         document.add_text(f.title_start, fields::start_key(&source.title));
         document.add_text(f.title_sort, &source.title_key);
+        for key in ranking::title_keys(source) {
+            document.add_text(f.title_key, key);
+        }
         if source.work_title != source.title {
             document.add_text(f.title_start, fields::start_key(&source.work_title));
         }
@@ -438,19 +437,8 @@ impl TantivyIndex {
     /// (`82*`).
     fn query(&self, text: &str, repository: bool, complete: bool) -> Box<dyn Query> {
         let f = &self.fields;
-        let mut fields = vec![
-            f.title,
-            f.work_title,
-            f.other_title,
-            f.contributor,
-            f.subject,
-            f.publisher,
-            f.place,
-            f.summary,
-            f.note,
-            f.detail,
-            f.host_item,
-        ];
+        let text = &*searched_text(text);
+        let mut fields = self.any_word_fields();
         // A repository search also finds the names of digital collections (stage 4b).
         let schema = if repository {
             fields.push(f.digital_collection);
@@ -491,6 +479,9 @@ impl TantivyIndex {
             // The other form of the same ISBN: the record may have either (search.md, item 5).
             (f.identifier, other_isbn(typed).unwrap_or_default()),
             (f.barcode, typed.to_owned()),
+            // The letters of a barcode read in any case (item 5).
+            (f.barcode, typed.to_uppercase()),
+            (f.barcode, typed.to_lowercase()),
             (f.inventory_number, typed.to_owned()),
             (f.call_number_key, typed.to_lowercase()),
             (f.classification, typed.to_owned()),
@@ -501,11 +492,8 @@ impl TantivyIndex {
                     Term::from_field_text(field, &value),
                     IndexRecordOption::Basic,
                 );
-                // An exact code beats any word match.
-                clauses.push((
-                    Occur::Should,
-                    Box::new(BoostQuery::new(Box::new(term), 10.0)),
-                ));
+                // An exact code beats any word and any title.
+                clauses.push((Occur::Should, ranking::worth(ranking::CODE, Box::new(term))));
             }
         }
         clauses.extend(self.cancelled_clause(typed));
@@ -514,7 +502,7 @@ impl TantivyIndex {
         {
             clauses.push((Occur::Should, Box::new(regex)));
         }
-        Box::new(BooleanQuery::new(clauses))
+        self.named_titles(text, Box::new(BooleanQuery::new(clauses)))
     }
 
     /// The field and the value a filter of `facet` asks for. A place says in its value which
@@ -658,7 +646,7 @@ impl TantivyIndex {
         Ok(shared)
     }
 
-    fn hit(&self, score: f32, document: &TantivyDocument) -> Option<SearchHit> {
+    pub(crate) fn hit(&self, score: f32, document: &TantivyDocument) -> Option<SearchHit> {
         let number = |field| {
             document
                 .get_first(field)
@@ -685,100 +673,6 @@ impl TantivyIndex {
             },
             call_number: text(self.fields.call_number),
         })
-    }
-    /// Runs `query` in `order`: by relevance (Instance order among equal scores), or by a
-    /// key with ties in Instance order (docs/specs/catalog/advanced-search.md, item 10).
-    fn run(
-        &self,
-        query: &dyn Query,
-        order: Sort,
-        offset: usize,
-        limit: usize,
-    ) -> Result<SearchResults, SearchError> {
-        let searcher = self.reader.searcher();
-        if limit == 0 {
-            let total = searcher.search(query, &Count).map_err(error)?;
-            return Ok(SearchResults {
-                total,
-                hits: Vec::new(),
-            });
-        }
-        let top = TopDocs::with_limit(limit).and_offset(offset);
-        let instance = (
-            SortByStaticFastValue::<u64>::for_field("instance"),
-            Order::Asc,
-        );
-        let text = |field: &str, direction| (SortByString::for_field(field), direction);
-        let (found, total) = match order {
-            Sort::Relevance => searcher
-                .search(query, &(top.order_by_score(), Count))
-                .map_err(error)?,
-            Sort::Title | Sort::TitleDesc | Sort::Author | Sort::AuthorDesc => {
-                let key = match order {
-                    Sort::TitleDesc => text(TITLE_SORT, Order::Desc),
-                    Sort::Author => text(AUTHOR_SORT, Order::Asc),
-                    Sort::AuthorDesc => text(AUTHOR_SORT, Order::Desc),
-                    _ => text(TITLE_SORT, Order::Asc),
-                };
-                let (found, total) = searcher
-                    .search(query, &(top.order_by((key, instance)), Count))
-                    .map_err(error)?;
-                (unscored(found), total)
-            }
-            Sort::Newest => {
-                // Instance numbers grow as records are catalogued or imported.
-                let newest = (
-                    SortByStaticFastValue::<u64>::for_field("instance"),
-                    Order::Desc,
-                );
-                let (found, total) = searcher
-                    .search(query, &(top.order_by(newest), Count))
-                    .map_err(error)?;
-                (unscored(found), total)
-            }
-            Sort::CallNumber | Sort::CallNumberDesc => {
-                let direction = if order == Sort::CallNumber {
-                    Order::Asc
-                } else {
-                    Order::Desc
-                };
-                let (found, total) = searcher
-                    .search(
-                        query,
-                        &(top.order_by((text(SHELF_SORT, direction), instance)), Count),
-                    )
-                    .map_err(error)?;
-                (unscored(found), total)
-            }
-            Sort::Date | Sort::DateAsc | Sort::Acquired | Sort::AcquiredDesc => {
-                let (field, direction) = match order {
-                    Sort::Date => (YEAR_SORT, Order::Desc),
-                    Sort::DateAsc => (YEAR_SORT, Order::Asc),
-                    Sort::Acquired => (ACQUIRED_FIRST, Order::Asc),
-                    _ => (ACQUIRED_LAST, Order::Desc),
-                };
-                let key = (SortByStaticFastValue::<u64>::for_field(field), direction);
-                let (found, total) = searcher
-                    .search(query, &(top.order_by((key, instance)), Count))
-                    .map_err(error)?;
-                (unscored(found), total)
-            }
-        };
-        let mut hits = Vec::with_capacity(found.len());
-        for (score, address) in found {
-            let document: TantivyDocument = searcher.doc(address).map_err(error)?;
-            if let Some(hit) = self.hit(score, &document) {
-                hits.push(hit);
-            }
-        }
-        if order == Sort::Relevance {
-            hits.sort_by(|a, b| {
-                b.score
-                    .total_cmp(&a.score)
-                    .then(a.instance.0.cmp(&b.instance.0))
-            });
-        }
-        Ok(SearchResults { total, hits })
     }
 }
 
@@ -1044,14 +938,6 @@ fn id(value: i64) -> u64 {
 
 fn error(e: impl std::fmt::Display) -> SearchError {
     SearchError(e.to_string())
-}
-
-/// Hits sorted by a key, each given the same score so the order stays as sorted.
-fn unscored<K>(found: Vec<(K, DocAddress)>) -> Vec<(Score, DocAddress)> {
-    found
-        .into_iter()
-        .map(|(_, address)| (1.0, address))
-        .collect()
 }
 
 #[cfg(test)]

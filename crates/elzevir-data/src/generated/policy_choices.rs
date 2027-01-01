@@ -4302,6 +4302,51 @@ const CLEAN_UP_RETURN_CLAIMS_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.self_service.own_device_loans`.
+const OWN_DEVICE_LOANS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.self_service.own_device_loans",
+    domain: ChoiceDomain::Circulation,
+    column: "own_device_loans",
+    value: ChoiceType::Options {
+        values: &["off", "item_branch", "patron_branch"],
+        koha_default: "off",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacTrustedCheckout"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-own-device-loans",
+    search_words: "choice-own-device-loans-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `circulation.self_service.own_device_with_debt`.
+const OWN_DEVICE_WITH_DEBT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.self_service.own_device_with_debt",
+    domain: ChoiceDomain::Circulation,
+    column: "own_device_with_debt",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-own-device-with-debt-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-own-device-with-debt",
+    search_words: "choice-own-device-with-debt-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `circulation.service.service_idle`.
 const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
     key: "circulation.service.service_idle",
@@ -7777,6 +7822,10 @@ pub enum ChoiceKey {
     ClaimReturnedWarningThreshold,
     /// `circulation.return_claims.clean_up_return_claims_days`.
     CleanUpReturnClaimsDays,
+    /// `circulation.self_service.own_device_loans`.
+    OwnDeviceLoans,
+    /// `circulation.self_service.own_device_with_debt`.
+    OwnDeviceWithDebt,
     /// `circulation.service.service_idle`.
     ServiceIdle,
     /// `circulation.terminals.terminal_asks_to_cancel`.
@@ -8041,7 +8090,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 309] = [
+    pub const ALL: [Self; 311] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8221,6 +8270,8 @@ impl ChoiceKey {
         Self::ClaimReturnedTermDays,
         Self::ClaimReturnedWarningThreshold,
         Self::CleanUpReturnClaimsDays,
+        Self::OwnDeviceLoans,
+        Self::OwnDeviceWithDebt,
         Self::ServiceIdle,
         Self::TerminalAsksToCancel,
         Self::TerminalLendsHeldItems,
@@ -8539,6 +8590,8 @@ impl ChoiceKey {
             Self::ClaimReturnedTermDays => &CLAIM_RETURNED_TERM_DAYS,
             Self::ClaimReturnedWarningThreshold => &CLAIM_RETURNED_WARNING_THRESHOLD,
             Self::CleanUpReturnClaimsDays => &CLEAN_UP_RETURN_CLAIMS_DAYS,
+            Self::OwnDeviceLoans => &OWN_DEVICE_LOANS,
+            Self::OwnDeviceWithDebt => &OWN_DEVICE_WITH_DEBT,
             Self::ServiceIdle => &SERVICE_IDLE,
             Self::TerminalAsksToCancel => &TERMINAL_ASKS_TO_CANCEL,
             Self::TerminalLendsHeldItems => &TERMINAL_LENDS_HELD_ITEMS,

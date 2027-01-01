@@ -24,8 +24,8 @@ use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldId, PatronFieldOp
 use elzevir_domain::patron_form::FormField;
 use elzevir_domain::patron_template::PatronTemplate;
 use elzevir_web_templates::{
-    AnonymizeSection, DueNoticesSection, Erasing, ExtraInput, FirstCategoryView, PasswordSection,
-    PatronFormValues, StaffPatronForm,
+    AnonymizeSection, DueNoticesSection, Erasing, ExtraInput, FirstCategoryView, I18n,
+    PasswordSection, PatronFormValues, StaffPatronForm,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -346,8 +346,8 @@ fn extra_values(
         }
         let invalid = || PatronRefusal::BadExtra(line.id, ExtraProblem::Invalid);
         let value = match line.spec.kind {
-            FieldKind::Text => ExtraValue::Text(text.to_owned()),
-            FieldKind::Date => ExtraValue::Date(text.parse().map_err(|_| invalid())?),
+            FieldKind::Text(_) => ExtraValue::Text(text.to_owned()),
+            FieldKind::Date(_) => ExtraValue::Date(text.parse().map_err(|_| invalid())?),
             FieldKind::List(_) => {
                 ExtraValue::Option(PatronFieldOptionId(text.parse().map_err(|_| invalid())?))
             }
@@ -533,7 +533,7 @@ impl FormLists {
     }
 
     /// Says in `section` what stops the deletion and whose guarantor the patron is.
-    fn fill(&mut self, t: &elzevir_web_templates::I18n, section: &mut AnonymizeSection) {
+    fn fill(&mut self, t: &I18n, section: &mut AnonymizeSection) {
         section.guarantees = self
             .guarantees
             .take()
@@ -541,6 +541,26 @@ impl FormLists {
         if let Some(delete) = &mut section.delete {
             delete.movement = std::mem::take(&mut self.movement);
         }
+    }
+}
+
+/// What the form page reads before it is drawn, or the answer when it cannot.
+async fn form_lists(
+    state: &AppState,
+    session: &ActiveSession,
+    desk: Arc<dyn PatronDesk>,
+    of: (PatronCategoryId, bool),
+    links: (Option<PatronId>, Option<PatronId>),
+) -> Result<FormLists, Response> {
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let actor = session.identity.id;
+    let read = tokio::task::spawn_blocking(move || {
+        FormLists::read(desk.as_ref(), catalog.as_ref(), actor, of, links)
+    });
+    match read.await {
+        Ok(Ok(lists)) => Ok(lists),
+        Ok(Err(error)) => Err(failed(&error)),
+        Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     }
 }
 
@@ -554,23 +574,16 @@ pub(crate) async fn form_page_with(
 ) -> Response {
     let on_file = page.action.ends_with("/editar");
     let category = PatronCategoryId(page.values.category);
-    let catalog = Arc::clone(&state.inner.opac.catalog);
     let mut privacy = page.anonymize;
     let deletion = privacy
         .as_ref()
         .and_then(|section| section.delete.as_ref())
         .map(|delete| PatronId(delete.patron));
     let link = extras.dependent.as_ref().map(|link| link.guarantor);
-    let actor = session.identity.id;
-    let lists = tokio::task::spawn_blocking(move || {
-        let of = (category, on_file);
-        FormLists::read(desk.as_ref(), catalog.as_ref(), actor, of, (deletion, link))
-    })
-    .await;
-    let mut lists = match lists {
-        Ok(Ok(lists)) => lists,
-        Ok(Err(error)) => return failed(&error),
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    let of = (category, on_file);
+    let mut lists = match form_lists(state, session, desk, of, (deletion, link)).await {
+        Ok(lists) => lists,
+        Err(response) => return response,
     };
     if let Some(section) = &mut privacy {
         lists.fill(&state.inner.i18n, section);
@@ -592,7 +605,12 @@ pub(crate) async fn form_page_with(
     let first_category =
         (categories.is_empty() && page.action == NEW).then_some(extras.first_category);
     let applying = elzevir_app::patron_template::extras(&fields, Some(category));
-    let mut extra_fields = extra_inputs(fields, &categories, &page.values, on_file);
+    let mut extra_fields = extra_inputs(
+        &state.inner.i18n,
+        fields,
+        &categories,
+        (&page.values, on_file),
+    );
     let mut template = kept.template;
     if kept.own || first {
         template = only_of_category(template, &mut extra_fields, &applying);
@@ -668,10 +686,10 @@ fn only_of_category(
 /// The additional fields as the form shows them, filled with `values`. A patron `on_file`
 /// may hold one of another category, which the form says is kept (spec, item 11a).
 fn extra_inputs(
+    t: &I18n,
     fields: Vec<PatronFieldLine>,
     categories: &[elzevir_app::patrons::PatronCategory],
-    values: &PatronFormValues,
-    on_file: bool,
+    (values, on_file): (&PatronFormValues, bool),
 ) -> Vec<ExtraInput> {
     fields
         .into_iter()
@@ -683,9 +701,10 @@ fn extra_inputs(
                 .filter(|(field, _)| *field == id)
                 .map(|(_, value)| value.as_str())
                 .collect();
+            let format = crate::patron_fields::format_text(t, &line.spec.kind);
             let (kind, options) = match &line.spec.kind {
-                FieldKind::Text => ("text", Vec::new()),
-                FieldKind::Date => ("date", Vec::new()),
+                FieldKind::Text(_) => ("text", Vec::new()),
+                FieldKind::Date(_) => ("date", Vec::new()),
                 FieldKind::List(options) => (
                     "list",
                     options
@@ -718,6 +737,7 @@ fn extra_inputs(
                 id,
                 name: line.spec.name,
                 kind,
+                format,
                 required: line.spec.required,
                 only_for: (!line.spec.categories.is_empty()).then(|| {
                     let names: Vec<_> = categories

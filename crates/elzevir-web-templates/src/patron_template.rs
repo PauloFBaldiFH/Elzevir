@@ -93,6 +93,18 @@ impl DeskField {
         }
     }
 
+    /// The `id`s of what describes an additional field: its format and its hint.
+    pub(crate) fn described(&self) -> Option<String> {
+        let extra = self.extra.as_ref()?;
+        let format = extra
+            .format
+            .as_ref()
+            .map(|_| format!("extra-{}-format", extra.id));
+        let hint = self.hint().map(|_| self.hint_id());
+        let ids: Vec<_> = format.into_iter().chain(hint).collect();
+        (!ids.is_empty()).then(|| ids.join(" "))
+    }
+
     /// The attributes every control of the program has. All its text is the program's.
     pub(crate) fn state(&self) -> String {
         let mut state = String::new();

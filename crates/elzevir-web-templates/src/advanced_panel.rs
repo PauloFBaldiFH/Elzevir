@@ -72,6 +72,27 @@ pub struct AdvancedPanel {
     pub last_fields: Option<LastFields>,
 }
 
+/// How the families found are said: to the public, a family is a work
+/// (docs/specs/catalog/facets.md, item 2a).
+#[must_use]
+pub const fn families_key(public: bool) -> &'static str {
+    if public {
+        "facet-works"
+    } else {
+        "facet-families"
+    }
+}
+
+/// The same for the button that shows them.
+#[must_use]
+pub const fn show_key(public: bool) -> &'static str {
+    if public {
+        "advanced-show-works"
+    } else {
+        "advanced-show"
+    }
+}
+
 /// The link that brings the fields of an account's last search into the empty panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LastFields {
@@ -106,12 +127,19 @@ impl PanelSaving {
 }
 
 impl AdvancedPanel {
+    /// Whether it is the OPAC's: its list shows records, so its counts say what they count
+    /// (docs/specs/catalog/facets.md, item 2a).
+    #[must_use]
+    pub fn is_public(&self) -> bool {
+        self.bar == "#opac-bar"
+    }
+
     /// The families the search shown matches, as the panel's count says it.
     #[must_use]
     pub fn families_text(&self, t: &I18n) -> Option<String> {
         self.families.map(|families| {
             t.get_numbers(
-                "facet-families",
+                families_key(self.is_public()),
                 &[("count", u64::try_from(families).unwrap_or(u64::MAX))],
             )
         })
@@ -124,7 +152,7 @@ impl AdvancedPanel {
     pub fn show_text(&self, t: &I18n) -> Option<String> {
         self.families.map(|families| {
             t.get_numbers(
-                "advanced-show",
+                show_key(self.is_public()),
                 &[("count", u64::try_from(families).unwrap_or(u64::MAX))],
             )
         })

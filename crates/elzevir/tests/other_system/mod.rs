@@ -8,6 +8,7 @@ use std::path::Path;
 use crate::running_server::{Server, request, start};
 use base64::Engine as _;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader as _};
+use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::modules::{ModuleCommand, ModuleSettings as _};
@@ -21,8 +22,9 @@ use elzevir_app::system_accounts::{
 };
 use elzevir_data::module::Module;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
-use elzevir_store::ElzevirStore;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use rusqlite::Connection;
 use serde_json::Value;
@@ -32,7 +34,7 @@ const SECRET: &str = "a-fictional-secret";
 const SECRET_HASH: &str = "5a4f637c4f4f3d21ade8dcb0246da37839c2869a9e4bf36f0629d7bf62e0f84d";
 pub(crate) const CPF: &str = "529.982.247-25";
 
-fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+pub(crate) fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
 }
 
@@ -76,7 +78,7 @@ fn enrols(
 /// The library, with the academic system reaching the first branch only.
 pub(crate) struct Library {
     pub(crate) dir: tempfile::TempDir,
-    _server: Server,
+    server: Option<Server>,
     pub(crate) address: SocketAddr,
     pub(crate) bearer: String,
     /// The one with the reach of nothing but the catalog.
@@ -147,6 +149,19 @@ impl Library {
         submit(&store, WriteCommand::Catalog(second));
         let branches = store.codes().unwrap().branches;
         let (branch, other) = (branches[0].id, branches[1].id);
+        let rules = [
+            ("reservesallowed", "5"),
+            ("holds_per_record", "5"),
+            ("onshelfholds", "1"),
+        ];
+        let rules = RuleChange {
+            scope: RuleScopeKey::default(),
+            values: rules
+                .map(|(name, value)| (name.to_owned(), Some(value.to_owned())))
+                .into(),
+        };
+        let rules = CirculationCommand::SetRules(rules);
+        submit(&store, WriteCommand::Circulation(rules));
         let create = CategoryChange::Create {
             name: "Estudante".to_owned(),
             enrolment: Enrolment::Months(12),
@@ -166,7 +181,7 @@ impl Library {
         let (server, address) = start(dir.path());
         let contract = request(address, "GET", "/api/v1/staff/openapi.json", "", "");
         Self {
-            _server: server,
+            server: Some(server),
             address,
             bearer: token(address, "academic"),
             without_patrons: token(address, "shelves"),
@@ -182,14 +197,21 @@ impl Library {
     /// Calls `path`, written in the contract as `as_written`: the answer with this status, as
     /// the contract says it is.
     #[track_caller]
-    pub(crate) fn asks(
+    pub(crate) fn asks(&self, method: &str, path: (&str, &str), sent: &str, status: u16) -> Value {
+        self.asks_with("", method, path, sent, status)
+    }
+
+    /// The same, with more lines of header.
+    #[track_caller]
+    pub(crate) fn asks_with(
         &self,
+        head: &str,
         method: &str,
         (as_written, path): (&str, &str),
         sent: &str,
         status: u16,
     ) -> Value {
-        let answer = self.answers(&self.bearer, method, path, sent);
+        let answer = self.sends((&self.bearer, head), method, path, sent);
         assert!(
             answer.starts_with(&format!("HTTP/1.0 {status} ")),
             "{path} {sent}: {answer}"
@@ -209,8 +231,32 @@ impl Library {
     }
 
     pub(crate) fn answers(&self, bearer: &str, method: &str, path: &str, sent: &str) -> String {
-        let head = format!("Authorization: Bearer {bearer}\r\nContent-Type: application/json\r\n");
+        self.sends((bearer, ""), method, path, sent)
+    }
+
+    fn sends(&self, (bearer, more): (&str, &str), method: &str, path: &str, sent: &str) -> String {
+        let head =
+            format!("Authorization: Bearer {bearer}\r\nContent-Type: application/json\r\n{more}");
         request(self.address, method, path, &head, sent)
+    }
+
+    /// Stops the server and starts it again.
+    pub(crate) fn starts_again(&mut self) {
+        self.while_stopped(|_| ());
+    }
+
+    /// Changes the library by `change` with the server stopped, and starts it again.
+    pub(crate) fn while_stopped<T>(&mut self, change: impl FnOnce(&ElzevirStore) -> T) -> T {
+        self.server = None;
+        let file = self.dir.path().join("elzevir.db");
+        let store = ElzevirStore::open(&file, &StoreConfig::default(), ElzevirHandler).unwrap();
+        let changed = change(&store);
+        store.shutdown().unwrap();
+        let (server, address) = start(self.dir.path());
+        self.server = Some(server);
+        self.address = address;
+        self.bearer = token(address, "academic");
+        changed
     }
 
     pub(crate) fn finds(&self, sent: &Value, status: u16) -> Value {

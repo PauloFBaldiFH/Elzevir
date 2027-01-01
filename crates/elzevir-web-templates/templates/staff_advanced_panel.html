@@ -34,7 +34,7 @@
     </fieldset>
     {% if let Some(place) = panel.place %}<label class="advanced-sort advanced-place">{{ t.get("search-place-label") }} <select name="f"><option value="{{ place.everywhere }}">{{ t.get("search-place-everywhere") }}</option><optgroup label="{{ t.get("search-place-branches") }}">{% for option in place.branches %}<option value="{{ option.value }}"{% if option.chosen %} selected{% endif %}>{{ option.name }}</option>{% endfor %}</optgroup>{% if !place.groups.is_empty() %}<optgroup label="{{ t.get("search-place-groups") }}">{% for option in place.groups %}<option value="{{ option.value }}"{% if option.chosen %} selected{% endif %}>{{ option.name }}</option>{% endfor %}</optgroup>{% endif %}</select></label>{% endif %}
     <div class="advanced-filters">
-      <span class="advanced-filters-title">{{ t.get("advanced-filters") }}</span>
+      <span class="advanced-filters-title">{{ t.get("advanced-filters") }}</span>{% if panel.is_public() %} <span class="muted">{{ t.get("facet-works-hint") }}</span>{% endif %}
       {% for group in panel.groups %}{% if !group.options.is_empty() %}{% include "staff_advanced_group.html" %}{% endif %}{% endfor %}
     </div>
     {# The list's strip moves here while the panel is open (item 14). #}

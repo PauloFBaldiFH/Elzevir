@@ -59,6 +59,7 @@ use crate::return_claim::ClaimCharge;
 use crate::rule_branch::{
     HoldRules, ItemBranch, LoanBranches, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
 };
+use crate::self_service::OwnDeviceLoans;
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 use crate::uncounted_debts::UncountedDebts;
@@ -421,6 +422,10 @@ pub struct CirculationRow {
     pub terminal_lends_held_items: Option<TerminalHeldItems>,
     /// `circulation.terminals.terminal_lends_lent_items` (Koha: `AllowItemsOnLoanCheckoutSIP`).
     pub terminal_lends_lent_items: Option<bool>,
+    /// `circulation.self_service.own_device_loans` (Koha: `OpacTrustedCheckout`).
+    pub own_device_loans: Option<OwnDeviceLoans>,
+    /// `circulation.self_service.own_device_with_debt`, which Koha does not have.
+    pub own_device_with_debt: Option<bool>,
     /// `circulation.terminals.terminal_asks_to_cancel` (Koha: `HoldCancellationRequestSIP`).
     pub terminal_asks_to_cancel: Option<TerminalCancellation>,
     /// `circulation.terminals.terminal_tells_messages` (Koha: `SIP2AddOpacMessagesToScreenMessage`).
@@ -741,6 +746,8 @@ impl CirculationRow {
         previous_loan_days: None,
         terminal_lends_held_items: None,
         terminal_lends_lent_items: None,
+        own_device_loans: None,
+        own_device_with_debt: None,
         terminal_asks_to_cancel: None,
         terminal_tells_messages: None,
         terminal_tells_location: None,
@@ -981,6 +988,8 @@ pub struct CirculationPolicy {
     previous_loan_days: Resolved<u32>,
     terminal_lends_held_items: Resolved<TerminalHeldItems>,
     terminal_lends_lent_items: Resolved<bool>,
+    own_device_loans: Resolved<OwnDeviceLoans>,
+    own_device_with_debt: Resolved<bool>,
     terminal_asks_to_cancel: Resolved<TerminalCancellation>,
     terminal_tells_messages: Resolved<bool>,
     terminal_tells_location: Resolved<bool>,
@@ -1176,6 +1185,11 @@ impl CirculationPolicy {
             terminal_lends_held_items: saved_or_koha(
                 row.saved(row.terminal_lends_held_items),
                 TerminalHeldItems::koha_default(),
+            ),
+            own_device_loans: saved_or_koha(row.saved(row.own_device_loans), OwnDeviceLoans::Off),
+            own_device_with_debt: saved_or_koha(
+                row.saved(row.own_device_with_debt),
+                koha_boolean(ChoiceKey::OwnDeviceWithDebt),
             ),
             terminal_lends_lent_items: saved_or_koha(
                 row.saved(row.terminal_lends_lent_items),
@@ -2642,6 +2656,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn terminal_lends_lent_items(&self) -> Resolved<bool> {
         self.terminal_lends_lent_items
+    }
+
+    /// Whether a patron borrows on their own device, and at which branch
+    /// (docs/specs/circulation/self-service.md, item 19).
+    #[must_use]
+    pub const fn own_device_loans(&self) -> Resolved<OwnDeviceLoans> {
+        self.own_device_loans
+    }
+
+    /// Whether who owes more than the limit may borrow on their own device by confirming it
+    /// (the same document, item 20).
+    #[must_use]
+    pub const fn own_device_with_debt(&self) -> Resolved<bool> {
+        self.own_device_with_debt
     }
 
     /// Which holds cancelled at a terminal wait for the staff to cancel them

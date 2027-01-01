@@ -224,9 +224,9 @@ fn field(connection: &Connection, code: &str) -> Result<Option<Field>, StoreErro
                     id,
                     name: row.get(0)?,
                     kind: match row.get::<_, i64>(1)? {
-                        2 => FieldKind::Date,
+                        2 => FieldKind::DATE,
                         3 => FieldKind::List(Vec::new()),
-                        _ => FieldKind::Text,
+                        _ => FieldKind::TEXT,
                     },
                     repeatable: row.get(2)?,
                     unique: row.get(3)?,
@@ -263,7 +263,7 @@ fn give(
                 None => return Ok(Given::No(ValueLeftover::Invalid)),
             }
         }
-        FieldKind::Date => match value
+        FieldKind::Date(_) => match value
             .value
             .get(..10)
             .and_then(|day| day.parse::<Date>().ok())
@@ -271,10 +271,10 @@ fn give(
             Some(day) => (None, Some(day.to_string())),
             None => return Ok(Given::No(ValueLeftover::Invalid)),
         },
-        FieldKind::Text if value.value.chars().count() > MAX_TEXT_VALUE => {
+        FieldKind::Text(_) if value.value.chars().count() > MAX_TEXT_VALUE => {
             return Ok(Given::No(ValueLeftover::Invalid));
         }
-        FieldKind::Text => (None, Some(value.value.clone())),
+        FieldKind::Text(_) => (None, Some(value.value.clone())),
     };
     let holders = |sql: &str| -> Result<i64, StoreError> {
         Ok(

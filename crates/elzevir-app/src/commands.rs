@@ -42,6 +42,7 @@ use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
 use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
 use crate::record_reports::{RecordReportCommand, ReportRefusal};
 use crate::second_factor::{SecondFactorCommand, SecondFactorRefusal};
+use crate::self_service::{StationAct, StationCommand, StationOutput, StationRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::sign_in_providers::{
@@ -53,12 +54,17 @@ use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
 use crate::system_accounts::{Call, SystemAccountCommand, SystemAccountRefusal};
+use crate::system_requests::Once;
 use crate::tasks::TaskCommand;
 use elzevir_data::module::Module;
 
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WriteCommand {
+    /// The write another system asked for with a key of its own, done once
+    /// (docs/specs/operations/staff-api.md, item 15). The writer, the audit log and the
+    /// History see the write inside.
+    Once(Box<Once>),
     /// Internal administrator choice. The audit contains only revision and fingerprint.
     #[serde(skip_deserializing)]
     SelectCapture(crate::ai_settings::Selection),
@@ -240,6 +246,13 @@ pub enum WriteCommand {
     HarvestSources(HarvestSourceCommand),
     /// Changes the self-check terminals (docs/specs/circulation/sip2.md, items 35 to 39).
     SipTerminals(TerminalCommand),
+    /// Changes the stations where patrons serve themselves
+    /// (docs/specs/circulation/self-service.md, items 2 and 3).
+    SelfService(StationCommand),
+    /// What a patron does at one of them (items 8 to 12 there). The audit log keeps the command
+    /// itself, and the station beside it.
+    #[serde(skip)]
+    AtStation(StationAct),
     /// Changes the providers of the institution's sign-in
     /// (docs/specs/operations/institutional-login.md, section 1).
     SignInProviders(ProviderCommand),
@@ -768,6 +781,8 @@ pub enum WriteOutput {
     HarvestSources(HarvestSourceId),
     /// The self-check terminals changed.
     SipTerminals(TerminalOutput),
+    /// The stations where patrons serve themselves changed.
+    SelfService(StationOutput),
     /// The providers of the institution's sign-in changed.
     SignInProviders(ProviderOutput),
     /// The links of the staff to them changed.
@@ -976,6 +991,9 @@ pub enum WriteRefusal {
     /// A change to the self-check terminals was refused.
     #[error(transparent)]
     SipTerminals(#[from] TerminalRefusal),
+    /// A change to the stations, or something asked for at one, was refused.
+    #[error(transparent)]
+    SelfService(#[from] StationRefusal),
     /// A change to the providers of the institution's sign-in was refused.
     #[error("{0}")]
     SignInProviders(#[from] ProviderRefusal),
@@ -988,6 +1006,9 @@ pub enum WriteRefusal {
     /// A change to an account of another system was refused.
     #[error("{0}")]
     SystemAccount(#[from] SystemAccountRefusal),
+    /// The request of another system wrote before.
+    #[error("a request with this key was already done")]
+    RequestRepeated,
     /// A patron was not linked at the institution's sign-in, or not unlinked.
     #[error(transparent)]
     PatronLinks(#[from] PatronLinkRefusal),
@@ -1147,6 +1168,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         },
         PatronCommand::Add(_) => "patrons.add",
         PatronCommand::AddDependent(_) => "patrons.add_dependent",
+        PatronCommand::AddAlike(_) => "patrons.add_alike",
         PatronCommand::Update(_) => "patrons.update",
         PatronCommand::View(_) => "patrons.view",
         PatronCommand::Consult(_) => "patrons.consult",
@@ -1300,6 +1322,11 @@ const fn board_kind(command: &BoardCommand) -> &'static str {
     }
 }
 
+/// Whether `granted` has the two permissions.
+fn both(granted: &BTreeSet<Permission>, one: Permission, other: Permission) -> bool {
+    granted.contains(&one) && granted.contains(&other)
+}
+
 /// Whether `granted` has the orders of the staff member or of everyone, as Koha's
 /// `order_manage_all` passes where `order_manage` is missing (orders.md, item 4).
 fn takes_orders(granted: &BTreeSet<Permission>) -> bool {
@@ -1307,6 +1334,15 @@ fn takes_orders(granted: &BTreeSet<Permission>) -> bool {
 }
 
 impl WriteCommand {
+    /// The write itself, without the key of the request that asked for it.
+    #[must_use]
+    pub fn inner(&self) -> &Self {
+        match self {
+            Self::Once(once) => once.command.inner(),
+            command => command,
+        }
+    }
+
     /// How many rows a batch of the Koha switch brings, the only thing its audit entry
     /// keeps.
     fn switch_rows(&self) -> Option<usize> {
@@ -1468,11 +1504,7 @@ impl WriteCommand {
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
             Self::HarvestSources(command) if let Some(step) = command.step() => harvest_audit(step),
             // How many records, never the whole list of a large set.
-            Self::OaiSets(OaiSetCommand::Refresh(refresh)) => AuditPayload::OaiSetRead {
-                set: refresh.set,
-                joined: refresh.joined.len(),
-                left: refresh.left.len(),
-            },
+            Self::OaiSets(OaiSetCommand::Refresh(refresh)) => set_audit(refresh),
             Self::ConfirmCapture(c) => AuditPayload::Capture {
                 origins: c.origins(),
                 assistance: c.assistance(),
@@ -1524,6 +1556,7 @@ impl WriteCommand {
                     change,
                 }
             }
+            Self::AtStation(act) => act.command.audit_payload(),
             _ => AuditPayload::Command(self),
         }
     }
@@ -1547,6 +1580,8 @@ impl WriteCommand {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            // Only the write inside gets to the audit log.
+            Self::Once(_) => "staff_api.once",
             Self::RecordReportRun(_, _) => "reports.run",
             Self::SaveReport(_, _) => "reports.save",
             Self::ChangeReportLibrary { change, .. } => change.kind(),
@@ -1603,6 +1638,8 @@ impl WriteCommand {
             Self::OaiSets(command) => command.kind(),
             Self::HarvestSources(command) => command.kind(),
             Self::SipTerminals(command) => command.kind(),
+            Self::SelfService(command) => command.kind(),
+            Self::AtStation(act) => act.command.kind(),
             Self::SignInProviders(command) => command.kind(),
             Self::Modules(command) => command.kind(),
             Self::Offline(command) => command.kind(),
@@ -1651,12 +1688,14 @@ impl WriteCommand {
     pub fn module(&self) -> Option<Module> {
         use crate::circulation_settings::CirculationSettingsCommand as Settings;
         match self {
+            Self::Once(once) => once.command.module(),
             Self::CirculationSettings(
                 Settings::Save { choice, .. }
                 | Settings::Reset { choice, .. }
                 | Settings::SaveException { choice, .. }
                 | Settings::RemoveException { choice, .. },
             ) => Module::of_choice(choice.0.key()),
+            Self::AtStation(_) => Some(Module::SelfService),
             _ => Module::of_command(self.kind()),
         }
     }
@@ -1668,6 +1707,7 @@ impl WriteCommand {
     #[expect(clippy::too_many_lines, reason = "one arm for each kind of command")]
     pub fn permission(&self) -> Permission {
         match self {
+            Self::Once(once) => once.command.permission(),
             Self::Circulation(command) => circulation_permission(command),
             Self::ImportMovements(_) => Permission::OperateDesk,
             Self::Patrons(command) => patron_permission(command),
@@ -1765,7 +1805,9 @@ impl WriteCommand {
             // Koha: `parameters.manage_oai_servers` for the list; a harvest is an import.
             Self::HarvestSources(command) if command.changes_list() => Permission::CatalogServers,
             // Koha: the `sip2` module.
-            Self::SipTerminals(_) => Permission::SelfCheckTerminals,
+            // Koha: `manage_sysprefs`, where the self check is.
+            Self::SipTerminals(_) | Self::SelfService(_) => Permission::SelfCheckTerminals,
+            Self::AtStation(act) => act.command.permission(),
             // Koha: `parameters.manage_identity_providers`. The writer asks for the system too.
             Self::SignInProviders(_) => Permission::StaffAccounts,
             Self::OwnAi(command) => command.change.permission(),
@@ -1833,6 +1875,7 @@ impl WriteCommand {
     #[must_use]
     pub fn lacking(&self, granted: &BTreeSet<Permission>) -> Permission {
         match self {
+            Self::Once(once) => Some(once.command.lacking(granted)),
             Self::Circulation(CirculationCommand::SetRules(change)) => {
                 change.needs().find(|needed| !granted.contains(needed))
             }
@@ -1842,29 +1885,40 @@ impl WriteCommand {
         .unwrap_or_else(|| self.permission())
     }
 
-    /// Whether a staff member holding `granted` may submit this command: the staff
-    /// interface and [`Self::permission`], except that a patron's record opens for seeing
-    /// patrons as well as for operating the desk, as its pages do.
-    #[must_use]
-    pub fn allowed(&self, granted: &BTreeSet<Permission>) -> bool {
-        if !granted.contains(&Permission::StaffInterface) {
-            return false;
-        }
-        match self {
+    /// Whether no staff account may ask for it: it is of the patron, of a station, or of the
+    /// server itself.
+    const fn is_not_of_staff(&self) -> bool {
+        matches!(
+            self,
             // No staff page changes a patron's lists (lists.md, item 26), and only the
             // switch brings Koha's.
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
+            // Only a station does what is asked for at it, and only its browser gives its code
+            // (self-service.md, items 3 and 5).
+            | Self::AtStation(_)
+            | Self::SelfService(StationCommand::Authorize { .. })
             // Only the server says what is in a set (oai-pmh.md, item 11d).
             | Self::OaiSets(OaiSetCommand::Refresh(_))
             // Only the server records what each version had (what-changed.md, item 3).
             | Self::Photograph(_)
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
             // Nor does the staff write a note of theirs (loan-notes.md, item 2).
-            | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {
-                false
-            }
+            | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. }))
+        )
+    }
+
+    /// Whether a staff member holding `granted` may submit this command: the staff
+    /// interface and [`Self::permission`], except that a patron's record opens for seeing
+    /// patrons as well as for operating the desk, as its pages do.
+    #[must_use]
+    pub fn allowed(&self, granted: &BTreeSet<Permission>) -> bool {
+        if !granted.contains(&Permission::StaffInterface) || self.is_not_of_staff() {
+            return false;
+        }
+        match self {
+            Self::Once(once) => once.command.allowed(granted),
             Self::Tasks(command) if command.only_the_server_sends() => false,
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
@@ -1908,14 +1962,12 @@ impl WriteCommand {
             // Koha's basket page needs `order_manage` and a basket the staff member may
             // manage before `delete_baskets` (orders.md, item 7).
             Self::Baskets(BasketCommand::Delete(_)) => {
-                granted.contains(&Permission::DeleteBaskets)
-                    && takes_orders(granted)
+                granted.contains(&Permission::DeleteBaskets) && takes_orders(granted)
             }
             // Closing into a new group also needs `group_manage`, as Koha offers the box
             // only to staff with it (orders.md, item 9).
             Self::Baskets(BasketCommand::Close { group: true, .. }) => {
-                granted.contains(&Permission::BasketGroups)
-                    && takes_orders(granted)
+                granted.contains(&Permission::BasketGroups) && takes_orders(granted)
             }
             // Koha: `order_manage_all` passes where `order_manage` is missing, as
             // `CanUserManageBasket` lets it; the writer then checks the basket itself
@@ -1933,14 +1985,12 @@ impl WriteCommand {
             // Koha's page offers "Reopen" only with `edit_invoices` as well
             // (receiving.md, item 2).
             Self::Invoices(InvoiceCommand::Reopen { .. }) => {
-                granted.contains(&Permission::ReopenInvoices)
-                    && granted.contains(&Permission::Invoices)
+                both(granted, Permission::ReopenInvoices, Permission::Invoices)
             }
             // A batch that changes a status needs the desk's permission too
             // (item-batches.md, item 17).
             Self::Issues(command) if command.deletes_items() => {
-                granted.contains(&Permission::ReceiveIssues)
-                    && granted.contains(&Permission::DeleteItems)
+                both(granted, Permission::ReceiveIssues, Permission::DeleteItems)
             }
             Self::Catalog(CatalogCommand::ChangeItemList(change)) if change.needs_circulation() => {
                 crate::item_list::may_change_lists(granted)
@@ -1955,8 +2005,7 @@ impl WriteCommand {
             // records too, as Koha shows `del_records` only with `edit_catalogue`
             // (item-batches.md, item 31).
             Self::Catalog(CatalogCommand::DeleteItems(deletion)) if deletion.delete_empty => {
-                granted.contains(&Permission::DeleteItems)
-                    && granted.contains(&Permission::DeleteRecords)
+                both(granted, Permission::DeleteItems, Permission::DeleteRecords)
             }
             // Koha: `addbiblio.pl` asks `fast_cataloging` or `edit_catalogue`
             // (desk-record.md, item 11).
@@ -1965,8 +2014,7 @@ impl WriteCommand {
             }
             // The Items under a block go with it (record-bin.md, item 29).
             Self::Catalog(CatalogCommand::DeleteBlock(deletion)) if deletion.with_items => {
-                granted.contains(&Permission::DeleteRecords)
-                    && granted.contains(&Permission::DeleteItems)
+                both(granted, Permission::DeleteRecords, Permission::DeleteItems)
             }
             // Whoever runs reports marks favorites too; the writer then checks that the report
             // is of the institution (reports.md, "Running apart from creating").
@@ -1986,6 +2034,15 @@ impl WriteCommand {
             } => crate::reports::institution::may_run(granted),
             _ => granted.contains(&self.permission()),
         }
+    }
+}
+
+/// The audit payload of a set read again: how many records came in and left.
+fn set_audit(refresh: &crate::oai::OaiSetRefresh) -> AuditPayload<'static> {
+    AuditPayload::OaiSetRead {
+        set: refresh.set,
+        joined: refresh.joined.len(),
+        left: refresh.left.len(),
     }
 }
 
