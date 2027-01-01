@@ -213,7 +213,7 @@ pub(crate) async fn submit(
         };
         page(&state, &session.csrf, step, status)
     };
-    let attempts = &state.inner.attempts;
+    let attempts = &state.attempts;
     if !attempts.begin_from(&own.cardnumber, Place::Session, Instant::now()) {
         return refused("opac-login-locked", StatusCode::TOO_MANY_REQUESTS);
     }

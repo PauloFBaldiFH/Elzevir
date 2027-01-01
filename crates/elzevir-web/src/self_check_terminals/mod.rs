@@ -13,6 +13,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
+use elzevir_app::card_tries::Attempts;
 use elzevir_app::sign_in_guard::SignInGuard;
 use elzevir_app::sip_terminals::{
     Encoding, MAX_TERMINAL_NAME, MAX_TERMINALS, SipTerminal, SipTerminals, TerminalCommand,
@@ -49,6 +50,8 @@ pub struct SelfCheckTerminals {
     /// The refused passwords of the terminals, counted with those of the staff interface
     /// (docs/specs/circulation/sip2.md, item 18a).
     pub sign_ins: Arc<SignInGuard>,
+    /// The patrons' refused passwords, counted with those of the OPAC (item 21b).
+    pub attempts: Arc<Attempts>,
     /// Where the machines connect; `None` when the server does not listen to them.
     pub listen: Option<SocketAddr>,
 }
