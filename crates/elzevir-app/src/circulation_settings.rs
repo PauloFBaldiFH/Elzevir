@@ -801,14 +801,20 @@ pub enum CirculationSettingsRefusal {
     ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
 }
 
-/// Whether `choice` takes `number`: a count of issues goes from one to a hundred, and any
-/// other whole number does (docs/specs/serials/history-and-alerts.md, item 5).
+/// Whether `choice` takes `number`: a count of issues goes from one to a hundred
+/// (docs/specs/serials/history-and-alerts.md, item 5), the calls of other systems are kept for
+/// a month at least (docs/specs/operations/staff-api.md, item 29), and any other whole number
+/// does.
 #[must_use]
 pub fn number_fits(choice: ChoiceKey, number: u32) -> bool {
-    !matches!(
-        choice,
-        ChoiceKey::StaffIssueCount | ChoiceKey::OpacIssueCount
-    ) || IssueCount::typed(number).is_some()
+    match choice {
+        ChoiceKey::StaffIssueCount | ChoiceKey::OpacIssueCount => {
+            IssueCount::typed(number).is_some()
+        }
+        // What another system did is not forgotten within a month.
+        ChoiceKey::StaffApiCallDays => number >= 30,
+        _ => true,
+    }
 }
 
 /// The largest number a person may type for `choice`, which guards against a digit too many
@@ -826,6 +832,8 @@ pub const fn most(choice: ChoiceKey) -> u32 {
         // Years of age.
         K::PatronAgeRestriction | K::PatronSelfRegistrationAgeRestriction => 130,
         K::CourseEndNoticeDays | K::OfflineOldestDays | K::OnlineNoticeDays => 365,
+        // Two years.
+        K::StaffApiCallDays => 730,
         // How many of something one patron or one Item has.
         K::ClaimReturnedWarningThreshold
         | K::HoldsPerItem
@@ -1364,6 +1372,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             set_of(groups.value.names(), groups.source)
         }
         ChoiceKey::OnlineNoticeDays => whole(policies.technical.online_notice_days()),
+        ChoiceKey::StaffApiCallDays => whole(policies.technical.staff_api_call_days()),
         ChoiceKey::CopyLeavesEmpty => {
             let empty = policies.technical.copy_leaves_empty();
             set_of(empty.value.names(), empty.source)

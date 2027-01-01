@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The `export-authorities` role (docs/specs/catalog/authority-export.md, items 1 to 6 and 18).
 
-use std::fs::File;
-use std::io::{BufWriter, Write};
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 use clap::{Args, ValueEnum};
 use elzevir_app::authority_export::{
@@ -14,6 +13,7 @@ use elzevir_app::authority_export::{
 use elzevir_app::rdf::{IriBase, RdfFormat};
 use elzevir_domain::catalog::SubjectKind;
 
+use crate::export_output::{ending, write_to};
 use crate::open_store;
 
 /// Authorities read from the database at a time (item 5).
@@ -82,7 +82,7 @@ impl From<Class> for SubjectKind {
     }
 }
 
-pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
+pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<ExitCode, String> {
     if args
         .agency
         .as_deref()
@@ -112,12 +112,6 @@ pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
         Some(code) => code.clone(),
         None => data.store.agency().map_err(|e| e.to_string())?,
     };
-    let mut out: BufWriter<Box<dyn Write>> = BufWriter::new(match &args.output {
-        Some(path) => Box::new(
-            File::create(path).map_err(|e| format!("cannot create {}: {e}", path.display()))?,
-        ),
-        None => Box::new(std::io::stdout().lock()),
-    });
     let options = AuthorityExportOptions {
         selection: AuthoritySelection {
             kinds: args.classes.iter().map(|class| (*class).into()).collect(),
@@ -129,7 +123,9 @@ pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
         batch: BATCH,
     };
     // The export flushes what it wrote, so nothing is left in the buffer.
-    let report = export_authorities(&data.store, &mut out, &options).map_err(|e| e.to_string())?;
+    let report = write_to(args.output.as_deref(), |mut out| {
+        export_authorities(&data.store, &mut out, &options).map_err(|e| e.to_string())
+    })?;
     for (key, failure) in &report.failures {
         eprintln!(
             "elzevir: authority ({}){} not exported: {failure}",
@@ -141,5 +137,5 @@ pub(crate) fn run(args: &ExportAuthoritiesArgs) -> Result<(), String> {
         report.written,
         report.failures.len()
     );
-    Ok(())
+    Ok(ending(report.failures.len()))
 }

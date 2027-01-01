@@ -621,6 +621,18 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         statement: Some("DELETE FROM patron_sign_in_links WHERE patron_id = ?1"),
     },
     PersonalTable {
+        table: "system_call_patrons",
+        links: &["patron_id"],
+        through: None,
+        personal: &[],
+        other: &["call_id"],
+        export: &["system_access"],
+        anonymized: Anonymized::Deleted,
+        movement: &[],
+        why: None,
+        statement: Some("DELETE FROM system_call_patrons WHERE patron_id = ?1"),
+    },
+    PersonalTable {
         table: "patron_former_cards",
         links: &["patron_id"],
         through: None,

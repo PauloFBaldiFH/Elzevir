@@ -19,7 +19,8 @@ use elzevir_app::catalog::{CatalogReader, CodeLists, ShelfSignal, StatementReade
 use elzevir_app::covers::ShownCover;
 use elzevir_app::editing::CatalogEditor;
 use elzevir_app::export::{
-    Addressed, ExportOptions, RecordExportError, RecordFormat, RecordSource, export_record,
+    Addressed, ExportFailure, ExportOptions, RecordExportError, RecordFormat, RecordSource,
+    TooLong, export_record,
 };
 use elzevir_app::field_search::FieldQuery;
 use elzevir_app::items::ItemGridSource;
@@ -1105,16 +1106,39 @@ pub(crate) async fn export_marc(
         )
             .into_response(),
         Ok(Ok(None)) => (StatusCode::NOT_FOUND, "no such record").into_response(),
-        // Staff only: the reason helps the cataloguer find what to fix in the record.
-        Ok(Err(RecordExportError::Failure(failure))) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("the record cannot be exported: {failure}"),
-        )
-            .into_response(),
+        Ok(Err(RecordExportError::Failure(failure))) => not_exported(&state, &failure),
         Ok(Err(RecordExportError::Read(_))) | Err(_) => {
             (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response()
         }
     }
+}
+
+/// Why a record has no file in the format asked for, and the format that has no
+/// limit of length (docs/specs/catalog/listing.md, item 36).
+fn not_exported(state: &AppState, failure: &ExportFailure) -> Response {
+    let t = &state.inner.i18n;
+    let (fact, next) = match failure.too_long() {
+        Some(TooLong::Field { tag, len }) => (
+            t.get_texts(
+                "export-refused-field",
+                &[("field", &tag), ("size", &len.to_string())],
+            ),
+            "export-refused-use-xml",
+        ),
+        Some(TooLong::Record { len }) => (
+            t.get_with("export-refused-record", "size", &len.to_string()),
+            "export-refused-use-xml",
+        ),
+        None => (t.get("export-refused-damaged"), "export-refused-save-again"),
+    };
+    crate::active_branch::refusal_page(
+        state,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        t.get("export-refused-title"),
+        fact,
+        vec![t.get(next)],
+        "/equipe/acervo",
+    )
 }
 
 /// `GET /equipe/acervo/instancia/{id}/bibframe?format=turtle|rdfxml`: one record, its Work,

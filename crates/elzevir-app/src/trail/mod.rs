@@ -871,6 +871,10 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
             kind: kind.to_owned(),
             name: command.provider()?.name.clone(),
         },
+        StaffCommand::SystemAccount(command) => What::Named {
+            kind: kind.to_owned(),
+            name: command.key()?.to_owned(),
+        },
         StaffCommand::SignedIn(signed_in) => match (&signed_in.provider, signed_in.with_code) {
             (Some(name), with_code) => What::Named {
                 kind: if with_code {

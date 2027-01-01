@@ -8,10 +8,10 @@
 
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{Description, Statement, Value};
-use elzevir_marc::{Field, Limits, Record, RecordRef};
+use elzevir_marc::{Field, Limits, NoteBlock, Record, RecordRef};
 
 use super::{
-    ExportFailure, RecordFormat, RecordSource, stored_record, to_marc, to_unimarc, unchanged,
+    ExportFailure, RecordFormat, RecordSource, stored_record, to_unimarc, unchanged, written_record,
 };
 use crate::catalog::{CatalogReadError, NewContribution, NewRecord};
 use crate::marc_mapping::marc_to_bibframe;
@@ -113,14 +113,13 @@ pub fn left_out(
     }
     let (written, as_marc21) = match format {
         RecordFormat::Marc21 | RecordFormat::MarcXml => {
-            let mut bytes = Vec::new();
-            to_marc(record, limits, &mut bytes)?;
-            let parsed = RecordRef::parse(&bytes, limits).map_err(ExportFailure::Source)?;
-            let written = Record::from_ref(&parsed);
+            let written = written_record(record, limits)?;
+            fits(&written, format, NoteBlock::Marc21)?;
             (written.clone(), written)
         }
         RecordFormat::Unimarc | RecordFormat::UnimarcXml => {
             let written = to_unimarc(record, limits)?;
+            fits(&written, format, NoteBlock::Unimarc)?;
             let back = crate::unimarc::to_marc21(&written);
             (written, back)
         }
@@ -139,6 +138,18 @@ pub fn left_out(
             .collect(),
         relations: record.relations.len(),
     })
+}
+
+/// Refuses a record that does not fit in `format`.
+fn fits(written: &Record, format: RecordFormat, notes: NoteBlock) -> Result<(), ExportFailure> {
+    if matches!(format, RecordFormat::MarcXml | RecordFormat::UnimarcXml) {
+        return Ok(());
+    }
+    let mut written = written.clone();
+    written.split_long_notes(notes);
+    written
+        .write_iso2709(&mut Vec::new())
+        .map_err(ExportFailure::Write)
 }
 
 /// Whether the MARC21 export of `record` is its stored bytes.

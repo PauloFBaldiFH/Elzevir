@@ -316,6 +316,8 @@ pub struct ServerHealth {
     pub remade: Vec<(IndexName, Remade)>,
     /// The Instances the search could not read (item 8a).
     pub unread: Vec<InstanceId>,
+    /// The Instances a harvest had to leave out and still would (item 8b).
+    pub unharvested: Vec<InstanceId>,
     /// The notices by channel, and whether the channel can send.
     pub notices: Option<Vec<(ChannelNotices, ChannelSetUp)>>,
     /// The write queue.
@@ -636,6 +638,7 @@ mod tests {
             indexes: Vec::new(),
             remade: Vec::new(),
             unread: Vec::new(),
+            unharvested: Vec::new(),
             notices: None,
             queue: None,
             disk: None,

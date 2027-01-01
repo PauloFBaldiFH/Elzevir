@@ -4,7 +4,7 @@
 //! is stored until it is approved.
 
 use elzevir_domain::catalog::IdentifierKind;
-use elzevir_marc::{Field, Record, WriteError};
+use elzevir_marc::{Field, NoteBlock, Record, WriteError};
 use jiff::Timestamp;
 
 use crate::basic_records::{BasicAnswers, BasicIsbn};
@@ -496,7 +496,8 @@ pub enum ApprovalError {
 pub fn approved(draft: &Draft) -> Result<NewRecord, ApprovalError> {
     let mut new = match &draft.record {
         FoundRecord::Marc(record) => {
-            let record = without_local_fields(record);
+            let mut record = without_local_fields(record);
+            record.split_long_notes(NoteBlock::Marc21);
             let mut source = Vec::new();
             record.write_iso2709(&mut source)?;
             marc_to_bibframe(&record, Some(source))?

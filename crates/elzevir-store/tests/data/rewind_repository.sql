@@ -1,3 +1,9 @@
+-- Undo migration 522 (the accounts of other systems).
+DROP TABLE system_call_patrons;
+DROP TABLE system_calls;
+DROP TABLE system_keys;
+DROP TABLE system_accounts;
+ALTER TABLE technical_settings DROP COLUMN staff_api_call_days;
 -- Undo migration 521 (the categories of an additional field and the template of the patron form).
 DROP TABLE patron_template_fields;
 DROP TABLE patron_template_sections;

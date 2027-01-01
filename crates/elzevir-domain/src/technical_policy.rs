@@ -43,6 +43,10 @@ impl OrderColumns {
     }
 }
 
+/// How many days the record of a call of another system is kept when the library chose none
+/// (docs/specs/operations/staff-api.md, item 29).
+pub const STAFF_API_CALL_DAYS: u32 = 90;
+
 /// The institution row of the domain, `technical_settings`: a column per choice, `None` where
 /// the library saved nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,6 +91,8 @@ pub struct TechnicalRow {
     pub existing_headings_only: Option<bool>,
     /// `technical.online.online_notice_days`, which Koha does not have.
     pub online_notice_days: Option<u32>,
+    /// `technical.staff_api.staff_api_call_days`, which Koha does not have.
+    pub staff_api_call_days: Option<u32>,
     /// `technical.serials.copy_leaves_empty` (Koha: `SubscriptionDuplicateDroppedInput`).
     pub copy_leaves_empty: Option<LeftEmpty>,
     /// `technical.cataloging.import_protected`: the fields an import never changes.
@@ -138,6 +144,7 @@ impl TechnicalRow {
         unique_inventory_number: None,
         existing_headings_only: None,
         online_notice_days: None,
+        staff_api_call_days: None,
         copy_leaves_empty: None,
         import_protected: None,
         import_fills: None,
@@ -201,6 +208,12 @@ impl TechnicalRow {
     fn online_notice_days(&self) -> Resolved<u32> {
         let days = u32::from(crate::acquisitions::agreement::NOTICE_DAYS);
         self.saved(self.online_notice_days).unwrap_or(as_koha(days))
+    }
+
+    /// How many days the record of a call of another system is kept.
+    fn staff_api_call_days(&self) -> Resolved<u32> {
+        self.saved(self.staff_api_call_days)
+            .unwrap_or(as_koha(STAFF_API_CALL_DAYS))
     }
 
     /// The groups of fields an import protects, fills, joins and never empties, none at first.
@@ -274,6 +287,7 @@ pub struct TechnicalPolicy {
     unique_inventory_number: Resolved<bool>,
     existing_headings_only: Resolved<bool>,
     online_notice_days: Resolved<u32>,
+    staff_api_call_days: Resolved<u32>,
     copy_leaves_empty: Resolved<LeftEmpty>,
     /// Protected, filled, joined and never emptied, in this order.
     overlay: [Resolved<FieldGroups>; 4],
@@ -302,6 +316,7 @@ impl TechnicalPolicy {
     #[must_use]
     pub fn resolve(file: &TechnicalFile, row: &TechnicalRow) -> Self {
         let off = as_koha(false);
+        let columns = as_koha(OrderColumns::WithTaxes);
         Self {
             create_items: saved_or_file(
                 row.saved(row.create_items),
@@ -383,9 +398,7 @@ impl TechnicalPolicy {
                 file.claims_reply_to.as_ref(),
                 "[serials] claims_reply_to",
             ),
-            order_columns: row
-                .saved(row.order_columns)
-                .unwrap_or(as_koha(OrderColumns::WithTaxes)),
+            order_columns: row.saved(row.order_columns).unwrap_or(columns),
             // No key of the file holds these texts.
             content_warning_field: row.text(row.content_warning_field.as_ref(), None, ""),
             field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
@@ -399,6 +412,7 @@ impl TechnicalPolicy {
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
             online_notice_days: row.online_notice_days(),
             copy_leaves_empty: row.copy_leaves_empty(),
+            staff_api_call_days: row.staff_api_call_days(),
             overlay: row.overlay(),
         }
     }
@@ -583,6 +597,13 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn online_notice_days(&self) -> Resolved<u32> {
         self.online_notice_days
+    }
+
+    /// How many days the record of what another system called is kept
+    /// (docs/specs/operations/staff-api.md, item 29).
+    #[must_use]
+    pub const fn staff_api_call_days(&self) -> Resolved<u32> {
+        self.staff_api_call_days
     }
 
     /// The fields that the copy of a subscription leaves empty.

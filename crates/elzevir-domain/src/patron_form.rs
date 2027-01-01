@@ -125,6 +125,48 @@ impl FromIterator<FormField> for FormFields {
     }
 }
 
+/// How much a field is asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum FieldDemand {
+    /// It may not be empty.
+    Required,
+    /// It shows, and may be empty.
+    Optional,
+    /// It shows under "More fields", and may be empty.
+    Folded,
+    /// The form does not have it.
+    LeftOut,
+}
+
+impl FieldDemand {
+    /// Every demand, from the most asked.
+    pub const ALL: [Self; 4] = [Self::Required, Self::Optional, Self::Folded, Self::LeftOut];
+
+    /// The name the forms post and the store keeps.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Required => "required",
+            Self::Optional => "optional",
+            Self::Folded => "folded",
+            Self::LeftOut => "hidden",
+        }
+    }
+
+    /// The demand called `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|demand| demand.name() == name)
+    }
+
+    /// Whether the library may ask this much for `field`: the preferred name is never
+    /// required.
+    #[must_use]
+    pub fn fits(self, field: FormField) -> bool {
+        self != Self::Required || field != FormField::PreferredName
+    }
+}
+
 /// The library's patron form, read by the desk form, the portal and the spreadsheet, so
 /// the three never disagree.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -138,6 +180,40 @@ pub struct PatronForm {
 }
 
 impl PatronForm {
+    /// How much the form asks for `field`.
+    #[must_use]
+    pub const fn demand(self, field: FormField) -> FieldDemand {
+        if self.requires(field) {
+            FieldDemand::Required
+        } else if !self.shows(field) {
+            FieldDemand::LeftOut
+        } else if self.folds(field) {
+            FieldDemand::Folded
+        } else {
+            FieldDemand::Optional
+        }
+    }
+
+    /// The form that asks `demand` for each field where `of` gives one, and what this one
+    /// asks for the others, which stay in the sets they are in.
+    #[must_use]
+    pub fn with(self, of: impl Fn(FormField) -> Option<FieldDemand>) -> Self {
+        let set = |kept: FormFields, demand: FieldDemand| -> FormFields {
+            FormField::ALL
+                .into_iter()
+                .filter(|field| match of(*field) {
+                    Some(asked) => asked == demand,
+                    None => kept.contains(*field),
+                })
+                .collect()
+        };
+        Self {
+            required: set(self.required, FieldDemand::Required),
+            hidden: set(self.hidden, FieldDemand::LeftOut),
+            folded: set(self.folded, FieldDemand::Folded),
+        }
+    }
+
     /// Whether the form shows `field`.
     #[must_use]
     pub const fn shows(self, field: FormField) -> bool {
@@ -210,6 +286,33 @@ mod tests {
         assert!(!form.folds(FormField::Phone));
         assert!(form.folds(FormField::Address));
         assert!(!form.folds(FormField::Cpf));
+    }
+
+    #[test]
+    fn a_form_asks_otherwise_only_where_it_is_told() {
+        let standard = PatronForm {
+            required: FormFields::from_names("email,cpf"),
+            hidden: FormFields::from_names("email"),
+            folded: FormFields::from_names("phone"),
+        };
+        assert_eq!(standard.with(|_| None), standard);
+        let school = standard.with(|field| match field {
+            FormField::DateOfBirth | FormField::Email => Some(FieldDemand::Required),
+            FormField::Phone => Some(FieldDemand::LeftOut),
+            _ => None,
+        });
+        for (field, demand) in [
+            (FormField::DateOfBirth, FieldDemand::Required),
+            (FormField::Email, FieldDemand::Required),
+            (FormField::Phone, FieldDemand::LeftOut),
+            (FormField::Cpf, FieldDemand::Required),
+            (FormField::Address, FieldDemand::Optional),
+        ] {
+            assert_eq!(school.demand(field), demand, "{field:?}");
+        }
+        for demand in FieldDemand::ALL {
+            assert_eq!(FieldDemand::from_name(demand.name()), Some(demand));
+        }
     }
 
     #[test]

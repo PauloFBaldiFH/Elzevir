@@ -52,6 +52,7 @@ use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
+use crate::system_accounts::{Call, SystemAccountCommand, SystemAccountRefusal};
 use crate::tasks::TaskCommand;
 use elzevir_data::module::Module;
 
@@ -383,6 +384,12 @@ pub enum StaffCommand {
     /// Turns the second factor of an account on or off, or uses a recovery code
     /// (docs/specs/operations/second-factor.md).
     SecondFactor(SecondFactorCommand),
+    /// Changes an account of another system, or its keys
+    /// (docs/specs/operations/staff-api.md, sections 1 and 2).
+    SystemAccount(SystemAccountCommand),
+    /// Keeps one call of another system. It is a record of its own, so the audit log has no
+    /// line of it (the same specification, item 26).
+    SystemCall(Box<Call>),
     /// Records a change of a session's active branch; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 52).
     ActiveBranch(crate::staff::ActiveBranchChanged),
@@ -767,6 +774,10 @@ pub enum WriteOutput {
     StaffLinks,
     /// The second factor of a staff account changed.
     SecondFactor,
+    /// This account of another system changed.
+    SystemAccount(StaffId),
+    /// A call of another system is on record.
+    SystemCall,
     /// A module was switched on or off.
     Modules,
     /// A file or a line of an offline desk was dealt with.
@@ -974,6 +985,9 @@ pub enum WriteRefusal {
     /// A change to a second factor was refused.
     #[error("{0}")]
     SecondFactor(#[from] SecondFactorRefusal),
+    /// A change to an account of another system was refused.
+    #[error("{0}")]
+    SystemAccount(#[from] SystemAccountRefusal),
     /// A patron was not linked at the institution's sign-in, or not unlinked.
     #[error(transparent)]
     PatronLinks(#[from] PatronLinkRefusal),
@@ -1144,6 +1158,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::NoteActivity { .. } => "patrons.note_activity",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
+        PatronCommand::ViewListed { .. } => "patrons.view_listed",
         PatronCommand::ViewNotices { .. } => "patrons.view_notices",
         PatronCommand::SetPassword { .. } => "patrons.set_password",
         PatronCommand::ChangeOwnPassword { .. } => "patrons.change_own_password",
@@ -1270,6 +1285,8 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::Profile(command) => command.kind(),
         StaffCommand::Link(command) => command.kind(),
         StaffCommand::SecondFactor(command) => command.kind(),
+        StaffCommand::SystemAccount(command) => command.kind(),
+        StaffCommand::SystemCall(_) => "staff.system_call",
     }
 }
 
@@ -1853,6 +1870,7 @@ impl WriteCommand {
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(
                 PatronCommand::View(_)
+                | PatronCommand::ViewListed { .. }
                 | PatronCommand::RevealCpf(_)
                 | PatronCommand::RevealContacts(_)
                 | PatronCommand::Message(_),
@@ -2207,6 +2225,8 @@ const fn staff_permission(command: &StaffCommand) -> Permission {
         | StaffCommand::ChangesSeen(_)
         | StaffCommand::ListView(_)
         | StaffCommand::SearchCombination(_)
+        // The server keeps it, with no account behind.
+        | StaffCommand::SystemCall(_)
         // Its own links too; the writer checks that it is its own.
         | StaffCommand::Link(LinkCommand::Link { .. } | LinkCommand::UnlinkOwn { .. })
         // Its own second factor, by the same rule.
@@ -2368,6 +2388,7 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         | PatronCommand::EndService(_)
         | PatronCommand::RevealCpf(_)
         | PatronCommand::RevealContacts(_)
+        | PatronCommand::ViewListed { .. }
         | PatronCommand::ViewNotices { .. }
         | PatronCommand::Message(_) => Permission::OperateDesk,
         // The lists of holds exist to act on them (holds.md, items 30 and 59).

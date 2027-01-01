@@ -34,6 +34,8 @@ pub(crate) struct DeskExtras {
     pub(crate) dependent: Option<crate::dependents::Link>,
     /// What a change of category asks (patrons.md, item 59).
     pub(crate) category_move: Option<CategoryMoveView>,
+    /// Whether the form of another category was just asked for (patron-form.md, item 27).
+    pub(crate) category_chosen: bool,
 }
 
 /// What the form's buttons ask (items 18b and 18c).
@@ -45,6 +47,8 @@ pub(crate) enum Asked {
     SaveAnyway,
     /// Create the first category and show the form again.
     CreateCategory,
+    /// Show the form of the category chosen (patron-form.md, item 27).
+    ChooseCategory,
 }
 
 impl Asked {
@@ -54,6 +58,7 @@ impl Asked {
         match op {
             "save-anyway" => Self::SaveAnyway,
             "category" => Self::CreateCategory,
+            "choose-category" => Self::ChooseCategory,
             _ => Self::Save,
         }
     }

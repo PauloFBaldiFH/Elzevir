@@ -1,0 +1,2 @@
+{% if let Some(place) = address.address %}<p>{{ t.get("system-account-address") }} <code>{{ place }}</code></p>
+{% if address.in_the_open %}<p class="codes-alert servers-warning">{{ t.get("system-account-in-the-open") }}</p>{% endif %}{% else %}<p class="form-hint">{{ t.get("system-account-no-address") }}</p>{% endif %}

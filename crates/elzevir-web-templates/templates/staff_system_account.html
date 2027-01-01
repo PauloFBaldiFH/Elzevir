@@ -1,0 +1,97 @@
+{# An account of another system (docs/specs/operations/staff-api.md, sections 1, 2 and 5). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers staff-account">
+<p class="vendors-back"><a class="currency-link" href="{{ list }}">{{ t.get("system-accounts-back") }}</a></p>
+<h1>{{ name }}</h1>
+<p>{% if active %}{{ t.get("system-account-active") }}{% else %}{{ t.get("system-account-inactive") }}{% endif %} · <a href="{{ history }}">{{ t.get("trail-item-link") }}</a></p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}" tabindex="-1"{% if made.is_none() && form.refused.is_none() %} autofocus{% endif %}>{{ notice.text }}</p>{% endif %}
+{% if let Some(made) = made %}<section class="codes-alert" role="status" tabindex="-1" autofocus>
+  <p>{{ t.get("system-key-made") }}</p>
+  <dl>
+    <dt>{{ t.get("system-key-identifier") }}</dt><dd><code>{{ made.identifier }}</code></dd>
+    <dt>{{ t.get("system-key-secret") }}</dt><dd><code>{{ made.secret }}</code></dd>
+  </dl>
+</section>{% endif %}
+<section class="currency-form" id="chaves" aria-labelledby="system-keys-title">
+  <h2 id="system-keys-title">{{ t.get("system-account-keys") }}</h2>
+  <p class="form-hint">{{ t.get("system-keys-hint") }}</p>
+  {% if keys.is_empty() %}<p>{{ t.get("system-keys-none") }}</p>{% endif %}
+  {% for key in keys %}<form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="chave" value="{{ key.identifier }}">
+    <p><code>{{ key.identifier }}</code> · {{ key.dates }}</p>
+    {% if let Some(text) = key.warning %}<p class="codes-alert servers-warning">{{ text }}</p>{% endif %}
+    <button type="submit" name="acao" value="encerrar-chave" class="danger" aria-label="{{ t.get_with("system-key-end-named", "key", &key.identifier) }}">{{ t.get("system-key-end") }}</button>
+  </form>
+  {% endfor %}
+  {% if another_key %}<form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="currency-field"><span>{{ t.get("system-key-life") }}</span><select name="validade">{% for life in lives %}<option value="{{ life.value }}"{% if life.selected %} selected{% endif %}>{{ life.name }}</option>{% endfor %}</select></label>
+    <button type="submit" name="acao" value="nova-chave">{{ t.get("system-key-new") }}</button>
+  </form>{% else %}<p class="form-hint">{{ t.get("system-keys-full") }}</p>{% endif %}
+  {% include "staff_system_address.html" %}
+</section>
+<section class="currency-form" id="permissoes" aria-labelledby="system-may-title">
+  <h2 id="system-may-title">{{ t.get("system-account-may") }}</h2>
+  {% if allowed.is_empty() %}<p>{{ t.get("system-account-may-nothing") }}</p>{% else %}<p>{{ t.get("system-account-may-this") }}</p>
+  <ul>{% for one in allowed %}<li>{{ one }}</li>{% endfor %}</ul>{% endif %}
+  <p class="form-hint">{{ t.get("system-account-never") }}</p>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="currency-field"><span>{{ t.get("system-account-profile") }}</span><select name="perfil" required>{% for profile in profiles %}<option value="{{ profile.id }}"{% if profile.selected %} selected{% endif %}>{{ profile.name }}</option>{% endfor %}</select></label>
+    <button type="submit" name="acao" value="perfil">{{ t.get("system-account-profile-save") }}</button>
+  </form>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% include "staff_system_reach.html" %}
+    <button type="submit" name="acao" value="alcance">{{ t.get("staff-reach-save") }}</button>
+  </form>
+</section>
+<section class="currency-form" id="sobre" aria-labelledby="system-what-title">
+  <h2 id="system-what-title">{{ t.get("system-account-what") }}</h2>
+  <form method="post" action="{{ url }}" data-unsaved="{{ form.refused.is_some() }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="versao" value="{{ form.row_version }}">
+    {% include "staff_system_fields.html" %}
+    <button type="submit" name="acao" value="descrever">{{ t.get("registries-save") }}</button>
+  </form>
+</section>
+<section class="currency-form" id="chamadas" aria-labelledby="system-calls-title">
+  <h2 id="system-calls-title">{{ t.get("system-calls-title") }}</h2>
+  <p>{{ calls.total }} {% if calls.only_refused %}<a href="{{ calls.all }}">{{ t.get("system-calls-all") }}</a>{% else %}<a href="{{ calls.refused }}">{{ t.get("system-calls-refused") }}</a>{% endif %}</p>
+  {% if !calls.rows.is_empty() %}<div class="servers-scroll">
+  <table class="currency-table servers-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("system-call-at") }}</th>
+      <th scope="col">{{ t.get("system-call-operation") }}</th>
+      <th scope="col">{{ t.get("system-call-answer") }}</th>
+      <th scope="col">{{ t.get("system-call-origin") }}</th>
+      <th scope="col">{{ t.get("system-call-key") }}</th>
+      <th scope="col">{{ t.get("system-call-took") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for call in calls.rows %}<tr>
+      <td>{{ call.at }}</td>
+      <td><code>{{ call.operation }}</code></td>
+      <td>{% if call.refused %}<span class="servers-left-out">{{ call.answer }}</span>{% else %}{{ call.answer }}{% endif %}</td>
+      <td>{{ call.origin }}</td>
+      <td>{{ call.key }}</td>
+      <td>{{ call.took }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>{% endif %}
+  {% if calls.previous.is_some() || calls.next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("system-calls-pages") }}">{% if let Some(href) = calls.previous %}<a href="{{ href }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %} {% if let Some(href) = calls.next %}<a href="{{ href }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</section>
+<section class="currency-form" aria-labelledby="system-active-title">
+  <h2 id="system-active-title">{{ t.get("system-account-standing") }}</h2>
+  <p class="form-hint">{{ t.get("system-account-active-hint") }}</p>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if active %}<button type="submit" name="acao" value="desativar" class="danger">{{ t.get("system-account-disable") }}</button>{% else %}<button type="submit" name="acao" value="ativar">{{ t.get("system-account-enable") }}</button>{% endif %}
+  </form>
+</section>
+</div>
+{% endblock %}

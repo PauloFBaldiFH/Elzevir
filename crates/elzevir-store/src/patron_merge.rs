@@ -15,7 +15,7 @@ use crate::{CommandFailed, StoreError, WriteTx};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 28] = [
+const MOVED: [&str; 29] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
@@ -41,6 +41,8 @@ const MOVED: [&str; 28] = [
     "UPDATE patron_discharges SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_messages SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_sign_in_links SET patron_id = ?1 WHERE patron_id = ?2",
+    // A call that opened both names the one that stays; the other line goes with its record.
+    "UPDATE OR IGNORE system_call_patrons SET patron_id = ?1 WHERE patron_id = ?2",
     // Card batch entries, in place (docs/specs/circulation/patron-cards.md, item 33).
     crate::card_batches::MERGED,
     // A request to erase the person's data that waits (patron-account.md, item 83).

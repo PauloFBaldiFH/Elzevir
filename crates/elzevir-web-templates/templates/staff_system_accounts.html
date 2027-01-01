@@ -1,0 +1,42 @@
+{# The accounts of other systems (docs/specs/operations/staff-api.md, section 1). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("system-accounts-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<div class="vendors-head">
+  <h1>{{ t.get("system-accounts-title") }}</h1>
+  <a class="vendors-add" href="{{ new }}">{{ t.get("system-account-new") }}</a>
+</div>
+<p class="form-hint">{{ t.get("system-accounts-hint") }}</p>
+{% include "staff_system_address.html" %}
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ notice.text }}</p>{% endif %}
+<p class="vendors-count">{{ total }}</p>
+{% if !rows.is_empty() %}
+<div class="servers-scroll">
+<table class="currency-table servers-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("system-account-name") }}</th>
+    <th scope="col">{{ t.get("system-account-purpose") }}</th>
+    <th scope="col">{{ t.get("system-account-profile") }}</th>
+    <th scope="col">{{ t.get("system-account-standing") }}</th>
+    <th scope="col">{{ t.get("system-account-keys") }}</th>
+    <th scope="col">{{ t.get("system-account-last-used") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.url }}">{{ row.name }}</a></th>
+    <td>{{ row.purpose }}</td>
+    <td>{{ row.profile }}</td>
+    <td>{{ row.standing }}</td>
+    <td>{% if row.warned %}<span class="servers-left-out">{{ row.keys }}</span>{% else %}{{ row.keys }}{% endif %}</td>
+    <td>{{ row.last_used }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+</div>
+{% endblock %}

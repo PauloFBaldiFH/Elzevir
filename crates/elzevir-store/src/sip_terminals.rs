@@ -96,8 +96,12 @@ fn checked(
             .optional()
             .map_err(storage)
     };
-    exists("SELECT 1 FROM staff_accounts WHERE id = ?1", entry.staff.0)?
-        .ok_or_else(|| refused(TerminalRefusal::UnknownAccount))?;
+    exists(
+        "SELECT 1 FROM staff_accounts
+         WHERE id = ?1 AND id NOT IN (SELECT staff_id FROM system_accounts)",
+        entry.staff.0,
+    )?
+    .ok_or_else(|| refused(TerminalRefusal::UnknownAccount))?;
     exists("SELECT 1 FROM branches WHERE id = ?1", entry.branch.0)?
         .ok_or_else(|| refused(TerminalRefusal::UnknownBranch))?;
     let other = db

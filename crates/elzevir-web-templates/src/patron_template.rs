@@ -184,7 +184,17 @@ pub struct PatronTemplateSection {
     pub rows: Vec<PatronTemplateRow>,
 }
 
-/// `GET /equipe/leitores/modelo`.
+/// A category at the foot of the page of the template.
+pub struct CategoryTemplateRow<'a> {
+    /// The page of its template.
+    pub url: String,
+    /// Its name.
+    pub name: &'a str,
+    /// Whether it has a template of its own.
+    pub own: bool,
+}
+
+/// `GET /equipe/leitores/modelo`, with `?categoria=ID` for the template of a category.
 #[derive(Template)]
 #[template(path = "staff_patron_template.html")]
 pub struct PatronTemplatePage<'a> {
@@ -192,6 +202,12 @@ pub struct PatronTemplatePage<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
+    /// The category it is for, its id and name; none for the Standard one.
+    pub category: Option<(i64, &'a str)>,
+    /// The other categories.
+    pub categories: Vec<CategoryTemplateRow<'a>>,
+    /// Where the page is.
+    pub address: String,
     /// The version the form edits.
     pub row_version: i64,
     /// The version of the library's choices it read.

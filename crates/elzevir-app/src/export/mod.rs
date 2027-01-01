@@ -11,7 +11,8 @@ use std::num::NonZeroUsize;
 
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_marc::{
-    Limits, MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, MarcReader, Record, RecordRef,
+    Limits, MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, MarcReader, NoteBlock, Record,
+    RecordRef, WriteError,
 };
 
 /// The MARC21 record an export writes.
@@ -240,7 +241,39 @@ pub enum ExportFailure {
     Source(elzevir_marc::RecordError),
     /// The record does not fit in ISO 2709 (too long, too many fields).
     #[error(transparent)]
-    Write(elzevir_marc::WriteError),
+    Write(WriteError),
+}
+
+/// What of a record is past the length ISO 2709 allows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TooLong {
+    /// A field that cannot be divided.
+    Field {
+        /// Its tag.
+        tag: String,
+        /// Its length in bytes.
+        len: usize,
+    },
+    /// The whole record.
+    Record {
+        /// Its length in bytes.
+        len: usize,
+    },
+}
+
+impl ExportFailure {
+    /// What was too long, when that is the reason: the record then goes whole in MARCXML.
+    #[must_use]
+    pub fn too_long(&self) -> Option<TooLong> {
+        match self {
+            Self::Write(WriteError::FieldTooLong { tag, len }) => Some(TooLong::Field {
+                tag: tag.to_string(),
+                len: *len,
+            }),
+            Self::Write(WriteError::RecordTooLong { len }) => Some(TooLong::Record { len: *len }),
+            Self::Write(_) | Self::Source(_) => None,
+        }
+    }
 }
 
 /// One record left out of the export.
@@ -300,9 +333,7 @@ pub fn export_marc21<W: Write, S: RecordSource>(
             }
             bytes.clear();
             let added = additions(source, stored.instance)?;
-            match to_marc(&stored.record, &options.limits, &mut bytes)
-                .and_then(|()| locate(&mut bytes, &added, &options.limits))
-            {
+            match to_iso2709(&stored.record, &added, &options.limits, &mut bytes) {
                 Ok(()) => {
                     out.write_all(&bytes)?;
                     report.written = report.written.saturating_add(1);
@@ -436,21 +467,19 @@ fn write_record(
         let mut unimarc = to_unimarc(record, limits)?;
         added.place(&mut unimarc, true);
         return match (format, layout) {
-            (RecordFormat::Unimarc, _) => unimarc.write_iso2709(bytes),
+            (RecordFormat::Unimarc, _) => {
+                unimarc.split_long_notes(NoteBlock::Unimarc);
+                unimarc.write_iso2709(bytes)
+            }
             (_, Layout::Document) => unimarc.write_unimarc_xml_document(xml),
             (_, Layout::Collection) => unimarc.write_unimarc_xml_collection_record(xml),
         }
         .map_err(ExportFailure::Write);
     }
-    let mut marc21 = Vec::new();
-    to_marc(record, limits, &mut marc21)?;
     if format == RecordFormat::Marc21 {
-        locate(&mut marc21, added, limits)?;
-        bytes.extend_from_slice(&marc21);
-        return Ok(());
+        return to_iso2709(record, added, limits, bytes);
     }
-    let mut record =
-        Record::from_ref(&RecordRef::parse(&marc21, limits).map_err(ExportFailure::Source)?);
+    let mut record = written_record(record, limits)?;
     added.place(&mut record, false);
     match layout {
         Layout::Document => record.write_marcxml_document(xml),
@@ -486,10 +515,7 @@ fn to_unimarc(record: &NewRecord, limits: &Limits) -> Result<Record, ExportFailu
         out.leader[9] = b' ';
         return Ok(out);
     }
-    let mut marc21 = Vec::new();
-    to_marc(record, limits, &mut marc21)?;
-    let marc21 =
-        Record::from_ref(&RecordRef::parse(&marc21, limits).map_err(ExportFailure::Source)?);
+    let marc21 = written_record(record, limits)?;
     let mut out = crate::unimarc::from_marc21(&marc21);
     if let Some(original) = &original {
         crate::unimarc::keep_unread(&mut out, original, projection.as_ref());
@@ -562,17 +588,18 @@ fn read_back<S: RecordSource + ?Sized>(
     Ok(Some(record))
 }
 
-/// `record` as the MARC21 export writes it, read back (docs/specs/catalog/
-/// parts-and-host.md, item 16, which describes a host from it).
+/// `record` as the MARC21 exports write it, for a format with no limit of length
+/// (docs/specs/marc/writing.md, item 9) and for what reads a host (docs/specs/catalog/
+/// parts-and-host.md, item 16). A long note is whole.
 ///
 /// # Errors
 ///
 /// When the record cannot be written.
 pub fn written_record(record: &NewRecord, limits: &Limits) -> Result<Record, ExportFailure> {
-    let mut marc21 = Vec::new();
-    to_marc(record, limits, &mut marc21)?;
-    let parsed = RecordRef::parse(&marc21, limits).map_err(ExportFailure::Source)?;
-    Ok(Record::from_ref(&parsed))
+    match written(record, limits)? {
+        Written::AsItCame(stored) => Ok(stored),
+        Written::Again(record) => record.with_written_leader().map_err(ExportFailure::Write),
+    }
 }
 
 /// A selection of records written as one file (docs/specs/catalog/batch.md, items 7
@@ -656,24 +683,48 @@ pub fn stored_record<S: RecordSource + ?Sized>(
         .find(|stored| stored.instance == instance))
 }
 
-fn to_marc(record: &NewRecord, limits: &Limits, out: &mut Vec<u8>) -> Result<(), ExportFailure> {
+/// A record on its way out.
+enum Written {
+    /// Nobody changed it: the stored source, whose bytes are the export.
+    AsItCame(Record),
+    /// Made from the model, over the source when there is one.
+    Again(Record),
+}
+
+fn written(record: &NewRecord, limits: &Limits) -> Result<Written, ExportFailure> {
     let Some(source) = record.source.as_deref() else {
-        return bibframe_to_marc(record, None)
-            .write_iso2709(out)
-            .map_err(ExportFailure::Write);
+        return Ok(Written::Again(bibframe_to_marc(record, None)));
     };
     let original =
         Record::from_ref(&RecordRef::parse(source, limits).map_err(ExportFailure::Source)?);
-    // A record nobody changed goes out as the stored bytes: rewriting it would give the
-    // same bytes, except for records the writer would refuse but readers accept (an
-    // ISO 2709 delimiter inside a control field, as some LC records have).
-    if unchanged(record, &original) {
-        out.extend_from_slice(source);
-        return Ok(());
-    }
-    bibframe_to_marc(record, Some(&original))
-        .write_iso2709(out)
-        .map_err(ExportFailure::Write)
+    Ok(if unchanged(record, &original) {
+        Written::AsItCame(original)
+    } else {
+        Written::Again(bibframe_to_marc(record, Some(&original)))
+    })
+}
+
+/// Appends `record` to `out` as ISO 2709 MARC21, with what the export `added`. A note too
+/// long for a field goes as several (docs/specs/marc/writing.md, item 8).
+fn to_iso2709(
+    record: &NewRecord,
+    added: &Additions,
+    limits: &Limits,
+    out: &mut Vec<u8>,
+) -> Result<(), ExportFailure> {
+    let mut marc = match (written(record, limits)?, record.source.as_deref()) {
+        // A record nobody changed goes out as the stored bytes: rewriting it would give
+        // the same bytes, except for records the writer would refuse but readers accept (an
+        // ISO 2709 delimiter inside a control field, as some LC records have).
+        (Written::AsItCame(_), Some(source)) if added.is_empty() => {
+            out.extend_from_slice(source);
+            return Ok(());
+        }
+        (Written::AsItCame(record) | Written::Again(record), _) => record,
+    };
+    added.place(&mut marc, false);
+    marc.split_long_notes(NoteBlock::Marc21);
+    marc.write_iso2709(out).map_err(ExportFailure::Write)
 }
 
 /// What the staff's exports add to a record at the boundary: its deposit's `856`, its
@@ -716,19 +767,6 @@ fn additions<S: RecordSource + ?Sized>(
         holdings: source.holdings(instance)?,
         preserved: source.preserved_cells(instance)?,
     })
-}
-
-/// Rewrites the ISO 2709 `marc21` with what the export `added`; leaves the bytes as they
-/// are when it added nothing, so such a record keeps its stored bytes.
-fn locate(marc21: &mut Vec<u8>, added: &Additions, limits: &Limits) -> Result<(), ExportFailure> {
-    if added.is_empty() {
-        return Ok(());
-    }
-    let mut record =
-        Record::from_ref(&RecordRef::parse(marc21, limits).map_err(ExportFailure::Source)?);
-    added.place(&mut record, false);
-    marc21.clear();
-    record.write_iso2709(marc21).map_err(ExportFailure::Write)
 }
 
 /// Whether the model still says what `original` maps to.

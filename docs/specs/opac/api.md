@@ -71,7 +71,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
 
 ### Staff side (`U-04`)
 
-21. Approved, not implemented yet: accounts for other systems and their addresses under `/api/v1/staff` have [a specification of their own](../operations/staff-api.md).
+21. Accounts for other systems and their addresses under `/api/v1/staff`, the first of them implemented, have [a specification of their own](../operations/staff-api.md).
 
 ## 2. Edge cases
 

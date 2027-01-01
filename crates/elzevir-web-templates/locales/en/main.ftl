@@ -1002,6 +1002,12 @@ selection-full = The limit is 500 families.
 selection-export-marc21 = Export MARC21
 selection-export-marcxml = Export MARCXML
 selection-export-unimarc = Export UNIMARC
+export-refused-title = This record was not exported
+export-refused-field = The field { $field } of this record has { $size } bytes, and the MARC21 and UNIMARC files (ISO 2709) take at most 9,999 in one field. Long notes are divided by themselves; this field cannot be.
+export-refused-record = This record has { $size } bytes, and the MARC21 and UNIMARC files (ISO 2709) take at most 99,999 in one record.
+export-refused-use-xml = Choose MARCXML or UNIMARC XML in the same menu: they have no such limit, and take the whole record.
+export-refused-damaged = Part of this record cannot be written in MARC: its text has a character that the file uses to separate fields, or the original MARC record kept with it is damaged.
+export-refused-save-again = Open the record, look for strange characters in its text and save it again. The BIBFRAME export, in the same menu, does not depend on this.
 marc-left-out-title = What does not go in MARC
 marc-left-out-intro = This is in Elzevir and has no place in { $format } yet. It stays in the record here, and goes in the BIBFRAME export (Turtle or RDF/XML), which has everything.
 marc-left-out-format = Format
@@ -3653,6 +3659,23 @@ patron-template-error-label = Nothing was saved: the name given to “{ $name }�
 patron-template-error-help = Nothing was saved: the help of “{ $name }” is longer than 500 characters. Shorten it.
 patron-template-error-starting = Nothing was saved: “{ $name }” cannot start with this value. Write another one, or leave it empty.
 patron-template-error-twice = Nothing was saved: the field “{ $name }” is in the form twice. Open the page again.
+patron-template-category-intro = The form that registers a patron of the category “{ $name }”. It holds for these patrons only, and nothing here changes what is already on a patron’s record.
+patron-template-category-own = This category has its own form.
+patron-template-category-standard = This category uses the Standard form, copied below. Saving gives it a form of its own.
+patron-template-to-standard = See the Standard form
+patron-template-as-standard = As in the Standard ({ $demand })
+patron-template-to-use-standard = Use the Standard form again
+patron-template-use-standard-warning = This deletes the form of this category. Its patrons go back to the Standard form, and nothing changes on their records.
+patron-template-use-standard = Use the Standard form
+patron-template-was-standard = This category uses the Standard form again.
+patron-template-categories = Forms by category
+patron-template-other-categories = Other categories
+patron-template-categories-hint = A category without its own form uses the Standard one. Open a category to give it its own.
+patron-template-has-own = has its own form
+patron-template-has-standard = uses the Standard
+patron-template-error-demand = Nothing was saved: “{ $name }” cannot be asked for this way. Open the page again.
+patron-form-of-category = Show the form of this category
+patron-form-category-changed = Nothing was saved yet: the form is now that of the category chosen, with what you typed. Check it and save.
 patron-fields-title = Additional patron fields
 patron-fields-intro = Fields the library adds to the patron record. A list field chooses from its options; give the new options one per line. An option a patron holds can be renamed but not removed.
 patron-field-kind = Kind
@@ -4970,6 +4993,10 @@ choice-wrong-passwords-before-wait = After how many wrong passwords in a row mus
 choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
 choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
 choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
+choice-group-staff-api = API for other systems
+choice-staff-api-call-days = For how many days is the record of the calls of other systems kept? At least 30.
+choice-staff-api-call-days-search = api, system, integration, call, record, log, days, key, delete
+choice-staff-api-call-days-no-origin = Koha has no preference for this.
 choice-second-factor = Does the staff type a code from the phone, besides the password, to sign in?
 choice-second-factor-search = second factor, two factors, code, phone, authenticator, app, sign-in, password, security, staff, TwoFactorAuthentication
 choice-second-factor-disabled = No
@@ -6882,6 +6909,9 @@ clock-loan-due = Due
 clock-ask = If the date is wrong, set the clock of the computer first. If { $now } is right, confirm it.
 clock-confirm = The date is right
 clock-not-recorded = The answer could not be recorded, so everything still waits. Wait a minute and try again.
+health-harvest = Harvest by other systems
+health-harvest-about = Other libraries and portals collect the catalog's records through this server's harvest address (OAI).
+health-harvest-left-out = Records the harvest leaves out because they cannot be written for it: { $count }. Numbers: { $numbers }. Nobody is told that they were deleted, and the others go out as usual. Save each record again in the catalog; if it stays here, give the numbers to whoever looks after the server.
 health-names = Names in the server's file
 health-names-about = The file elzevir.toml names some patron categories and branches, and does not follow when a screen renames them.
 health-names-registration-category = The file says that who enrols on the OPAC waits in the category “{ $name }”, and no category has this name. Once the server starts again, nobody can enrol there. Mark a category for it in Patron categories, or ask whoever looks after the server to correct the file.
@@ -9942,6 +9972,7 @@ trail-patrons-update-whole = Record changed (no earlier record in the History to
 trail-patrons-view = Record opened
 trail-patrons-consult = Asked about through the AI assistant
 trail-patrons-end-service = Service ended
+trail-patrons-view-listed = Read in a list by another system
 trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
 trail-patrons-reveal-contacts = Contacts shown
@@ -10273,6 +10304,10 @@ trail-staff-set-active = { $state ->
     [on] Account reactivated
    *[off] Account deactivated
 }
+trail-staff-api-open-account = Account of another system created
+trail-staff-api-describe-account = Account of another system changed
+trail-staff-api-add-key = Key { $name } made
+trail-staff-api-end-key = Key { $name } ended
 trail-staff-report-branch-granted = { $login } now sees the loan reports of { $branch }
 trail-staff-report-branch-revoked = { $login } no longer sees the loan reports of { $branch }
 trail-staff-navigation = Own navigation changed
@@ -11246,6 +11281,7 @@ opac-privacy-kept-notice-payment-lines = Charges listed in your receipts by e-ma
 opac-privacy-kept-message-preferences = Your choices of messages
 opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
+opac-privacy-kept-system-access = Which other systems of the institution opened your record, and when
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-sign-in-links = Your sign-in with the institution's login
 opac-privacy-kept-suggestions = Your purchase suggestions
@@ -15557,6 +15593,110 @@ staff-reach-branch-gone = A branch on the form no longer exists; nothing was cha
 staff-reach-refused-title = Not at this branch
 staff-reach-refused = This account has the permission "{ $permission }", and not at { $branch }. Nothing was changed.
 staff-reach-who-changes = Change the branch in the header and do it again, or ask whoever manages staff accounts to add this one.
+system-accounts-title = Accounts of other systems
+system-account-title = Account of another system
+system-accounts-hint = An account here belongs to another system of the institution, such as the academic one, and not to a person. It does not sign in: the other system calls Elzevir with a key, and does only what the profile of the account allows. Every call is on record.
+system-accounts-back = Accounts of other systems
+system-accounts-total = { $count ->
+    [0] No account yet.
+    [one] One account.
+   *[other] { $count } accounts.
+}
+system-account-new = New account of another system
+system-account-create = Create account
+system-account-created = Created. Now make a key and hand it to who looks after the other system.
+system-account-saved = Saved.
+system-account-gone = This account is not one of another system, or is no longer there. Nothing was changed.
+system-account-changed = Nothing was saved: someone else changed this account meanwhile. The page now shows it as it is; make your change again.
+system-account-no-password = Nothing was changed: this account belongs to another system, which calls with a key. It has no password, does not sign in, and cannot be an emergency account.
+system-account-what = What it is
+system-account-name = Name
+system-account-name-hint = What the History shows as who did each thing. Without spaces, for example academic-system.
+system-account-purpose = What it is for
+system-account-purpose-hint = For example: registers the students of each term.
+system-account-responsible = Who answers for it
+system-account-responsible-hint = The person or the office to look for when something goes wrong.
+system-account-networks = Addresses it calls from
+system-account-networks-hint = Optional. The network addresses of the other system, separated by commas, for example 192.0.2.10 or 192.0.2.0/24. When filled in, a call from any other is refused. Behind a tunnel or a proxy every call arrives from the same address, and this list protects nothing.
+system-account-profile = Profile
+system-account-profile-hint = The permissions of the profile say what the other system may do. Make a profile for it alone, with only what it needs.
+system-account-profile-save = Save profile
+system-account-choose = Choose
+system-account-may = What it may do
+system-account-may-this = With its profile, it may today:
+system-account-may-nothing = With its profile, it may do nothing yet by the API besides checking its own key.
+system-account-never = No profile lets another system change permissions, passwords, settings or the catalog: the API has no way to do it.
+system-account-standing = Status
+system-account-active = Enabled
+system-account-inactive = Disabled
+system-account-active-hint = While it is disabled, no key of it opens anything. Its keys, its record of calls and its History stay.
+system-account-enable = Enable
+system-account-disable = Disable
+system-account-keys = Keys
+system-account-last-used = Last used
+system-account-address = The other system calls at
+system-account-in-the-open = This address does not use HTTPS, so the key and the data of patrons can be read on the way. Before you hand over a key, see to the certificate of the staff address.
+system-account-no-address = The address where the staff open Elzevir is not set in elzevir.toml, so it is not shown here. The other system calls at that address, followed by /api/v1/staff/.
+system-account-refused-name = Nothing was saved: the name needs from 1 to 64 letters, digits, dots, hyphens or underscores, without spaces.
+system-account-refused-purpose = Nothing was saved: write what the account is for, in up to 200 characters.
+system-account-refused-responsible = Nothing was saved: write who answers for the account, in up to 200 characters.
+system-account-refused-networks = Nothing was saved: one of the addresses is not a network address, or there are too many. Write them as 192.0.2.10 or 192.0.2.0/24, separated by commas.
+system-account-refused-profile = Nothing was saved: choose the profile the account follows.
+system-account-refused-reach = Nothing was saved: choose in which branches its permissions hold.
+system-keys-hint = To change a key without stopping the other system: make the new one, put it there, and end the old one.
+system-keys-none = No key: nothing opens with this account.
+system-keys-until = The first ends on { $day }
+system-keys-full = It has all the keys an account may have. End one to make another.
+system-key-new = Make key
+system-key-made = Copy the two now: the secret is not kept and does not appear again. If it is lost, end this key and make another.
+system-key-identifier = Identifier
+system-key-secret = Secret
+system-key-life = It lasts
+system-key-life-90-days = 90 days
+system-key-life-1-year = One year
+system-key-life-2-years = Two years
+system-key-dates = Made on { $made }, ends on { $until }.
+system-key-last-used = Last used: { $when }.
+system-key-never-used = Never used.
+system-key-ends-soon = This key ends within a month. Make another and hand it over before that day.
+system-key-end = End key
+system-key-end-named = End the key { $key }
+system-key-ended = The key was ended: it opens nothing anymore.
+system-key-gone = Nothing was changed: that key had already ended.
+system-calls-title = Calls
+system-calls-total = { $count ->
+    [0] No call on record.
+    [one] One call on record.
+   *[other] { $count } calls on record.
+}
+system-calls-refused-total = { $count ->
+    [0] No refused call on record.
+    [one] One refused call on record.
+   *[other] { $count } refused calls on record.
+}
+system-calls-all = See all
+system-calls-refused = See only the refused ones
+system-calls-pages = Pages of calls
+system-call-at = When
+system-call-operation = What it asked
+system-call-answer = Answer
+system-call-origin = From
+system-call-key = Key
+system-call-took = Time
+system-call-yes = Done ({ $status })
+system-call-no = Refused ({ $status })
+system-call-busy-before = { $count ->
+    [one] Before it, one was turned away for too many at once.
+   *[other] Before it, { $count } were turned away for too many at once.
+}
+system-call-ms = { $ms } ms
+system-call-unknown = Unknown
+health-system-keys = Keys of other systems
+health-system-keys-about = Another system of the institution calls Elzevir with a key, which ends on a day.
+health-system-keys-ending = { $keys ->
+    [one] One key ends within a month, and the other system stops on that day. Make another and hand it over before.
+   *[other] { $keys } keys end within a month, and the other systems stop on those days. Make others and hand them over before.
+}
 staff-report-branches = Report branches
 staff-report-branches-scope = This account sees individual loans and returns only at the ticked branches. Granted now: { $count }.
 staff-report-branches-no-circulation = Report branches take effect only with the circulation permission, which this account does not have.
@@ -15665,6 +15805,9 @@ patron-move-title = New category:
 patron-move-hint = Not saved yet. Choose what this patron takes from the new category, and save.
 patron-move-expiry = End the enrolment on { $date }, as the category says
 patron-move-notices = Use the notices of the category in place of the patron's own
+patron-move-left = The form of this category does not have: { $fields }. What is there now:
+patron-move-left-keep = Keep it on the record, out of sight
+patron-move-left-erase = Erase it
 dependent-new = New dependent
 dependent-register = Register a dependent
 dependent-guarantor = Guarantor
@@ -18144,6 +18287,10 @@ module-electronic-resources = Electronic resources
 module-electronic-resources-about = Keeps what the library subscribes to on the internet: the agreements with their dates, the platforms, and the packages of journals and books.
 module-electronic-resources-on = Acquisitions gains the page of the online collection, with three permissions. Nothing changes for patrons or in the catalog.
 module-electronic-resources-off = The pages of the online collection leave Acquisitions. Agreements kept there: { $agreements }. Packages kept there: { $packages }. Nothing is deleted, and all of it comes back with the module.
+module-staff-api = API for other systems
+module-staff-api-about = Lets another system of the institution, such as the academic one, read and write in Elzevir with an account and a key of its own, within what its profile allows.
+module-staff-api-on = Administration gains the page of the accounts of other systems. Enabled accounts already there: { $accounts }. Keys that open again: { $keys }.
+module-staff-api-off = No other system calls Elzevir anymore. Enabled accounts: { $accounts }. Keys that stop opening: { $keys }. Nothing is deleted, and everything comes back with the module.
 module-course-reserves = Course reserves
 module-course-reserves-about = Sets books aside for a course: while the period lasts they follow another circulation policy or stand elsewhere, and afterwards they go back by themselves.
 module-course-reserves-on = Circulation gains the page of the courses, with three permissions. Nothing changes for any book until somebody sets it aside for a course.

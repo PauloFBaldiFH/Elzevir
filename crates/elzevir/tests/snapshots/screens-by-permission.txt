@@ -48,6 +48,8 @@
 /equipe/admin/coleta/historico: catalog_policy
 /equipe/admin/coleta/novo: catalog_policy
 /equipe/admin/configuracao: system circulation_policy money_policy privacy_policy catalog_policy
+/equipe/admin/contas-de-sistema: staff_accounts
+/equipe/admin/contas-de-sistema/nova: staff_accounts
 /equipe/admin/escolhas: system circulation_policy money_policy privacy_policy catalog_policy
 /equipe/admin/escolhas/historico: system circulation_policy money_policy privacy_policy catalog_policy
 /equipe/admin/escolhas/matriz: system circulation_policy money_policy privacy_policy catalog_policy

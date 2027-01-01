@@ -137,13 +137,14 @@ async fn form_page(
     refusal: Option<(&'static str, StatusCode)>,
 ) -> Response {
     let csrf = form_token();
-    let form = crate::patron_form_rules::in_force(state).await;
+    let category = registration.offer.category;
+    let (form, texts) = crate::patron_template::of_category(state, category).await;
     let policy = match crate::policy_consent::asked_of_new_patrons(state).await {
         Ok(policy) => policy,
         Err(response) => return response,
     };
     let t = &state.inner.i18n;
-    let fee = crate::enrolment_fee::of(state, registration.offer.category).await;
+    let fee = crate::enrolment_fee::of(state, category).await;
     let step = RegistrationStep::Form {
         fee: fee.map(|fee| {
             let amount = crate::circulation::money(t, fee);
@@ -163,7 +164,6 @@ async fn form_page(
         error: refusal.map(|(key, _)| key),
     };
     let status = refusal.map_or(StatusCode::OK, |(_, status)| status);
-    let texts = crate::patron_template::texts(state).await;
     let response = page_with(state, step, texts, status);
     with_panel_cookie(state, response, csrf.as_deref())
 }
@@ -317,7 +317,8 @@ pub(crate) async fn register(
     let today = Timestamp::now()
         .to_zoned(state.inner.config.time_zone.clone())
         .date();
-    let form = crate::patron_form_rules::in_force(&state).await;
+    let category = registration.offer.category;
+    let (form, _) = crate::patron_template::of_category(&state, category).await;
     let mut person = match typed(&fields, &registration.offer, today, form) {
         Ok(person) => person,
         Err(key) => {

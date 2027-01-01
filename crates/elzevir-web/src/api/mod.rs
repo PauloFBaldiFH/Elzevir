@@ -348,7 +348,7 @@ struct Relation {
 
 /// An Item as the public sees it: never its barcode, inventory number or who has it.
 #[derive(Serialize)]
-struct ItemJson {
+pub(crate) struct ItemJson {
     branch: String,
     location: Option<String>,
     call_number: Option<String>,
@@ -421,7 +421,7 @@ fn valued<K>(pairs: Vec<(K, String)>) -> Vec<Valued<K>> {
         .collect()
 }
 
-fn item_json(item: &ItemView, codes: &CodeLists, note: Option<String>) -> ItemJson {
+pub(crate) fn item_json(item: &ItemView, codes: &CodeLists, note: Option<String>) -> ItemJson {
     ItemJson {
         branch: codes.branch(item.home_branch).to_owned(),
         location: item.location.map(|id| codes.location(id).to_owned()),

@@ -619,6 +619,10 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
         StaffCommand::SignedIn(signed_in) => one(E::StaffAccount, signed_in.staff.0),
         StaffCommand::Link(command) => one(E::StaffAccount, command.staff().0),
         StaffCommand::SecondFactor(command) => one(E::StaffAccount, command.staff().0),
+        StaffCommand::SystemAccount(_) => as_variant!(output, WriteOutput::SystemAccount)
+            .map_or(Touched::Nothing(Untouched::Run), |staff| {
+                one(E::StaffAccount, staff.0)
+            }),
         // The account's own change, kept on the account and on the branch it went to.
         StaffCommand::ActiveBranch(change) => Touches::default()
             .id(E::StaffAccount, change.staff.0)
@@ -628,8 +632,11 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
         StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
         StaffCommand::Preferences(saved) => one(E::StaffAccount, saved.staff.0),
         StaffCommand::ListView(saved) => one(E::StaffAccount, saved.staff.0),
-        // Kept by itself at a search, so it is no act of the account to tell.
-        StaffCommand::SearchCombination(_) => Touched::Nothing(Untouched::Internal),
+        // Kept by itself at a search, so it is no act of the account to tell; and a call of
+        // another system is on a record of its own (staff-api.md, item 26).
+        StaffCommand::SearchCombination(_) | StaffCommand::SystemCall(_) => {
+            Touched::Nothing(Untouched::Internal)
+        }
     }
 }
 
@@ -854,6 +861,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
         PatronCommand::ViewWaitingHolds { patrons, .. }
         | PatronCommand::ViewHoldQueue { patrons, .. }
+        | PatronCommand::ViewListed { patrons }
         | PatronCommand::ViewNotices { patrons } => Touches::default()
             .ids(E::Patron, patrons.iter().map(|id| id.0))
             .or(Untouched::Run),

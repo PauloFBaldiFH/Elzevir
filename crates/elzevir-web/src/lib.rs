@@ -408,6 +408,7 @@ mod spine_labels;
 mod sru;
 mod staff;
 mod staff_account;
+mod staff_api;
 mod staff_bar;
 mod staff_own_password;
 mod staff_preferences;
@@ -2162,7 +2163,12 @@ fn item_grid_routes() -> Router<AppState> {
 /// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
-        // Closest to the routes: an address of a module that is off then passes through
+        // Closest of all: only what the modules let through is asked who it is.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            staff_api::gate,
+        ))
+        // Close to the routes: an address of a module that is off then passes through
         // the rest like one that never existed.
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -2949,6 +2955,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(staff_profiles::routes())
         .merge(institutional_login::routes())
         .merge(second_factor::routes())
+        .merge(staff_api::routes())
 }
 
 /// Renders a template, or answers 500 without leaking the error to the visitor.

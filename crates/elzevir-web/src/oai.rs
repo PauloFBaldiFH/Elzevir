@@ -28,7 +28,7 @@ pub struct OaiEvent {
     pub outcome: &'static str,
     /// How many records or headers went out.
     pub records: usize,
-    /// Records whose MARC could not be written, sent as deleted.
+    /// Records whose MARC could not be written, left out of the response.
     pub broken: Vec<i64>,
     /// Why the sets could not be read again; the answer then has them as last read.
     pub sets_unread: Option<String>,

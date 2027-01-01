@@ -1923,6 +1923,9 @@ const MIGRATIONS: &[&str] = &[
     // 521: the categories of an additional patron field, several in place of one, and the
     // template of the desk form; the column of the one goes in `patron_template::migrate`.
     include_str!("patron_template.sql"),
+    // 522: the accounts of other systems, their keys and their calls (staff-api.md), and a
+    // column added by `system_accounts::add_columns`.
+    include_str!("system_accounts.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2310,6 +2313,9 @@ const INSTITUTION_ONLY_VERSION: i64 = 515;
 const NEWCOMERS_VERSION: i64 = 517;
 /// The migration of the second factor of the staff.
 const SECOND_FACTOR_VERSION: i64 = 520;
+
+/// The migration that creates `system_accounts`.
+const SYSTEM_ACCOUNTS_VERSION: i64 = 522;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;

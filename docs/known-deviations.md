@@ -1506,3 +1506,16 @@ date: 2027-01-01
 ```
 
 A patron may have two fines still growing for the same Item: the one of the loan they have, and an older one that an import or an earlier mistake left open. At the return Koha closes the line with the lowest number, whatever its loan, and leaves the other with the state of a fine that grows, though the Item is back (recorded cases `line`). Elzevir closes the fine of the loan that ended, and the older one stops growing too, as returned. No amount changes: the patron owes the same in both systems ([account](specs/circulation/account.md), item 7a).
+
+## DEV-0112: A note too long for ISO 2709 goes as several notes
+
+```deviation
+id: DEV-0112
+area: marc
+koha: MARC::File::USMARC::encode, Koha::Exporter::Record::export
+scenarios: crates/elzevir-marc/src/long_notes.rs, crates/elzevir/tests/long_notes.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+In Koha, a note of more than 9,999 bytes makes an ISO 2709 record with a wrong directory, and the staff export, which reads each record again, leaves the whole record out of the file. In Elzevir the note goes as several notes of the same kind, broken at a space, and the record goes out with all its text ([MARC writing](specs/marc/writing.md), item 8). A record longer than 99,999 bytes, or with another field too long, stays out of that file in both, and goes whole in MARCXML.

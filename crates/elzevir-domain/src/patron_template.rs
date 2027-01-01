@@ -10,7 +10,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::patron::PatronFieldId;
-use crate::patron_form::FormField;
+use crate::patron_form::{FieldDemand, FormField, PatronForm};
 
 /// The most sections a template has.
 pub const MAX_SECTIONS: usize = 40;
@@ -143,6 +143,9 @@ pub struct TemplateRow {
     pub help: Option<String>,
     /// What it starts with.
     pub starting: Option<PatronStart>,
+    /// How much the category asks for it; none as in the Standard template, where the
+    /// library's choices say it (items 17 and 26).
+    pub demand: Option<FieldDemand>,
 }
 
 impl TemplateRow {
@@ -154,6 +157,7 @@ impl TemplateRow {
             label: None,
             help: None,
             starting: None,
+            demand: None,
         }
     }
 }
@@ -192,6 +196,9 @@ pub enum PatronTemplateProblem {
     /// The starting value of this field.
     #[error("{0} cannot start with this value")]
     Starting(TemplateEntry),
+    /// How much this field is asked for, which its template cannot say.
+    #[error("the template cannot ask {0} this way")]
+    Demand(TemplateEntry),
     /// The same field twice.
     #[error("{0} is in the template twice")]
     Twice(TemplateEntry),
@@ -203,6 +210,12 @@ impl PatronTemplate {
     #[must_use]
     pub fn original(extras: &[PatronFieldId]) -> Self {
         Self::default().completed(extras)
+    }
+
+    /// What the template asks, over `standard`, the library's choices (item 26).
+    #[must_use]
+    pub fn asked(&self, standard: PatronForm) -> PatronForm {
+        standard.with(|field| self.row(TemplateEntry::Own(field))?.demand)
     }
 
     /// Every field of the template, in order.
@@ -261,6 +274,14 @@ impl PatronTemplate {
                 let entry = row.entry;
                 if !seen.insert(entry.name()) {
                     return Err(PatronTemplateProblem::Twice(entry));
+                }
+                let fits = match (row.demand, entry) {
+                    (None, _) => true,
+                    (Some(demand), TemplateEntry::Own(field)) => demand.fits(field),
+                    (Some(_), _) => false,
+                };
+                if !fits {
+                    return Err(PatronTemplateProblem::Demand(entry));
                 }
                 let typed = row.label.take().unwrap_or_default();
                 row.label = text(&typed, MAX_NAME, PatronTemplateProblem::Label(entry))?;

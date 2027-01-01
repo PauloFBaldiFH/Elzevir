@@ -39,6 +39,7 @@
     </form>
     <a href="/equipe/leitores/categorias/{{ category.id }}/renovacao" aria-label="{{ t.get("self-renewal-title") }}: {{ category.name }}">{{ t.get("self-renewal-title") }}</a>
     <a href="/equipe/leitores/categorias/{{ category.id }}/idades" aria-label="{{ t.get("category-ages-title") }}: {{ category.name }}">{{ t.get("category-ages-title") }}</a>
+    <a href="/equipe/leitores/modelo?categoria={{ category.id }}" aria-label="{{ t.get("patron-template-title") }}: {{ category.name }}">{{ t.get("patron-template-title") }}</a>
     {% if let Some(rules) = category.rules %}<a href="{{ rules }}" aria-label="{{ t.get("rules-title") }}: {{ category.name }}">{{ t.get("rules-title") }}</a>{% endif %}
     <a class="registry-history" href="/equipe/leitores/categorias/{{ category.id }}/historico">{{ t.get("trail-item-link") }}</a>
   </li>

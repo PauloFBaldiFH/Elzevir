@@ -88,7 +88,7 @@
 33. The Instance card has "Export," a menu (`<details>`, no JavaScript) with MARC21, MARCXML, UNIMARC, UNIMARC XML, BIBFRAME (Turtle and RDF/XML), and citation formats RIS, BibTeX, MODS, and Dublin Core (UI spec §20 item 11; [citation and interchange](citation-and-interchange.md)).
 34. `GET /equipe/acervo/instancia/{id}/marc?format=marc21|marcxml|unimarc|unimarcxml` requires a staff session and returns the record as an attachment: `elzevir-{id}.mrc` (`application/marc`) or `elzevir-{id}.xml` (`application/marcxml+xml`), and for UNIMARC `elzevir-{id}-unimarc.mrc` or `.xml` ([UNIMARC](unimarc.md), item 16). Without `format`, it is MARC21. An unknown format gives 400 and an unknown Instance 404.
 35. Records are exported by the same rule as batch export (`docs/specs/catalog/command-line.md`). An unedited record is exported with the stored bytes, and an edited record goes through `bibframe_to_marc` starting from its original. MARCXML is that same record written as a MARCXML document, as in Koha (`MARC::File::XML::record`).
-36. A record that does not fit in ISO 2709, or an unreadable stored source, returns 500 with the reason in the response body (the route is staff-only, and the reason tells users what to correct in the record).
+36. A record that does not fit in ISO 2709 even with its long notes divided ([MARC writing](../marc/writing.md), item 8), or whose stored source is damaged, gets a page (422) that says why: which field or how long the record is, the limit, and the format of the same menu that takes the whole record. The four MARC links have no `download` attribute, so that the browser shows this page; a file still downloads, because the server sends it as an attachment.
 
 ### 80/20 focus within the family (task 2.4, part 3)
 

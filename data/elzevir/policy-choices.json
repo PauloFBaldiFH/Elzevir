@@ -4651,6 +4651,22 @@
       "consumers": ["catalog"]
     },
     {
+      "key": "technical.staff_api.staff_api_call_days",
+      "type": "whole_number",
+      "koha_default": "90",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-staff-api-call-days-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-api",
+      "question": "choice-staff-api-call-days",
+      "search_words": "choice-staff-api-call-days-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
+    },
+    {
       "key": "technical.acquisitions.orders_reply_to",
       "type": "text",
       "format": "email",

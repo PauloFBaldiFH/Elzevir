@@ -424,6 +424,9 @@
 /equipe/admin/escolhas/motivos	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/admin/perfis	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/admin/perfis/contas/{id}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/contas-de-sistema	yes	yes	yes	n/a	?	n/a	yes	n/a	n/a	yes
+/equipe/admin/contas-de-sistema/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	?	yes
+/equipe/admin/contas-de-sistema/{account}	yes	?	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe	yes	yes	yes	n/a	n/a	n/a	n/a	n/a	n/a	yes
 /equipe/acervo/importar/todos	yes	yes	yes	n/a	yes:e2e/prefetch.mjs	yes	yes	yes	yes	yes
 /equipe/acervo/importar/repositorios	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes

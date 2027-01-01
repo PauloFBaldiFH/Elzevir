@@ -1048,3 +1048,197 @@ fn the_page_of_the_template_writes_only_when_it_is_saved() {
     assert!(forged.starts_with("HTTP/1.0 403 "), "{forged}");
     drop(server);
 }
+
+/// One more category, created before the server starts.
+fn category(data: &Path, name: &str) -> i64 {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let created = CategoryChange::Create {
+        name: name.to_owned(),
+        enrolment: Enrolment::Months(12),
+    };
+    let created = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(created)),
+    );
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(id))) = created else {
+        panic!("no category");
+    };
+    store.shutdown().unwrap();
+    id.0
+}
+
+/// Items 25 to 30: a category with its own form, chosen first, with what was typed kept.
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one category with its form, and every form that follows it"
+)]
+fn the_desk_form_follows_the_template_of_the_category() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (adult, school) = (library.category, category(data.path(), "Estudante"));
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let template = Template {
+        address,
+        staff: &staff,
+    };
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let new = "/equipe/leitores/novo";
+    assert!(
+        !get(new).contains("drawn_for"),
+        "no category has a form yet"
+    );
+
+    let own = format!("{TEMPLATE}?categoria={school}");
+    assert!(template.page().contains(&format!("href=\"{own}\"")));
+    assert!(get("/equipe/leitores/categorias").contains(&format!("href=\"{own}\"")));
+    let page = get(&own);
+    assert!(
+        page.contains("uses the Standard form, copied below"),
+        "{page}"
+    );
+    assert!(page.contains("value=\"standard\" selected>As in the Standard (Optional)"));
+    let rows = format!(
+        "categoria={school}&secao=Escola&campo=date_of_birth&exigencia=required\
+         &campo=phone&exigencia=hidden&campo=staff_note&exigencia=standard\
+         &inicio_valor=Turma&acao=salvar"
+    );
+    let saved = template.post(&page, &rows);
+    assert_eq!(
+        header(&saved, "location"),
+        Some(format!("{own}&feito=salvo").as_str()),
+        "{saved}"
+    );
+    assert!(template.page().contains("has its own form"));
+    assert!(get(&format!("{TEMPLATE}?categoria=99")).starts_with("HTTP/1.0 404 "));
+
+    // The category comes first; the first one is the Standard form.
+    let page = get(new);
+    in_order(&page, &["category", "cardnumber", "surname", "phone"]);
+    assert!(field(&page, "category").unwrap().contains(" autofocus"));
+    assert!(page.contains(&format!("name=\"drawn_for\" value=\"{adult}\"")));
+    assert!(!page.contains("Turma"));
+
+    let post = |path: &str, fields: &str| {
+        let body = format!("csrf={csrf}&branch={}&{fields}", library.branch);
+        request(address, "POST", path, &format!("{staff}{FORM}"), &body)
+    };
+    let typed = "cardnumber=7&surname=Lima&phone=9999-0000&staff_note=";
+    for (op, warned) in [("choose-category", false), ("save", true)] {
+        let fields = format!("op={op}&drawn_for={adult}&category={school}&{typed}");
+        let chosen = post(new, &fields);
+        assert!(chosen.starts_with("HTTP/1.0 200 "), "{chosen}");
+        assert_eq!(chosen.contains("Nothing was saved yet"), warned);
+        in_order(
+            &chosen,
+            &["category", "date_of_birth", "staff_note", "cardnumber"],
+        );
+        assert!(required(&chosen, "date_of_birth"));
+        assert!(
+            field(&chosen, "date_of_birth")
+                .unwrap()
+                .contains(" autofocus")
+        );
+        assert!(field(&chosen, "phone").is_none());
+        assert!(chosen.contains("name=\"carried.phone\" value=\"9999-0000\""));
+        assert!(chosen.contains(">Turma</textarea>"));
+    }
+    let back = post(
+        new,
+        &format!(
+            "op=choose-category&drawn_for={school}&category={adult}&cardnumber=7\
+             &surname=Lima&carried.phone=9999-0000&staff_note=Turma"
+        ),
+    );
+    assert!(
+        field(&back, "phone")
+            .unwrap()
+            .contains("value=\"9999-0000\"")
+    );
+    assert!(!back.contains("Turma") && !back.contains("carried."));
+
+    // What the form does not show is not written, and comes back with a refusal.
+    let save = |birth: &str| {
+        post(
+            new,
+            &format!(
+                "op=save&drawn_for={school}&category={school}&cardnumber=7&surname=Lima\
+                 &carried.phone=9999-0000&date_of_birth={birth}"
+            ),
+        )
+    };
+    let refused = save("");
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(refused.contains("name=\"carried.phone\" value=\"9999-0000\""));
+    let saved = save("2012-05-06");
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert!(!get(header(&saved, "location").unwrap()).contains("9999-0000"));
+
+    a_patron_on_file_changes_category(&library, school, &get, &post);
+
+    // The portal registers in a category, and follows its form.
+    let page = get(&format!("{TEMPLATE}?categoria={adult}"));
+    let rows = format!(
+        "categoria={adult}&secao=&campo=phone&exigencia=required&rotulo=WhatsApp&acao=salvar"
+    );
+    assert!(template.post(&page, &rows).starts_with("HTTP/1.0 303 "));
+    let portal = request(address, "GET", "/conta/cadastro", "", "");
+    assert!(portal.contains("<label>WhatsApp"), "{portal}");
+    assert!(required_and_empty(&portal, "phone"));
+
+    let page = get(&own);
+    let reset = template.post(&page, &format!("categoria={school}&acao=original"));
+    assert_eq!(
+        header(&reset, "location"),
+        Some(format!("{own}&feito=original").as_str())
+    );
+    assert!(get(&own).contains("uses the Standard form, copied below"));
+    drop(server);
+}
+
+/// Item 29: Bia, who has a phone, goes to the category whose form has none, and back.
+fn a_patron_on_file_changes_category(
+    library: &Library,
+    school: i64,
+    get: &dyn Fn(&str) -> String,
+    post: &dyn Fn(&str, &str) -> String,
+) {
+    let edit = format!("/equipe/leitores/{}/editar", library.patron.0);
+    let save = |category: i64, fields: &str| {
+        let version = between(&get(&edit), "name=\"row_version\" value=\"", '"').to_owned();
+        post(
+            &edit,
+            &format!(
+                "op=save&row_version={version}&category={category}&cardnumber=00012345\
+                 &surname=Souza&first_name=Bia&date_of_birth=2010-01-01&{fields}"
+            ),
+        )
+    };
+    let typed = "phone=3333-5555";
+    for (answer, left) in [("keep", "3333-5555"), ("erase", "")] {
+        let asked = save(school, typed);
+        // As every question of a change of category: nothing was saved yet.
+        assert!(asked.starts_with("HTTP/1.0 409 "), "{asked}");
+        assert!(asked.contains("does not have: Phone."), "{asked}");
+        assert!(field(&asked, "phone").is_none());
+        let fields = format!("moved_to={school}&left_out={answer}&carried.{typed}");
+        let saved = save(school, &fields);
+        assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+        assert!(field(&get(&edit), "phone").is_none(), "out of sight");
+
+        // The form that has the field shows what is on the record before it is saved.
+        let asked = save(library.category, "");
+        assert!(!asked.contains("does not have"), "{asked}");
+        let phone = field(&asked, "phone").unwrap();
+        assert!(phone.contains(&format!("value=\"{left}\"")), "{phone}");
+        let fields = format!("moved_to={}&phone={left}", library.category);
+        let saved = save(library.category, &fields);
+        assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    }
+}

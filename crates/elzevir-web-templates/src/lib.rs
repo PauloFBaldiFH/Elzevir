@@ -259,6 +259,7 @@ mod staff_spine_labels;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
+mod staff_system_accounts;
 mod staff_tasks;
 mod staff_title_holds;
 mod staff_titles_to_catalog;
@@ -354,8 +355,8 @@ pub use patron_messages::{
 };
 pub use patron_sections::PatronSection;
 pub use patron_template::{
-    DeskField, DeskHint, DeskSection, PatronFieldText, PatronFieldTexts, PatronRowStart,
-    PatronTemplatePage, PatronTemplateRow, PatronTemplateSection,
+    CategoryTemplateRow, DeskField, DeskHint, DeskSection, PatronFieldText, PatronFieldTexts,
+    PatronRowStart, PatronTemplatePage, PatronTemplateRow, PatronTemplateSection,
 };
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OpacTitlesAsked, OwnSuggestionRow,
@@ -745,6 +746,11 @@ pub use staff_subscription_form::{
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
+pub use staff_system_accounts::{
+    KeyLifeOption, NewSystemAccountPage, SystemAccountForm, SystemAccountPage, SystemAccountRow,
+    SystemAccountsPage, SystemAddress, SystemCallRow, SystemCallsView, SystemKeyMade, SystemKeyRow,
+    SystemReach,
+};
 pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow};
 pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
