@@ -1,0 +1,21 @@
+{# A work that was sent (docs/specs/repository/academic-output.md, item 20). #}
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="opac-suggestions">
+<section class="panel" aria-labelledby="work-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a> · <a href="{{ list }}">{{ t.get("works-title") }}</a></p>
+  <div class="suggestions-head"><h1 id="work-title">{{ title }}</h1><span class="suggestion-status {{ status_class }}">{{ status }}</span></div>
+  {% if let Some(notice) = notice %}<p class="login-error" role="alert">{{ notice.text }}</p>{% endif %}
+  {% include "opac_work_answers.html" %}
+  <dl>{% for (name, value) in lines %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+  {% if !summary.is_empty() %}<h2>{{ t.get("works-summary") }}</h2>
+  {% for line in summary.lines() %}<p>{{ line }}</p>{% endfor %}{% endif %}
+  {% if !files.is_empty() %}<h2>{{ t.get("works-files") }}</h2>
+  <ul>{% for file in files %}<li><a href="{{ file.href }}" download>{{ file.name }}</a> · {% if file.main %}{{ t.get("works-file-main") }}{% else %}{{ t.get("works-file-supplement") }}{% endif %} · {{ file.size }}</li>{% endfor %}</ul>{% endif %}
+  {% if let Some(declaration) = declaration %}<h2>{{ t.get("works-declaration-title") }}</h2>
+  {% for line in declaration.lines() %}<p>{{ line }}</p>{% endfor %}{% endif %}
+  {% if withdraws %}{% include "opac_work_withdraw.html" %}{% endif %}
+</section>
+</div>
+{% endblock %}

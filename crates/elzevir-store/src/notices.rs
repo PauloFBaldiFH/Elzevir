@@ -21,7 +21,7 @@ use elzevir_app::notices::{
     BookingAbout, CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem,
     NoticeOutcome, NoticeQueue, NoticeQueueError, OverdueReport, PassedOnReport, PendingNotice,
     PlacedHoldAbout, PostponedNotice, RequestAbout, SerialIssueAbout, SuggestionAbout,
-    SuggestionHold,
+    SuggestionHold, WorkAbout,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::tasks::Task;
@@ -41,6 +41,7 @@ use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_short_text
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::suspension::RestrictingNotice;
 use elzevir_domain::suspension::RestrictionKind;
+use elzevir_domain::work_notices::WorkNotice;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -734,7 +735,7 @@ fn pending_sql() -> String {
                 p.notice_language, coalesce(bv.subject, v.subject, ''),
                 coalesce(bv.body, v.body, bw.body, w.body), b.address, b.phone, b.url,
                 u.request_id, u.title, u.author, u.said, n.patron_id,
-                k.title, k.starts, k.ends, k.reason
+                k.title, k.starts, k.ends, k.reason, wk.title, wk.said, wk.opens
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -745,6 +746,7 @@ fn pending_sql() -> String {
          LEFT JOIN notice_loan_notes o ON o.notice_id = n.id
          LEFT JOIN notice_requests u ON u.notice_id = n.id
          LEFT JOIN notice_bookings k ON k.notice_id = n.id
+         LEFT JOIN notice_works wk ON wk.notice_id = n.id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -908,6 +910,7 @@ struct Kept {
     loan_note: (Option<String>, Option<String>, Option<String>),
     request: Option<RequestAbout>,
     booking: Option<BookingAbout>,
+    work: Option<WorkAbout>,
     card: String,
     payment: Option<PaymentAbout>,
 }
@@ -932,6 +935,10 @@ fn kept(connection: &Connection, row: &Row<'_>, kind: &str) -> rusqlite::Result<
         },
         booking: match NoticeTextKind::from_name(kind) {
             Some(NoticeTextKind::Booking(notice)) => booking(row, notice)?,
+            _ => None,
+        },
+        work: match NoticeTextKind::from_name(kind) {
+            Some(NoticeTextKind::Work(notice)) => work(row, notice)?,
             _ => None,
         },
         payment: match NoticeTextKind::from_name(kind) {
@@ -981,6 +988,22 @@ fn booking(row: &Row<'_>, notice: BookingNotice) -> rusqlite::Result<Option<Book
             to: moment(45)?,
         },
         reason: row.get(46)?,
+    }))
+}
+
+/// The work sent to the repository the message of `row` is about.
+fn work(row: &Row<'_>, notice: WorkNotice) -> rusqlite::Result<Option<WorkAbout>> {
+    let Some(title) = row.get(47)? else {
+        return Ok(None);
+    };
+    Ok(Some(WorkAbout {
+        notice,
+        title,
+        said: row.get(48)?,
+        // A day the store wrote is always readable.
+        opens: row
+            .get::<_, Option<String>>(49)?
+            .and_then(|day| day.parse().ok()),
     }))
 }
 
@@ -1080,6 +1103,7 @@ fn about(
         }
         Some(NoticeTextKind::Request(_)) => return kept.request.map(NoticeAbout::Request),
         Some(NoticeTextKind::Booking(_)) => return kept.booking.map(NoticeAbout::Booking),
+        Some(NoticeTextKind::Work(_)) => return kept.work.map(NoticeAbout::Work),
         Some(NoticeTextKind::Renewed) => return Some(NoticeAbout::Renewed),
         Some(NoticeTextKind::AskedBack) => return Some(NoticeAbout::AskedBack),
         Some(NoticeTextKind::Welcome) => return Some(NoticeAbout::Welcome(kept.card)),

@@ -139,6 +139,13 @@ pub enum ModuleRefusal {
     /// (docs/specs/circulation/bookings.md, item 1).
     #[error("{0} bookings are open")]
     OpenBookings(u64),
+    /// What is sold goes to a cash register, and the library has none switched on
+    /// (docs/specs/circulation/sales.md, item 1).
+    #[error("the sales need the cash register")]
+    SalesNeedCash,
+    /// The library sells, and what is sold goes to a cash register.
+    #[error("the sales are on and need the cash register")]
+    CashHoldsSales,
 }
 
 /// A module could not be read or switched.
@@ -188,10 +195,25 @@ pub enum ModuleUse {
     Bookings(u64),
     /// The stations where patrons serve themselves, on and with a browser authorized.
     SelfService(u64),
+    /// The articles in use of the point of sale.
+    Sales(u64),
     /// The electronic resources.
     ElectronicResources(ElectronicResourcesUse),
     /// The staff API.
     StaffApi(StaffApiUse),
+    /// The works authors send to the repository.
+    AcademicDeposits(AcademicDepositsUse),
+}
+
+/// What the library keeps of the works authors send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AcademicDepositsUse {
+    /// Works sent, which nobody sees while the module is off.
+    pub waiting: u64,
+    /// Works still being written.
+    pub drafts: u64,
+    /// Whether the repository they go to is on.
+    pub repository: bool,
 }
 
 /// What the library keeps of its staff API.

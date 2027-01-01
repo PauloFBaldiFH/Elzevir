@@ -125,6 +125,8 @@ topics! {
         ItemTypesCheckinMessage,
         /// Item types returned by themselves when their time is over.
         ItemTypesReturnedAlone,
+        /// Lines of the accounts of patrons that say, for the staff, a note or who wrote them.
+        AccountNotes,
         /// Branches whose e-mail is answered at another address.
         BranchesReplyTo,
     }
@@ -294,6 +296,7 @@ pub(super) enum Table {
     FrameworkSubfields,
     CreditTypes,
     DebitTypes,
+    AccountLines,
     RecordSources,
     OverlayRules,
     MessageQueue,
@@ -316,8 +319,8 @@ pub(super) fn place(table: &str) -> Option<Place> {
     let counted = Place::Counted;
     Some(match table {
         // Read by `import-koha-prefs`, the catalog import or `migrate-koha`.
-        "account_offsets"
-        | "accountlines"
+        "account_debit_types_branches"
+        | "account_offsets"
         | "additional_contents"
         | "additional_contents_localizations"
         | "alert"
@@ -441,6 +444,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "marc_subfield_structure" => Place::Read(Table::FrameworkSubfields),
         "account_credit_types" => Place::Read(Table::CreditTypes),
         "account_debit_types" => Place::Read(Table::DebitTypes),
+        "accountlines" => Place::Read(Table::AccountLines),
         "record_sources" => Place::Read(Table::RecordSources),
         "marc_overlay_rules" => Place::Read(Table::OverlayRules),
         "message_queue" => Place::Read(Table::MessageQueue),
@@ -490,7 +494,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
 
         // Details of a subject whose own table is counted below.
         "account_credit_types_branches"
-        | "account_debit_types_branches"
         | "club_enrollment_fields"
         | "club_enrollments"
         | "club_fields"

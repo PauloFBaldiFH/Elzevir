@@ -151,6 +151,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ),
     (
         "patron_categories",
+        "sends_works",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
         "self_renewal",
         "a rule of the category, not of what is reported",
     ),
@@ -329,6 +334,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "account_lines",
         "counts_to_loans",
         "what Koha said of a charge of a type the library made there, for the limit of loans",
+    ),
+    (
+        "account_lines",
+        "sale_id",
+        "the sale it was made in, which has a page of its own",
     ),
     (
         "account_lines",

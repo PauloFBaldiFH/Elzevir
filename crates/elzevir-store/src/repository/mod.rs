@@ -218,12 +218,17 @@ fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<Option<r::UploadReceipt>, Re
                 embargo::take_away(c, *id).map_err(db)?;
                 visible = read::snapshot(c, *id)?.1;
             }
+            let waited = deposit.state == r::DepositState::Draft;
             let changed = deposit.apply(edit, visible)?;
             persist_edit(c, *id, edit, cmd.at)?;
             if matches!(edit, r::Edit::EndEmbargo { .. })
                 && deposit.state == r::DepositState::Published
             {
                 publish(c, id.0.to_be_bytes(), cmd.at)?;
+            }
+            if waited && deposit.state == r::DepositState::Published {
+                crate::submissions::notices::tell_opened(tx, *id)
+                    .map_err(|_| r::RepositoryError::Unavailable)?;
             }
             if let r::Edit::Move(file, _) = edit {
                 persist_positions(c, &deposit, *file)?;

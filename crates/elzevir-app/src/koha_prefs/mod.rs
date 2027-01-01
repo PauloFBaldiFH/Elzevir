@@ -353,7 +353,7 @@ impl PrefsReport {
         use elzevir_domain::account::DebitType;
 
         let owed = (spared.iter())
-            .filter(|kind| !matches!(kind, DebitType::Payout | DebitType::Void))
+            .filter(|kind| !matches!(kind, DebitType::Payout | DebitType::Void | DebitType::Sale))
             .map(|kind| kind.code());
         if let Some(set) = OptionSet::of(owed).filter(|set| !set.names().is_empty()) {
             self.policy_choices.push((

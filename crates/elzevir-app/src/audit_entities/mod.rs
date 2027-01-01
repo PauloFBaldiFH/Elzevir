@@ -130,6 +130,10 @@ pub enum AuditEntity {
     /// A provider of the institution's sign-in
     /// (docs/specs/operations/institutional-login.md, item 7).
     SignInProvider,
+    /// What the library sells (docs/specs/circulation/sales.md, item 22).
+    SaleArticle,
+    /// A sale (the same item).
+    Sale,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -163,7 +167,7 @@ pub const SELF_SERVICE: i64 = 13;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 42] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -204,6 +208,8 @@ impl AuditEntity {
         Self::OnlinePlatform,
         Self::OnlinePackage,
         Self::SignInProvider,
+        Self::SaleArticle,
+        Self::Sale,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -251,6 +257,8 @@ impl AuditEntity {
             Self::OnlinePlatform => 38,
             Self::OnlinePackage => 39,
             Self::SignInProvider => 40,
+            Self::SaleArticle => 41,
+            Self::Sale => 42,
         }
     }
 
@@ -426,6 +434,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::CaptureUsage(..)
         | WriteCommand::AssistantTurn(..)
         | WriteCommand::Repository(_)
+        // The library has nothing to look at before it is sent, and its author no history.
+        | WriteCommand::Submissions(_)
         // A previous copy is a folder beside the institution, not an entity with a
         // history; the audit row names it (backup.md, "The previous copy").
         | WriteCommand::PreviousCopyRemoved(_)
@@ -433,6 +443,17 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::RestoreLeftoversRemoved(_)
         // The result it keeps, or why there is none, shows on the page of the report.
         | WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
+        // Of the patron who sent it, as opening their record; an approval, of the record too.
+        WriteCommand::ReviewSubmission(review) => Touches::default()
+            .id(E::Patron, review.author.0)
+            .ids(
+                E::Instance,
+                as_variant!(output, WriteOutput::Reviewed)
+                    .copied()
+                    .flatten()
+                    .map(|record| record.0),
+            )
+            .or(Untouched::Run),
         WriteCommand::ReportDelivery(DeliveryCommand::Note(note)) => match note.outcome {
             // A message about to leave; what became of it is another line.
             O::Waiting => Touched::Nothing(Untouched::Internal),
@@ -490,6 +511,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::MigrateKohaLabelBatches(_)
         | WriteCommand::BringReportGroups(_)
         | WriteCommand::BringKohaCash(_)
+        | WriteCommand::BringKohaSales(_)
         | WriteCommand::BringKohaInterlibrary(_)
         | WriteCommand::BringKohaOnline(_)
         | WriteCommand::BringKohaCourse(_)
@@ -566,6 +588,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::Offline(_) => offline(output),
         WriteCommand::Cash(command) => cash(command, output),
+        WriteCommand::Sales(command) => sales(command, output),
         WriteCommand::Courses(_) => course(output),
         WriteCommand::Interlibrary(_) => interlibrary(output),
         WriteCommand::Online(command) => families::online(command, output),
@@ -1126,6 +1149,31 @@ fn interlibrary(output: &WriteOutput) -> Touched {
         .maybe(AuditEntity::PartnerLibrary, partner)
         .maybe(AuditEntity::InterlibraryRequest, request)
         .maybe(AuditEntity::Item, item)
+        .or(Untouched::Internal)
+}
+
+/// The article, or the sale and who bought it.
+fn sales(command: &crate::sales::SalesCommand, output: &WriteOutput) -> Touched {
+    use crate::sales::{SalesCommand, SalesOutput};
+    let (article, sale) = match as_variant!(output, WriteOutput::Sales) {
+        Some(SalesOutput::Article(article)) => (Some(article.0), None),
+        Some(SalesOutput::Sold { sale, again: false } | SalesOutput::Refunded(sale)) => {
+            (None, Some(sale.0))
+        }
+        // The same form again changed nothing.
+        Some(SalesOutput::Sold { again: true, .. }) | None => (None, None),
+    };
+    let patron = match command {
+        SalesCommand::Sell(sell) if sale.is_some() => sell.patron,
+        SalesCommand::Sell(_)
+        | SalesCommand::Refund(_)
+        | SalesCommand::AddArticle(_)
+        | SalesCommand::ChangeArticle { .. } => None,
+    };
+    Touches::default()
+        .maybe(AuditEntity::SaleArticle, article)
+        .maybe(AuditEntity::Sale, sale)
+        .maybe(AuditEntity::Patron, patron.map(|patron| patron.0))
         .or(Untouched::Internal)
 }
 

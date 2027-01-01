@@ -137,11 +137,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let staff = crate::koha_staff_cli::migrate(store, &read.plan)
         .map_err(|e| format!("staff accounts: {e}"))?;
     report.push(crate::koha_staff_cli::report(&read.plan, &staff));
-    // Before the accounts, whose lines go to the sessions.
-    report.push(
-        crate::koha_cash_cli::migrate(store, &read.plan)
-            .map_err(|e| format!("cash registers: {e}"))?,
-    );
+    bring_desk_money(store, &read.plan, &mut report)?;
     migrate_patron_details(store, &read.plan, &mut report)?;
     migrate_pages(store, &read, language, &mut report)?;
 
@@ -220,6 +216,22 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(elzevir_web::koha_switch::report::notices(&texts, &notices));
     report.push(left_behind_report(&read.left_behind)?);
     print!("{}", report.concat());
+    Ok(())
+}
+
+/// The cash registers and then what was sold at them, before the accounts, whose lines go to
+/// the sessions.
+fn bring_desk_money(
+    store: &ElzevirStore,
+    plan: &KohaPlan,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    report.push(
+        crate::koha_cash_cli::migrate(store, plan).map_err(|e| format!("cash registers: {e}"))?,
+    );
+    report.push(
+        crate::koha_sales_cli::migrate(store, plan).map_err(|e| format!("point of sale: {e}"))?,
+    );
     Ok(())
 }
 

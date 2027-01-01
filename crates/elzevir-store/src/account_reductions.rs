@@ -3,14 +3,15 @@
 //! (docs/specs/circulation/account.md, items 45 to 49).
 
 use elzevir_app::accounts::{
-    AccountLine, AccountLineId, LineKind, ReduceCharge, ReduceRefusal, Reduced,
+    AccountLine, AccountLineId, LineKind, PaidRenewal, ReduceCharge, ReduceRefusal, Reduced, SendId,
 };
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{CreditType, DebitType, Reducible, Reduction, RefundTo};
-use elzevir_domain::catalog::Money;
+use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{owed, placed, recorded, settle};
@@ -20,18 +21,20 @@ use crate::catalog::exists;
 use crate::{CommandFailed, StoreError};
 
 /// The charge `line` of `patron`, with what was given, refunded and discounted of it; `None`
-/// when it is not a charge that takes a reduction (item 48).
+/// when it is not a charge that takes a reduction (item 48). A charge of a sale may have no
+/// patron (docs/specs/circulation/sales.md, item 9).
 pub(crate) fn reducible(
     connection: &Connection,
-    patron: PatronId,
+    patron: impl Into<Option<PatronId>>,
     line: AccountLineId,
 ) -> rusqlite::Result<Option<Reducible>> {
+    let patron = patron.into();
     let charge: Option<(Option<String>, Money, Money, Option<i64>)> = connection
         .prepare_cached(
             "SELECT debit_type, amount, outstanding, loan_id FROM account_lines
-             WHERE id = ?1 AND patron_id = ?2",
+             WHERE id = ?1 AND patron_id IS ?2",
         )?
-        .query_row(params![line.0, patron.0], |row| {
+        .query_row(params![line.0, patron.map(|patron| patron.0)], |row| {
             Ok((
                 row.get(0)?,
                 Money(row.get(1)?),
@@ -109,7 +112,7 @@ pub(crate) fn reducible(
 /// losing it (docs/specs/circulation/lost-items.md, item 15).
 fn found_again(
     connection: &Connection,
-    (patron, line): (PatronId, AccountLineId),
+    (patron, line): (Option<PatronId>, AccountLineId),
     kind: DebitType,
     loan: Option<i64>,
 ) -> rusqlite::Result<Money> {
@@ -121,7 +124,7 @@ fn found_again(
     connection
         .prepare_cached(
             "SELECT coalesce(-sum(c.amount), 0) FROM account_lines c
-             WHERE c.patron_id = ?1 AND c.credit_type = ?2 AND c.loan_id = ?3
+             WHERE c.patron_id IS ?1 AND c.credit_type = ?2 AND c.loan_id = ?3
                AND coalesce(c.status, '') <> 'VOID'
                AND ?4 = coalesce((SELECT d.id FROM account_offsets o
                                   JOIN account_lines d ON d.id = o.debit_id
@@ -130,7 +133,13 @@ fn found_again(
                                   ORDER BY o.id LIMIT 1), ?4)",
         )?
         .query_row(
-            params![patron.0, refund.code(), loan, line.0, kind.code()],
+            params![
+                patron.map(|patron| patron.0),
+                refund.code(),
+                loan,
+                line.0,
+                kind.code()
+            ],
             |row| row.get(0).map(Money),
         )
 }
@@ -207,17 +216,55 @@ pub(crate) fn reduce(
     let request = request.checked().map_err(refused)?;
     let charge = checked(connection, &request)?;
     let handed = handed(connection, &request, demand)?;
-    post(connection, &request, (charge, handed), policy)
+    let giving = Giving {
+        line: request.line,
+        reduction: request.reduction,
+        amount: request.amount,
+        reason: &request.reason,
+        desk: request.desk,
+        at: &request.at,
+        send: &request.send,
+    };
+    let posted = || {
+        let given = post(connection, &giving, (charge, handed), policy)?;
+        Ok(Reduced {
+            credit: given.credit,
+            payout: given.payout,
+            owed: owed(connection, request.patron)?,
+            items: given.items,
+            renewals: given.renewals,
+        })
+    };
+    posted()
         .map(|reduced| WriteOutput::Circulation(CirculationOutput::Reduced(reduced)))
-        .map_err(|error| CommandFailed::from(StoreError::from(error)))
+        .map_err(|error: rusqlite::Error| CommandFailed::from(StoreError::from(error)))
 }
 
 /// How the money of a refund leaves: by which method, and out of which session of a cash
 /// register (docs/specs/circulation/cash-register.md, items 14 and 38).
 #[derive(Default)]
-struct Handed {
-    method: Option<String>,
-    place: Option<Place>,
+pub(crate) struct Handed {
+    pub(crate) method: Option<String>,
+    pub(crate) place: Option<Place>,
+}
+
+/// A reduction of a charge, whoever it is of.
+pub(crate) struct Giving<'a> {
+    pub(crate) line: AccountLineId,
+    pub(crate) reduction: Reduction,
+    pub(crate) amount: Money,
+    pub(crate) reason: &'a str,
+    pub(crate) desk: BranchId,
+    pub(crate) at: &'a Zoned,
+    pub(crate) send: &'a SendId,
+}
+
+/// What a reduction wrote.
+pub(crate) struct Given {
+    credit: AccountLineId,
+    payout: Option<AccountLineId>,
+    items: Vec<ItemId>,
+    renewals: Vec<PaidRenewal>,
 }
 
 /// Nothing leaves but by a refund handed to the patron.
@@ -254,18 +301,19 @@ fn handed(
 }
 
 /// Writes the lines and movements of a reduction that may be made.
-fn post(
+pub(crate) fn post(
     connection: &Connection,
-    request: &ReduceCharge,
+    request: &Giving<'_>,
     (charge, leaving): (Reducible, Handed),
     policy: &CirculationPolicy,
-) -> rusqlite::Result<Reduced> {
+) -> rusqlite::Result<Given> {
     let (at, amount) = (request.at.to_string(), request.amount);
-    let terms = (&request.at, policy);
+    let terms = (request.at, policy);
     connection.execute(
         "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, item_id,
-                                    branch_id, note, created_at, updated_at, send_id)
-         SELECT patron_id, ?2, ?3, ?3, item_id, ?4, ?5, ?6, ?6, ?7
+                                    branch_id, note, created_at, updated_at, send_id,
+                                    sale_id)
+         SELECT patron_id, ?2, ?3, ?3, item_id, ?4, ?5, ?6, ?6, ?7, sale_id
          FROM account_lines WHERE id = ?1",
         params![
             request.line.0,
@@ -305,8 +353,8 @@ fn post(
         connection.execute(
             "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, item_id,
                                         branch_id, note, created_at, updated_at,
-                                        payment_method)
-             SELECT patron_id, ?2, ?3, ?3, item_id, ?4, ?5, ?6, ?6, ?7
+                                        payment_method, sale_id)
+             SELECT patron_id, ?2, ?3, ?3, item_id, ?4, ?5, ?6, ?6, ?7, sale_id
              FROM account_lines WHERE id = ?1",
             params![
                 request.line.0,
@@ -324,10 +372,9 @@ fn post(
         settle(connection, credited, &[(line, amount)], terms)?;
         payout = Some(AccountLineId(line));
     }
-    Ok(Reduced {
+    Ok(Given {
         credit: AccountLineId(credit),
         payout,
-        owed: owed(connection, request.patron)?,
         items,
         renewals,
     })
@@ -340,7 +387,7 @@ fn post(
 pub(crate) fn cancel_whole(
     connection: &Connection,
     line: i64,
-    terms: (&jiff::Zoned, &CirculationPolicy),
+    terms: (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<()> {
     let at = terms.0.to_string();
     let amount: i64 = connection.query_row(

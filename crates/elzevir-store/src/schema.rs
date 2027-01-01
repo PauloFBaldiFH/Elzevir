@@ -1940,7 +1940,15 @@ const MIGRATIONS: &[&str] = &[
     // 527: what an additional patron field of sensitive data is needed for, a column added by
     // `patron_fields::add_purpose_column`.
     "",
-    // 528: the contributors of one edition (authorities.md, items 90 to 97).
+    // 528: what the library sells, and account lines with no patron (sales.md, items 2 to 21).
+    include_str!("sales.sql"),
+    // 529: the works authors send (the same, section 5), and columns of `submissions::add`.
+    include_str!("submissions/schema.sql"),
+    // 530: what the library decided about them (the same, section 6).
+    include_str!("submissions/decisions.sql"),
+    // 531: what a message to who sent a work says of it (the same, item 21).
+    include_str!("submissions/notices.sql"),
+    // 532: the contributors of one edition (authorities.md, items 90 to 97).
     include_str!("instance_contributions.sql"),
 ];
 
@@ -2312,6 +2320,8 @@ const KIT_ITEMS_VERSION: i64 = 519;
 /// The migration of the self-service stations, and of the choice of who borrows on a device of
 /// their own.
 const SELF_SERVICE_VERSION: i64 = 524;
+/// The migration of the sales, which makes the patron of an account line optional.
+const SALES_VERSION: i64 = 528;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.
@@ -2342,6 +2352,9 @@ const SYSTEM_ACCOUNTS_VERSION: i64 = 522;
 
 /// The migration of the embargo and the licence of a deposit.
 const EMBARGO_VERSION: i64 = 526;
+
+/// The migration that creates `submissions`.
+const SUBMISSIONS_VERSION: i64 = 529;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2489,7 +2502,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 /// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
 /// patron. The last two rebuild the register of batches, which the merges of records and the
 /// batches of patrons and of records point at, and the definitions of the reports.
-const NOTICE_REBUILDS: [i64; 9] = [
+const NOTICE_REBUILDS: [i64; 10] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
@@ -2499,6 +2512,7 @@ const NOTICE_REBUILDS: [i64; 9] = [
     SUBSCRIPTION_BATCHES_VERSION,
     INSTITUTION_REPORTS_VERSION,
     REQUEST_NOTICES_VERSION,
+    SALES_VERSION,
 ];
 
 fn migrate_range(

@@ -93,7 +93,7 @@ fn the_switch_brings_the_registers_the_cash_ups_and_the_session_of_each_payment(
         "cash registers: 2 brought, 1 left out; cash-ups brought as sessions that were not counted: 3, left out: 0",
         "the module of the cash registers is on, as in Koha",
         "registers left open with the money received since the last cash-up: 1; count each one at the desk",
-        "account lines of sales to nobody, which stay in Koha: 1",
+        "account lines of sales to nobody that cannot come, and stay in Koha: 1",
         "they left 3.00 in the drawers that come open, which the first count shows as money too much",
     ] {
         assert!(
@@ -244,5 +244,68 @@ CREATE TABLE `biblio_metadata`";
     assert!(
         report.contains("from account_credit_types.credit_number_enabled"),
         "{report}"
+    );
+}
+
+/// Items 23 to 25 of docs/specs/circulation/sales.md.
+#[test]
+fn the_switch_brings_what_was_sold_to_nobody_and_turns_the_point_of_sale_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let (sql, data) = (dir.path().join("koha.sql"), dir.path().join("data"));
+    let dump = DUMP
+        .replace(
+            "('UseCashRegisters','1')",
+            "('UseCashRegisters','1'),('EnablePointOfSale','1')",
+        )
+        .replace(
+            "1,'CTR');\nCREATE TABLE `account_offsets`",
+            "1,'CTR'),
+  (12,NULL,'2026-10-01 19:00:00',3,NULL,'BAG',NULL,0,'2026-10-01 19:00:00',NULL,'CTR');
+CREATE TABLE `account_debit_types` (`code` varchar(80), `description` varchar(200),
+  `can_be_invoiced` tinyint(1), `can_be_sold` tinyint(1), `default_amount` decimal(28,6),
+  `is_system` tinyint(1), `archived` tinyint(1));
+INSERT INTO `account_debit_types` VALUES ('BAG','Sacola',0,1,3.000000,0,0);
+CREATE TABLE `account_offsets`",
+        )
+        .replace(
+            "'2026-10-01 14:05:00');\nCREATE TABLE `biblio",
+            "'2026-10-01 14:05:00'),
+  (2,11,12,'APPLY',-3,'2026-10-01 19:00:00');\nCREATE TABLE `biblio",
+        );
+    std::fs::write(&sql, dump).unwrap();
+    let output = switch(&sql, &data);
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{error}");
+    let report = String::from_utf8_lossy(&output.stdout);
+    for line in [
+        "point of sale: 1 articles brought, 0 left out; sales brought: 1, already here: 0, left out: 0",
+        "the module of the point of sale is on, as in Koha",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line}\n{report}"
+        );
+    }
+    assert!(!report.contains("sales to nobody"), "{report}");
+    assert_eq!(
+        rows(
+            &data,
+            "SELECT i.name || ' ' || i.quantity || ' ' || i.unit || ' ' ||
+                    (SELECT count(*) FROM account_lines l
+                     WHERE l.sale_id = s.id AND l.patron_id IS NULL)
+             FROM sales s JOIN account_lines c ON c.sale_id = s.id
+             JOIN sale_lines i ON i.line_id = c.id",
+        ),
+        ["Sacola 1 300 2"]
+    );
+    // The open drawer has it with the payment of the patron.
+    assert_eq!(
+        rows(
+            &data,
+            "SELECT 'x' || sum(-l.amount) FROM cash_session_lines c
+             JOIN account_lines l ON l.id = c.line_id
+             JOIN cash_sessions s ON s.id = c.session_id WHERE s.state = 'open'",
+        ),
+        ["x1200"]
     );
 }

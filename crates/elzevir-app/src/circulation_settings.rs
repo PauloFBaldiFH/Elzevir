@@ -814,6 +814,8 @@ pub fn number_fits(choice: ChoiceKey, number: u32) -> bool {
         }
         // What another system did is not forgotten within a month.
         ChoiceKey::StaffApiCallDays => number >= 30,
+        // A file of nothing is no file.
+        ChoiceKey::SentFileMegabytes => number >= 1,
         _ => true,
     }
 }
@@ -833,6 +835,10 @@ pub const fn most(choice: ChoiceKey) -> u32 {
         // Years of age.
         K::PatronAgeRestriction | K::PatronSelfRegistrationAgeRestriction => 130,
         K::CourseEndNoticeDays | K::OfflineOldestDays | K::OnlineNoticeDays => 365,
+        // Ten years.
+        K::SentEmbargoMonths => 120,
+        // What the repository keeps in one file, in megabytes.
+        K::SentFileMegabytes => 1_024,
         // Two years.
         K::StaffApiCallDays => 730,
         // How many of something one patron or one Item has.
@@ -1411,6 +1417,11 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
         ChoiceKey::Renewals => boolean(policies.opac.renewals()),
         ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),
+        ChoiceKey::SentWorkKinds => written(policies.opac.sent_work_kinds()),
+        ChoiceKey::SentEmbargoMonths => whole(policies.opac.sent_embargo_months()),
+        ChoiceKey::SentFileMegabytes => whole(policies.opac.sent_file_megabytes()),
+        ChoiceKey::SentOnlyPdf => boolean(policies.opac.sent_only_pdf()),
+        ChoiceKey::SentDeclaration => written(policies.opac.sent_declaration()),
         ChoiceKey::ApprovedAtOnce => boolean(policies.opac.approved_at_once()),
         ChoiceKey::OverLimitWaits => boolean(policies.opac.over_limit_waits()),
         ChoiceKey::RequestMails => {

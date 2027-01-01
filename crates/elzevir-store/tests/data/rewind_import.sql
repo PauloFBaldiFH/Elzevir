@@ -1,4 +1,4 @@
--- Undo migration 528 (the contributors of one edition).
+-- Undo migration 532 (the contributors of one edition).
 DROP TRIGGER authority_index_edition_moved;
 DROP TRIGGER authority_index_edition_contribution_removed;
 DROP TRIGGER authority_index_edition_contribution_changed;
@@ -7,6 +7,55 @@ DROP TABLE authority_merge_instances;
 DROP VIEW authority_uses;
 DROP TABLE instance_contribution_identifiers;
 DROP TABLE instance_contributions;
+-- Undo migration 531 (the notices about the works sent).
+DROP TABLE notice_works;
+DELETE FROM notice_texts WHERE kind LIKE 'WORK_%';
+-- Undo migration 530 (what the library decided about the works sent).
+DROP TABLE submission_decisions;
+-- Undo migration 529 (the works authors send).
+DROP TABLE submission_files;
+DROP TABLE submissions;
+ALTER TABLE opac_account_settings DROP COLUMN sent_work_kinds;
+ALTER TABLE opac_account_settings DROP COLUMN sent_embargo_months;
+ALTER TABLE opac_account_settings DROP COLUMN sent_file_megabytes;
+ALTER TABLE opac_account_settings DROP COLUMN sent_only_pdf;
+ALTER TABLE opac_account_settings DROP COLUMN sent_declaration;
+ALTER TABLE patron_categories DROP COLUMN sends_works;
+-- Undo migration 528 (the sales, and account lines with no patron).
+CREATE TABLE account_lines_old (
+    id              INTEGER PRIMARY KEY,
+    patron_id       INTEGER NOT NULL REFERENCES patrons (id),
+    debit_type      TEXT,
+    credit_type     TEXT,
+    status          TEXT,
+    amount          INTEGER NOT NULL,
+    outstanding     INTEGER NOT NULL,
+    item_id         INTEGER,
+    loan_id         INTEGER,
+    branch_id       INTEGER,
+    staff_id        INTEGER,
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL,
+    note            TEXT,
+    send_id         TEXT,
+    payment_method  TEXT,
+    receipt_number  TEXT,
+    counts_to_loans INTEGER CHECK (counts_to_loans IN (0, 1)),
+    CHECK ((debit_type IS NULL) <> (credit_type IS NULL))
+);
+INSERT INTO account_lines_old
+SELECT id, patron_id, debit_type, credit_type, status, amount, outstanding, item_id, loan_id,
+       branch_id, staff_id, created_at, updated_at, note, send_id, payment_method,
+       receipt_number, counts_to_loans
+FROM account_lines;
+DROP TABLE sale_lines;
+DROP TABLE account_lines;
+ALTER TABLE account_lines_old RENAME TO account_lines;
+CREATE INDEX account_lines_by_patron ON account_lines (patron_id);
+CREATE UNIQUE INDEX account_lines_by_send ON account_lines (send_id) WHERE send_id IS NOT NULL;
+DROP TABLE sales;
+DROP TABLE sale_article_branches;
+DROP TABLE sale_articles;
 -- Undo migration 527 (the mark of sensitive data of an additional patron field).
 ALTER TABLE patron_fields DROP COLUMN purpose;
 -- Undo migration 526 (the embargo and the licence of a deposit).

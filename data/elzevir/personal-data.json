@@ -108,7 +108,7 @@
       "table": "account_lines",
       "links": ["patron_id"],
       "personal": ["note"],
-      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "send_id", "payment_method", "receipt_number", "counts_to_loans"],
+      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "send_id", "payment_method", "receipt_number", "counts_to_loans", "sale_id"],
       "export": ["account_lines"],
       "movement": {"patron_id": "account"},
       "anonymize": "clear",
@@ -226,6 +226,15 @@
       "why": "What a message says of a booking, only until it goes; anonymizing deletes the rows (bookings.md, item 27)."
     },
     {
+      "table": "notice_works",
+      "through": "notices",
+      "personal": ["title", "said"],
+      "other": ["notice_id", "opens"],
+      "export": ["notice_works"],
+      "anonymize": "custom",
+      "why": "What a message says of a work its author sent to the repository, only until it goes; anonymizing deletes the rows (academic-output.md, item 21)."
+    },
+    {
       "table": "notice_loan_notes",
       "through": "notices",
       "personal": ["note"],
@@ -296,6 +305,33 @@
       "export": ["system_access"],
       "movement": {},
       "anonymize": "delete"
+    },
+    {
+      "table": "submissions",
+      "links": ["patron_id"],
+      "personal": ["work"],
+      "other": ["id", "state", "changed_at", "row_version", "sent_on", "declaration", "declared_at"],
+      "export": ["sent_works"],
+      "movement": {"patron_id": "requests"},
+      "anonymize": "delete"
+    },
+    {
+      "table": "submission_files",
+      "through": "submissions",
+      "personal": ["name"],
+      "other": ["id", "submission_id", "role", "media_type", "object_hash", "added_at"],
+      "export": ["sent_works"],
+      "anonymize": "custom",
+      "why": "The files go with the work they are of (academic-output.md, item 22)."
+    },
+    {
+      "table": "submission_decisions",
+      "through": "submissions",
+      "personal": ["words", "changed"],
+      "other": ["id", "submission_id", "verdict", "staff_id", "decided_at", "deposit_id"],
+      "export": ["sent_works"],
+      "anonymize": "custom",
+      "why": "The decisions go with the work they are of (academic-output.md, item 22)."
     },
     {
       "table": "system_requests",

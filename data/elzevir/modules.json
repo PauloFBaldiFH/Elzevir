@@ -304,6 +304,60 @@
         "circulation.self_service."
       ],
       "permissions": []
+    },
+    {
+      "key": "sales",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "sales/"
+      ],
+      "routes": [
+        "/equipe/circulacao/vendas",
+        "/equipe/circulacao/vendas/lista",
+        "/equipe/circulacao/vendas/{sale}",
+        "/equipe/circulacao/vendas/{sale}/historico",
+        "/equipe/admin/artigos",
+        "/equipe/admin/artigos/novo",
+        "/equipe/admin/artigos/{article}",
+        "/equipe/admin/artigos/{article}/historico"
+      ],
+      "commands": [
+        "sales."
+      ],
+      "choices": [],
+      "permissions": [
+        "sale_articles",
+        "refund_sales"
+      ]
+    },
+    {
+      "key": "academic_deposits",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "academic_deposits/"
+      ],
+      "routes": [
+        "/equipe/repositorio/recebidos",
+        "/equipe/repositorio/recebidos/{work}",
+        "/equipe/repositorio/recebidos/{work}/arquivos/{file}",
+        "/conta/trabalhos",
+        "/conta/trabalhos/novo",
+        "/conta/trabalhos/{work}",
+        "/conta/trabalhos/{work}/arquivos",
+        "/conta/trabalhos/{work}/arquivos/{file}",
+        "/conta/trabalhos/{work}/enviar",
+        "/conta/trabalhos/{work}/retirar",
+        "/conta/trabalhos/{work}/apagar"
+      ],
+      "commands": [
+        "submissions."
+      ],
+      "choices": [
+        "opac.academic_deposits."
+      ],
+      "permissions": ["repository_review"]
     }
   ]
 }

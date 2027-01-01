@@ -14,14 +14,18 @@ use std::{
 };
 use tokio::sync::mpsc;
 
-async fn part<T>(read: impl Future<Output = Result<T, MultipartError>>) -> Result<T, Failure> {
+/// Waits for a piece of a form, but not for ever.
+pub(crate) async fn part<T>(
+    read: impl Future<Output = Result<T, MultipartError>>,
+) -> Result<T, Failure> {
     tokio::time::timeout(Duration::from_secs(90), read)
         .await
         .map_err(|_| Failure(StatusCode::REQUEST_TIMEOUT, "upload_timeout"))?
         .map_err(|e| Failure(e.status(), "invalid_multipart"))
 }
 
-async fn parameter(form: &mut Multipart, name: &str) -> Result<String, Failure> {
+/// The short text `name`, which must be the next field of the form.
+pub(crate) async fn parameter(form: &mut Multipart, name: &str) -> Result<String, Failure> {
     let mut field = part(form.next_field()).await?.ok_or_else(bad)?;
     if field.name() != Some(name) || field.file_name().is_some() {
         return Err(bad());
@@ -36,15 +40,29 @@ async fn parameter(form: &mut Multipart, name: &str) -> Result<String, Failure> 
     String::from_utf8(value).map_err(|_| bad())
 }
 
-// Only a complete multipart closing boundary may be translated to EOF for the object store.
-enum Packet {
+/// A piece of a file on its way to who reads it. Only a complete multipart closing boundary
+/// may be translated to EOF for the object store.
+pub(crate) enum Packet {
+    /// The next bytes.
     Data(Bytes),
+    /// The file arrived whole.
     End,
 }
-struct UploadReader {
+/// The file, as a blocking reader.
+pub(crate) struct UploadReader {
     receiver: mpsc::Receiver<Packet>,
     pending: Bytes,
     finished: bool,
+}
+impl UploadReader {
+    /// Reads what `receiver` brings.
+    pub(crate) const fn new(receiver: mpsc::Receiver<Packet>) -> Self {
+        Self {
+            receiver,
+            pending: Bytes::new(),
+            finished: false,
+        }
+    }
 }
 impl Read for UploadReader {
     fn read(&mut self, dest: &mut [u8]) -> io::Result<usize> {
@@ -111,17 +129,10 @@ pub(super) async fn upload(
     let (sender, receiver) = mpsc::channel(1);
     let worker = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        desk.port.upload(
-            actor,
-            upload,
-            &mut UploadReader {
-                receiver,
-                pending: Bytes::new(),
-                finished: false,
-            },
-        )
+        desk.port
+            .upload(actor, upload, &mut UploadReader::new(receiver))
     });
-    let forwarded = forward(field, &sender).await;
+    let forwarded = forward(field, &sender, MAX_FILE).await;
     let completed = match forwarded {
         Ok(true) => match part(form.next_field()).await {
             Ok(None) => {
@@ -142,7 +153,6 @@ pub(super) async fn upload(
     Ok(redirect(deposit))
 }
 
-// False means the installer already returned an error; preserve its diagnostic.
 /// The most a busy refusal reads from the request before it answers.
 const DISCARD_LIMIT: usize = 64 * 1024;
 
@@ -168,15 +178,18 @@ async fn discard(form: &mut Multipart) {
     drop(tokio::time::timeout(Duration::from_secs(2), drain).await);
 }
 
-async fn forward(
+/// Sends the bytes of `field` on, up to `most`. False means that who reads them stopped,
+/// with an error of its own to tell.
+pub(crate) async fn forward(
     mut field: axum::extract::multipart::Field<'_>,
     sender: &mpsc::Sender<Packet>,
+    most: usize,
 ) -> Result<bool, Failure> {
     let mut total = 0usize;
     while let Some(chunk) = part(field.chunk()).await? {
         total = total
             .checked_add(chunk.len())
-            .filter(|size| *size <= MAX_FILE)
+            .filter(|size| *size <= most)
             .ok_or_else(|| error(r::RepositoryError::TooLarge))?;
         if sender.send(Packet::Data(chunk)).await.is_err() {
             return Ok(false);

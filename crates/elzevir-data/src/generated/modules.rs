@@ -28,6 +28,10 @@ pub enum Module {
     StaffApi,
     /// `self_service`.
     SelfService,
+    /// `sales`.
+    Sales,
+    /// `academic_deposits`.
+    AcademicDeposits,
 }
 
 impl Module {
@@ -274,6 +278,47 @@ impl Module {
                 choices: &["circulation.self_service."],
                 permissions: &[],
             },
+            Self::Sales => &ModuleInfo {
+                module: Self::Sales,
+                key: "sales",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/vendas",
+                    "/equipe/circulacao/vendas/lista",
+                    "/equipe/circulacao/vendas/{sale}",
+                    "/equipe/circulacao/vendas/{sale}/historico",
+                    "/equipe/admin/artigos",
+                    "/equipe/admin/artigos/novo",
+                    "/equipe/admin/artigos/{article}",
+                    "/equipe/admin/artigos/{article}/historico",
+                ],
+                commands: &["sales."],
+                choices: &[],
+                permissions: &["sale_articles", "refund_sales"],
+            },
+            Self::AcademicDeposits => &ModuleInfo {
+                module: Self::AcademicDeposits,
+                key: "academic_deposits",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/repositorio/recebidos",
+                    "/equipe/repositorio/recebidos/{work}",
+                    "/equipe/repositorio/recebidos/{work}/arquivos/{file}",
+                    "/conta/trabalhos",
+                    "/conta/trabalhos/novo",
+                    "/conta/trabalhos/{work}",
+                    "/conta/trabalhos/{work}/arquivos",
+                    "/conta/trabalhos/{work}/arquivos/{file}",
+                    "/conta/trabalhos/{work}/enviar",
+                    "/conta/trabalhos/{work}/retirar",
+                    "/conta/trabalhos/{work}/apagar",
+                ],
+                commands: &["submissions."],
+                choices: &["opac.academic_deposits."],
+                permissions: &["repository_review"],
+            },
         }
     }
 }
@@ -290,4 +335,6 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::Bookings.info(),
     *Module::StaffApi.info(),
     *Module::SelfService.info(),
+    *Module::Sales.info(),
+    *Module::AcademicDeposits.info(),
 ];

@@ -246,6 +246,14 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_cash_registers` permission.
     CashRegisters,
+    /// May keep the articles the library sells (docs/specs/circulation/sales.md, item 4).
+    ///
+    /// Koha: the `parameters.manage_accounts` permission.
+    SaleArticles,
+    /// May give money back of a sale (item 17 there).
+    ///
+    /// Koha: the `cash_management.anonymous_refund` permission.
+    RefundSales,
     /// May keep the courses and the periods they are given in
     /// (docs/specs/circulation/course-reserves.md, item 20).
     ///
@@ -269,6 +277,9 @@ pub enum Permission {
     InterlibraryView,
     /// Handles those requests.
     InterlibraryRequests,
+    /// Decides about the works authors send to the repository
+    /// (docs/specs/repository/academic-output.md, item 23).
+    RepositoryReview,
     /// Sees the platforms and the packages the library subscribes to
     /// (docs/specs/acquisitions/electronic-resources.md, item 3).
     ///
@@ -449,7 +460,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 90] = [
+    pub const ALL: [Self; 93] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -511,12 +522,15 @@ impl Permission {
         Self::CashSessions,
         Self::CloseCashOfOthers,
         Self::CashRegisters,
+        Self::SaleArticles,
+        Self::RefundSales,
         Self::CourseReserves,
         Self::CourseItemsAdd,
         Self::CourseItemsRemove,
         Self::InterlibraryPartners,
         Self::InterlibraryView,
         Self::InterlibraryRequests,
+        Self::RepositoryReview,
         Self::OnlineCollectionView,
         Self::OnlineAgreements,
         Self::OnlinePackages,
@@ -602,12 +616,15 @@ impl Permission {
             Self::CashSessions => "cash_sessions",
             Self::CloseCashOfOthers => "close_cash_of_others",
             Self::CashRegisters => "cash_registers",
+            Self::SaleArticles => "sale_articles",
+            Self::RefundSales => "refund_sales",
             Self::CourseReserves => "course_reserves",
             Self::CourseItemsAdd => "course_items_add",
             Self::CourseItemsRemove => "course_items_remove",
             Self::InterlibraryPartners => "interlibrary_partners",
             Self::InterlibraryView => "interlibrary_view",
             Self::InterlibraryRequests => "interlibrary_requests",
+            Self::RepositoryReview => "repository_review",
             Self::OnlineCollectionView => "online_collection_view",
             Self::OnlineAgreements => "online_agreements",
             Self::OnlinePackages => "online_packages",
@@ -699,12 +716,15 @@ impl Permission {
             "cash_sessions" => Some(Self::CashSessions),
             "close_cash_of_others" => Some(Self::CloseCashOfOthers),
             "cash_registers" => Some(Self::CashRegisters),
+            "sale_articles" => Some(Self::SaleArticles),
+            "refund_sales" => Some(Self::RefundSales),
             "course_reserves" => Some(Self::CourseReserves),
             "course_items_add" => Some(Self::CourseItemsAdd),
             "course_items_remove" => Some(Self::CourseItemsRemove),
             "interlibrary_partners" => Some(Self::InterlibraryPartners),
             "interlibrary_view" => Some(Self::InterlibraryView),
             "interlibrary_requests" => Some(Self::InterlibraryRequests),
+            "repository_review" => Some(Self::RepositoryReview),
             "online_collection_view" => Some(Self::OnlineCollectionView),
             "online_agreements" => Some(Self::OnlineAgreements),
             "online_packages" => Some(Self::OnlinePackages),
@@ -807,6 +827,8 @@ impl Permission {
                 Self::MoneyPolicy,
                 Self::CloseCashOfOthers,
                 Self::CashRegisters,
+                Self::SaleArticles,
+                Self::RefundSales,
                 Self::PrivacyPolicy,
                 Self::NoticesPolicy,
                 Self::CatalogPolicy,

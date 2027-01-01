@@ -1,0 +1,38 @@
+{# The works that wait for the library (docs/specs/repository/academic-output.md, item 23). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("received-works-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<h1>{{ t.get("received-works-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ notice.text }}</p>{% endif %}
+<p class="vendors-count">{{ total }} · {% if all %}<a href="{{ url }}">{{ t.get("received-works-waiting") }}</a>{% else %}<a href="{{ url }}?todos=1">{{ t.get("received-works-all") }}</a>{% endif %}</p>
+{% if !rows.is_empty() %}
+<div class="servers-scroll">
+<table class="currency-table servers-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("works-work-title") }}</th>
+    <th scope="col">{{ t.get("works-authors") }}</th>
+    <th scope="col">{{ t.get("works-kind") }}</th>
+    <th scope="col" aria-sort="ascending">{{ t.get("works-sent-day") }}</th>
+    <th scope="col">{{ t.get("works-embargo-until") }}</th>
+    <th scope="col">{{ t.get("received-works-standing") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.href }}">{{ row.title }}</a></th>
+    <td>{{ row.authors }}</td>
+    <td>{{ row.kind }}</td>
+    <td>{{ row.sent }}</td>
+    <td>{{ row.embargo }}</td>
+    <td>{{ row.status }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("received-works-pages") }}">{% if let Some(href) = previous %}<a href="{{ href }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %} {% if let Some(href) = next %}<a href="{{ href }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

@@ -26,6 +26,10 @@ pub use opac_discharges::{
     DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
 };
 pub use opac_interlibrary::{OpacIllForm, OpacIllFound, OpacIllList, OpacIllRow};
+pub use opac_works::{
+    AlikeRecord, OpacWork, OpacWorkFile, OpacWorkForm, OpacWorkRow, OpacWorkSend, OpacWorks,
+    ReceivedWorkPage, ReceivedWorkRow, ReceivedWorksPage, WorkAnswer, WorkTyped,
+};
 pub use search_feed::{FeedItem, SearchFeed};
 pub use staff_discharge_class::{
     DischargeClassLine, DischargeClassPatron, DischargeClassPreview, DischargeClassStatement,
@@ -177,6 +181,7 @@ mod staff_purchase_files;
 mod staff_purchase_overview;
 mod staff_recalls;
 mod staff_refusal;
+mod staff_sales;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod opac_branches;
@@ -184,6 +189,7 @@ pub use opac_branches::{BranchLine, OpacBranch, OpacBranches};
 mod opac_discharges;
 mod opac_interlibrary;
 mod opac_online;
+mod opac_works;
 mod page_problems;
 mod patron_sections;
 mod patron_template;
@@ -721,6 +727,10 @@ pub use staff_reports::{
     StudioDictionary, StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
+pub use staff_sales::{
+    ArticlePage, ArticleRow, ArticlesPage, RefundTyped, SaleListRow, SalePage, SaleSum,
+    SalesListPage, SellPage, SellRow, SoldRow,
+};
 pub use staff_second_factor::{
     AccountCode, CodeAtTheDoor, CodesAtTheDoor, KeyShown, NewKeyPage, OwnCode,
 };
@@ -2595,6 +2605,21 @@ mod tests {
             include_str!("../templates/opac_several_holds.html"),
             include_str!("../templates/opac_picked.html"),
             include_str!("../templates/zoom_toggle.html"),
+        ];
+        let missing = missing_keys(&t, &templates);
+        assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The same for the pages of the point of sale.
+    #[test]
+    fn every_key_of_the_sales_exists() {
+        let t = I18n::english().unwrap();
+        let templates = [
+            include_str!("../templates/staff_article.html"),
+            include_str!("../templates/staff_articles.html"),
+            include_str!("../templates/staff_sale.html"),
+            include_str!("../templates/staff_sales.html"),
+            include_str!("../templates/staff_sell.html"),
         ];
         let missing = missing_keys(&t, &templates);
         assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");

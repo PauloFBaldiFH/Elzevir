@@ -244,6 +244,7 @@ fn built() -> Site {
     .with_circulation_settings(Arc::clone(&store) as _)
     .with_offline_desk(Arc::clone(&store) as _)
     .with_cash_desk(Arc::clone(&store) as _)
+    .with_sales_desk(Arc::clone(&store) as _)
     .with_self_service(SelfServiceDesk::new(
         Arc::clone(&store) as _,
         Arc::clone(&store) as _,
@@ -457,6 +458,11 @@ impl Site {
         if route.starts_with("/equipe/circulacao/pedidos-de-devolucao") {
             return route.replace("{hold}", "1");
         }
+        if route.starts_with("/equipe/circulacao/vendas")
+            || route.starts_with("/equipe/admin/artigos")
+        {
+            return route.replace("{sale}", "1").replace("{article}", "1");
+        }
         if route.starts_with("/equipe/admin/estacoes") {
             return route.replace("{id}", "1");
         }
@@ -496,7 +502,8 @@ impl Site {
             .replace("{file}", &hex(FILE.0))
             .replace("{seq}", "1")
             .replace("{account}", "1")
-            .replace("{id}", "1");
+            .replace("{id}", "1")
+            .replace("{work}", "1");
         assert!(!address.contains('{'), "fill in the parameter of {route}");
         address
     }
@@ -517,6 +524,9 @@ fn never(address: &str) -> &'static str {
     if address.starts_with("/equipe/modulo/") {
         // One route draws every hub, so it is there for any name.
         "/equipe/modulo/never-existed"
+    } else if address.starts_with("/equipe/repositorio/") {
+        // The menu is of the repository there, whether the module of the works sent is on.
+        "/equipe/repositorio/never/existed"
     } else if address.starts_with("/equipe/") {
         "/equipe/never-existed"
     } else if address.starts_with("/api/") {

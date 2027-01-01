@@ -137,8 +137,8 @@ pub fn koha_permissions(
         .into_iter()
         .filter(|permission| match permission {
             Permission::StaffInterface => module(CATALOGUE),
-            // Koha has no such work, so only an account that may do everything gets it.
-            Permission::Assistant => module(SUPERLIBRARIAN),
+            // Koha has no such work, so only an account that may do everything gets these.
+            Permission::Assistant | Permission::RepositoryReview => module(SUPERLIBRARIAN),
             // The parts of the four permissions W2-06 split read the sub-permissions of
             // Koha's own pages (staff-profiles.md, item 48). A permission that covers the
             // work of more than one page needs what each of them asks, so that the switch
@@ -230,6 +230,9 @@ pub fn koha_permissions(
             }
             // Koha: `admin/cash_registers.pl`.
             Permission::CashRegisters => sub(PARAMETERS, "manage_cash_registers"),
+            // Koha: `admin/debit_types.pl`, where a kind of charge is marked as sold.
+            Permission::SaleArticles => sub(PARAMETERS, "manage_accounts"),
+            Permission::RefundSales => sub(CASH_MANAGEMENT, "anonymous_refund"),
             // Koha: `course_reserves/*.pl`.
             Permission::CourseReserves => sub(COURSE_RESERVES, "manage_courses"),
             Permission::CourseItemsAdd => sub(COURSE_RESERVES, "add_reserves"),

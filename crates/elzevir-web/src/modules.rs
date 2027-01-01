@@ -22,7 +22,9 @@ use elzevir_app::online_collection::OnlineCollection;
 use elzevir_app::online_collection::title_search::LooseTitleIndex;
 use elzevir_app::reading_lists::ReadingLists;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
+use elzevir_app::sales::SalesDesk;
 use elzevir_app::staff_api_reads::StaffApiReads;
+use elzevir_app::submissions::SubmissionDesk;
 use elzevir_app::system_accounts::SystemAccounts;
 use elzevir_app::system_requests::SystemRequests;
 use elzevir_data::module::Module;
@@ -38,6 +40,7 @@ pub(crate) struct Modules {
     desk: Option<repository_staff::Desk>,
     offline: Option<crate::offline::Desks>,
     cash: Option<crate::cash::Drawers>,
+    sales: Option<Arc<dyn SalesDesk>>,
     courses: Option<Arc<dyn CourseDesk>>,
     reading_lists: Option<Arc<dyn ReadingLists>>,
     partners: Option<Arc<dyn Partners>>,
@@ -50,6 +53,7 @@ pub(crate) struct Modules {
     self_service: Option<crate::SelfServiceDesk>,
     loose_titles: Option<Arc<dyn LooseTitleIndex>>,
     staff_api: Option<crate::staff_api::StaffApi>,
+    works: Option<crate::academic_deposits::Works>,
     /// The day the bar of the OPAC was last told whether a reading list is open.
     bar_told: Arc<Mutex<Option<Date>>>,
     /// Where the library switches them.
@@ -77,6 +81,12 @@ impl Modules {
     pub(crate) fn cash(&self) -> Option<&crate::cash::Drawers> {
         let on = self.switches.is_on(Module::Cash);
         self.cash.as_ref().filter(|_| on)
+    }
+
+    /// The articles and the sales.
+    pub(crate) fn sales(&self) -> Option<&Arc<dyn SalesDesk>> {
+        let on = self.switches.is_on(Module::Sales);
+        self.sales.as_ref().filter(|_| on)
     }
 
     /// The courses and what is aside for them.
@@ -148,6 +158,12 @@ impl Modules {
     pub(crate) fn staff_api(&self) -> Option<&crate::staff_api::StaffApi> {
         let on = self.switches.is_on(Module::StaffApi);
         self.staff_api.as_ref().filter(|_| on)
+    }
+
+    /// The works authors send, which have nowhere to go without the repository.
+    pub(crate) fn works(&self) -> Option<&crate::academic_deposits::Works> {
+        let on = self.switches.is_on(Module::AcademicDeposits) && self.repository_is_on();
+        self.works.as_ref().filter(|_| on)
     }
 
     /// Whether the library lends and borrows between libraries.
@@ -243,6 +259,13 @@ impl AppState {
     #[must_use]
     pub fn with_cash_desk(mut self, port: Arc<dyn CashDesk>) -> Self {
         self.modules.cash = Some(crate::cash::Drawers::new(port));
+        self
+    }
+
+    /// Lets the staff sell at the desk (docs/specs/circulation/sales.md, item 1).
+    #[must_use]
+    pub fn with_sales_desk(mut self, port: Arc<dyn SalesDesk>) -> Self {
+        self.modules.sales = Some(port);
         self
     }
 
@@ -347,6 +370,14 @@ impl AppState {
     #[must_use]
     pub fn with_own_interlibrary_requests(mut self, port: Arc<dyn OwnRequests>) -> Self {
         self.modules.own_requests = Some(port);
+        self
+    }
+
+    /// Lets authors send works to the repository on the OPAC
+    /// (docs/specs/repository/academic-output.md, section 5).
+    #[must_use]
+    pub fn with_works(mut self, port: Arc<dyn SubmissionDesk>) -> Self {
+        self.modules.works = Some(crate::academic_deposits::Works::new(port));
         self
     }
 

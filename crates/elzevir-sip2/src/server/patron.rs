@@ -464,6 +464,7 @@ const fn charge_name(kind: DebitType) -> &'static str {
         DebitType::Reserve => "Hold fee",
         DebitType::ReserveExpired => "Hold waiting too long",
         DebitType::Void => "Voided credit",
+        DebitType::Sale => "Sale",
     }
 }
 

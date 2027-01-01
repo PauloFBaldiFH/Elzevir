@@ -139,6 +139,7 @@ fn every_subject_is_counted_by_a_table() {
     // Counted row by row, by what a column says.
     counted.extend([
         Topic::ChargeTypes,
+        Topic::AccountNotes,
         Topic::RecordSources,
         Topic::OverlayRules,
         Topic::UnsentNotices,

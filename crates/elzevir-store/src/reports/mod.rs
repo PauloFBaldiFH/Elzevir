@@ -149,13 +149,13 @@ const PATRONS: &str = "WITH homes AS (
      WHERE ?3 IS NOT NULL OR c.id IS NOT NULL
      ORDER BY b.name COLLATE NAMES, b.id, c.name COLLATE NAMES, c.id";
 
-/// Items 9a to 9c: the payments not voided and the refunds handed to the patron, by the branch
+/// Items 9a to 9c: the payments not voided, those of a sale among them, and the refunds handed to the patron, by the branch
 /// of the entry and the method it kept.
 const PAYMENTS: &str = "SELECT b.name, a.debit_type IS NOT NULL AS handed,
             CASE WHEN a.debit_type IS NULL THEN a.payment_method END AS method,
             count(*), sum(abs(a.amount))
      FROM account_lines a LEFT JOIN branches b ON b.id = a.branch_id
-     WHERE (a.credit_type = 'PAYMENT' OR a.debit_type = 'PAYOUT')
+     WHERE (a.credit_type IN ('PAYMENT', 'PURCHASE') OR a.debit_type = 'PAYOUT')
        AND a.status IS NOT 'VOID' AND substr(a.created_at, 1, 10) BETWEEN ?1 AND ?2
      GROUP BY a.branch_id, handed, method
      ORDER BY b.name IS NULL, b.name COLLATE NAMES, a.branch_id, handed, method IS NULL,

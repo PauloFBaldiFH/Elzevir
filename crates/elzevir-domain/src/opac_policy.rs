@@ -237,6 +237,16 @@ pub struct OpacRow {
     pub renewals: Option<bool>,
     /// `opac.account.hold_requests` (Koha: `OPACHoldRequests`).
     pub hold_requests: Option<bool>,
+    /// `opac.academic_deposits.sent_work_kinds`.
+    pub sent_work_kinds: Option<String>,
+    /// `opac.academic_deposits.sent_embargo_months`.
+    pub sent_embargo_months: Option<u32>,
+    /// `opac.academic_deposits.sent_file_megabytes`.
+    pub sent_file_megabytes: Option<u32>,
+    /// `opac.academic_deposits.sent_only_pdf`.
+    pub sent_only_pdf: Option<bool>,
+    /// `opac.academic_deposits.sent_declaration`.
+    pub sent_declaration: Option<String>,
     /// `opac.interlibrary.approved_at_once` (Koha: `ILLModuleUnmediated`).
     pub approved_at_once: Option<bool>,
     /// `opac.interlibrary.over_limit_waits`.
@@ -351,6 +361,11 @@ impl OpacRow {
         patrons_by_institution_only: None,
         renewals: None,
         hold_requests: None,
+        sent_work_kinds: None,
+        sent_embargo_months: None,
+        sent_file_megabytes: None,
+        sent_only_pdf: None,
+        sent_declaration: None,
         approved_at_once: None,
         over_limit_waits: None,
         request_mails: None,
@@ -464,6 +479,18 @@ impl OpacRow {
         }
     }
 
+    /// The number saved in `column`, or the factory value of `choice`, which has no key in the
+    /// file.
+    const fn number(&self, column: Option<u32>, choice: ChoiceKey) -> Resolved<u32> {
+        match column {
+            Some(value) => Resolved {
+                value,
+                source: self.source(),
+            },
+            None => Resolved::koha_default(koha_whole_number(choice)),
+        }
+    }
+
     /// The value saved in `column`, or Koha's default of `choice`, which has no key in the
     /// file.
     const fn saved_or_koha(&self, column: Option<bool>, choice: ChoiceKey) -> Resolved<bool> {
@@ -522,6 +549,11 @@ pub struct OpacPolicy {
     patrons_by_institution_only: Resolved<bool>,
     renewals: Resolved<bool>,
     hold_requests: Resolved<bool>,
+    sent_work_kinds: Resolved<String>,
+    sent_embargo_months: Resolved<u32>,
+    sent_file_megabytes: Resolved<u32>,
+    sent_only_pdf: Resolved<bool>,
+    sent_declaration: Resolved<String>,
     approved_at_once: Resolved<bool>,
     over_limit_waits: Resolved<bool>,
     request_mails: Resolved<RequestMails>,
@@ -655,6 +687,11 @@ impl OpacPolicy {
                 row.reading_list_instructors,
                 ChoiceKey::ReadingListInstructors,
             ),
+            sent_work_kinds: row.written(row.sent_work_kinds.as_ref()),
+            sent_embargo_months: row.number(row.sent_embargo_months, ChoiceKey::SentEmbargoMonths),
+            sent_file_megabytes: row.number(row.sent_file_megabytes, ChoiceKey::SentFileMegabytes),
+            sent_only_pdf: row.saved_or_koha(row.sent_only_pdf, ChoiceKey::SentOnlyPdf),
+            sent_declaration: row.written(row.sent_declaration.as_ref()),
             approved_at_once: row.saved_or_koha(row.approved_at_once, ChoiceKey::ApprovedAtOnce),
             over_limit_waits: row.saved_or_koha(row.over_limit_waits, ChoiceKey::OverLimitWaits),
             request_mails: match row.request_mails {
@@ -917,6 +954,39 @@ impl OpacPolicy {
     #[must_use]
     pub const fn renewals(&self) -> Resolved<bool> {
         self.renewals
+    }
+
+    /// The kinds of work an author sends, one on each line; empty for those of the factory
+    /// (docs/specs/repository/academic-output.md, item 16).
+    #[must_use]
+    pub const fn sent_work_kinds(&self) -> &Resolved<String> {
+        &self.sent_work_kinds
+    }
+
+    /// For how many months an author asks that a work wait; `0` when they do not ask (the
+    /// same).
+    #[must_use]
+    pub const fn sent_embargo_months(&self) -> Resolved<u32> {
+        self.sent_embargo_months
+    }
+
+    /// The most megabytes of each file (the same, item 17).
+    #[must_use]
+    pub const fn sent_file_megabytes(&self) -> Resolved<u32> {
+        self.sent_file_megabytes
+    }
+
+    /// Whether the main file is a PDF and nothing else (the same).
+    #[must_use]
+    pub const fn sent_only_pdf(&self) -> Resolved<bool> {
+        self.sent_only_pdf
+    }
+
+    /// What an author accepts before sending; empty for the text of the factory (the same,
+    /// item 19).
+    #[must_use]
+    pub const fn sent_declaration(&self) -> &Resolved<String> {
+        &self.sent_declaration
     }
 
     /// Whether what a patron asks of another library is approved with nobody deciding

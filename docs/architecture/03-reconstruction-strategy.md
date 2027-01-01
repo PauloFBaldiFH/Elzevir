@@ -1272,7 +1272,7 @@ Conditional items have a place and start only when an outside condition holds: t
 | `W7-05` | One online access in the OPAC: windows, audiences, proxy, embargo | `W7-04` | ADR 0044 | N2, awaiting N4 |
 | `W7-06` | Usage and cost per use (COUNTER) | `W7-04`, `W4-01` | ADR 0044 | N2 |
 | `H-01b` | Item booking, in whole days and then by the hour | `W7-01`, `W2-28`; `U-03` for hours only | ADR 0042 | N3 |
-| `W7-03` | Point of sale | `W7-02` | ADR 0043 | N3 for the sum; N2 for the rest |
+| `W7-03` | Point of sale ([spec](../specs/circulation/sales.md)) | `W7-02` | ADR 0043 | N3 for the sum; N2 for the rest |
 | `W7-07` | EDIFACT: orders and responses. Part 1, the reader and the writer: [EDIFACT](../specs/acquisitions/edifact.md) | `W7-01`, `W4-14` | [ADR 0045](../adr/0045-edifact-at-the-boundary.md) (`T-ADR-17`) | N3 for the text; awaiting a vendor in test mode |
 | `W7-08` | EDIFACT: quotes, invoices, and collection of files | `W7-07` | ADR 0045 | N3 for the reading; awaiting a vendor in test mode |
 | `H-03` | Offline circulation inside the desktop application | `W6-02` | ADR 0041 | N2 |
@@ -1330,7 +1330,7 @@ Koha migration, pull request slices, and lane:
 | `W7-05` | None | 4: several sources and windows; audiences; proxy and embargo; light results | One |
 | `W7-06` | `erm_usage_*` by month, without the keys | 3: COUNTER files; cost and report; collection by itself and switch | One |
 | `H-01b` | `bookings` from today on; two kinds of rule; the bookable mark | 5: scenarios and overlap; entity and its test; calendar; OPAC and notices; switch | One |
-| `W7-03` | Lines with no patron, as sales; kinds with `can_be_sold` | 3: articles and the optional patron; sale and refund; switch | One, which rebuilds `account_lines` |
+| `W7-03` | Lines with no patron, as sales; kinds with `can_be_sold` | One ([sales.md](../specs/circulation/sales.md)), as Paulo asked for larger parts: articles, the optional patron, sale, refund, and the switch | One, which rebuilds `account_lines` |
 | `W7-07` | `vendor_edi_accounts` without passwords, `edifact_ean`, `edifact_messages` as history | 4: reader and writer; connections and messages; order; response | One |
 | `W7-08` | `file_transports`, without passwords | 4: quote; invoice; collection and automatic application; switch and MARC files | None expected |
 | `H-03` | None | 3: journal; reduced screen; sending ([offline.md](../specs/circulation/offline.md), section 7) | None |

@@ -10,8 +10,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::modules::{
-    CashUse, CourseUse, ElectronicResourcesUse, InterlibraryUse, ModuleCommand, ModuleError,
-    ModuleRefusal, ModuleSettings, ModuleState, ModuleUse, OfflineUse, RepositoryUse, StaffApiUse,
+    AcademicDepositsUse, CashUse, CourseUse, ElectronicResourcesUse, InterlibraryUse,
+    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleUse, OfflineUse,
+    RepositoryUse, StaffApiUse,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::module::Module;
@@ -66,6 +67,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::Repository => "module-repository",
         Module::Offline => "module-offline",
         Module::Cash => "module-cash",
+        Module::Sales => "module-sales",
         Module::CourseReserves => "module-course-reserves",
         Module::InterlibraryLoan => "module-interlibrary-loan",
         Module::ElectronicResources => "module-electronic-resources",
@@ -73,6 +75,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::Bookings => "module-bookings",
         Module::StaffApi => "module-staff-api",
         Module::SelfService => "module-self-service",
+        Module::AcademicDeposits => "module-academic-deposits",
     }
 }
 
@@ -82,6 +85,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::Repository => "module-repository-about",
         Module::Offline => "module-offline-about",
         Module::Cash => "module-cash-about",
+        Module::Sales => "module-sales-about",
         Module::CourseReserves => "module-course-reserves-about",
         Module::InterlibraryLoan => "module-interlibrary-loan-about",
         Module::ElectronicResources => "module-electronic-resources-about",
@@ -89,6 +93,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::Bookings => "module-bookings-about",
         Module::StaffApi => "module-staff-api-about",
         Module::SelfService => "module-self-service-about",
+        Module::AcademicDeposits => "module-academic-deposits-about",
     }
 }
 
@@ -110,6 +115,8 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::Bookings(open) => return booking_changes(t, open, on),
         ModuleUse::StaffApi(kept) => return api_changes(t, kept, on),
         ModuleUse::SelfService(stations) => return station_changes(t, stations, on),
+        ModuleUse::Sales(articles) => return sales_changes(t, articles, on),
+        ModuleUse::AcademicDeposits(kept) => return sent_changes(t, kept, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -218,6 +225,19 @@ fn api_changes(t: &I18n, kept: StaffApiUse, on: bool) -> Vec<String> {
     vec![t.get_numbers(key, &[("accounts", kept.accounts), ("keys", kept.keys)])]
 }
 
+/// The same for the works authors send (docs/specs/repository/academic-output.md, item 13).
+fn sent_changes(t: &I18n, kept: AcademicDepositsUse, on: bool) -> Vec<String> {
+    if !on {
+        let counts = [("waiting", kept.waiting), ("drafts", kept.drafts)];
+        return vec![t.get_numbers("module-academic-deposits-off", &counts)];
+    }
+    let mut lines = vec![t.get("module-academic-deposits-on")];
+    if !kept.repository {
+        lines.push(t.get("module-academic-deposits-repository"));
+    }
+    lines
+}
+
 /// The requests that keep the module from being switched off; `None` when there is none.
 fn open_requests(t: &I18n, open: u64) -> Option<String> {
     (open > 0).then(|| t.get_numbers("module-interlibrary-loan-open", &[("open", open)]))
@@ -259,6 +279,14 @@ fn station_changes(t: &I18n, stations: u64, on: bool) -> Vec<String> {
     vec![t.get_numbers("module-self-service-off", &[("stations", stations)])]
 }
 
+/// The same for what the library sells (docs/specs/circulation/sales.md, item 1).
+fn sales_changes(t: &I18n, articles: u64, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-sales-on")];
+    }
+    vec![t.get_numbers("module-sales-off", &[("articles", articles)])]
+}
+
 /// The page where what keeps a module from being switched off is settled.
 fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
     match kept {
@@ -284,13 +312,15 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         ModuleUse::Offline(_)
         | ModuleUse::Bookings(_)
         | ModuleUse::SelfService(_)
+        | ModuleUse::Sales(_)
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
         | ModuleUse::Courses(_)
         | ModuleUse::Interlibrary(_)
         | ModuleUse::ElectronicResources(_)
         | ModuleUse::Recalls(_)
-        | ModuleUse::StaffApi(_) => None,
+        | ModuleUse::StaffApi(_)
+        | ModuleUse::AcademicDeposits(_) => None,
     }
 }
 
@@ -444,6 +474,8 @@ async fn change(
                 ModuleRefusal::CashSessions { open, waiting } => {
                     open_sessions(t, open, waiting).unwrap_or_default()
                 }
+                ModuleRefusal::SalesNeedCash => t.get("modules-error-sales-need-cash"),
+                ModuleRefusal::CashHoldsSales => t.get("modules-error-cash-holds-sales"),
                 ModuleRefusal::OpenRecalls(open) => open_recalls(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenBookings(open) => open_bookings(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenRequests(open) => open_requests(t, open).unwrap_or_default(),

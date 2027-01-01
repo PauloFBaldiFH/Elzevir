@@ -410,6 +410,7 @@ fn list_command(at: jiff::Timestamp) -> WriteCommand {
 }
 
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
+#[expect(clippy::too_many_lines, reason = "one line for each permission")]
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at = morning();
     match permission {
@@ -509,12 +510,15 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::ManageBookings
         | Permission::CloseCashOfOthers
         | Permission::CashRegisters
+        | Permission::SaleArticles
+        | Permission::RefundSales
         | Permission::CourseReserves
         | Permission::CourseItemsAdd
         | Permission::CourseItemsRemove
         | Permission::InterlibraryPartners
         | Permission::InterlibraryView
         | Permission::InterlibraryRequests
+        | Permission::RepositoryReview
         | Permission::OnlineCollectionView
         | Permission::OnlineAgreements
         | Permission::OnlinePackages

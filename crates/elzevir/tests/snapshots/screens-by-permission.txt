@@ -28,9 +28,10 @@
 /equipe/acervo/registros/lote: cataloguing
 /equipe/acervo/registros/lotes: cataloguing
 /equipe/acervo/registros/modelos: cataloguing
-/equipe/admin: system tasks circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers self_check_terminals staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office cash_registers edit_patrons serial_settings
+/equipe/admin: system tasks circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers self_check_terminals staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office cash_registers sale_articles edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
 /equipe/admin/aparencia/historico: opac_appearance
+/equipe/admin/artigos: sale_articles
 /equipe/admin/autoatendimento: self_check_terminals
 /equipe/admin/autoatendimento/historico: self_check_terminals
 /equipe/admin/autoatendimento/importar: self_check_terminals
@@ -149,6 +150,7 @@
 /equipe/circulacao/separar: circulation_back_office
 /equipe/circulacao/situacoes: circulation_back_office
 /equipe/circulacao/transferencias: circulation_back_office
+/equipe/circulacao/vendas: cash_sessions
 /equipe/conteudo: news_and_pages
 /equipe/etiquetas: cataloguing labels_and_cards operate_desk see_patrons
 /equipe/etiquetas/ajustes: labels_and_cards
@@ -199,7 +201,7 @@
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: opac_appearance opac_style news_and_pages
 /equipe/modulo/relatorios: everyone
-/equipe/modulo/repositorio: cataloguing
+/equipe/modulo/repositorio: cataloguing repository_review
 /equipe/mural/nova: everyone
 /equipe/navegacao: everyone
 /equipe/periodicos/assinaturas: create_subscriptions edit_subscriptions delete_subscriptions receive_issues renew_subscriptions check_expiry routing_lists
@@ -227,3 +229,4 @@
 /equipe/relatorios/instituicao: run_reports report_studio
 /equipe/relatorios/painel: run_reports report_studio
 /equipe/relatorios/unidades: operate_desk
+/equipe/repositorio/recebidos: repository_review
