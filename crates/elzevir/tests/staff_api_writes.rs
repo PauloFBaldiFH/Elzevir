@@ -291,12 +291,14 @@ fn a_change_of_category_keeps_what_the_form_of_the_new_one_leaves_out() {
     let refused = changes(&library, near, &tag(&library, near), &moved, 409);
     assert_eq!(
         (&refused["reason"], &refused["field"]),
-        (&json!("required"), &json!("phone"))
+        (&json!("required"), &json!("contacts.phone"))
     );
 
     let moved = json!({"category": "Docente", "contacts": {"phone": "3333-5555"}});
-    let record = changes(&library, near, &tag(&library, near), &moved, 200);
-    assert_eq!(record["category"], "Docente");
+    changes(&library, near, &tag(&library, near), &moved, 200);
+    let teachers = "SELECT count(*) FROM patrons p JOIN patron_categories c ON c.id = p.category_id
+                    WHERE c.name = 'Docente'";
+    assert_eq!(how_many(&library, teachers), 1);
     let held = |sql: &str| how_many(&library, &format!("{sql} = {near}"));
     let address = "SELECT count(address) FROM patrons WHERE id";
     let course = "SELECT count(*) FROM patron_field_values WHERE patron_id";
