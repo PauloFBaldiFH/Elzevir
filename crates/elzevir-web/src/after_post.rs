@@ -15,6 +15,7 @@ use elzevir_web_templates::{Notice, ReadingLine};
 
 use crate::AppState;
 use crate::circulation::Outcome;
+use crate::institutional_login::Tested;
 use crate::renewal_desk::Answer;
 use crate::return_when::ReturnChoice;
 use crate::session::ActiveSession;
@@ -38,6 +39,8 @@ pub(crate) enum Kept {
     /// For a page that only says what was done: what a patron says they already returned, and
     /// the list of holds to pull.
     Notices(Vec<Notice>),
+    /// For the page of a provider of the institution's sign-in: how its test ended.
+    SignInTest(Box<Tested>),
 }
 
 /// The address of a patron's record.

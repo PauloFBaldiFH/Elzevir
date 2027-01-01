@@ -38,7 +38,7 @@ function marcRecord() {
 }
 
 const now = new Date();
-/** The first day of the month `ago` months before this one, or after it when negative. */
+/** The first day of the month `ago` months before this one. */
 const month = (ago) => new Date(Date.UTC(now.getFullYear(), now.getMonth() - ago, 1)).toISOString().slice(0, 10);
 
 /** A subscription of a vendor, about to end, with one issue late, one missing and two that
@@ -52,7 +52,7 @@ function library() {
   writeFileSync(join(dir, "records.mrc"), marcRecord());
   execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
   const db = new DatabaseSync(join(dir, "elzevir.db"));
-  const inTenDays = new Date(now.getTime() + 10 * 86_400_000).toISOString().slice(0, 10);
+  const inDays = (days) => new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
   const year = now.getUTCFullYear();
   db.exec(`INSERT INTO branches (id, name) VALUES (1, 'Central');
     INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Fictional Agency', 1, '');
@@ -67,14 +67,18 @@ function library() {
                                 value_z, inner_x, inner_y, inner_z, first_issue, start_date, length_unit, length,
                                 typed_end, end_date)
      SELECT 1, id, 1, 7, 1, 5, 0, 0, 0, 0, 0, ?, ?, 'issues', 12, ?, ? FROM instances`,
-  ).run(month(4), month(4), inTenDays, inTenDays);
+  ).run(month(4), month(4), inDays(10), inDays(10));
   db.exec("INSERT INTO subscription_vendors (subscription_id, vendor_id) VALUES (1, 1)");
   const issue = db.prepare(
     `INSERT INTO serial_issues (id, subscription_id, status, planned, published, value_x, value_y, value_z)
      VALUES (?, 1, ?, ?, ?, ?, 0, 0)`,
   );
-  const issues = [["arrived", 4], ["missing", 3], ["arrived", 2], ["late", 1], ["expected", -1]];
-  issues.forEach(([status, ago], at) => issue.run(at + 1, status, month(ago), month(ago), at + 1));
+  // The next issue comes before the end: a subscription whose last one is planned after it has
+  // expired, whatever the day of the month this runs on.
+  const issues = [
+    ["arrived", month(4)], ["missing", month(3)], ["arrived", month(2)], ["late", month(1)], ["expected", inDays(5)],
+  ];
+  issues.forEach(([status, day], at) => issue.run(at + 1, status, day, day, at + 1));
   const line = db.prepare(
     `INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, received, rate, list_includes_tax,
         list_price, discount, tax_rate, retail, replacement, estimated, unit, retail_tax_included,

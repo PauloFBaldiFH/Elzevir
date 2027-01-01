@@ -63,6 +63,7 @@ export const FILLINGS = {
   "/equipe/admin/autoatendimento/importar": { texto: '<login id="writer-4" password="Fictional-2030-word" institution="Central" />', then: { "incluir-0=sim": true, "filial-0": "1", press: "acao=incluir" } },
   "/equipe/admin/autoatendimento/separacao/nova": { caixa: "9", politica: "1" },
   "/equipe/admin/servidores/novo": { nome: "Fictional server", host: "127.0.0.1", bases: "fictional", porta: "210" },
+  "/equipe/admin/login-da-instituicao/novo": { nome: "Fictional login", endereco: "https://login.example.org", cliente: "library" },
   "/equipe/navegacao": {},
   "/equipe/admin/servidores/importar": { arquivo: file("servers.json", '{"servers": [{"name": "Fictional list", "kind": "z3950", "host": "127.0.0.1", "database": "books"}]}', "application/json"), then: {} },
   "/equipe/aquisicao/orcamentos/{id}": { code: "F-NEW", name: "Fictional part", allocated: "0.01" },
