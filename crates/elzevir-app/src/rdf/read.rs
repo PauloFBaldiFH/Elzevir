@@ -378,6 +378,12 @@ impl Reader<'_> {
         })
     }
 
+    /// The Item of this catalog that `object` names.
+    fn item_named(&self, object: &Object) -> Option<ItemId> {
+        let named = self.base.entity_of(iri_of(object)?)?;
+        (named.entity == EntityKind::Item).then_some(ItemId(named.id))
+    }
+
     fn item(&self, node: &Node) -> Option<HeldItem> {
         let id = self.id_of(node.iri.as_deref()?, EntityKind::Item)?;
         let unit_iri = bf_values(node, "heldBy").find_map(iri_of)?;
@@ -404,11 +410,15 @@ impl Reader<'_> {
                 classes: classes(node, "Item"),
                 statements: Vec::new(),
             },
+            kept: Vec::new(),
         };
         let mut sublocations = 0;
         for (name, object) in bf_properties(node) {
             match name {
                 "itemOf" | "heldBy" => {}
+                "hasPart" if self.item_named(object).is_some() => {
+                    item.kept.extend(self.item_named(object));
+                }
                 "identifiedBy" if item.barcode.is_none() && valued(object, "Barcode").is_some() => {
                     item.barcode = valued(object, "Barcode");
                 }
@@ -465,19 +475,24 @@ impl Reader<'_> {
                 }
                 "status" if coded(object, "Status").is_some() => {
                     if let Some((label, number)) = coded(object, "Status") {
-                        match label {
-                            "not for loan" => item.status.not_for_loan = number,
-                            "damaged" => item.status.damaged = number,
-                            "lost" => item.status.lost = number,
-                            "withdrawn" => item.status.withdrawn = number,
-                            _ => {}
-                        }
+                        set_status(&mut item.status, label, number);
                     }
                 }
                 _ => self.statement(&mut item.description, name, object),
             }
         }
         Some(item)
+    }
+}
+
+/// Keeps the number of the status `label` names.
+fn set_status(status: &mut ItemStatus, label: &str, number: i64) {
+    match label {
+        "not for loan" => status.not_for_loan = number,
+        "damaged" => status.damaged = number,
+        "lost" => status.lost = number,
+        "withdrawn" => status.withdrawn = number,
+        _ => {}
     }
 }
 

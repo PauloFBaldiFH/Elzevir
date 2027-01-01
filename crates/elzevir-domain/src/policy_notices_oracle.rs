@@ -7,6 +7,8 @@
 //! (`overdue_notices.pl`), around closed days, a loan due on a closed day, two closed days
 //! in a row, a run on a closed day and the turn of the year.
 
+use jiff::civil::Date;
+
 use super::*;
 use crate::calendar::Calendar;
 use crate::calendar::DatedEntry;

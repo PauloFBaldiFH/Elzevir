@@ -7,6 +7,8 @@
 //! charges on the day it runs (`fines.pl`), around closed days, a fine due on a closed
 //! day, two closed days in a row, the grace and the turn of the year.
 
+use jiff::civil::Date;
+
 use super::*;
 use crate::calendar::Calendar;
 use crate::calendar::DatedEntry;

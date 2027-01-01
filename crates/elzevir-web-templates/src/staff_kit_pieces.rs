@@ -43,6 +43,10 @@ pub struct KitView {
     pub status_url: Option<String>,
     /// Its pieces, in order.
     pub pieces: Vec<PieceRow>,
+    /// The Items kept in it.
+    pub items: Vec<KitItemRow>,
+    /// The kit it is in itself, and its page.
+    pub within: Option<(String, String)>,
     /// Whether whoever reads the page counts them.
     pub counts: bool,
     /// The list as text, for who writes it.
@@ -51,6 +55,25 @@ pub struct KitView {
     pub list_open: bool,
     /// The version of the Item the list was read from.
     pub version: i64,
+}
+
+/// An Item kept in the kit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KitItemRow {
+    /// The Item.
+    pub item: i64,
+    /// Its barcode.
+    pub barcode: String,
+    /// The title of its record.
+    pub title: String,
+    /// Whether it is here, as last counted or as just marked.
+    pub here: bool,
+    /// Since when it is missing; empty when it is not.
+    pub missing: String,
+    /// The name of its box.
+    pub label: String,
+    /// The name of the button that takes it out.
+    pub take_out: String,
 }
 
 /// A piece of the kit.

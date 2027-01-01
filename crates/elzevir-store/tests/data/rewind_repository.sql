@@ -1,3 +1,13 @@
+-- Undo migration 518 (the Items kept in a kit).
+DROP TRIGGER kit_item_added;
+DROP TRIGGER kit_item_removed;
+DROP VIEW items_out;
+CREATE VIEW items_out (item_id, due) AS
+    SELECT item_id, due FROM loans
+    UNION ALL
+    SELECT item_id, due FROM interlibrary_sendings WHERE ended_at IS NULL;
+DROP TABLE kit_items;
+ALTER TABLE circulation_settings DROP COLUMN hold_item_in_kit;
 -- Undo migration 517 (who has no record at the library).
 ALTER TABLE patron_sign_in_providers DROP COLUMN newcomers;
 ALTER TABLE patron_sign_in_providers DROP COLUMN newcomer_branch;

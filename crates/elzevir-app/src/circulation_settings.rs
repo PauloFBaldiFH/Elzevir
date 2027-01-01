@@ -1617,6 +1617,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             named_by(policy.opening_hours(), ConsiderLibraryHours::koha_name)
         }
         ChoiceKey::HoldByVolume => boolean(policy.hold_by_volume()),
+        ChoiceKey::HoldItemInKit => boolean(policy.hold_item_in_kit()),
         ChoiceKey::RecallGoesFirst => boolean(policy.recall_goes_first()),
         ChoiceKey::DifferenceClosedAlone => money(policy.difference_closed_alone()),
         ChoiceKey::RequireCashSession => boolean(policy.require_cash_session()),

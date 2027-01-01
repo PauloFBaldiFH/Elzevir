@@ -291,6 +291,10 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("history, which keeps the number"),
     ),
     (
+        "kit_items",
+        Elsewhere("neither a kit nor an Item kept in one is deleted (kits.md, item 20)"),
+    ),
+    (
         "booking_items",
         Elsewhere(
             "an Item that comes back is for booking as its policy says (bookings.md, item 9a)",

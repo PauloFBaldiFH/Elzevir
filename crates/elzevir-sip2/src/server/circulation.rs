@@ -590,6 +590,9 @@ fn checkout_message(refusal: &CirculationRefusal, policy: &CirculationPolicy) ->
     match refusal {
         CirculationRefusal::Checkout(CheckoutRefusal::UnknownBarcode) => "Invalid Item".to_owned(),
         CirculationRefusal::Checkout(CheckoutRefusal::UnknownPatron) => "Invalid Patron".to_owned(),
+        CirculationRefusal::Checkout(CheckoutRefusal::InKit(_)) => {
+            "Item is part of a kit, which is lent whole".to_owned()
+        }
         CirculationRefusal::Checkout(CheckoutRefusal::OnLoan) => {
             "Item checked out to another patron".to_owned()
         }

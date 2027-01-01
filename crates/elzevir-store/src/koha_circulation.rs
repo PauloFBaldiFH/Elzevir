@@ -49,6 +49,7 @@ pub(crate) fn apply(
     crate::koha_recalls::add_recalls(connection, &batch.recalls, &mut done)?;
     crate::koha_bookings::add_bookable(connection, batch, &mut done)?;
     crate::koha_bookings::add_bookings(connection, &batch.bookings, &mut done)?;
+    crate::koha_kits::add_kits(connection, &batch.kits, &mut done)?;
     Ok(PatronOutput::KohaCirculationMigrated(done))
 }
 

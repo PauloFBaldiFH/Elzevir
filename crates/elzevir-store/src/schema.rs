@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Connection setup and migrations. Migrations are plain SQL, applied in order by the
+//! Migrations. Connections are opened in `schema_opening.rs`. Migrations are plain SQL, applied in order by the
 //! writer connection at open time and tracked in `PRAGMA user_version`. A migration is
 //! never edited after it ships; changes are new migrations. Every table with rows that
 //! users edit carries a `row_version` column
 //! (docs/architecture/05-implementation-decisions.md, §3).
-
-use std::path::Path;
-use std::time::Duration;
 
 use elzevir_app::marc_mapping::{
     source_admin, source_books, source_cancelled, source_classification, source_content,
@@ -14,8 +11,7 @@ use elzevir_app::marc_mapping::{
     source_periods_and_numbers, source_provision, source_relations, source_responsibility,
     source_titles, source_typed_notes,
 };
-use rusqlite::config::DbConfig;
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::Connection;
 
 pub(crate) use self::backfills::describe;
 use self::backfills::{
@@ -25,6 +21,11 @@ use self::backfills::{
     backfill_sort_keys, backfill_subdivisions, backfill_subject_agents, check_extra_is_empty,
     check_foreign_keys,
 };
+#[cfg(any(test, feature = "ready-database"))]
+pub(crate) use self::opening::open_and_migrate;
+#[cfg(test)]
+pub(crate) use self::opening::open_as_of;
+pub(crate) use self::opening::{TEMPORARY, open_reader, open_writer};
 use crate::StoreError;
 
 /// Ordered migrations; migration `n` (1-based) moves `user_version` from `n - 1` to `n`.
@@ -1911,6 +1912,8 @@ const MIGRATIONS: &[&str] = &[
     // 517: what a provider does with who has no record, and what it brings of who has one (the
     // same, section 7), columns added by `patron_links::add_newcomer_columns`.
     "",
+    // 518: the Items kept in a kit (kits.md, items 14 to 22).
+    include_str!("kit_items.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2268,6 +2271,8 @@ const HARVEST_COLUMNS_VERSION: i64 = 497;
 const OPENING_HOURS_VERSION: i64 = 501;
 /// The migration of the holds that ask for one volume.
 const VOLUME_HOLDS_VERSION: i64 = 513;
+/// The migration of the Items kept in a kit, and of the choice of who holds one.
+const KIT_ITEMS_VERSION: i64 = 518;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.
@@ -2393,95 +2398,6 @@ const DROP_EXTRA_VERSION: i64 = 13;
 pub(crate) const MERGES_VERSION: i64 = 268;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
 const CLASSES_VERSION: i64 = 12;
-
-/// How long a connection waits on a lock before failing. With a single writer this only
-/// covers checkpoints and external tools; it is not part of normal operation.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// Where a connection keeps what lasts only for one question.
-pub(crate) const TEMPORARY: &str = "PRAGMA temp_store = MEMORY;";
-
-/// Creates the file of a new database, which only this account of the computer reads. The
-/// files that `SQLite` keeps beside it get the same access.
-#[cfg(unix)]
-fn create_private(path: &Path) {
-    use std::os::unix::fs::OpenOptionsExt as _;
-    let created = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path);
-    // One that exists keeps its access, and `SQLite` says why another cannot be created.
-    drop(created);
-}
-
-/// Opens the writable connection, sets the PRAGMAs and applies pending migrations.
-pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
-    #[cfg(any(test, feature = "ready-database"))]
-    crate::ready_database::place(path)?;
-    open_and_migrate(path)
-}
-
-/// [`open_writer`], always from what is at `path`: a new database runs every migration.
-pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
-    #[cfg(unix)]
-    create_private(path);
-    let mut connection = Connection::open(path)?;
-    connection.busy_timeout(BUSY_TIMEOUT)?;
-    stable_plans(&connection)?;
-    // A commit is on the disk before anyone is told it is done, so a power cut loses nothing
-    // already confirmed (docs/specs/operations/store-shutdown.md). `fullfsync` is for macOS.
-    connection.execute_batch(
-        "PRAGMA journal_mode = WAL;
-         PRAGMA synchronous = FULL;
-         PRAGMA fullfsync = ON;
-         PRAGMA foreign_keys = ON;
-         PRAGMA secure_delete = ON;",
-    )?;
-    connection.execute_batch(TEMPORARY)?;
-    let new: bool = connection.query_row("PRAGMA user_version", [], |row| {
-        row.get::<_, i64>(0).map(|version| version == 0)
-    })?;
-    migrate(&mut connection)?;
-    if new {
-        crate::deleted_data::mark(&connection)?;
-    } else {
-        crate::deleted_data::clean_while_opening(&connection)?;
-    }
-    Ok(connection)
-}
-
-/// A new database with the first `version` migrations only, as the program of that time left it.
-#[cfg(test)]
-pub(crate) fn open_as_of(path: &Path, version: i64) -> Result<Connection, StoreError> {
-    let mut connection = Connection::open(path)?;
-    migrate_range(&mut connection, 0, 60.min(version), true)?;
-    migrate_range(&mut connection, 60, version, true)?;
-    Ok(connection)
-}
-
-/// Opens a read-only connection for the pool.
-pub(crate) fn open_reader(path: &Path) -> Result<Connection, StoreError> {
-    let connection = Connection::open_with_flags(
-        path,
-        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )?;
-    connection.busy_timeout(BUSY_TIMEOUT)?;
-    stable_plans(&connection)?;
-    connection.execute_batch("PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;")?;
-    Ok(connection)
-}
-
-/// Plans that do not depend on the values bound (SQLite's query planner stability
-/// guarantee), so that a statement kept in the connection's cache stays prepared (task
-/// 9.9). Otherwise SQLite marks a statement whose plan looked at a bound value (an
-/// `x = ?` it estimates, a `LIKE ?`, a `LIMIT ?`), and rusqlite clearing the bindings
-/// when the statement goes back to its cache makes SQLite prepare it again on the next
-/// use: more than half of the search index's time in an import went there.
-fn stable_plans(connection: &Connection) -> Result<(), StoreError> {
-    connection.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
-    Ok(())
-}
 
 /// Newest schema version this build knows.
 pub(crate) fn latest_version() -> i64 {
@@ -2952,6 +2868,9 @@ mod loan_columns;
 
 #[path = "schema_network.rs"]
 mod network;
+
+#[path = "schema_opening.rs"]
+mod opening;
 
 #[cfg(test)]
 #[path = "schema_import_tests.rs"]

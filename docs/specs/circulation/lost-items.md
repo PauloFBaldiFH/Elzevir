@@ -115,4 +115,4 @@ An Item has three statuses that take it out of circulation: **lost**, **damaged*
 
 - A patron who says the Item was already returned has a specification of their own: [return claims](return-claims.md).
 - Marking many Items at once (Koha's batch item modification): Phase 9, with the batch of Items.
-- Bundles (`Missing from bundle`): Koha's item bundles are not in the Elzevir.
+- An Item missing from its kit (`Missing from bundle`): it is not lost by itself ([kits](kits.md), item 19).

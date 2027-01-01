@@ -522,6 +522,10 @@ fn status_routes() -> axum::Router<AppState> {
             post(crate::kit_pieces::write_list),
         )
         .route(
+            "/equipe/circulacao/pecas/exemplares",
+            post(crate::kit_pieces::change_items),
+        )
+        .route(
             "/equipe/circulacao/exemplar",
             get(crate::item_status::item_status).post(crate::item_status::change_status),
         )

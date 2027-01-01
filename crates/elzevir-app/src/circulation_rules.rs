@@ -99,6 +99,8 @@ pub enum CirculationCommand {
     SetItemStatus(crate::item_status::ItemStatusChange),
     /// Counts the pieces of a kit (docs/specs/circulation/kits.md, item 6).
     CountPieces(crate::kit_pieces::CountPieces),
+    /// Puts an Item in a kit, or takes it out (docs/specs/circulation/kits.md, items 14 to 16).
+    Kit(crate::kit_pieces::KitCommand),
     /// Names a status number, or removes its name (docs/specs/circulation/lost-items.md).
     ChangeStatusName(crate::item_status::StatusNameChange),
     /// Records what a patron says they already returned, or how that ended
@@ -455,6 +457,7 @@ impl CirculationCommand {
             Self::ChangePaymentMethod(_) => "circ.change_payment_method",
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::CountPieces(_) => "circ.count_pieces",
+            Self::Kit(command) => command.kind(),
             Self::ReturnClaim(command) => command.kind(),
             Self::Discharge(command) => command.kind(),
             Self::DischargeClass(command) => command.kind(),
@@ -896,6 +899,8 @@ pub enum CirculationOutput {
         /// What is missing.
         missing: Vec<elzevir_domain::pieces::MissingPiece>,
     },
+    /// An Item went into a kit, or left it.
+    KitChanged(elzevir_domain::catalog::ItemId),
     /// A claim was made or settled.
     ReturnClaim(Box<crate::return_claims::ClaimDone>),
     /// The statement issued.
@@ -1164,6 +1169,9 @@ pub enum CirculationRefusal {
     /// A count of the pieces of a kit was refused.
     #[error(transparent)]
     Pieces(#[from] crate::kit_pieces::CountPiecesRefusal),
+    /// An Item did not go into a kit, or did not leave it.
+    #[error(transparent)]
+    Kit(#[from] crate::kit_pieces::KitRefusal),
     /// A claim was not made or not settled.
     #[error(transparent)]
     ReturnClaim(#[from] crate::return_claims::ReturnClaimRefusal),
@@ -1266,6 +1274,7 @@ impl CirculationRefusal {
             Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
             Self::Pieces(refusal) => refusal.message_key(),
+            Self::Kit(refusal) => refusal.message_key(),
             Self::ReturnClaim(refusal) => refusal.message_key(),
             Self::Discharge(refusal) => refusal.message_key(),
             Self::NotOnShelf(refusal) => refusal.message_key(),

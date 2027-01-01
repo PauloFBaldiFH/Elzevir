@@ -15,7 +15,6 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
 
-use crate::accounts::PaymentRequest;
 use crate::appearance::{AppearanceCommand, AppearanceOutput, AppearanceRefusal};
 use crate::baskets::BasketCommand;
 use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
@@ -2202,6 +2201,8 @@ fn reduction_permission(reduction: Reduction) -> Permission {
 /// items 41, 43a and 43d). The nightly runs come with no staff member.
 fn circulation_permission(command: &CirculationCommand) -> Permission {
     match command {
+        // As the list of its pieces (docs/specs/circulation/kits.md, item 15).
+        CirculationCommand::Kit(_) => Permission::Cataloguing,
         // Koha: `circulate_remaining_permissions` for the desk, which here also marks
         // printed notices and sends notices again (staff-profiles.md, item 41).
         CirculationCommand::Checkout(_)
@@ -2262,11 +2263,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::Booking(booking) => booking.permission(),
         // Koha: `updatecharges.writeoff` to write off, and to void a credit, which takes
         // back what was received.
-        CirculationCommand::Pay(PaymentRequest {
-            kind: PaymentKind::Writeoff,
-            ..
-        })
-        | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
+        CirculationCommand::VoidCredit(_) => Permission::WriteOff,
+        CirculationCommand::Pay(pay) if pay.kind == PaymentKind::Writeoff => Permission::WriteOff,
         // Koha: `updatecharges.manual_invoice` and `manual_credit`.
         CirculationCommand::PostManual(_) | CirculationCommand::ChargeRequest(_) => {
             Permission::ManualCharges

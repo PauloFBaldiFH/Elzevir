@@ -59,6 +59,7 @@ fn count(
                 here: *here,
             })
             .collect(),
+        items: Vec::new(),
         at: format!("{day}T10:00:00-03:00[America/Sao_Paulo]")
             .parse()
             .unwrap(),

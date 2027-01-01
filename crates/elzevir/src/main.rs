@@ -75,6 +75,7 @@ mod koha_interlibrary_cli;
 mod koha_invoice_files_cli;
 mod koha_invoices_cli;
 mod koha_issues_cli;
+mod koha_kits_cli;
 mod koha_label_batches_cli;
 mod koha_left_behind_cli;
 mod koha_letters_cli;

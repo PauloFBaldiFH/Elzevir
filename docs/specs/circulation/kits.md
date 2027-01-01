@@ -1,6 +1,6 @@
 # Kits with counted pieces
 
-> Status: v0, evolution roadmap item `W7-13` ([doc 03](../../architecture/03-reconstruction-strategy.md)), part 1: the list of pieces to count. Part 2, pieces with a barcode of their own (Koha's `item_bundles`), waits for its recording on the oracle. Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 10.
+> Status: v0, evolution roadmap item `W7-13` ([doc 03](../../architecture/03-reconstruction-strategy.md)), the list of pieces to count, and pieces with a barcode of their own (Koha's `item_bundles`), recorded on the oracle on 2026-12-31. Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 10.
 
 A game, a robotics set or a box of puppets is lent as one Item and comes back in many pieces. Koha asks for a barcode on every piece, and most kits have none. Here the library writes what the kit has ("24 cards, 1 board"), the desk counts it when it comes back, and what is missing stays recorded until it turns up.
 
@@ -25,6 +25,19 @@ A game, a robotics set or a box of puppets is lent as one Item and comes back in
 12. **History.** A count shows in the Item's History, with how many pieces were missing. The list of pieces shows there as any change to the record.
 13. **An Item that is deleted** keeps what was missing, by its number, which is never given again. When it comes back from the bin, it is as it was. Deleting it for good forgets it.
 
+### Pieces with a barcode
+
+14. **An Item may be kept in a kit.** A box of puppets whose puppets have barcodes is one Item, the kit, with other Items kept in it, of the same title or of any other. An Item is in one kit at most, and an Item with others in it is in none: a kit inside a kit is refused, as in Koha. A kit may have both: Items with barcodes, and the list of pieces to count (item 1).
+15. **Putting an Item in** is cataloging, with that permission, on the page of the pieces, by its barcode. Refused, saying which it is: the kit itself, an Item that has others in it, one already in another kit (naming it), one on loan, one a hold is attached to, and anything while the kit is on loan. Koha offers to return the Item that is on loan and to leave its holds aside; here the desk returns it, or cancels the hold, first.
+16. **Taking an Item out** has the same permission, and is refused while the kit is on loan. It is lent again by itself at once, with the status it had.
+17. **While it is in the kit, an Item goes with it.** It is not lent by itself, fills no hold and is not on the list of holds to pull; the refusal names the kit. Koha gives it a not-for-loan number for this (`BundleNotLoanValue`); here it is a state of its own, and the status of the Item is left alone. The catalog, the OPAC and the terminals show it as not for loan, and as on loan, with the due day of the kit, while the kit is lent. Read at the check-in by itself, it is told to be of its kit, and nothing else happens to it.
+17a. **A hold for an Item in a kit** is refused by default, by itself or as the only one of its title, because it would wait for as long as the kit is together. The library may accept it, with `circulation.holds.hold_item_in_kit` under Administration, in the group "Holds": the Item then counts as one that is out, and the hold is served after the Item is taken out of the kit. Koha always accepts it. The choice changes the holds placed from then on; one already in the queue stays.
+18. **Counting them.** On the page of the pieces the Items of the kit are read one by one, or marked by hand. Those not read are recorded as missing, with the day, beside the pieces that are counted (items 6 to 9 and 11 are the same for them). One read that is of no kit, or of another, is told and changes nothing: Koha takes it out of the kit it is in without asking.
+19. **An Item missing from its kit** stays in it. The kit is lent without it, telling so. When it is read again, at the count or at the check-in, it is missing no more. Nobody is charged and it is not marked as lost by itself, as with the pieces (item 7); Koha marks it with `BundleLostValue`, opens a claim of return and, where the library charges for losses, charges its price.
+20. **Deleting.** Neither an Item in a kit nor a kit with an Item in it is deleted; the refusal says so. Take the Item out first.
+21. **From Koha.** The switch brings `item_bundles`: each Item in its kit. The not-for-loan number Koha gave it (`BundleNotLoanValue`) does not come, nor does the lost number of one missing (`BundleLostValue`), which comes as missing from its kit since the day it was marked ([migration](../migration/koha-circulation.md), items 35 to 37).
+22. **In RDF** the kit has each Item as `bf:hasPart`, by its address, in what the library exports. The public RDF of a record leaves it out, as it leaves out what else is of the desk: an Item of the kit may be one the public does not see.
+
 There is no switch for the kits: they are data of the Item, like its notes. A library without any sees one empty list and no other change.
 
 ## 2. Origin in Koha
@@ -33,7 +46,7 @@ There is no switch for the kits: they are data of the Item, like its notes. A li
 
 ## 3. Parity
 
-`livre` for this part: Koha has nothing to compare with. The loan, the return, the fine and the holds of a kit are those of any Item.
+`livre` for the pieces without a barcode: Koha has nothing to compare with. The loan, the return, the fine and the holds of a kit are those of any Item. For the Items kept in a kit, `crates/elzevir-domain/tests/data/koha-kits-oracle.tsv` has what Koha (26.05.06, 2026-12-31) refuses and allows, recorded by `tools/koha-parity/item_bundles.pl`.
 
 ## 4. Edge cases
 
@@ -46,10 +59,9 @@ There is no switch for the kits: they are data of the Item, like its notes. A li
 
 ## 5. Deviations
 
-None: this part is not in Koha.
+The pieces without a barcode are not in Koha. Of the Items kept in a kit: a missing one is recorded and nobody is charged by themselves (item 19), an unexpected one is left where it is (item 18), and a hold for an Item in a kit is not taken unless the library chooses so (item 17a, DEV-0107).
 
 ## 6. Out of scope
 
-- Pieces with a barcode of their own, the switch of Koha's `item_bundles`, and its `BundleLostValue` and `BundleNotLoanValue` (part 2).
 - Charging by itself for a missing piece.
 - Showing the pieces in the OPAC.

@@ -1439,3 +1439,16 @@ date: 2026-12-31
 ```
 
 In Koha, a mandatory field is checked by the script of the cataloging page alone: a form sent without it is saved, even without a title, and so is a record of the REST API or of an import. In Elzevir, the server refuses the form of a person who creates a record without a required field, or who empties one, and says which field and which template. An import, a batch, a merge, an undo and the protocols are still never refused: their records come in and are marked as incomplete ([record templates](specs/catalog/record-templates.md), items 8 to 10).
+
+## DEV-0107: A hold for an Item kept in a kit is refused, unless the library accepts it
+
+```deviation
+id: DEV-0107
+area: circulacao
+koha: C4::Reserves::CanItemBeReserved, Koha::Item::add_to_bundle
+scenarios: crates/elzevir-domain/tests/data/koha-kits-oracle.tsv
+decided_by: Paulo
+date: 2026-12-31
+```
+
+Koha accepts a hold for a piece of a bundle, and the hold waits for as long as the piece is in it. In Elzevir such a hold is refused by default, and the library may accept it, as in Koha, with `circulation.holds.hold_item_in_kit` ([kits](specs/circulation/kits.md), item 17a).

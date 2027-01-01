@@ -84,6 +84,12 @@ After writing the patrons, the same `elzevir migrate-koha` from part 1 writes th
 33. **What may be booked.** `itemtypes.bookable` says it of the circulation policy of that item type, and `items.bookable`, when it says anything, of the Item. What the library already chose in Elzevir stays.
 34. The days of preparation are circulation rules, `bookings_lead_period` and `bookings_trail_period`, and come with the others ([cutover](koha-cutover.md), item 7a). No message goes for a booking that comes.
 
+### Kits
+
+35. **Each Item of `item_bundles` comes in its kit** ([kits](../circulation/kits.md), item 21), since the day of the switch, because Koha does not keep since when. Of one whose Item or kit did not come, or that has no number, the report tells the `item`, with the reason. A second run adds nothing, and leaves an Item where the library put it since.
+36. **The numbers Koha gave it do not come.** The not-for-loan number of an Item in a kit is taken off when it is that of `BundleNotLoanValue`: another number is of the Item itself, and stays. An Item with the lost number of `BundleLostValue` comes as missing from its kit since `itemlost_on`, or since the day of the switch when Koha has no date, and is not lost. Both names stay in the lists of the statuses, where the library may take them off.
+37. The claim of return Koha opened for a missing Item, and what it charged, come as the others (items 7 and 9).
+
 ## 2. Tests
 
 - `crates/elzevir-app/tests/koha_migration.rs` covers reading `issues`, `reserves`, `accountlines`, `account_offsets`, `old_issues`, and `old_reserves` from the synthetic dump, time zones, queue order, local types, amounts in cents, and batching.
@@ -91,5 +97,6 @@ After writing the patrons, the same `elzevir migrate-koha` from part 1 writes th
 - `crates/elzevir-app/src/koha_migration/local_uses.rs` covers grouping the `localuse` rows by moment and counting the undated uses; `crates/elzevir-store/tests/koha_migration.rs` also covers in-house uses with their exclusions and a second run that adds none.
 - `crates/elzevir-app/src/koha_migration/recalls.rs` covers reading the recalls, and `crates/elzevir/tests/koha_recalls.rs` the whole switch: the place in the queue, the loan each asks for, those set aside, the rule, the module, the report, and the verification.
 - `crates/elzevir-app/src/koha_migration/bookings.rs` covers reading the bookings, and `crates/elzevir/tests/koha_bookings.rs` the whole switch: open and ended bookings, what may be booked, the module, the report, the verification and a second run.
+- `crates/elzevir/tests/koha_kits.rs` covers the kits through the whole switch: the Items in them, the one missing, the numbers taken off, the report and the verification.
 - `crates/elzevir/tests/cli.rs` covers the command report without personal data.
 - In-house uses on a copy of the oracle (2026-12-03): with `RecordLocalUseOnReturn` on, three check-ins of Items not on loan wrote 3 `localuse` rows, and 4 more uses were added to one Item's `items.localuse`. `switch-from-koha` brought the same 3 uses (Item, branch and moment equal row by row) and reported the 4 undated ones.
