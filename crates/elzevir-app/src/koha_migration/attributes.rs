@@ -241,10 +241,10 @@ fn field_type(
         }
         Some(_) => {
             read.list_as_text += 1;
-            (FieldKind::Text, Vec::new())
+            (FieldKind::TEXT, Vec::new())
         }
-        None if flag(row, "is_date") => (FieldKind::Date, Vec::new()),
-        None => (FieldKind::Text, Vec::new()),
+        None if flag(row, "is_date") => (FieldKind::DATE, Vec::new()),
+        None => (FieldKind::TEXT, Vec::new()),
     };
     KohaFieldType {
         spec: PatronFieldSpec {

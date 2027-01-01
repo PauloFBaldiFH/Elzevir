@@ -158,6 +158,8 @@ pub const SIP_TERMINALS: i64 = 10;
 pub const HARVEST_SOURCES: i64 = 11;
 /// The id of the record templates as an [`AuditEntity::Settings`] entity.
 pub const FORM_TEMPLATES: i64 = 12;
+/// The id of the self-service stations as an [`AuditEntity::Settings`] entity.
+pub const SELF_SERVICE: i64 = 13;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -558,6 +560,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         }
         WriteCommand::HarvestSources(_) => one(E::Settings, HARVEST_SOURCES),
         WriteCommand::SipTerminals(command) => families::sip_terminal(command, output),
+        WriteCommand::SelfService(_) => one(E::Settings, SELF_SERVICE),
+        WriteCommand::AtStation(act) => touched(&act.command, output),
         WriteCommand::SignInProviders(command) => families::sign_in_provider(command, output),
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::Offline(_) => offline(output),

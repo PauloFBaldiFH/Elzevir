@@ -1,7 +1,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}leitores{% endblock %}
 {% block title %}{{ t.get("patron-fields-title") }}{% endblock %}
-{% macro settings(kind, repeatable, unique, required, limited, opac_shown, searchable, printed_on_cards) %}
+{% macro settings(kind, format, repeatable, unique, required, limited, opac_shown, searchable, printed_on_cards) %}
 <label>{{ t.get("patron-field-kind") }}
   <select name="kind">
     <option value="text"{% if kind == "text" %} selected{% endif %}>{{ t.get("patron-field-kind-text") }}</option>
@@ -9,6 +9,17 @@
     <option value="list"{% if kind == "list" %} selected{% endif %}>{{ t.get("patron-field-kind-list") }}</option>
   </select>
 </label>
+<fieldset>
+  <legend>{{ t.get("patron-field-format") }}</legend>
+  <p class="form-hint">{{ t.get("patron-field-format-hint") }}</p>
+  <label>{{ t.get("patron-field-format-text") }}
+    <select name="format">{% for name in TEXT_FORMATS %}<option value="{{ name }}"{% if format.name == name %} selected{% endif %}>{{ self.format_name(name) }}</option>{% endfor %}</select>
+  </label>
+  <label>{{ t.get("patron-field-shortest") }} <input type="number" name="shortest" value="{{ format.shortest }}" min="1" max="255"></label>
+  <label>{{ t.get("patron-field-longest") }} <input type="number" name="longest" value="{{ format.longest }}" min="1" max="255"></label>
+  <label>{{ t.get("patron-field-earliest") }} <input type="date" name="earliest" value="{{ format.earliest }}"></label>
+  <label>{{ t.get("patron-field-latest") }} <input type="date" name="latest" value="{{ format.latest }}"></label>
+</fieldset>
 <fieldset>
   <legend>{{ t.get("patron-field-category") }}</legend>
   <p class="form-hint">{{ t.get("patron-field-category-hint") }}</p>
@@ -23,6 +34,7 @@
 {% endmacro %}
 {% block content %}
 {% let no_categories = Vec::<i64>::new() %}
+{% let any_format = FieldFormatForm::default() %}
 <div class="registries">
 <p><a href="/equipe/leitores/categorias">{{ t.get("patron-categories-title") }}</a></p>
 <h1>{{ t.get("patron-fields-title") }}</h1>
@@ -37,7 +49,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="id" value="{{ field.id }}">
       <input type="text" name="name" value="{{ field.name }}" maxlength="256" required aria-label="{{ t.get("registries-name") }}">
-      {% call settings(field.kind, field.repeatable, field.unique, field.required, field.categories, field.opac_shown, field.searchable, field.printed_on_cards) %}{% endcall %}
+      {% call settings(field.kind, field.format, field.repeatable, field.unique, field.required, field.categories, field.opac_shown, field.searchable, field.printed_on_cards) %}{% endcall %}
       {% if field.kind == "list" %}
       <fieldset>
         <legend>{{ t.get("patron-field-options") }}</legend>
@@ -45,7 +57,7 @@
         <textarea name="new_options" rows="2" placeholder="{{ t.get("patron-field-new-options") }}" aria-label="{{ t.get("patron-field-new-options") }}"></textarea>
       </fieldset>
       {% endif %}
-      <span class="form-hint">{{ field.patrons }}</span>
+      <span class="form-hint">{{ field.patrons }}{% if let Some(outside) = &field.outside %} {{ outside }}{% endif %}</span>
       <button type="submit" name="action" value="update">{{ t.get("registries-save") }}</button>
       <button type="submit" name="action" value="delete" formnovalidate>{{ t.get("registries-delete") }}</button>
     </form>
@@ -55,7 +67,7 @@
     <form method="post" action="/equipe/leitores/campos">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="text" name="name" maxlength="256" required placeholder="{{ t.get("registries-new") }}" aria-label="{{ t.get("registries-new") }}">
-      {% call settings("text", false, false, false, no_categories, false, true, false) %}{% endcall %}
+      {% call settings("text", any_format, false, false, false, no_categories, false, true, false) %}{% endcall %}
       <textarea name="new_options" rows="2" placeholder="{{ t.get("patron-field-new-options") }}" aria-label="{{ t.get("patron-field-new-options") }}"></textarea>
       <button type="submit" name="action" value="create">{{ t.get("registries-add") }}</button>
     </form>

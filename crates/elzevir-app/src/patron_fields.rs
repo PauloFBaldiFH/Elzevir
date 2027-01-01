@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/patron-attributes.md).
 
 use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronFieldOptionId};
+use elzevir_domain::patron_field_format::{DateRange, TextFormat, TextLength};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -18,10 +19,10 @@ pub const MAX_VALUES_PER_FIELD: usize = 20;
 /// What a field holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FieldKind {
-    /// Free text.
-    Text,
-    /// A date.
-    Date,
+    /// A text of the format.
+    Text(TextFormat),
+    /// A date in the range.
+    Date(DateRange),
     /// One of the options, in the library's order.
     List(Vec<FieldOption>),
 }
@@ -35,12 +36,45 @@ impl PatronFieldSpec {
 }
 
 impl FieldKind {
+    /// Any text.
+    pub const TEXT: Self = Self::Text(TextFormat::Free(TextLength::ANY));
+    /// Any date.
+    pub const DATE: Self = Self::Date(DateRange::ANY);
+
+    /// `value` as the field keeps it, `None` for an empty text. Whether an option is of the
+    /// list is for who has the options to say.
+    ///
+    /// # Errors
+    ///
+    /// [`ExtraProblem::Invalid`] for a value that is not of the kind, and
+    /// [`ExtraProblem::Format`] for one outside the format (spec, item 22).
+    pub fn written(&self, value: ExtraValue) -> Result<Option<ExtraValue>, ExtraProblem> {
+        match (self, checked_value(value)?) {
+            (_, None) => Ok(None),
+            (Self::Text(format), Some(ExtraValue::Text(text))) => match format.written(&text) {
+                Some(text) => Ok(Some(ExtraValue::Text(text))),
+                None => Err(ExtraProblem::Format),
+            },
+            (Self::Date(range), Some(ExtraValue::Date(day))) => {
+                if range.takes(day) {
+                    Ok(Some(ExtraValue::Date(day)))
+                } else {
+                    Err(ExtraProblem::Format)
+                }
+            }
+            (Self::List(_), Some(option @ ExtraValue::Option(_))) => Ok(Some(option)),
+            _ => Err(ExtraProblem::Invalid),
+        }
+    }
+
     /// Whether two kinds hold the same sort of value, whatever their options.
     #[must_use]
     pub const fn same_sort(&self, other: &Self) -> bool {
         matches!(
             (self, other),
-            (Self::Text, Self::Text) | (Self::Date, Self::Date) | (Self::List(_), Self::List(_))
+            (Self::Text(_), Self::Text(_))
+                | (Self::Date(_), Self::Date(_))
+                | (Self::List(_), Self::List(_))
         )
     }
 }
@@ -138,6 +172,8 @@ pub enum ExtraProblem {
     Missing,
     /// The value is not of the field's kind, too long, or an option of another field.
     Invalid,
+    /// The value is outside the format of the field (item 22).
+    Format,
     /// More values than the field takes.
     Repeated,
     /// Another patron holds this value of a unique field.
@@ -151,6 +187,7 @@ impl ExtraProblem {
         match self {
             Self::Missing => "patron-extra-error-missing",
             Self::Invalid => "patron-extra-error-invalid",
+            Self::Format => "patron-extra-error-format",
             Self::Repeated => "patron-extra-error-repeated",
             Self::Taken => "patron-extra-error-taken",
         }
@@ -269,10 +306,10 @@ mod tests {
 
     #[test]
     fn a_name_is_required_and_bounded() {
-        let mut empty = spec(FieldKind::Text);
+        let mut empty = spec(FieldKind::TEXT);
         empty.name = "  ".into();
         assert_eq!(checked_field(empty), Err(PatronRefusal::BadFieldName));
-        let mut long = spec(FieldKind::Text);
+        let mut long = spec(FieldKind::TEXT);
         long.name = "x".repeat(MAX_NAME + 1);
         assert_eq!(checked_field(long), Err(PatronRefusal::BadFieldName));
     }
@@ -309,6 +346,26 @@ mod tests {
     #[test]
     fn kinds_compare_by_sort_not_options() {
         assert!(FieldKind::List(vec![]).same_sort(&FieldKind::List(vec![option("A")])));
-        assert!(!FieldKind::Text.same_sort(&FieldKind::Date));
+        assert!(!FieldKind::TEXT.same_sort(&FieldKind::DATE));
+    }
+
+    #[test]
+    fn a_value_is_written_in_the_format_of_its_field() {
+        let text = |text: &str| ExtraValue::Text(text.to_owned());
+        let code = FieldKind::Text(TextFormat::PostalCode);
+        assert_eq!(
+            code.written(text(" 45000000 ")),
+            Ok(Some(text("45000-000")))
+        );
+        assert_eq!(code.written(text(" ")), Ok(None));
+        assert_eq!(code.written(text("450")), Err(ExtraProblem::Format));
+        let day = ExtraValue::Date(Date::constant(2027, 1, 1));
+        assert_eq!(code.written(day.clone()), Err(ExtraProblem::Invalid));
+        let past = DateRange::new(None, Some(Date::constant(2026, 12, 31))).unwrap();
+        assert_eq!(
+            FieldKind::Date(past).written(day.clone()),
+            Err(ExtraProblem::Format)
+        );
+        assert_eq!(FieldKind::DATE.written(day.clone()), Ok(Some(day)));
     }
 }

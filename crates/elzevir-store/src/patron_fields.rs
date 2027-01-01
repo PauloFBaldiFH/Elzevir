@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.*_field`: the additional patron fields
-//! (docs/specs/circulation/patron-attributes.md, items 1 to 7).
+//! (docs/specs/circulation/patron-attributes.md, items 1 to 15 and 21 to 26).
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_fields::{
@@ -8,8 +8,10 @@ use elzevir_app::patron_fields::{
     PatronExtra, PatronFieldLine, PatronFieldSpec, checked_field, checked_value,
 };
 use elzevir_app::patrons::{PatronFields, PatronOutput, PatronRefusal};
-use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronFieldOptionId};
-use rusqlite::{Connection, OptionalExtension, params};
+use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldId, PatronFieldOptionId};
+use elzevir_domain::patron_field_format::{DateRange, TextFormat, TextLength};
+use jiff::civil::Date;
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::patrons::refused;
 use crate::{CommandFailed, StoreError};
@@ -46,6 +48,7 @@ pub(crate) fn change(connection: &Connection, change: &FieldChange) -> Changed {
             write_categories(connection, field, &spec.categories)?;
             write_options(connection, field, &spec.kind)?;
             write_printed(connection, field, spec.printed_on_cards)?;
+            write_format(connection, field, &spec.kind).map_err(StoreError::from)?;
             Ok(PatronOutput::FieldChanged(Some(field)))
         }
         FieldChange::Update { field, spec } => {
@@ -109,6 +112,93 @@ fn check_shared(
         }
     }
     Ok(())
+}
+
+/// The columns of the format of a field (spec, item 21).
+pub(crate) fn add_format_columns(connection: &Connection) -> rusqlite::Result<()> {
+    crate::circulation_columns::add_missing_to(
+        connection,
+        "patron_fields",
+        &[
+            (
+                "format",
+                "ALTER TABLE patron_fields ADD COLUMN format TEXT NOT NULL DEFAULT 'text'
+                     CHECK (format IN ('text', 'digits', 'letters-digits', 'email', 'cpf',
+                                       'postal-code', 'phone'))",
+            ),
+            (
+                "shortest",
+                "ALTER TABLE patron_fields ADD COLUMN shortest INTEGER NOT NULL DEFAULT 1
+                     CHECK (shortest BETWEEN 1 AND 255)",
+            ),
+            (
+                "longest",
+                "ALTER TABLE patron_fields ADD COLUMN longest INTEGER NOT NULL DEFAULT 255
+                     CHECK (longest BETWEEN 1 AND 255)",
+            ),
+            (
+                "earliest",
+                "ALTER TABLE patron_fields ADD COLUMN earliest TEXT",
+            ),
+            ("latest", "ALTER TABLE patron_fields ADD COLUMN latest TEXT"),
+        ],
+    )
+}
+
+/// Keeps what the values of `field` have to be.
+fn write_format(
+    connection: &Connection,
+    field: PatronFieldId,
+    kind: &FieldKind,
+) -> rusqlite::Result<()> {
+    let format = match kind {
+        FieldKind::Text(format) => *format,
+        FieldKind::Date(_) | FieldKind::List(_) => TextFormat::default(),
+    };
+    let (shortest, longest) = format.length().unwrap_or(TextLength::ANY).range();
+    let (earliest, latest) = match kind {
+        FieldKind::Date(range) => range.ends(),
+        FieldKind::Text(_) | FieldKind::List(_) => (None, None),
+    };
+    connection.execute(
+        "UPDATE patron_fields
+         SET format = ?2, shortest = ?3, longest = ?4, earliest = ?5, latest = ?6
+         WHERE id = ?1",
+        params![
+            field.0,
+            format.name(),
+            shortest,
+            longest,
+            earliest.map(|day| day.to_string()),
+            latest.map(|day| day.to_string())
+        ],
+    )?;
+    Ok(())
+}
+
+/// The columns that [`kind_of`] reads, from the table `patron_fields`.
+const KIND: &str = "kind, format, shortest, longest, earliest, latest";
+
+/// The kind of a field with its format, from the columns of [`KIND`] that start at `first`.
+/// The options of a list are not read.
+fn kind_of(row: &Row<'_>, first: usize) -> rusqlite::Result<FieldKind> {
+    let day = |column: usize| -> rusqlite::Result<Option<Date>> {
+        let text: Option<String> = row.get(column)?;
+        Ok(text.and_then(|text| text.parse().ok()))
+    };
+    Ok(match row.get::<_, i64>(first)? {
+        DATE => {
+            let range = DateRange::new(day(first + 4)?, day(first + 5)?);
+            FieldKind::Date(range.unwrap_or_default())
+        }
+        LIST => FieldKind::List(Vec::new()),
+        _ => {
+            let length = TextLength::new(row.get(first + 2)?, row.get(first + 3)?);
+            let name: String = row.get(first + 1)?;
+            let format = TextFormat::from_name(&name, length.unwrap_or(TextLength::ANY));
+            FieldKind::Text(format.unwrap_or_default())
+        }
+    })
 }
 
 /// Limits `field` to the patrons of `categories`; none leaves it to every patron (spec,
@@ -197,6 +287,7 @@ fn update(
     if stored.printed_on_cards && !spec.printed_on_cards {
         refuse_printed(connection, field)?;
     }
+    write_format(connection, field, &spec.kind).map_err(StoreError::from)?;
     write_printed(connection, field, spec.printed_on_cards)
 }
 
@@ -250,7 +341,7 @@ fn write_options(
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let options: &[FieldOption] = match kind {
         FieldKind::List(options) => options,
-        FieldKind::Text | FieldKind::Date => &[],
+        FieldKind::Text(_) | FieldKind::Date(_) => &[],
     };
     let kept: Vec<i64> = options
         .iter()
@@ -315,8 +406,8 @@ fn count(connection: &Connection, sql: &str, id: i64) -> Result<i64, StoreError>
 
 const fn kind_number(kind: &FieldKind) -> i64 {
     match kind {
-        FieldKind::Text => TEXT,
-        FieldKind::Date => DATE,
+        FieldKind::Text(_) => TEXT,
+        FieldKind::Date(_) => DATE,
         FieldKind::List(_) => LIST,
     }
 }
@@ -335,27 +426,28 @@ fn read_field(
 /// Every field, by name, with its options and how many patrons hold a value.
 pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, StoreError> {
     let mut statement = connection.prepare_cached(
-        "SELECT f.id, f.name, f.kind, f.repeatable, f.is_unique, f.required,
+        "SELECT f.id, f.name, f.repeatable, f.is_unique, f.required,
                 f.opac_shown, f.searchable,
                 (SELECT count(DISTINCT v.patron_id) FROM patron_field_values v
                  WHERE v.field_id = f.id),
-                EXISTS (SELECT 1 FROM card_printed_fields c WHERE c.field_id = f.id)
+                EXISTS (SELECT 1 FROM card_printed_fields c WHERE c.field_id = f.id),
+                f.kind, f.format, f.shortest, f.longest, f.earliest, f.latest
          FROM patron_fields f ORDER BY f.name, f.id",
     )?;
     let rows = statement.query_map([], |row| {
         Ok((
             PatronFieldId(row.get(0)?),
             row.get::<_, String>(1)?,
-            row.get::<_, i64>(2)?,
+            kind_of(row, 9)?,
             [
-                row.get::<_, bool>(3)?,
+                row.get::<_, bool>(2)?,
+                row.get(3)?,
                 row.get(4)?,
                 row.get(5)?,
                 row.get(6)?,
-                row.get(7)?,
             ],
-            u64::try_from(row.get::<_, i64>(8)?).unwrap_or(0),
-            row.get::<_, bool>(9)?,
+            u64::try_from(row.get::<_, i64>(7)?).unwrap_or(0),
+            row.get::<_, bool>(8)?,
         ))
     })?;
     let rows = rows.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -376,8 +468,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
     ) in rows
     {
         let kind = match kind {
-            DATE => FieldKind::Date,
-            LIST => FieldKind::List(
+            FieldKind::List(_) => FieldKind::List(
                 options
                     .query_map([id.0], |row| {
                         Ok(FieldOption {
@@ -387,7 +478,7 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
                     })?
                     .collect::<rusqlite::Result<Vec<_>>>()?,
             ),
-            _ => FieldKind::Text,
+            other => other,
         };
         lines.push(PatronFieldLine {
             id,
@@ -411,29 +502,31 @@ pub(crate) fn fields(connection: &Connection) -> Result<Vec<PatronFieldLine>, St
 }
 
 /// A field that applies to a patron: id, kind, repeatable, unique, required.
-type Applying = (i64, i64, bool, bool, bool);
+type Applying = (i64, FieldKind, bool, bool, bool);
+
+fn applying_of(row: &Row<'_>) -> rusqlite::Result<Applying> {
+    Ok((
+        row.get(0)?,
+        kind_of(row, 4)?,
+        row.get(1)?,
+        row.get(2)?,
+        row.get(3)?,
+    ))
+}
 
 /// The fields that apply to a patron of `category`.
 fn applying(
     connection: &Connection,
     category: PatronCategoryId,
 ) -> Result<Vec<Applying>, StoreError> {
-    let mut statement = connection.prepare_cached(
-        "SELECT id, kind, repeatable, is_unique, required FROM patron_fields
+    let mut statement = connection.prepare_cached(&format!(
+        "SELECT id, repeatable, is_unique, required, {KIND} FROM patron_fields
          WHERE NOT EXISTS (SELECT 1 FROM patron_field_categories c
                            WHERE c.field_id = patron_fields.id)
             OR EXISTS (SELECT 1 FROM patron_field_categories c
-                       WHERE c.field_id = patron_fields.id AND c.category_id = ?1)",
-    )?;
-    let rows = statement.query_map([category.0], |row| {
-        Ok((
-            row.get(0)?,
-            row.get(1)?,
-            row.get(2)?,
-            row.get(3)?,
-            row.get(4)?,
-        ))
-    })?;
+                       WHERE c.field_id = patron_fields.id AND c.category_id = ?1)"
+    ))?;
+    let rows = statement.query_map([category.0], applying_of)?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
@@ -445,7 +538,7 @@ fn bad(field: i64, problem: ExtraProblem) -> CommandFailed<WriteRefusal> {
 pub(crate) fn holds_text(kind: i64, text: &str) -> bool {
     match kind {
         TEXT => true,
-        DATE => text.parse::<jiff::civil::Date>().is_ok(),
+        DATE => text.parse::<Date>().is_ok(),
         _ => false,
     }
 }
@@ -473,39 +566,46 @@ fn of_other_category(
     patron: i64,
     category: PatronCategoryId,
 ) -> Result<Vec<Applying>, StoreError> {
-    let mut statement = connection.prepare_cached(
-        "SELECT id, kind, repeatable, is_unique, required FROM patron_fields
+    let mut statement = connection.prepare_cached(&format!(
+        "SELECT id, repeatable, is_unique, required, {KIND} FROM patron_fields
          WHERE EXISTS (SELECT 1 FROM patron_field_categories c
                        WHERE c.field_id = patron_fields.id)
            AND NOT EXISTS (SELECT 1 FROM patron_field_categories c
                            WHERE c.field_id = patron_fields.id AND c.category_id = ?1)
-           AND id IN (SELECT field_id FROM patron_field_values WHERE patron_id = ?2)",
-    )?;
-    let rows = statement.query_map(params![category.0, patron], |row| {
-        Ok((
-            row.get(0)?,
-            row.get(1)?,
-            row.get(2)?,
-            row.get(3)?,
-            row.get(4)?,
-        ))
-    })?;
+           AND id IN (SELECT field_id FROM patron_field_values WHERE patron_id = ?2)"
+    ))?;
+    let rows = statement.query_map(params![category.0, patron], applying_of)?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
 /// A value as its table keeps it: field, option and text.
 type ValueRow = (i64, Option<i64>, Option<String>);
 
-/// The row of a value of a field of `kind`, or the refusal of one that does not fit it.
+/// The row of a value of a field of `kind`, or the refusal of one that does not fit it. A
+/// value outside the format that the patron has already, in a row of `held`, stays as it is
+/// (spec, item 23).
 fn value_row(
     connection: &Connection,
-    (field, kind): (i64, i64),
+    (field, kind): (i64, &FieldKind),
+    held: &[ValueRow],
     value: ExtraValue,
 ) -> Result<ValueRow, CommandFailed<WriteRefusal>> {
-    match (kind, value) {
-        (TEXT, ExtraValue::Text(text)) => Ok((field, None, Some(text))),
-        (DATE, ExtraValue::Date(day)) => Ok((field, None, Some(day.to_string()))),
-        (LIST, ExtraValue::Option(option)) => {
+    let text = match &value {
+        ExtraValue::Text(text) => Some(text.clone()),
+        ExtraValue::Date(day) => Some(day.to_string()),
+        ExtraValue::Option(_) => None,
+    };
+    let as_held = (field, None, text);
+    let value = match kind.written(value) {
+        Ok(Some(_)) | Err(ExtraProblem::Format) if held.contains(&as_held) => return Ok(as_held),
+        Ok(Some(value)) => value,
+        Err(problem) => return Err(bad(field, problem)),
+        Ok(None) => return Err(bad(field, ExtraProblem::Invalid)),
+    };
+    match value {
+        ExtraValue::Text(text) => Ok((field, None, Some(text))),
+        ExtraValue::Date(day) => Ok((field, None, Some(day.to_string()))),
+        ExtraValue::Option(option) => {
             let owned: i64 = connection
                 .query_row(
                     "SELECT count(*) FROM patron_field_options WHERE id = ?1 AND field_id = ?2",
@@ -518,8 +618,16 @@ fn value_row(
             }
             Ok((field, Some(option.0), None))
         }
-        _ => Err(bad(field, ExtraProblem::Invalid)),
     }
+}
+
+/// The values `patron` holds, as their rows.
+fn held_rows(connection: &Connection, patron: i64) -> rusqlite::Result<Vec<ValueRow>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT field_id, option_id, text FROM patron_field_values WHERE patron_id = ?1",
+    )?;
+    let rows = statement.query_map([patron], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+    rows.collect()
 }
 
 /// Whether another patron than `patron` holds the value of `row`.
@@ -556,11 +664,12 @@ pub(crate) fn write_values(
     let mut known = applying(connection, fields.category)?;
     let mut kept = of_other_category(connection, patron, fields.category)?;
     kept.retain(|(id, ..)| !erase.contains(&PatronFieldId(*id)));
-    known.extend(&kept);
+    known.extend(kept.iter().cloned());
+    let before = held_rows(connection, patron).map_err(StoreError::from)?;
     let mut rows: Vec<ValueRow> = Vec::new();
     for extra in &fields.extra {
         let field = extra.field.0;
-        let Some(&(_, kind, repeatable, unique, _)) = known.iter().find(|(id, ..)| *id == field)
+        let Some((_, kind, repeatable, unique, _)) = known.iter().find(|(id, ..)| *id == field)
         else {
             continue;
         };
@@ -569,15 +678,15 @@ pub(crate) fn write_values(
         else {
             continue;
         };
-        let row = value_row(connection, (field, kind), value)?;
+        let row = value_row(connection, (field, kind), &before, value)?;
         if rows.contains(&row) {
             continue;
         }
         let held = rows.iter().filter(|(id, ..)| *id == field).count();
-        if (!repeatable && held >= 1) || held >= MAX_VALUES_PER_FIELD {
+        if (!*repeatable && held >= 1) || held >= MAX_VALUES_PER_FIELD {
             return Err(bad(field, ExtraProblem::Repeated));
         }
-        if unique && taken(connection, patron, &row)? {
+        if *unique && taken(connection, patron, &row)? {
             return Err(bad(field, ExtraProblem::Taken));
         }
         rows.push(row);
@@ -647,7 +756,7 @@ pub(crate) fn lines_of(
     opac: bool,
 ) -> rusqlite::Result<Vec<ExtraLine>> {
     let mut statement = connection.prepare_cached(
-        "SELECT f.name, coalesce(o.label, v.text),
+        "SELECT f.name, coalesce(o.label, v.text), f.format = 'cpf',
                 CASE WHEN NOT EXISTS (SELECT 1 FROM patron_field_categories own
                                       WHERE own.field_id = f.id
                                         AND own.category_id = p.category_id)
@@ -665,9 +774,49 @@ pub(crate) fn lines_of(
     let rows = statement.query_map(params![patron, opac], |row| {
         Ok(ExtraLine {
             name: row.get(0)?,
-            value: row.get(1)?,
-            other_category: row.get(2)?,
+            value: match (row.get::<_, String>(1)?, row.get(2)?) {
+                // As the CPF of the record (spec, item 25).
+                (value, true) => Cpf::parse(&value).map_or(value, |cpf| cpf.masked()),
+                (value, false) => value,
+            },
+            other_category: row.get(3)?,
         })
     })?;
     rows.collect()
+}
+
+/// How many patrons hold a value outside the format of each field that has one; a field
+/// without any is left out (spec, item 23).
+pub(crate) fn outside_format(
+    connection: &Connection,
+) -> Result<Vec<(PatronFieldId, u64)>, StoreError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT patron_id, text FROM patron_field_values
+         WHERE field_id = ?1 AND text IS NOT NULL ORDER BY patron_id",
+    )?;
+    let mut outside = Vec::new();
+    for line in fields(connection)? {
+        let free = [FieldKind::TEXT, FieldKind::DATE].contains(&line.spec.kind);
+        if free || matches!(line.spec.kind, FieldKind::List(_)) {
+            continue;
+        }
+        let fits = |text: &str| match &line.spec.kind {
+            FieldKind::Text(format) => format.written(text).is_some(),
+            FieldKind::Date(range) => text.parse().is_ok_and(|day| range.takes(day)),
+            FieldKind::List(_) => true,
+        };
+        let mut rows = statement.query([line.id.0])?;
+        let (mut patrons, mut last) = (0_u64, None);
+        while let Some(row) = rows.next()? {
+            let patron: i64 = row.get(0)?;
+            if last != Some(patron) && !fits(row.get_ref(1)?.as_str().unwrap_or_default()) {
+                patrons += 1;
+                last = Some(patron);
+            }
+        }
+        if patrons > 0 {
+            outside.push((line.id, patrons));
+        }
+    }
+    Ok(outside)
 }

@@ -1242,3 +1242,81 @@ fn a_patron_on_file_changes_category(
         assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
     }
 }
+
+/// Items 21 to 24 of the additional fields: the registry says what a field accepts, the
+/// form says it under the field, and only a new value has to fit.
+#[test]
+fn a_field_says_what_it_accepts_and_an_old_value_stays() {
+    const FIELDS: &str = "/equipe/leitores/campos";
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let headers = format!("{staff}{FORM}");
+    let post = |path: &str, body: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &headers,
+            &format!("csrf={csrf}&{body}"),
+        )
+    };
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let badge = "name=Badge&kind=text&category=0&searchable=1";
+    let created = post(FIELDS, &format!("action=create&{badge}"));
+    assert!(created.starts_with("HTTP/1.0 303 "), "{created}");
+    assert!(!get(FIELDS).contains("does not fit."));
+    let page = get("/equipe/leitores/novo");
+    let name = page
+        .split("name=\"extra.")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .map(|name| format!("extra.{name}"))
+        .unwrap();
+    let id = name.split('.').nth(1).unwrap().to_owned();
+    let described = format!("aria-describedby=\"extra-{id}-format\"");
+    assert!(!page.contains(&described), "it takes anything");
+
+    let edit = format!("/equipe/leitores/{}/editar", library.patron.0);
+    let save = |value: &str| {
+        let page = get(&edit);
+        let version = between(&page, "name=\"row_version\" value=\"", '"');
+        let body = format!(
+            "row_version={version}&op=save&branch={}&category={}&cardnumber=00012345&surname=Lima\
+             &{name}={value}",
+            library.branch, library.category
+        );
+        post(&edit, &body)
+    };
+    let saved = save("A-7");
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+
+    // No text has these lengths, and nothing was saved.
+    let digits = format!("action=update&id={id}&{badge}&format=digits");
+    let refused = post(FIELDS, &format!("{digits}&shortest=6&longest=5"));
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(refused.contains("no value fits these limits"));
+    let limited = post(FIELDS, &format!("{digits}&shortest=3&longest=5"));
+    assert!(limited.starts_with("HTTP/1.0 303 "), "{limited}");
+    let registry = get(FIELDS);
+    assert!(registry.contains("1 patron has a value that does not fit."));
+    assert!(registry.contains("<option value=\"digits\" selected>"));
+
+    let page = get(&edit);
+    assert!(page.contains(&described), "{page}");
+    assert!(page.contains(&format!(
+        "<small id=\"extra-{id}-format\">Only digits. From 3 to 5 characters.</small>"
+    )));
+    assert!(page.contains("value=\"A-7\""));
+    let saved = save("A-7");
+    assert!(saved.starts_with("HTTP/1.0 303 "), "untouched: {saved}");
+    let refused = save("A-8");
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(refused.contains("a value that it does not accept"));
+    assert!(refused.contains("value=\"A-8\"") && refused.contains(" aria-invalid=\"true\""));
+    let saved = save("00123");
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert!(!get(FIELDS).contains("does not fit."));
+    drop(server);
+}

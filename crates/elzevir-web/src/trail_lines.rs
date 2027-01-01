@@ -223,6 +223,8 @@ impl<'a> Words<'a> {
             who: entry.actor.clone().unwrap_or_else(|| {
                 t.get(if by_partner {
                     "trail-ill-heard-by"
+                } else if entry.own_device {
+                    "trail-own-device"
                 } else {
                     "trail-no-account"
                 })

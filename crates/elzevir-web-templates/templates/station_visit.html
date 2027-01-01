@@ -1,0 +1,61 @@
+{# Somebody in front of a station (docs/specs/circulation/self-service.md, items 8 to 13). #}
+{% extends "station_base.html" %}
+{% block title %}{{ t.get("station-title") }}{% endblock %}
+{% block clears %}<noscript><meta http-equiv="refresh" content="{{ idle_seconds + LATER }};url=/autoatendimento"></noscript>{% endblock %}
+{% block station_name %} · {{ name }}{% endblock %}
+{% block station %}
+<div class="station-top">
+  <h1>{{ t.get_with("station-hello", "name", greeting) }}</h1>
+  <form method="post" action="/autoatendimento/sair" data-station-idle="{{ idle_seconds }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="station-finish">{{ t.get("station-finish") }}</button>
+  </form>
+</div>
+{% include "station_answer.html" %}
+{% if let Some(said) = said %}{% if let Some(ask) = &said.ask %}{% match ask %}
+{% when StationAsk::Yours { barcode, gives_back } %}
+<form class="station-ask" method="post" action="/autoatendimento/exemplar">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="exemplar" value="{{ barcode }}">
+  <button type="submit" name="acao" value="renovar">{{ t.get("station-renew") }}</button>
+  {% if *gives_back %}<button type="submit" name="acao" value="devolver">{{ t.get("station-give-back") }}</button>{% endif %}
+</form>
+{% when StationAsk::Costs { barcode, cents } %}
+<form class="station-ask" method="post" action="/autoatendimento/exemplar">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="exemplar" value="{{ barcode }}"><input type="hidden" name="aceito" value="{{ cents }}">
+  <button type="submit" name="acao" value="emprestar">{{ t.get("station-costs-yes") }}</button>
+  <a class="station-no" href="/autoatendimento">{{ t.get("station-costs-no") }}</a>
+</form>
+{# A station never asks it: a debt over the limit goes to the desk. #}
+{% when StationAsk::WithDebt { .. } %}
+{% endmatch %}{% endif %}{% endif %}
+{% if let Some(batch) = batch %}<ul class="station-books" role="status">{% for line in batch.lines %}<li{% if line.refused %} class="station-late"{% endif %}><span class="station-book-title">{{ line.text }}</span>{% if let Some(detail) = line.detail %} <span>{{ detail }}</span>{% endif %}</li>{% endfor %}</ul>
+{% if let Some(total) = batch.total %}<form class="station-ask" method="post" action="/autoatendimento/exemplares">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="exemplares" value="{% for barcode in batch.barcodes %}{{ barcode }} {% endfor %}"><input type="hidden" name="aceitos" value="{{ batch.accepted }}">
+  <p>{{ total }}</p>
+  <button type="submit">{{ t.get("station-costs-yes") }}</button>
+  <a class="station-no" href="/autoatendimento">{{ t.get("station-costs-no") }}</a>
+</form>{% endif %}{% endif %}
+<form class="station-form" method="post" action="/autoatendimento/exemplar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="station-book">{{ t.get("station-book-lend") }}</label>
+  <input id="station-book" type="text" name="exemplar" maxlength="100" required autofocus autocomplete="off" autocapitalize="none" spellcheck="false">
+  <div class="station-buttons"><button type="submit" name="acao" value="emprestar">{{ t.get("station-lend") }}</button>
+  {% if takes_back %}<button type="submit" class="station-second" name="acao" value="devolver">{{ t.get("station-give-back") }}</button>{% endif %}</div>
+</form>
+{% if several %}<details class="station-several"{% if batch.is_some() %} open{% endif %}><summary>{{ t.get("station-several") }}</summary>
+<form class="station-form" method="post" action="/autoatendimento/exemplares">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="station-books">{{ t.get("station-several-hint") }}</label>
+  <textarea id="station-books" name="exemplares" rows="6" maxlength="6000" required autocomplete="off" autocapitalize="none" spellcheck="false"></textarea>
+  <div class="station-buttons"><button type="submit">{{ t.get("station-several-lend") }}</button></div>
+</form></details>{% endif %}
+{% if !lent.is_empty() %}<section aria-labelledby="station-lent"><h2 id="station-lent">{{ t.get("station-lent-heading") }}</h2>
+<ul class="station-books">{% for book in lent %}<li><span class="station-book-title">{{ book.title }}</span> <span>{{ t.get_with("station-until", "due", &book.due) }}</span></li>{% endfor %}</ul></section>{% endif %}
+{% if let Some(loans) = loans %}<section aria-labelledby="station-loans"><h2 id="station-loans">{{ t.get("station-loans-heading") }}</h2>
+{% if loans.is_empty() %}<p>{{ t.get("station-loans-none") }}</p>{% else %}<ul class="station-books">{% for book in loans %}<li{% if book.late %} class="station-late"{% endif %}><span class="station-book-title">{{ book.title }}</span> <span>{% if book.late %}{{ t.get_with("station-late-since", "due", &book.due) }}{% else %}{{ t.get_with("station-until", "due", &book.due) }}{% endif %}</span>{% if book.renews %} <form method="post" action="/autoatendimento/exemplar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="exemplar" value="{{ book.barcode }}"><button type="submit" class="station-second" name="acao" value="renovar" aria-label="{{ t.get_with("station-renew-one", "title", &book.title) }}">{{ t.get("station-renew") }}</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}</section>
+{% else %}<p><a href="/autoatendimento?emprestimos=1">{{ t.get("station-loans-show") }}</a></p>{% endif %}
+{% if let Some(holds) = holds %}<section aria-labelledby="station-holds"><h2 id="station-holds">{{ t.get("station-holds-heading") }}</h2>
+{% if holds.is_empty() %}<p>{{ t.get("station-holds-none") }}</p>{% else %}<ul class="station-books">{% for hold in holds %}<li{% if hold.ready %} class="station-ready"{% endif %}><span class="station-book-title">{{ hold.title }}</span> <span>{{ hold.status }} · {{ hold.pickup }}</span></li>{% endfor %}</ul>{% endif %}</section>
+{% else %}<p><a href="/autoatendimento?reservas=1">{{ t.get("station-holds-show") }}</a></p>{% endif %}
+<p class="station-warning" data-station-warning="{{ t.get("station-clears") }}" role="status"></p>
+{% endblock %}

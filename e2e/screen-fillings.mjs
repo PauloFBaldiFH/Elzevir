@@ -64,6 +64,8 @@ export const FILLINGS = {
   "/equipe/leitores/modelo": { secao: "Fictional section", press: "acao=salvar" },
   "/equipe/admin/perfil-da-biblioteca": { arquivo: file("profile.json", '{"elzevir_profile": 1, "choices": {}, "rules": {"renewalsallowed": "7"}}', "application/json"), then: { reason: "Fictional reason", "marcar=renewalsallowed": true } },
   "/equipe/admin/autoatendimento/novo": { nome: "Fictional terminal at the door" },
+  "/equipe/admin/estacoes/nova": { nome: "Fictional station at the door" },
+  "/equipe/admin/estacoes/{id}": { nome: "Fictional station again", press: "acao=salvar" },
   "/equipe/admin/autoatendimento/importar": { texto: '<login id="writer-4" password="Fictional-2030-word" institution="Central" />', then: { "incluir-0=sim": true, "filial-0": "1", press: "acao=incluir" } },
   "/equipe/admin/autoatendimento/separacao/nova": { caixa: "9", politica: "1" },
   "/equipe/admin/servidores/novo": { nome: "Fictional server", host: "127.0.0.1", bases: "fictional", porta: "210" },

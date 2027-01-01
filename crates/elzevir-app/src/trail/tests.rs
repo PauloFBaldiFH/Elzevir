@@ -38,6 +38,7 @@ fn entry(seq: i64, command: &WriteCommand) -> TrailEntry {
         kind: command.kind().to_owned(),
         at: None,
         actor: None,
+        own_device: false,
         command: serde_json::to_string(command).unwrap(),
     }
 }
@@ -188,6 +189,7 @@ fn a_loan_whose_patron_left_the_log_still_names_the_item_and_the_exception() {
         kind: "circ.checkout".to_owned(),
         at: None,
         actor: None,
+        own_device: false,
         command: r#"{"Circulation":{"Checkout":{"patron":null,"barcode":"0042","desk":1,
             "exception":{"reason":null,"note":"Leitor autorizado"},
             "chosen_due":"2026-12-24","on_site":false}}}"#
@@ -314,6 +316,7 @@ fn an_unreadable_command_is_described_by_its_kind_alone() {
             kind: kind.to_owned(),
             at: None,
             actor: None,
+            own_device: false,
             command: command.to_owned(),
         };
         assert_eq!(

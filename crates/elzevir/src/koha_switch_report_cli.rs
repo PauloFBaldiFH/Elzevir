@@ -91,6 +91,9 @@ fn preference_reason(fate: &PreferenceFate) -> String {
         PreferenceFate::NotInVersion => "not a Koha 26.05 preference",
         PreferenceFate::Fixed => "Elzevir behaves one fixed way",
         PreferenceFate::Interface => "Elzevir's interface does it its own way",
+        PreferenceFate::AddStation => {
+            "authorize each self-service computer under Administration > Self-service stations"
+        }
         PreferenceFate::Platform => "the platform takes care of it",
     };
     text.to_owned()

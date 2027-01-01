@@ -75,6 +75,7 @@ pub(super) fn send(
             exception: sending.exception.as_ref(),
             desk: branch,
             actor: tx.actor(),
+            own_debt: false,
         },
     };
     let (item, alerts) =

@@ -122,6 +122,7 @@ pub(crate) fn apply(
         | Module::InterlibraryLoan
         | Module::Recalls
         | Module::Bookings
+        | Module::SelfService
         | Module::StaffApi => write(),
         // What the search says can be read online follows the module (item 41).
         Module::ElectronicResources => {
@@ -242,6 +243,9 @@ impl ModuleSettings for ElzevirStore {
                 Module::CourseReserves => courses(connection, today).map(ModuleUse::Courses),
                 Module::Recalls => crate::recalls::count(connection).map(ModuleUse::Recalls),
                 Module::Bookings => crate::bookings::count(connection).map(ModuleUse::Bookings),
+                Module::SelfService => {
+                    crate::self_service::in_use(connection).map(ModuleUse::SelfService)
+                }
                 Module::InterlibraryLoan => {
                     crate::interlibrary::in_use(connection).map(ModuleUse::Interlibrary)
                 }

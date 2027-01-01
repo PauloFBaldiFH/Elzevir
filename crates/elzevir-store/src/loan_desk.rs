@@ -754,18 +754,7 @@ impl LoanDesk for ElzevirStore {
         actor: StaffId,
         request: &CheckoutRequest,
     ) -> Result<(), CirculationDeskError> {
-        let checked = self
-            .readers()
-            .read(|c| {
-                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
-                Ok::<_, rusqlite::Error>(crate::loans::would_lend(
-                    c,
-                    (request, Some(actor.0)),
-                    &policy.at_terminal(),
-                ))
-            })
-            .map_err(|error| unavailable(&error))?;
-        checked.map_err(failed)
+        self.checkout_at_terminal(request, Some(actor))
     }
 
     fn would_renew(
@@ -837,6 +826,27 @@ impl LoanDesk for ElzevirStore {
 }
 
 impl ElzevirStore {
+    /// Whether the checkout would happen at a self-check terminal, or at a station with no
+    /// staff account.
+    pub(crate) fn checkout_at_terminal(
+        &self,
+        request: &CheckoutRequest,
+        actor: Option<StaffId>,
+    ) -> Result<(), CirculationDeskError> {
+        let checked = self
+            .readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                Ok::<_, rusqlite::Error>(crate::loans::would_lend(
+                    c,
+                    (request, actor.map(|actor| actor.0)),
+                    &policy.at_terminal(),
+                ))
+            })
+            .map_err(|error| unavailable(&error))?;
+        checked.map_err(failed)
+    }
+
     pub(crate) fn patron_command(
         &self,
         command: CirculationCommand,

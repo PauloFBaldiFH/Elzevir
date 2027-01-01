@@ -1,0 +1,40 @@
+{# The self-service stations (docs/specs/circulation/self-service.md, item 16). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("stations-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<div class="vendors-head">
+  <h1>{{ t.get("stations-title") }}</h1>
+  <a class="vendors-add" href="/equipe/admin/estacoes/nova">{{ t.get("stations-new") }}</a>
+</div>
+<p class="form-hint">{{ t.get("stations-hint") }}</p>
+<p class="vendor-history"><a href="/equipe/admin/estacoes/historico">{{ t.get("trail-item-link") }}</a></p>
+{% if let Some((text, refused)) = notice %}<p class="codes-alert{% if refused %} codes-refused{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+<p class="vendors-count">{{ total }}</p>
+{% if !rows.is_empty() %}
+<div class="servers-scroll">
+<table class="currency-table servers-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("stations-name") }}</th>
+    <th scope="col">{{ t.get("stations-branch") }}</th>
+    <th scope="col">{{ t.get("stations-does") }}</th>
+    <th scope="col">{{ t.get("stations-browser") }}</th>
+    <th scope="col">{{ t.get("stations-last") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.url }}">{{ row.name }}</a></th>
+    <td>{{ row.branch }}</td>
+    <td>{{ row.does }}</td>
+    <td>{% if row.waits %}<span class="servers-left-out">{{ row.browser }}</span>{% else %}{{ row.browser }}{% endif %}</td>
+    <td>{% if let Some(last) = &row.last %}{{ last }}{% else %}{{ t.get("stations-never") }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+</div>
+{% endblock %}
