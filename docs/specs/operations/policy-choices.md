@@ -869,8 +869,10 @@
       without a number; here zero, which is what empty means, is the usual
       five, because a door that never slows a guess is not offered. It
       decides for the staff sign-in ([staff profiles](staff-profiles.md),
-      item 22) and for the patron's, in the OPAC and in the API
-      ([patron account](../opac/patron-account.md), item 7).
+      item 22) and for the patron's, in the OPAC, in the API
+      ([patron account](../opac/patron-account.md), item 7) and at the
+      self-check terminals ([SIP2](../circulation/sip2.md), items 18a and
+      21b).
     - `staff.accounts.session_minutes` (Koha: `timeout`, one day), in minutes.
       The registry entry has `"unit": "minutes"`, and Koha's text is read as
       Koha reads it: `1d`, `8h`, or seconds, rounded up to the minute. Its

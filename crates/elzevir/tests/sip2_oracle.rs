@@ -311,6 +311,7 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
         currency: Some("REA".to_owned()),
         terminals: Arc::clone(&store) as _,
         sign_ins: Arc::default(),
+        attempts: Arc::default(),
         clock: Arc::new(|| {
             "2026-12-19T20:37:36-03:00[America/Sao_Paulo]"
                 .parse::<Zoned>()

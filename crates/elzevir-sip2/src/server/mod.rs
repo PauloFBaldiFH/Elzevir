@@ -9,6 +9,7 @@ use std::io::{self, ErrorKind, Read, Write};
 use std::sync::Arc;
 use std::time::Instant;
 
+use elzevir_app::card_tries::Attempts;
 use elzevir_app::identity::{IdentityProvider, LocalIdentities, Proof};
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_account::PatronAccounts;
@@ -98,6 +99,8 @@ pub struct Desk {
     pub terminals: Arc<dyn SipTerminals>,
     /// The refused passwords, counted with those of the staff interface.
     pub sign_ins: Arc<SignInGuard>,
+    /// The patrons' refused passwords, counted with those of the OPAC.
+    pub attempts: Arc<Attempts>,
     /// Now, in the library's time zone.
     pub clock: Arc<dyn Fn() -> Zoned + Send + Sync>,
     /// What each terminal is doing, for the screen.
@@ -131,6 +134,8 @@ pub(crate) struct Session<'desk> {
     pub(crate) desk: &'desk Desk,
     pub(crate) terminal: Terminal,
     pub(crate) staff: StaffIdentity,
+    /// The address the terminal is at, when it is known.
+    pub(crate) address: Origin,
     /// The hash of the password it signed in with: another one ends the session.
     password_hash: String,
 }
@@ -313,7 +318,7 @@ fn named(login: &Login, desk: &Desk) -> Option<TerminalId> {
 /// What came of a login.
 enum SignIn<'desk> {
     /// The terminal is in.
-    In(Session<'desk>),
+    In(Box<Session<'desk>>),
     /// The login, its password, or the terminal and the account as they are now.
     Refused,
     /// The password was not looked at, because too many wrong ones came before.
@@ -332,7 +337,7 @@ impl<'desk> SignIn<'desk> {
 
     fn session(self) -> Option<Session<'desk>> {
         match self {
-            Self::In(session) => Some(session),
+            Self::In(session) => Some(*session),
             Self::Refused | Self::Waiting => None,
         }
     }
@@ -357,10 +362,11 @@ fn check_login<'desk>(login: &Login, desk: &'desk Desk, address: Origin) -> Sign
     if guard.attempt(user, address, Instant::now()).is_err() {
         return SignIn::Waiting;
     }
-    match admits(user, login.password.as_deref().unwrap_or_default(), desk) {
+    let password = login.password.as_deref().unwrap_or_default();
+    match admits(user, password, (desk, address)) {
         Ok(session) => {
             guard.signed_in(user, address, Instant::now());
-            SignIn::In(session)
+            SignIn::In(Box::new(session))
         }
         Err(NotIn::Wrong) => SignIn::Refused,
         Err(NotIn::Closed) => {
@@ -381,7 +387,11 @@ enum NotIn {
 }
 
 /// The session of a login that names a terminal and a staff account allowed to circulate.
-fn admits<'desk>(user: &str, password: &str, desk: &'desk Desk) -> Result<Session<'desk>, NotIn> {
+fn admits<'desk>(
+    user: &str,
+    password: &str,
+    (desk, address): (&'desk Desk, Origin),
+) -> Result<Session<'desk>, NotIn> {
     let terminal = desk.terminals.terminal_of(user);
     let terminal = terminal.map_err(|_| NotIn::Closed)?;
     let terminal = terminal.ok_or(NotIn::Closed)?;
@@ -398,17 +408,22 @@ fn admits<'desk>(user: &str, password: &str, desk: &'desk Desk) -> Result<Sessio
             LoginRefused::InvalidCredentials => NotIn::Wrong,
             _ => NotIn::Closed,
         })?;
-    admitted(desk, account, terminal).ok_or(NotIn::Closed)
+    admitted((desk, address), account, terminal).ok_or(NotIn::Closed)
 }
 
 /// The session of a terminal turned on whose account may operate the desk.
-fn admitted(desk: &Desk, account: StaffAccount, terminal: SipTerminal) -> Option<Session<'_>> {
+fn admitted(
+    (desk, address): (&Desk, Origin),
+    account: StaffAccount,
+    terminal: SipTerminal,
+) -> Option<Session<'_>> {
     let password_hash = account.password_hash.clone();
     let staff = account.admitted().ok()?;
     (terminal.entry.active && staff.can(Permission::OperateDesk)).then(|| Session {
         desk,
         terminal: terminal.into(),
         staff,
+        address,
         password_hash,
     })
 }
@@ -428,7 +443,7 @@ fn still_in<'desk>(session: &Session<'desk>) -> Result<Option<Session<'desk>>, U
             if account.password_hash == session.password_hash
                 && (terminal.id, terminal.row_version) == (was.id, was.row_version) =>
         {
-            admitted(desk, account, terminal)
+            admitted((desk, session.address), account, terminal)
         }
         _ => None,
     })
