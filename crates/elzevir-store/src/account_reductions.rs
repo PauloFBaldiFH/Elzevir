@@ -161,6 +161,52 @@ pub(crate) fn mark_refundable(
     Ok(())
 }
 
+/// Writes in each credit that is not void how much was given back already of the charges it
+/// paid (account.md, item 32a): with the credit void, that amount stays with the patron too.
+/// What was given back of a charge that owes again is not discounted once more (item 45).
+pub(crate) fn mark_given_back(
+    connection: &Connection,
+    patron: PatronId,
+    lines: &mut [AccountLine],
+) -> rusqlite::Result<()> {
+    let gives_back = |kind: LineKind| {
+        matches!(
+            kind,
+            LineKind::Credit(
+                CreditType::Refund | CreditType::LostFound | CreditType::ProcessingFound
+            )
+        )
+    };
+    // Most accounts have none, and their charges need not be read one by one.
+    if !lines.iter().any(|line| gives_back(line.kind) && !line.void) {
+        return Ok(());
+    }
+    let mut paid = connection.prepare_cached(
+        "SELECT DISTINCT debit_id FROM account_offsets
+         WHERE credit_id = ?1 AND kind = 'APPLY' AND amount <> 0",
+    )?;
+    for line in lines {
+        if line.discountable.0 > 0 {
+            line.discountable = reducible(connection, patron, line.id)?
+                .map_or(Money(0), |charge| charge.most(Reduction::Discount));
+        }
+        if line.void || !matches!(line.kind, LineKind::Credit(_)) || gives_back(line.kind) {
+            continue;
+        }
+        let charges: Vec<i64> = paid
+            .query_map([line.id.0], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut back = 0;
+        for charge in charges {
+            if let Some(charge) = reducible(connection, patron, AccountLineId(charge))? {
+                back += charge.refunded.0 - charge.reapplied.0;
+            }
+        }
+        line.given_back = Money(back.clamp(0, line.amount.0.abs()));
+    }
+    Ok(())
+}
+
 /// The charge `request` reduces, or why it may not (items 42, 47 and 48).
 fn checked(
     connection: &Connection,
