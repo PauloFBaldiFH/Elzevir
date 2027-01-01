@@ -172,13 +172,16 @@ fn on_record(data: &Path) -> Vec<(String, String, u16, bool)> {
 #[test]
 fn every_address_asks_who_calls_and_leaves_a_record() {
     let dir = tempfile::tempdir().unwrap();
-    let (_server, address) = library(dir.path(), true);
-    let ana = Ana::signs_in(address);
+    let (mut server, mut address) = library(dir.path(), true);
     let contract = request(address, "GET", CONTRACT, "", "");
     status(&contract, 200);
     let contract = read(&contract);
     let mut expected = Vec::new();
     for (path, methods) in contract["paths"].as_object().unwrap() {
+        // Another minute, as far as the limit of who is not known goes: 60 calls.
+        drop(server);
+        (server, address) = start(dir.path());
+        let ana = Ana::signs_in(address);
         for (method, described) in methods.as_object().unwrap() {
             let method = method.to_uppercase();
             if described["security"].as_array().unwrap().is_empty() {
@@ -195,9 +198,10 @@ fn every_address_asks_who_calls_and_leaves_a_record() {
             }
         }
         // Another method is not there, and is on record too.
-        status(&request(address, "DELETE", path, "", ""), 405);
-        expected.push(("DELETE".to_owned(), path.clone(), 405, false));
+        status(&request(address, "TRACE", path, "", ""), 405);
+        expected.push(("TRACE".to_owned(), path.clone(), 405, false));
     }
+    drop(server);
     assert!(expected.len() > 6);
     assert_eq!(on_record(dir.path()), expected);
 }

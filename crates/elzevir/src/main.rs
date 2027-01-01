@@ -1266,7 +1266,11 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_cash_desk(Arc::clone(store) as _)
         .with_course_desk(Arc::clone(store) as _)
         .with_online_collection(Arc::clone(store) as _)
-        .with_staff_api(Arc::clone(store) as _, Arc::clone(store) as _)
+        .with_staff_api(
+            Arc::clone(store) as _,
+            Arc::clone(store) as _,
+            Arc::clone(store) as _,
+        )
         .with_interlibrary_requests(Arc::clone(store) as _)
         .with_request_batches(Arc::clone(store) as _)
         .with_own_interlibrary_requests(Arc::clone(store) as _)

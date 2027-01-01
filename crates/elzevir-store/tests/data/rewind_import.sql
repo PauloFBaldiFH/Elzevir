@@ -1,3 +1,5 @@
+-- Undo migration 523 (what other systems asked to write).
+DROP TABLE system_requests;
 -- Undo migration 522 (the accounts of other systems).
 DROP TABLE system_call_patrons;
 DROP TABLE system_calls;

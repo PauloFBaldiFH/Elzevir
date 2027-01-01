@@ -24,6 +24,7 @@ use elzevir_app::reading_lists::ReadingLists;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
 use elzevir_app::staff_api_reads::StaffApiReads;
 use elzevir_app::system_accounts::SystemAccounts;
+use elzevir_app::system_requests::SystemRequests;
 use elzevir_data::module::Module;
 use jiff::civil::Date;
 
@@ -303,8 +304,10 @@ impl AppState {
         mut self,
         accounts: Arc<dyn SystemAccounts>,
         reads: Arc<dyn StaffApiReads>,
+        requests: Arc<dyn SystemRequests>,
     ) -> Self {
-        self.modules.staff_api = Some(crate::staff_api::StaffApi::new(accounts, reads));
+        let api = crate::staff_api::StaffApi::new(accounts, reads, requests);
+        self.modules.staff_api = Some(api);
         self
     }
 

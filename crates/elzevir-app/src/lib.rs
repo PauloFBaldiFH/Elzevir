@@ -321,6 +321,7 @@ pub mod suggestion_worklist;
 pub mod suggestions;
 pub mod system_accounts;
 pub mod system_health;
+pub mod system_requests;
 pub mod tasks;
 pub mod terminal_board;
 pub mod trail;

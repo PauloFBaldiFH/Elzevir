@@ -48,6 +48,9 @@ pub enum PatronCommand {
     /// Enrols a new patron and links the guarantor they come with, both or neither
     /// (docs/specs/circulation/guarantors.md, item 19).
     AddDependent(Box<NewDependent>),
+    /// Enrols a new patron though somebody alike is on file, for the reason another system
+    /// gave (docs/specs/operations/staff-api.md, item 21).
+    AddAlike(Box<NewAlike>),
     /// Replaces every field of a patron.
     Update(Box<PatronUpdate>),
     /// Records that a staff member opened the patron's record; changes nothing else
@@ -496,6 +499,15 @@ impl PatronFields {
             .as_deref()
             .or(self.first_name.as_deref())
     }
+}
+
+/// A new patron who is not the one alike on file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewAlike {
+    /// The patron.
+    pub fields: PatronFields,
+    /// Why they are two people.
+    pub reason: crate::system_accounts::Words,
 }
 
 /// A new patron someone on file answers for
