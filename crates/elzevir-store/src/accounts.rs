@@ -1010,6 +1010,10 @@ fn voidable(
     match line {
         None => Err(refused(VoidRefusal::UnknownLine)),
         Some((None, _, _)) => Err(refused(VoidRefusal::NotACredit)),
+        // A sale is given back, not voided (docs/specs/circulation/sales.md, item 19).
+        Some((Some(credit), _, _)) if credit == CreditType::Purchase.code() => {
+            Err(refused(VoidRefusal::NotACredit))
+        }
         Some((Some(_), Some(status), _)) if status == "VOID" => {
             Err(refused(VoidRefusal::AlreadyVoid))
         }
@@ -1197,7 +1201,10 @@ pub(crate) fn lines(
         "SELECT a.id, a.debit_type, a.credit_type, a.created_at, a.amount, a.outstanding,
                 i.barcode, a.status = 'VOID',
                 CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT', 'PROCESSING')
-                       OR a.credit_type IN ('CREDIT', 'DISCOUNT', 'REFUND') THEN a.note END,
+                       OR a.credit_type IN ('CREDIT', 'DISCOUNT', 'REFUND') THEN a.note
+                     WHEN a.debit_type = 'SALE' THEN
+                         (SELECT s.quantity || ' × ' || s.name FROM sale_lines s
+                          WHERE s.line_id = a.id) END,
                 a.payment_method, a.receipt_number
          FROM account_lines a LEFT JOIN items i ON i.id = a.item_id
          WHERE a.patron_id = ?1

@@ -66,6 +66,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::Repository => "module-repository",
         Module::Offline => "module-offline",
         Module::Cash => "module-cash",
+        Module::Sales => "module-sales",
         Module::CourseReserves => "module-course-reserves",
         Module::InterlibraryLoan => "module-interlibrary-loan",
         Module::ElectronicResources => "module-electronic-resources",
@@ -82,6 +83,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::Repository => "module-repository-about",
         Module::Offline => "module-offline-about",
         Module::Cash => "module-cash-about",
+        Module::Sales => "module-sales-about",
         Module::CourseReserves => "module-course-reserves-about",
         Module::InterlibraryLoan => "module-interlibrary-loan-about",
         Module::ElectronicResources => "module-electronic-resources-about",
@@ -110,6 +112,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::Bookings(open) => return booking_changes(t, open, on),
         ModuleUse::StaffApi(kept) => return api_changes(t, kept, on),
         ModuleUse::SelfService(stations) => return station_changes(t, stations, on),
+        ModuleUse::Sales(articles) => return sales_changes(t, articles, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -259,6 +262,14 @@ fn station_changes(t: &I18n, stations: u64, on: bool) -> Vec<String> {
     vec![t.get_numbers("module-self-service-off", &[("stations", stations)])]
 }
 
+/// The same for what the library sells (docs/specs/circulation/sales.md, item 1).
+fn sales_changes(t: &I18n, articles: u64, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-sales-on")];
+    }
+    vec![t.get_numbers("module-sales-off", &[("articles", articles)])]
+}
+
 /// The page where what keeps a module from being switched off is settled.
 fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
     match kept {
@@ -284,6 +295,7 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         ModuleUse::Offline(_)
         | ModuleUse::Bookings(_)
         | ModuleUse::SelfService(_)
+        | ModuleUse::Sales(_)
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
         | ModuleUse::Courses(_)
@@ -444,6 +456,8 @@ async fn change(
                 ModuleRefusal::CashSessions { open, waiting } => {
                     open_sessions(t, open, waiting).unwrap_or_default()
                 }
+                ModuleRefusal::SalesNeedCash => t.get("modules-error-sales-need-cash"),
+                ModuleRefusal::CashHoldsSales => t.get("modules-error-cash-holds-sales"),
                 ModuleRefusal::OpenRecalls(open) => open_recalls(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenBookings(open) => open_bookings(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenRequests(open) => open_requests(t, open).unwrap_or_default(),

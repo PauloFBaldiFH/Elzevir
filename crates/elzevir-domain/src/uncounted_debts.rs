@@ -8,7 +8,7 @@ use crate::policy::{CirculationPolicy, Resolved};
 /// The kinds of debt the library lends in spite of (Koha: `restricts_checkouts` off on a debit
 /// type).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UncountedDebts(u16);
+pub struct UncountedDebts(u32);
 
 impl UncountedDebts {
     /// No kind: every debt counts.
@@ -17,13 +17,13 @@ impl UncountedDebts {
     /// The set with `kind` added.
     #[must_use]
     pub const fn with(self, kind: DebitType) -> Self {
-        Self(self.0 | 1 << kind as u16)
+        Self(self.0 | 1 << kind as u32)
     }
 
     /// Whether a debt of `kind` is left out of the limit.
     #[must_use]
     pub const fn contains(self, kind: DebitType) -> bool {
-        self.0 & 1 << kind as u16 != 0
+        self.0 & 1 << kind as u32 != 0
     }
 
     /// The kinds of the set, in the order of the codes.

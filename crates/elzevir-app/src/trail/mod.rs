@@ -459,6 +459,9 @@ pub enum What {
     /// What was done at a cash register
     /// (docs/specs/circulation/cash-register.md, item 42).
     Cash(crate::cash::CashCommand),
+    /// What was done to an article the library sells, or to a sale
+    /// (docs/specs/circulation/sales.md, item 22).
+    Sales(crate::sales::SalesCommand),
     /// What was done to a course, to an offering, or to an Item set aside for one
     /// (docs/specs/circulation/course-reserves.md, item 22).
     Courses(crate::courses::CourseCommand),
@@ -640,16 +643,6 @@ pub struct AuthorityEdited {
     pub identifiers: Option<Vec<String>>,
 }
 
-/// What was done at the desk while the server was away.
-fn offline_line(line: &crate::offline::ApplyLine) -> What {
-    What::Offline {
-        act: line.act,
-        barcode: line.barcode.clone(),
-        amount: line.amount,
-        moment: line.moment.clone(),
-    }
-}
-
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
 /// trail, for a change of the record; a command this build cannot read is described by its kind alone,
 /// so a later or damaged entry still shows ("Other change" when the kind has no sentence).
@@ -671,13 +664,13 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     };
     match &command {
         WriteCommand::Circulation(circulation) => circulation_line(entry, circulation),
-        // The store says so of the patron whose loan the checkout ended.
-        WriteCommand::Offline(crate::offline::OfflineCommand::Apply(line))
-            if entry.kind == "offline.returned_at_checkout" =>
-        {
-            done(Some(&line.barcode))
+        WriteCommand::Offline(crate::offline::OfflineCommand::Apply(line)) => {
+            // The store says so of the patron whose loan the checkout ended.
+            if entry.kind == "offline.returned_at_checkout" {
+                return done(Some(&line.barcode));
+            }
+            offline_line(line)
         }
-        WriteCommand::Offline(crate::offline::OfflineCommand::Apply(line)) => offline_line(line),
         WriteCommand::Patrons(PatronCommand::SetReadingHistory {
             reading_history, ..
         }) => What::Turned {
@@ -747,11 +740,22 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             staff_line(&entry.kind, staff, earlier).unwrap_or_else(|| done(None))
         }
         WriteCommand::Cash(command) => What::Cash(command.clone()),
+        WriteCommand::Sales(command) => What::Sales(command.clone()),
         WriteCommand::Courses(command) => What::Courses(command.clone()),
         WriteCommand::Interlibrary(command) => What::Interlibrary(command.clone()),
         WriteCommand::Online(command) => What::Online(command.clone()),
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
+    }
+}
+
+/// The line of what was done with no connection and sent afterwards.
+fn offline_line(line: &crate::offline::ApplyLine) -> What {
+    What::Offline {
+        act: line.act,
+        barcode: line.barcode.clone(),
+        amount: line.amount,
+        moment: line.moment.clone(),
     }
 }
 

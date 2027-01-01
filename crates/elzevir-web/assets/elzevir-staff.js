@@ -460,7 +460,7 @@ const printSlips = (() => {
         return next();
       }
       // A session that ended or a hold picked up meanwhile answers with another page.
-      if (!frame.contentDocument?.querySelector(".hold-slip-item")) return done();
+      if (!frame.contentDocument?.querySelector(".hold-slip-item, .sale-receipt")) return done();
       shown.addEventListener("afterprint", done, { once: true });
       shown.print();
     }, { once: true });

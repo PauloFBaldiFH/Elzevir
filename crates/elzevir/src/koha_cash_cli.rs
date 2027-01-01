@@ -90,7 +90,7 @@ fn report(plan: &KohaPlan, done: &KohaCashMigrated) -> String {
     }
     if read.sales > 0 {
         lines.push(format!(
-            "account lines of sales to nobody, which stay in Koha: {}",
+            "account lines of sales to nobody that cannot come, and stay in Koha: {}",
             read.sales
         ));
     }

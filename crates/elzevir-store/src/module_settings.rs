@@ -54,10 +54,9 @@ pub(crate) fn apply(
     } = *command;
     let connection = tx.connection();
     let refused = |refusal| Err(CommandFailed::Rejected(WriteRefusal::Modules(refusal)));
-    let kept = read(connection)
-        .map_err(StoreError::from)?
-        .into_iter()
-        .find(|state| state.module == module);
+    let states = read(connection).map_err(StoreError::from)?;
+    let kept = states.iter().find(|state| state.module == module);
+    let is_on = |other| (states.iter()).any(|state| state.module == other && state.on);
     if kept.is_none_or(|kept| kept.row_version != row_version) {
         return refused(ModuleRefusal::Stale);
     }
@@ -107,6 +106,12 @@ pub(crate) fn apply(
             return refused(ModuleRefusal::OpenBookings(open));
         }
     }
+    if module == Module::Sales && on && !is_on(Module::Cash) {
+        return refused(ModuleRefusal::SalesNeedCash);
+    }
+    if module == Module::Cash && !on && is_on(Module::Sales) {
+        return refused(ModuleRefusal::CashHoldsSales);
+    }
     let write = || {
         connection.execute(
             "INSERT INTO module_settings (module, is_on, row_version) VALUES (?1, ?2, 1)
@@ -123,6 +128,7 @@ pub(crate) fn apply(
         | Module::Recalls
         | Module::Bookings
         | Module::SelfService
+        | Module::Sales
         | Module::StaffApi => write(),
         // What the search says can be read online follows the module (item 41).
         Module::ElectronicResources => {
@@ -243,6 +249,7 @@ impl ModuleSettings for ElzevirStore {
                 Module::CourseReserves => courses(connection, today).map(ModuleUse::Courses),
                 Module::Recalls => crate::recalls::count(connection).map(ModuleUse::Recalls),
                 Module::Bookings => crate::bookings::count(connection).map(ModuleUse::Bookings),
+                Module::Sales => crate::sales::in_use(connection).map(ModuleUse::Sales),
                 Module::SelfService => {
                     crate::self_service::in_use(connection).map(ModuleUse::SelfService)
                 }

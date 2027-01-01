@@ -1,3 +1,38 @@
+-- Undo migration 528 (the sales, and account lines with no patron).
+CREATE TABLE account_lines_old (
+    id              INTEGER PRIMARY KEY,
+    patron_id       INTEGER NOT NULL REFERENCES patrons (id),
+    debit_type      TEXT,
+    credit_type     TEXT,
+    status          TEXT,
+    amount          INTEGER NOT NULL,
+    outstanding     INTEGER NOT NULL,
+    item_id         INTEGER,
+    loan_id         INTEGER,
+    branch_id       INTEGER,
+    staff_id        INTEGER,
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL,
+    note            TEXT,
+    send_id         TEXT,
+    payment_method  TEXT,
+    receipt_number  TEXT,
+    counts_to_loans INTEGER CHECK (counts_to_loans IN (0, 1)),
+    CHECK ((debit_type IS NULL) <> (credit_type IS NULL))
+);
+INSERT INTO account_lines_old
+SELECT id, patron_id, debit_type, credit_type, status, amount, outstanding, item_id, loan_id,
+       branch_id, staff_id, created_at, updated_at, note, send_id, payment_method,
+       receipt_number, counts_to_loans
+FROM account_lines;
+DROP TABLE sale_lines;
+DROP TABLE account_lines;
+ALTER TABLE account_lines_old RENAME TO account_lines;
+CREATE INDEX account_lines_by_patron ON account_lines (patron_id);
+CREATE UNIQUE INDEX account_lines_by_send ON account_lines (send_id) WHERE send_id IS NOT NULL;
+DROP TABLE sales;
+DROP TABLE sale_article_branches;
+DROP TABLE sale_articles;
 -- Undo migration 527 (the mark of sensitive data of an additional patron field).
 ALTER TABLE patron_fields DROP COLUMN purpose;
 -- Undo migration 526 (the embargo and the licence of a deposit).

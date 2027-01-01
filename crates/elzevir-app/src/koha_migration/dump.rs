@@ -132,6 +132,8 @@ const ACCOUNT_LINES: &[&str] = &[
     "branchcode",
     "register_id",
     "description",
+    "note",
+    "manager_id",
 ];
 
 /// The columns kept of `cash_registers`.
@@ -411,6 +413,8 @@ pub(super) enum Table {
     /// `account_debit_types`, for the debts that do not count to the limit (koha-cutover.md,
     /// item 11c).
     DebitTypes,
+    /// `account_debit_types_branches`, which sell each article (sales.md, item 23).
+    DebitTypeBranches,
     /// `marc_overlay_rules`: which fields an import may change (record-matching.md, item 25).
     OverlayRules,
     /// `cash_registers` (cash-register.md, item 44).
@@ -1008,6 +1012,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "ReservesMaxPickUpDelay",
     "TranslateNotices",
     "UseCashRegisters",
+    "EnablePointOfSale",
     "UseCourseReserves",
     "UseRecalls",
     "EnableBooking",
@@ -1123,7 +1128,15 @@ impl Table {
             Self::HoldCancellationRequests => &["hold_id", "creation_date"],
             Self::AccountLines => ACCOUNT_LINES,
             Self::CreditTypes => &["code", "credit_number_enabled"],
-            Self::DebitTypes => &["code", "description", "restricts_checkouts"],
+            Self::DebitTypes => &[
+                "code",
+                "description",
+                "restricts_checkouts",
+                "can_be_sold",
+                "default_amount",
+                "archived",
+            ],
+            Self::DebitTypeBranches => &["debit_type_code", "branchcode"],
             Self::OverlayRules => &[
                 "id", "tag", "module", "filter", "add", "append", "remove", "delete",
             ],
@@ -1601,6 +1614,7 @@ impl Table {
             | Self::DebitTypes
             | Self::RequestBatchStatuses => "code",
             Self::AttributeTypeBranches => "bat_code",
+            Self::DebitTypeBranches => "debit_type_code",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
             Self::CoverImages => "imagenumber",
@@ -1926,6 +1940,7 @@ impl Target for KohaTables {
             "account_offsets" => Some(Table::AccountOffsets),
             "account_credit_types" => Some(Table::CreditTypes),
             "account_debit_types" => Some(Table::DebitTypes),
+            "account_debit_types_branches" => Some(Table::DebitTypeBranches),
             "marc_overlay_rules" => Some(Table::OverlayRules),
             "cash_registers" => Some(Table::CashRegisters),
             "cash_register_actions" => Some(Table::CashRegisterActions),

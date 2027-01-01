@@ -1132,9 +1132,8 @@
       "nota": "`catalog.portal.own_searches` of data/elzevir/policy-choices.json (docs/specs/opac/own-searches.md, item 1), set under Administration > What the public does not see. The searches stay in the visitor's browser tab and never reach the server."
     },
     "EnablePointOfSale": {
-      "destino": "planejada",
-      "item": "W7-03",
-      "nota": "The point of sale is a module of its own, off by default, over the cash register (ADR 0043)."
+      "destino": "interface",
+      "nota": "The module of the point of sale is turned on under Administration > Modules (docs/specs/circulation/sales.md, items 1 and 25), over the cash register (ADR 0043). The switch reads the preference, brings the articles and the sales, and turns the module on when Koha had both it and the cash registers on."
     },
     "EnableSearchHistory": {
       "destino": "interface",

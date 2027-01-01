@@ -167,10 +167,16 @@ pub(super) fn cents(value: Option<&str>) -> Option<(Money, bool)> {
     Some((Money(if negative { -amount } else { amount }), rounded))
 }
 
+/// The type with this code, when Koha has it: a sale is of the Elzevir only (sales.md, item
+/// 10), and a type the library called so is its own.
+fn known(code: &str) -> Option<DebitType> {
+    DebitType::from_code(code).filter(|kind| *kind != DebitType::Sale)
+}
+
 /// The line's type, from exactly one of the two codes, and the code when it is one of this Koha.
 fn kind(row: &Row) -> Option<(LineKind, Option<String>)> {
     match (text(row, "debit_type_code"), text(row, "credit_type_code")) {
-        (Some(code), None) => Some(match DebitType::from_code(&code) {
+        (Some(code), None) => Some(match known(&code) {
             Some(kind) => (LineKind::Debit(kind), None),
             None => (LineKind::Debit(DebitType::Manual), Some(code)),
         }),
@@ -204,6 +210,19 @@ fn payment_methods(rows: &[Row]) -> Vec<(String, String)> {
         })
         .filter(|(_, name)| !name.is_empty())
         .collect()
+}
+
+/// The name of each payment method, by code.
+pub(super) type MethodNames = BTreeMap<String, String>;
+
+/// The names of the payment methods.
+pub(super) fn method_names(rows: &[Row]) -> MethodNames {
+    payment_methods(rows).into_iter().collect()
+}
+
+/// The name of the method with this code.
+pub(super) fn method_of(methods: &MethodNames, code: &str) -> String {
+    methods.get(code).cloned().unwrap_or_else(|| named(code))
 }
 
 const fn credit_line(kind: LineKind) -> bool {
@@ -260,25 +279,26 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
     let spared = spared_types(rows(Table::DebitTypes));
     plan.debts_not_counted = DebitType::ALL
         .into_iter()
-        .filter(|kind| spared.contains(kind.code()))
+        .filter(|kind| *kind != DebitType::Sale && spared.contains(kind.code()))
         .collect();
-    let methods: BTreeMap<String, String> = methods.into_iter().collect();
+    let methods: MethodNames = methods.into_iter().collect();
     let read = &mut plan.accounts_read;
     let mut accounts: BTreeMap<u64, KohaAccount> = BTreeMap::new();
     let mut owners: BTreeMap<u64, u64> = BTreeMap::new();
     for row in rows(Table::AccountLines) {
         let id = number(text(row, "accountlines_id").as_deref()).unwrap_or(0);
-        let Some((borrowernumber, mut line)) = line(row, id, zone, &barcodes, &loans, read) else {
+        let borrowernumber = number(text(row, "borrowernumber").as_deref());
+        let line = borrowernumber.and_then(|_| line(row, id, zone, (&barcodes, &loans), read));
+        let (Some(borrowernumber), Some(mut line)) = (borrowernumber, line) else {
             read.lines_left.push(id);
             read.lines_of_nobody += usize::from(text(row, "borrowernumber").is_none());
             continue;
         };
         line.counts_to_loans = text(row, "debit_type_code")
-            .filter(|code| DebitType::from_code(code).is_none())
+            .filter(|code| known(code).is_none())
             .map(|code| !spared.contains(&code));
         // A dump without the names still says which one it was.
-        line.method = text(row, "payment_type")
-            .map(|code| methods.get(&code).cloned().unwrap_or_else(|| named(&code)));
+        line.method = text(row, "payment_type").map(|code| method_of(&methods, &code));
         owners.insert(id, borrowernumber);
         accounts
             .entry(borrowernumber)
@@ -317,16 +337,15 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
     plan.accounts = accounts.into_values().collect();
 }
 
-fn line(
+/// A line but for its method, whoever it is of.
+pub(super) fn line(
     row: &Row,
     id: u64,
     zone: &TimeZone,
-    barcodes: &BTreeMap<u64, String>,
-    loans: &BTreeMap<u64, KohaItem>,
+    (barcodes, loans): (&BTreeMap<u64, String>, &BTreeMap<u64, KohaItem>),
     read: &mut AccountsRead,
-) -> Option<(u64, KohaAccountLine)> {
+) -> Option<KohaAccountLine> {
     let accountlines_id = (id > 0).then_some(id)?;
-    let borrowernumber = number(text(row, "borrowernumber").as_deref())?;
     let (amount, amount_rounded) = cents(text(row, "amount").as_deref())?;
     // Koha reads an empty one as nothing owed. One that is there and cannot be read is not.
     let (outstanding, outstanding_rounded) = match text(row, "amountoutstanding") {
@@ -341,28 +360,24 @@ fn line(
         *read.other_types.entry(code).or_default() += 1;
     }
     read.rounded += usize::from(amount_rounded || outstanding_rounded);
-    Some((
-        borrowernumber,
-        KohaAccountLine {
-            accountlines_id,
-            kind,
-            status: text(row, "status"),
-            amount,
-            outstanding,
-            item: row_item(row, barcodes),
-            loan: number(text(row, "issue_id").as_deref())
-                .and_then(|issue| loans.get(&issue).cloned()),
-            branch: text(row, "branchcode"),
-            method: None,
-            counts_to_loans: None,
-            reason: reason(row, kind),
-            receipt_number: text(row, "credit_number")
-                .filter(|number| !number.trim().is_empty() && credit_line(kind)),
-            cash: None,
-            updated_at: updated_at.unwrap_or_else(|| created_at.clone()),
-            created_at,
-        },
-    ))
+    Some(KohaAccountLine {
+        accountlines_id,
+        kind,
+        status: text(row, "status"),
+        amount,
+        outstanding,
+        item: row_item(row, barcodes),
+        loan: number(text(row, "issue_id").as_deref()).and_then(|issue| loans.get(&issue).cloned()),
+        branch: text(row, "branchcode"),
+        method: None,
+        counts_to_loans: None,
+        reason: reason(row, kind),
+        receipt_number: text(row, "credit_number")
+            .filter(|number| !number.trim().is_empty() && credit_line(kind)),
+        cash: None,
+        updated_at: updated_at.unwrap_or_else(|| created_at.clone()),
+        created_at,
+    })
 }
 
 /// The reason of a charge or a credit made by hand, which Koha shows to the staff and to the
