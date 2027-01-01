@@ -6,6 +6,7 @@ use askama::Template;
 
 use crate::{
     ComparedValue, DetailCell, DetailValue, FieldValue, I18n, MissingMark, StationSources,
+    TemplateChoice,
 };
 
 /// The form of one Work or one Instance.
@@ -29,12 +30,31 @@ pub struct RecordForm<'a> {
     /// For the record of a book a partner library lent, whose it is
     /// (docs/specs/circulation/interlibrary-loan.md, item 33).
     pub borrowed: Option<String>,
+    /// The record template the form is drawn by, and the choice of another
+    /// (docs/specs/catalog/record-templates.md, items 1b and 4).
+    pub lens: Option<FormLensBar>,
     /// What the block misses, for the mark on its heading, read again with the form
     /// (docs/specs/catalog/quality-rules.md, item 18).
     pub missing: Option<MissingMark>,
 }
 
+/// The names of the fields of `sections` that have a value and are out of sight
+/// (docs/specs/catalog/record-templates.md, item 6).
+fn outside<'a>(t: &I18n, sections: impl IntoIterator<Item = &'a FormSection>) -> Vec<String> {
+    sections
+        .into_iter()
+        .filter(|section| section.out)
+        .flat_map(|section| &section.fields)
+        .filter(|field| field.input.filled())
+        .map(|field| field.label(t))
+        .collect()
+}
+
 impl RecordForm<'_> {
+    fn outside(&self) -> Vec<String> {
+        outside(self.t, &self.sections)
+    }
+
     /// Whether the form is long enough to have an index of its groups.
     fn indexed(&self) -> bool {
         self.sections.len() > 1
@@ -177,11 +197,31 @@ pub struct HistoryLine {
     pub undo: Option<String>,
 }
 
-/// One fixed section of a form.
+/// The choice of the record template above the fields of a form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormLensBar {
+    /// By the kind of record, every field, and each template that is on.
+    pub choices: Vec<TemplateChoice>,
+    /// Where the choice is remembered, for a stored record.
+    pub remember: Option<String>,
+    /// Which templates are for the record equally, when that is why every field shows.
+    pub tied: Option<String>,
+    /// What the button that shows the other fields says; none when all show.
+    pub show_all: Option<String>,
+}
+
+/// One section of a form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FormSection {
-    /// Message key of its heading; `None` for a form of one section.
+    /// Message key of its heading; `None` for a form of one section, and for one that the
+    /// library named.
     pub heading_key: Option<&'static str>,
+    /// Its name, when a record template gave it.
+    pub name: Option<String>,
+    /// Whether it starts folded.
+    pub folded: bool,
+    /// Whether the record template leaves its fields out of sight.
+    pub out: bool,
     /// Its fields, in order.
     pub fields: Vec<FormField>,
 }
@@ -210,9 +250,39 @@ pub struct FormField {
     /// Whether the library expects a value here and there is none
     /// (docs/specs/catalog/quality-rules.md, item 17).
     pub expected: bool,
+    /// Whether the record template keeps it under "More fields" of its section.
+    pub tucked: bool,
 }
 
 impl FormSection {
+    /// What its heading says; empty for a section without one.
+    #[must_use]
+    pub fn heading(&self, t: &I18n) -> String {
+        match (&self.name, self.heading_key) {
+            (Some(name), _) => name.clone(),
+            (None, Some(key)) => t.get(key),
+            (None, None) => String::new(),
+        }
+    }
+
+    /// Its fields that show at once.
+    fn at_hand(&self) -> impl Iterator<Item = &FormField> {
+        self.fields.iter().filter(|field| !field.tucked)
+    }
+
+    /// What the heading of its `count` tucked fields says.
+    fn more(t: &I18n, count: usize) -> String {
+        t.get_numbers(
+            "form-lens-more",
+            &[("count", count.try_into().unwrap_or(u64::MAX))],
+        )
+    }
+
+    /// Its fields under "More fields".
+    fn tucked(&self) -> Vec<&FormField> {
+        self.fields.iter().filter(|field| field.tucked).collect()
+    }
+
     /// Whether one of its fields holds a value, which the form's index marks
     /// (docs/specs/catalog/editing.md, item 65).
     #[must_use]
@@ -264,6 +334,9 @@ pub struct NewRecordForm<'a> {
     /// The content types the form may start with, for a new family of a library that
     /// keeps default values (docs/specs/catalog/record-creation.md, item 41).
     pub starts: Vec<StartOption>,
+    /// The record template the form is drawn by, and the choice of another
+    /// (docs/specs/catalog/record-templates.md, items 1b and 4).
+    pub lens: Option<FormLensBar>,
     /// Whether the operator may keep the form's values as defaults (item 38).
     pub keeps_defaults: bool,
 }
@@ -280,6 +353,10 @@ pub struct StartOption {
 }
 
 impl NewRecordForm<'_> {
+    fn outside(&self) -> Vec<String> {
+        outside(self.t, self.parts.iter().flat_map(|part| &part.sections))
+    }
+
     /// Whether the form is long enough to have an index of its groups.
     fn indexed(&self) -> bool {
         self.parts

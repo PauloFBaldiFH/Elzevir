@@ -669,10 +669,10 @@ pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, Re
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, BesideRow, ColumnKind, ComparedBlock,
     DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FormCell,
-    FormColumn, FormField, FormInput, FormOption, FormPart, FormSection, History, HistoryLine,
-    IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine, JoinedLines,
-    JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm, RelationChoice,
-    RelationOption, RelativesLine, RelatorList, StartOption,
+    FormColumn, FormField, FormInput, FormLensBar, FormOption, FormPart, FormSection, History,
+    HistoryLine, IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine,
+    JoinedLines, JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm,
+    RelationChoice, RelationOption, RelativesLine, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{

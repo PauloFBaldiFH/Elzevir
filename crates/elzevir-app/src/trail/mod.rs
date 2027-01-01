@@ -728,9 +728,9 @@ fn catalog_choice(command: &WriteCommand) -> Option<What> {
                 removed: matches!(command, Defaults::Remove { .. }),
             })
         }
-        WriteCommand::FormTemplates(command) => Some(What::Named {
+        WriteCommand::FormTemplates(command) => command.name().map(|name| What::Named {
             kind: command.kind().to_owned(),
-            name: command.name().to_owned(),
+            name: name.to_owned(),
         }),
         WriteCommand::OaiSets(command) => harvest_set(command),
         WriteCommand::HarvestSources(command) => command.name().map(|name| What::Named {

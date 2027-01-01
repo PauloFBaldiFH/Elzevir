@@ -1874,6 +1874,8 @@ const MIGRATIONS: &[&str] = &[
     // 501: how a loan by the hour meets the closing time (due-date.md, items 5 to 7a), added by
     // `circulation_columns::add_opening_hours_column`.
     "",
+    // 502: what was chosen for the form of a record (record-templates.md, item 1c).
+    include_str!("form_choices.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -1,3 +1,5 @@
+-- Undo migration 502 (what was chosen for the form of a record).
+DROP TABLE instance_form_templates;
 -- Undo migration 501 (loans by the hour and the closing time).
 ALTER TABLE circulation_settings DROP COLUMN opening_hours;
 -- Undo migration 500 (the record templates).

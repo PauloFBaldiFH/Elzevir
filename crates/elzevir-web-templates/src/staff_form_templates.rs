@@ -59,6 +59,7 @@ impl FormTemplatesPage<'_> {
 }
 
 /// One choice of a list, or one mark.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateChoice {
     /// The value posted.
     pub value: String,

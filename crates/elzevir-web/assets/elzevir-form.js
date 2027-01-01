@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Finding a field in a long record form (docs/specs/catalog/editing.md, items 64 to 68):
 // the index of the form's groups, the keys that go from one group to the next, and the
-// box that goes to a field by its name. Nothing here hides or reorders a field.
+// box that goes to a field by its name. What a record template hides
+// (record-templates.md, item 4) is shown when somebody goes to it.
 
 const CONTROLS = "input:not([type=hidden]), select, textarea, button";
 let lists = 0;
@@ -16,7 +17,7 @@ const groups = (form) => [...form.querySelectorAll(".form-section")];
 const entries = (form) => [...form.querySelectorAll(".form-index-group")];
 
 /** Whether a field holds a value: a row, a filled text or a marked box. */
-function filled(field) {
+export function filled(field) {
   if (field.querySelector(".form-rows > .form-row")) return true;
   return [...field.querySelectorAll("input, textarea, select")].some((input) => {
     if (input.closest(".form-rows")) return false;
@@ -25,7 +26,7 @@ function filled(field) {
 }
 
 /** Marks in the index the groups with a value and the group with the focus. */
-function mark(form) {
+export function mark(form) {
   const buttons = entries(form);
   const focused = document.activeElement?.closest?.(".form-section");
   groups(form).forEach((group, at) => {
@@ -50,8 +51,31 @@ function keepInView(button) {
   else if (inner.left < outer.left) list.scrollLeft -= outer.left - inner.left;
 }
 
+/** Shows the fields the record template leaves out, or puts them away. */
+export function showAll(form, on) {
+  const button = form.querySelector(".form-show-all");
+  form.classList.toggle("shows-all", on && Boolean(button));
+  button?.setAttribute("aria-pressed", String(on));
+  const buttons = entries(form);
+  groups(form).forEach((group, at) => {
+    if (!group.matches(".form-section-out")) return;
+    group.hidden = !on;
+    const entry = buttons[at]?.closest("li");
+    if (entry) entry.hidden = !on;
+  });
+}
+
+/** Makes `place`, a field or a group, show: out of the template or folded. */
+export function unhide(place) {
+  const form = formOf(place);
+  if (form && place.closest(".form-section-out[hidden]")) showAll(form, true);
+  if (place.matches(".form-section")) place.querySelector(":scope > .form-fold")?.setAttribute("open", "");
+  for (let fold = place.closest("details"); fold && form?.contains(fold); fold = fold.parentElement.closest("details")) fold.open = true;
+}
+
 /** Puts the focus on the first control of `place`, in view. */
-function enter(place) {
+export function enter(place) {
+  unhide(place);
   const control = [...place.querySelectorAll(CONTROLS)].find((one) => one.getClientRects().length && !one.disabled);
   if (!control) return;
   control.focus({ preventScroll: true });
@@ -69,7 +93,8 @@ function step(form, target, by) {
   const from = target.closest(".form-index-group");
   const at = from ? entries(form).indexOf(from) : all.indexOf(target.closest(".form-section"));
   // From the form's heading or its search box, the first step enters the first group.
-  const to = at < 0 ? (by > 0 ? 0 : -1) : at + by;
+  let to = at < 0 ? (by > 0 ? 0 : -1) : at + by;
+  while (all[to]?.hidden) to += by;
   if (all[to]) enter(all[to]);
 }
 

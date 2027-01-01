@@ -1,6 +1,6 @@
 # Record templates
 
-> Status: v1. The tables and the page of the templates exist (items 1 to 3 as data, 13 to 15); the cataloging form does not read them yet, and the page says so. Basis: [ADR 0050](../../adr/0050-record-templates.md), findings FRAME-1 to FRAME-5 of the cataloging study (Paulo, 2026-12-31). It changes [complete BIBFRAME](complete-bibframe.md), items 24 and 25, and [what the library expects](quality-rules.md), item 2, from the pull request that turns each part on.
+> Status: v2. The page of the templates exists (items 1 to 3 as data, 13 to 15), and the form of a Work and of an Instance is drawn by them (1a to 1e, 4 to 7, 12). Demands, names, helps and "one only" are kept and do not act yet, and the page says so. Basis: [ADR 0050](../../adr/0050-record-templates.md), findings FRAME-1 to FRAME-5 of the cataloging study (Paulo, 2026-12-31). It changes [complete BIBFRAME](complete-bibframe.md), items 24 and 25, and [what the library expects](quality-rules.md), item 2, from the pull request that turns each part on.
 
 A record template ("modelo de cadastro") lets the library choose what the cataloging form shows for a thesis, a book or a record, without changing what the record can keep.
 
@@ -9,6 +9,16 @@ A record template ("modelo de cadastro") lets the library choose what the catalo
 ### What a template has
 
 1. A name, a description, and **when it is used**: for Works of a class, a content type or a mode of issuance, or only when somebody picks it. When nothing matches, or two match equally, the form is "Complete".
+
+1a. **Which one opens.** Of the templates that are on, the one that matches the record by most of its three kinds (class of Work, content type, mode of issuance). A template that names several of one kind matches it once. With two equal, the form is "Complete" and says which two they are.
+
+1b. **The choice is on the form**, above its fields: "By the kind of record", which says what it opened, "Complete", and each template that is on. A library with none on does not see it, and its form is the one of today.
+
+1c. **A choice made for a stored record is remembered** for its Instance and holds for its Work's form opened from it, for whoever opens it next. It is not a change of the record: no version, no History, and no export has it. "By the kind of record" forgets it. A template turned off or deleted leaves the record to its kind again, and one turned on again is back. A record that comes back from the bin starts without a choice.
+
+1d. **In the form of a new record** the choice changes what is on the screen and is remembered when the record is created. The kind is the one the form starts with; changing the class or the content type in the form does not move its fields.
+
+1e. **Nothing typed is lost** when the choice changes: every field keeps what is in it, shown or not.
 2. **Sections**, in the library's order and with its names, open or folded.
 3. **Fields** in each section. A field is a property of the ontology for the Work, the Instance or the Item, or a part of one that the form already shows apart (the cast note, the publisher, the ISBN). Each has:
 
@@ -23,17 +33,21 @@ A record template ("modelo de cadastro") lets the library choose what the catalo
 
 A field that is not in the template is hidden.
 
-3a. **The fields a template may have** are the properties of the ontology for each entity, without the ones that are the structure of the catalog (`expressionOf`, `hasExpression`, `hasInstance`, `instanceOf`, `hasItem`, `itemOf`), and the place, the agent and the date of the publication, which the form shows apart from the other provision activities. The other parts of item 3, such as one kind of note or of identifier, join the list when the form draws by the template (pull request 16); they need no migration.
+3a. **The fields a template may have** are the properties of the ontology for each entity, without the ones that are the structure of the catalog (`expressionOf`, `hasExpression`, `hasInstance`, `instanceOf`, `hasItem`, `itemOf`), and the place, the agent and the date of the publication, which the form shows apart from the other provision activities. The other parts of item 3, such as one kind of note or of identifier, join the list with the source of the value (pull request 19); they need no migration.
 
 3b. **The titles** of the Work and of the Instance are in every template, required: no record is created without them.
 
-3c. **What is not a property** is always on the form and in no template: the classes of the Work and of the Instance, and hiding the record from the OPAC.
+3c. **What is not a property** is always on the form and in no template: the classes of the Work and of the Instance, which open the first section of their block, and hiding the record from the OPAC, which closes the last one.
+
+3d. **Some fields go together.** The title brings the word it is put in order by and its variants. The five relations between Works are one field, shown when the template has any of them. "Contained in" goes with `partOf` of the Instance.
+
+3e. **The Work and the Instance are separate blocks.** A section with fields of both is in each, with the fields of each.
 
 ### What protects the record
 
-4. **"Show all fields"** is on the form for whoever may catalog, in every template, with the number of fields.
+4. **"Show all fields"** is on the form for whoever may catalog, in every template, with the number of fields. It shows the others after those of the template, in the sections of "Complete", and a second press puts them away. Searching a field by its name finds those too and shows them.
 5. **"Complete"** is the form of today. It cannot be changed, turned off or deleted.
-6. **A hidden field with a value** is named in a notice at the end of the block, with a button that opens it. Saving something else sends nothing about it, so it keeps its value.
+6. **A hidden field with a value** is named in a notice above the buttons of the form, with a button that opens it. A field refused by the server is shown too, wherever it is. Saving something else sends nothing about it, so it keeps its value.
 7. **Changing the template** of a record changes the screen only: no new version of the record and no line in its History.
 8. **Required** refuses, on the server, to create without a value and to remove the last one. The refusal names the field, the template and the next step. A record that already lacked the value is saved and marked as incomplete, in the list that exists.
 9. **Recommended** marks and never refuses.
@@ -70,7 +84,9 @@ A field that is not in the template is hidden.
 
 Migration 500 adds four empty tables: `form_templates`, `form_template_uses`, `form_template_sections` and `form_template_fields`. It changes no table that exists. A field is kept by its entity and the name of its property, never by a MARC tag. Everything is written by the writer thread (`form_template.add`, `.save`, `.move_up`, `.move_down`, `.turn_on`, `.turn_off`, `.delete`).
 
-What comes later has a migration of its own, with the pull request that uses it: the starting value (18), the source of the value (19), and the template each Instance remembers, which is in no export (16).
+Migration @@N@@ adds `instance_form_templates`, empty: the choice of item 1c, a template or "Complete", for an Instance. It goes with the Instance and with the template (`form_template.choose`, with the permission to catalog).
+
+What comes later has a migration of its own, with the pull request that uses it: the starting value (18) and the source of the value (19).
 
 ## 3. Out of scope
 
@@ -83,7 +99,7 @@ What comes later has a migration of its own, with the pull request that uses it:
 | # | What | Waits for |
 |---|---|---|
 | 15 | The tables and the page, that the form does not read yet (migration 500): done | this document |
-| 16 | The form drawn by the template, "Show all fields", the notice of item 6 and the template each Instance remembers (migration) | 15 |
+| 16 | The form drawn by the template, "Show all fields", the notice of item 6 and the template each Instance remembers (migration @@N@@): done | 15 |
 | 17 | Required and recommended, checked on the server (migration) | 16 |
 | 18 | Name and help on the form, and the starting value (migration) | 16 |
 | 19 | Source of the value, and one only (migration) | 16 |

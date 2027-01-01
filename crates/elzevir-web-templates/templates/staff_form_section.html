@@ -1,0 +1,13 @@
+<section class="form-section{% if section.out %} form-section-out{% endif %}"{% if section.out %} hidden{% endif %}>
+  {% let heading = section.heading(t) %}
+  {% if section.folded %}<details class="form-fold"><summary><{{ level }} class="form-section-heading">{{ heading }}</{{ level }}></summary>{% else if !heading.is_empty() %}<{{ level }} class="form-section-heading">{{ heading }}</{{ level }}>{% endif %}
+  <div class="form-fields">
+    {% for field in section.at_hand() %}{% include "staff_form_field.html" %}{% endfor %}
+  </div>
+  {% let more = section.tucked() %}
+  {% if !more.is_empty() %}<details class="form-more"><summary>{{ FormSection::more(t, more.len()) }}</summary>
+  <div class="form-fields">
+    {% for field in more %}{% include "staff_form_field.html" %}{% endfor %}
+  </div></details>{% endif %}
+  {% if section.folded %}</details>{% endif %}
+</section>
