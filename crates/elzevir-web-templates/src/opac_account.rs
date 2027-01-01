@@ -296,6 +296,9 @@ pub struct OpacRegistration<'a> {
     pub t: &'a I18n,
     /// What the page shows.
     pub step: RegistrationStep,
+    /// What the library calls the fields and says under them
+    /// (docs/specs/circulation/patron-form.md, item 20).
+    pub texts: crate::PatronFieldTexts,
 }
 
 /// `GET /conta/entrar`: the panel on a page of its own.

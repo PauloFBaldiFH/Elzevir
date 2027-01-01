@@ -615,11 +615,10 @@ impl Library {
         let library = Self::with(9);
         library.run(
             "INSERT INTO patron_fields
-                 (id, name, kind, repeatable, is_unique, required, category_id, opac_shown,
-                  searchable)
-             VALUES (1, 'Turma', 3, 0, 0, 1, NULL, 0, 0), (2, 'Setor', 1, 0, 0, 0, 2, 0, 0),
-                    (3, 'Observação', 1, 1, 0, 0, NULL, 0, 0),
-                    (4, 'Matrícula', 1, 0, 1, 0, NULL, 0, 0);
+                 (id, name, kind, repeatable, is_unique, required, opac_shown, searchable)
+             VALUES (1, 'Turma', 3, 0, 0, 1, 0, 0), (2, 'Setor', 1, 0, 0, 0, 0, 0),
+                    (3, 'Observação', 1, 1, 0, 0, 0, 0), (4, 'Matrícula', 1, 0, 1, 0, 0, 0);
+             INSERT INTO patron_field_categories (field_id, category_id) VALUES (2, 2);
              INSERT INTO patron_field_options (id, field_id, label, position)
                  VALUES (1, 1, '7A', 1), (2, 1, '8A', 2);
              INSERT INTO patron_field_values (patron_id, field_id, option_id)

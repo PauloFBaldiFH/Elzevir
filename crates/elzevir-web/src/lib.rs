@@ -326,6 +326,7 @@ mod patron_sheet;
 mod patron_sight;
 mod patron_situation;
 mod patron_suggestions;
+mod patron_template;
 mod patron_trail;
 mod patrons;
 mod payment_methods;
@@ -2823,6 +2824,7 @@ fn block_routes() -> Router<AppState> {
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(form_templates::routes())
+        .merge(patron_template::routes())
         .merge(harvest_sets::routes())
         .merge(self_check_terminals::routes())
         .merge(module_pages::routes())

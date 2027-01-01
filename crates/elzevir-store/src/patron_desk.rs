@@ -645,6 +645,14 @@ impl PatronDesk for ElzevirStore {
             .read(crate::patron_fields::fields)
             .map_err(unavailable)
     }
+
+    fn form_template(
+        &self,
+    ) -> Result<elzevir_app::patron_template::KeptPatronTemplate, PatronDeskError> {
+        self.readers()
+            .read(crate::patron_template::kept)
+            .map_err(unavailable)
+    }
 }
 
 impl PatronAccounts for ElzevirStore {

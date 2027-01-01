@@ -143,12 +143,17 @@ async fn details_page(
             .into_iter()
             .find(|known| PatronField::of_form(*known) == field)
     };
+    let texts = crate::patron_template::texts(state).await;
+    let label = |field: PatronField| {
+        let name = field_name(field).unwrap_or_default();
+        texts.label(t, name, input_of(field).0)
+    };
     let inputs = OPAC_FIELDS
         .into_iter()
         .filter(|field| ruled(*field).is_none_or(|field| form.shows(field)))
         .filter_map(|field| {
             let name = field_name(field)?;
-            let (label, kind, autocomplete, max) = input_of(field);
+            let (_, kind, autocomplete, max) = input_of(field);
             let value = page
                 .inputs
                 .iter()
@@ -157,7 +162,8 @@ async fn details_page(
                 .unwrap_or_default();
             Some(DetailInput {
                 name,
-                label,
+                label: label(field),
+                help: texts.help(name).cloned(),
                 kind,
                 autocomplete,
                 max,
@@ -170,7 +176,7 @@ async fn details_page(
         request
             .lines
             .iter()
-            .map(|(field, _, asked)| (input_of(*field).0, asked.clone()))
+            .map(|(field, _, asked)| (label(*field), asked.clone()))
             .collect()
     });
     let mut response = render(&OpacDetails {

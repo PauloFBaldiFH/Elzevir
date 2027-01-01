@@ -21,7 +21,9 @@ use elzevir_app::staff::hash_password;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_domain::patron_form::{FormField, PatronForm};
-use elzevir_web_templates::{OpacRegistration, RegistrationStep, RegistrationValues};
+use elzevir_web_templates::{
+    OpacRegistration, PatronFieldTexts, RegistrationStep, RegistrationValues,
+};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -108,9 +110,20 @@ pub(crate) async fn waiting_category(state: &AppState) -> Option<PatronCategoryI
 }
 
 fn page(state: &AppState, step: RegistrationStep, status: StatusCode) -> Response {
+    page_with(state, step, PatronFieldTexts::default(), status)
+}
+
+/// The page with the library's names and helps of the fields.
+fn page_with(
+    state: &AppState,
+    step: RegistrationStep,
+    texts: PatronFieldTexts,
+    status: StatusCode,
+) -> Response {
     let mut response = render(&OpacRegistration {
         t: &state.inner.i18n,
         step,
+        texts,
     });
     *response.status_mut() = status;
     response
@@ -150,7 +163,8 @@ async fn form_page(
         error: refusal.map(|(key, _)| key),
     };
     let status = refusal.map_or(StatusCode::OK, |(_, status)| status);
-    let response = page(state, step, status);
+    let texts = crate::patron_template::texts(state).await;
+    let response = page_with(state, step, texts, status);
     with_panel_cookie(state, response, csrf.as_deref())
 }
 

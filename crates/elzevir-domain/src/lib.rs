@@ -89,6 +89,7 @@ pub mod part_order;
 pub mod patron;
 pub mod patron_activity;
 pub mod patron_form;
+pub mod patron_template;
 pub mod pieces;
 pub mod player_sites;
 pub mod policy;

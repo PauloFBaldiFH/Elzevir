@@ -180,7 +180,7 @@ fn spec(kind: FieldKind, searchable: bool) -> PatronFieldSpec {
         repeatable: true,
         unique: false,
         required: false,
-        category: None,
+        categories: Vec::new(),
         opac_shown: false,
         searchable,
         printed_on_cards: false,

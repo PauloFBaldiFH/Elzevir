@@ -1,6 +1,9 @@
 {# A person creating their own account (docs/specs/opac/patron-account.md, items 36 to 39). #}
 {% extends "base.html" %}
 {% block title %}{{ t.get("opac-registration-title") }}{% endblock %}
+{% macro described(field) %}{% if texts.help(field).is_some() %} aria-describedby="{{ field }}-help"{% endif %}{% endmacro %}
+{% macro help(field) %}{% if let Some(help) = texts.help(field) %}
+    <small id="{{ field }}-help">{{ help }}</small>{% endif %}{% endmacro %}
 {% block content %}
 <div class="opac-narrow">
 <section class="panel patron-login" aria-labelledby="registration-title">
@@ -12,29 +15,29 @@
   {% if let Some(key) = error %}<p class="login-error" role="alert">{{ t.get(key) }}</p>{% endif %}
   <form class="patron-login-form" method="post" action="/conta/cadastro">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>{{ t.get("patron-surname") }}
-      <input type="text" name="surname" value="{{ values.surname }}" required maxlength="256" autocomplete="family-name"></label>
-    {% if rules.first_name.shown() %}<label>{{ t.get("patron-first-name") }}
-      <input type="text" name="first_name" value="{{ values.first_name }}" maxlength="256" autocomplete="given-name"{% if rules.first_name.required() %} required{% endif %}></label>{% endif %}
-    {% if rules.preferred_name.shown() %}<label>{{ t.get("patron-preferred-name") }}
+    <label>{{ texts.label(t, "surname", "patron-surname") }}
+      <input type="text" name="surname" value="{{ values.surname }}" required maxlength="256" autocomplete="family-name"{% call described("surname") %}{% endcall %}></label>{% call help("surname") %}{% endcall %}
+    {% if rules.first_name.shown() %}<label>{{ texts.label(t, "first_name", "patron-first-name") }}
+      <input type="text" name="first_name" value="{{ values.first_name }}" maxlength="256" autocomplete="given-name"{% if rules.first_name.required() %} required{% endif %}{% call described("first_name") %}{% endcall %}></label>{% call help("first_name") %}{% endcall %}{% endif %}
+    {% if rules.preferred_name.shown() %}<label>{{ texts.label(t, "preferred_name", "patron-preferred-name") }}
       <input type="text" name="preferred_name" value="{{ values.preferred_name }}" maxlength="256" autocomplete="nickname" aria-describedby="preferred-name-hint"></label>
-    <small id="preferred-name-hint">{{ t.get("patron-preferred-name-hint") }}</small>{% endif %}
-    {% if rules.date_of_birth.shown() %}<label>{{ t.get("patron-date-of-birth") }}
-      <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" autocomplete="bday"{% if rules.date_of_birth.required() %} required{% endif %}{% if age_limit.is_some() %} aria-describedby="age-limit"{% endif %}></label>{% if let Some(text) = age_limit %}
-    <small id="age-limit">{{ text }}</small>{% endif %}{% endif %}
-    {% if rules.email.shown() %}<label>{{ t.get("patron-email") }}
-      <input type="email" name="email" value="{{ values.email }}" maxlength="254" autocomplete="email"{% if rules.email.required() %} required{% endif %}></label>{% endif %}
-    {% if rules.phone.shown() %}<label>{{ t.get("patron-phone") }}
-      <input type="tel" name="phone" value="{{ values.phone }}" maxlength="50" autocomplete="tel"{% if rules.phone.required() %} required{% endif %}></label>{% endif %}
-    {% if rules.address.shown() %}<label>{{ t.get("patron-address") }}
-      <input type="text" name="address" value="{{ values.address }}" maxlength="512" autocomplete="street-address"{% if rules.address.required() %} required{% endif %}></label>{% endif %}
+    <small id="preferred-name-hint">{% if let Some(help) = texts.help("preferred_name") %}{{ help }}{% else %}{{ t.get("patron-preferred-name-hint") }}{% endif %}</small>{% endif %}
+    {% if rules.date_of_birth.shown() %}<label>{{ texts.label(t, "date_of_birth", "patron-date-of-birth") }}
+      <input type="date" name="date_of_birth" value="{{ values.date_of_birth }}" autocomplete="bday"{% if rules.date_of_birth.required() %} required{% endif %}{% if age_limit.is_some() %} aria-describedby="age-limit{% if texts.help("date_of_birth").is_some() %} date_of_birth-help{% endif %}"{% else %}{% call described("date_of_birth") %}{% endcall %}{% endif %}></label>{% if let Some(text) = age_limit %}
+    <small id="age-limit">{{ text }}</small>{% endif %}{% call help("date_of_birth") %}{% endcall %}{% endif %}
+    {% if rules.email.shown() %}<label>{{ texts.label(t, "email", "patron-email") }}
+      <input type="email" name="email" value="{{ values.email }}" maxlength="254" autocomplete="email"{% if rules.email.required() %} required{% endif %}{% call described("email") %}{% endcall %}></label>{% call help("email") %}{% endcall %}{% endif %}
+    {% if rules.phone.shown() %}<label>{{ texts.label(t, "phone", "patron-phone") }}
+      <input type="tel" name="phone" value="{{ values.phone }}" maxlength="50" autocomplete="tel"{% if rules.phone.required() %} required{% endif %}{% call described("phone") %}{% endcall %}></label>{% call help("phone") %}{% endcall %}{% endif %}
+    {% if rules.address.shown() %}<label>{{ texts.label(t, "address", "patron-address") }}
+      <input type="text" name="address" value="{{ values.address }}" maxlength="512" autocomplete="street-address"{% if rules.address.required() %} required{% endif %}{% call described("address") %}{% endcall %}></label>{% call help("address") %}{% endcall %}{% endif %}
     {% if branches.len() == 1 %}
-    {% for (id, name) in branches %}<input type="hidden" name="branch" value="{{ id }}"><p>{{ t.get("patron-branch") }}: {{ name }}</p>{% endfor %}
+    {% for (id, name) in branches %}<input type="hidden" name="branch" value="{{ id }}"><p>{{ texts.label(t, "branch", "patron-branch") }}: {{ name }}</p>{% endfor %}
     {% else %}
-    <label>{{ t.get("patron-branch") }}
-      <select name="branch" required>
+    <label>{{ texts.label(t, "branch", "patron-branch") }}
+      <select name="branch" required{% call described("branch") %}{% endcall %}>
         {% for (id, name) in branches %}<option value="{{ id }}"{% if *id == values.branch %} selected{% endif %}>{{ name }}</option>{% endfor %}
-      </select></label>
+      </select></label>{% call help("branch") %}{% endcall %}
     {% endif %}
     <label>{{ t.get("patron-password-new") }}
       <input type="password" name="senha" required minlength="8" maxlength="128" autocomplete="new-password"></label>

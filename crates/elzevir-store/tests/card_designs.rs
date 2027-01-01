@@ -456,7 +456,7 @@ fn turma() -> PatronFieldSpec {
         repeatable: false,
         unique: false,
         required: false,
-        category: None,
+        categories: Vec::new(),
         opac_shown: false,
         searchable: false,
         printed_on_cards: false,

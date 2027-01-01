@@ -187,6 +187,7 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         // Settings of the institution, and what the server or the Koha switch does.
         | PatronCommand::ChangeCategory(_)
         | PatronCommand::ChangeField(_)
+        | PatronCommand::ChangeTemplate(_)
         | PatronCommand::SetRelationships(_)
         | PatronCommand::CountSignIn { .. }
         | PatronCommand::NoteActivity { .. }

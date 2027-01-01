@@ -1914,6 +1914,9 @@ const MIGRATIONS: &[&str] = &[
     // 518: the lists of values of the record templates, and where the value of a field comes
     // from, added by `form_templates::add_source_columns`.
     include_str!("value_lists.sql"),
+    // 519: the categories of an additional patron field, several in place of one, and the
+    // template of the desk form; the column of the one goes in `patron_template::migrate`.
+    include_str!("patron_template.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1923,6 +1926,8 @@ const MATCH_KEYS_VERSION: i64 = 5;
 const FORM_DEMANDS_VERSION: i64 = 510;
 /// The migration that adds where the value of a template's field comes from.
 const FORM_SOURCES_VERSION: i64 = 518;
+/// The migration of the template of the patron form.
+const PATRON_TEMPLATE_VERSION: i64 = 519;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;
