@@ -1273,7 +1273,7 @@ Conditional items have a place and start only when an outside condition holds: t
 | `W7-06` | Usage and cost per use (COUNTER) | `W7-04`, `W4-01` | ADR 0044 | N2 |
 | `H-01b` | Item booking, in whole days and then by the hour | `W7-01`, `W2-28`; `U-03` for hours only | ADR 0042 | N3 |
 | `W7-03` | Point of sale | `W7-02` | ADR 0043 | N3 for the sum; N2 for the rest |
-| `W7-07` | EDIFACT: orders and responses | `W7-01`, `W4-14` | [ADR 0045](../adr/0045-edifact-at-the-boundary.md) (`T-ADR-17`) | N3 for the text; awaiting a vendor in test mode |
+| `W7-07` | EDIFACT: orders and responses. Part 1, the reader and the writer: [EDIFACT](../specs/acquisitions/edifact.md) | `W7-01`, `W4-14` | [ADR 0045](../adr/0045-edifact-at-the-boundary.md) (`T-ADR-17`) | N3 for the text; awaiting a vendor in test mode |
 | `W7-08` | EDIFACT: quotes, invoices, and collection of files | `W7-07` | ADR 0045 | N3 for the reading; awaiting a vendor in test mode |
 | `H-03` | Offline circulation inside the desktop application | `W6-02` | ADR 0041 | N2 |
 
