@@ -9,7 +9,7 @@ use crate::{
 /// Length of one directory entry.
 const ENTRY_LEN: usize = 12;
 /// Largest field length a directory entry can state (four digits).
-const MAX_FIELD_LEN: usize = 9_999;
+pub(crate) const MAX_FIELD_LEN: usize = 9_999;
 /// Largest record length the leader can state (five digits).
 const MAX_RECORD_LEN: usize = 99_999;
 
@@ -48,12 +48,7 @@ impl Record {
             return Err(WriteError::RecordTooLong { len });
         }
         let mut leader = self.leader;
-        let numbers = format!("{len:05}{base:05}");
-        let (length_digits, base_digits) = numbers.as_bytes().split_at(5);
-        splice(&mut leader, 0, length_digits);
-        splice(&mut leader, 10, b"22");
-        splice(&mut leader, 12, base_digits);
-        splice(&mut leader, 20, b"4500");
+        fill(&mut leader, len, base);
 
         out.reserve(len);
         out.extend_from_slice(&leader);
@@ -63,6 +58,29 @@ impl Record {
         out.push(RECORD_TERMINATOR);
         Ok(())
     }
+
+    /// Writes the lengths and the constants of MARC21 in the leader.
+    pub(crate) fn fill_leader(&mut self, len: usize, base: usize) {
+        fill(&mut self.leader, len, base);
+    }
+
+    /// Refuses a value, code or indicator with an ISO 2709 delimiter byte.
+    pub(crate) fn check_delimiters(&self) -> Result<(), WriteError> {
+        let mut field_bytes = Vec::new();
+        self.fields.iter().try_for_each(|field| {
+            field_bytes.clear();
+            write_field(field, &mut field_bytes)
+        })
+    }
+}
+
+fn fill(leader: &mut [u8; LEADER_LEN], len: usize, base: usize) {
+    let numbers = format!("{len:05}{base:05}");
+    let (length_digits, base_digits) = numbers.as_bytes().split_at(5);
+    splice(leader, 0, length_digits);
+    splice(leader, 10, b"22");
+    splice(leader, 12, base_digits);
+    splice(leader, 20, b"4500");
 }
 
 /// Koha: `MARC::Field::as_usmarc`.

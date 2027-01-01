@@ -10,6 +10,7 @@ use elzevir_store::ElzevirStore;
 use elzevir_web::{OaiEvent, OaiRepository};
 use serde::Deserialize;
 
+use crate::health::Probe;
 use crate::{logging, server_config};
 
 /// The default records per response (`OAI-PMH:MaxCount`).
@@ -105,14 +106,14 @@ fn resources(base_url: &str, iri_base: Option<&str>, public_address: Option<&str
 }
 
 /// The repository of `settings` over `catalog`, with the addresses of `server`, logging as
-/// `instance`.
+/// the server of `probe`, which keeps the records left out.
 pub(crate) fn repository(
     settings: &OaiSettings,
     server: &server_config::Settings,
     (store, catalog): (&Arc<ElzevirStore>, &Arc<dyn OaiCatalog>),
-    instance: &str,
+    probe: &Arc<Probe>,
 ) -> OaiRepository {
-    let instance = instance.to_owned();
+    let probe = Arc::clone(probe);
     let settings = OaiSettings {
         resources: resources(
             &settings.base_url,
@@ -126,7 +127,10 @@ pub(crate) fn repository(
         sets: Arc::clone(store) as _,
         reader: Arc::default(),
         settings: Arc::new(settings),
-        log: Arc::new(move |event: OaiEvent| logging::oai_request(&instance, &event)),
+        log: Arc::new(move |event: OaiEvent| {
+            probe.not_harvested(&event.broken);
+            logging::oai_request(probe.instance(), &event);
+        }),
     }
 }
 

@@ -3,8 +3,10 @@
 
 use axum::{Json, extract::State, http::StatusCode};
 use elzevir_app::system_health::{IndexName, Remade};
+use elzevir_domain::catalog::InstanceId;
 use elzevir_store::ElzevirStore;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -46,12 +48,16 @@ impl Report {
     }
 }
 
+/// The most records kept for the health page; the log has them all.
+const MAX_UNHARVESTED: usize = 1_000;
+
 pub(crate) struct Probe {
     instance: String,
     store: Arc<ElzevirStore>,
     started: Instant,
     indexer: Mutex<Option<(Check, Instant)>>,
     remade: OnceLock<Vec<(IndexName, Remade)>>,
+    unharvested: Mutex<BTreeSet<InstanceId>>,
     inspections: Arc<tokio::sync::Semaphore>,
     integrity_checks: Arc<tokio::sync::Semaphore>,
 }
@@ -67,6 +73,7 @@ impl Probe {
             started: Instant::now(),
             indexer: Mutex::new(None),
             remade: OnceLock::new(),
+            unharvested: Mutex::new(BTreeSet::new()),
             inspections: Arc::new(tokio::sync::Semaphore::new(4)),
             integrity_checks: Arc::new(tokio::sync::Semaphore::new(1)),
         })
@@ -95,6 +102,34 @@ impl Probe {
     /// The indexes made again as this server started.
     pub(crate) fn indexes_remade(&self) -> Vec<(IndexName, Remade)> {
         self.remade.get().cloned().unwrap_or_default()
+    }
+
+    /// Keeps the records a harvest had to leave out, up to [`MAX_UNHARVESTED`].
+    pub(crate) fn not_harvested(&self, records: &[i64]) {
+        // What the health page only reports never stops an answer.
+        if let Ok(mut kept) = self.unharvested.lock() {
+            for record in records {
+                if kept.len() == MAX_UNHARVESTED {
+                    break;
+                }
+                kept.insert(InstanceId(*record));
+            }
+        }
+    }
+
+    /// The records harvests had to leave out since this server started, without those that
+    /// no longer are `still` so.
+    pub(crate) fn unharvested(&self, still: impl Fn(InstanceId) -> bool) -> Vec<InstanceId> {
+        let kept = self
+            .unharvested
+            .lock()
+            .map(|kept| kept.clone())
+            .unwrap_or_default();
+        let (left, gone): (Vec<_>, Vec<_>) = kept.into_iter().partition(|record| still(*record));
+        if let Ok(mut kept) = self.unharvested.lock() {
+            kept.retain(|record| !gone.contains(record));
+        }
+        left
     }
 
     pub(crate) fn indexed(&self, success: bool) {
@@ -230,6 +265,22 @@ mod tests {
         assert!(!probe.snapshot().await.healthy());
         drop(busy);
         assert!(probe.snapshot().await.healthy());
+    }
+
+    #[test]
+    fn a_record_left_out_of_a_harvest_is_kept_once_while_it_still_is() {
+        let root = tempfile::tempdir().unwrap();
+        let data = crate::open_store(root.path()).unwrap();
+        let probe = Probe::new(Arc::new(data.store)).unwrap();
+        probe.not_harvested(&[7, 3]);
+        probe.not_harvested(&[3]);
+        assert_eq!(probe.unharvested(|_| true), [3, 7].map(InstanceId));
+        assert_eq!(probe.unharvested(|record| record.0 == 7), [InstanceId(7)]);
+        assert_eq!(probe.unharvested(|_| true), [InstanceId(7)]);
+
+        let many: Vec<i64> = (1..=2_000).collect();
+        probe.not_harvested(&many);
+        assert_eq!(probe.unharvested(|_| true).len(), MAX_UNHARVESTED);
     }
 
     #[test]

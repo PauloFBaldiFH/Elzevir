@@ -33,7 +33,7 @@ pub struct Answer {
     pub outcome: &'static str,
     /// How many records or headers went out.
     pub records: usize,
-    /// Records whose MARC could not be written, sent as deleted.
+    /// Records whose MARC could not be written, left out of the response.
     pub broken: Vec<i64>,
 }
 
@@ -130,7 +130,6 @@ fn body(
         Request::GetRecord { identifier, format } => {
             answer.format = Some(format.prefix());
             let header = header_of(settings, catalog, identifier)?;
-            answer.records = 1;
             let sets = sets_of(catalog, std::slice::from_ref(&header), None)?;
             let record = record(
                 settings,
@@ -138,7 +137,9 @@ fn body(
                 (&header, named(&sets, &header)),
                 *format,
                 &mut answer.broken,
-            )?;
+            )?
+            .ok_or_else(|| vec![unwritable()])?;
+            answer.records = 1;
             format!("<GetRecord>{record}</GetRecord>")
         }
         Request::List {
@@ -153,6 +154,13 @@ fn body(
             list(settings, catalog, *records, state, *resumed, answer)?
         }
     })
+}
+
+fn unwritable() -> OaiError {
+    (
+        OaiErrorCode::CannotDisseminateFormat,
+        "The record cannot be written in this format now".to_owned(),
+    )
 }
 
 fn no_sets() -> OaiError {
@@ -255,7 +263,9 @@ fn list_formats() -> String {
     xml
 }
 
-/// One page of `ListIdentifiers` or `ListRecords`.
+/// One page of `ListIdentifiers` or `ListRecords`. A record that cannot be written is
+/// passed over (item 18); a page that had nothing else gives its place to the next one,
+/// since a list has at least one record.
 fn list(
     settings: &OaiSettings,
     catalog: &dyn OaiCatalog,
@@ -265,15 +275,35 @@ fn list(
     answer: &mut Answer,
 ) -> Result<String, Failure> {
     let max = settings.max_count.max(1);
-    let mut headers = catalog.headers(
-        state.next_id,
-        state.from.as_ref(),
-        state.until.as_ref(),
-        state.set.as_deref(),
-        max.saturating_add(1),
-    )?;
-    let next = (headers.len() > max).then(|| headers.split_off(max));
-    if headers.is_empty() {
+    let mut next_id = Some(state.next_id);
+    let mut given = Vec::new();
+    while let Some(from_id) = next_id.filter(|_| given.is_empty()) {
+        let mut headers = catalog.headers(
+            from_id,
+            state.from.as_ref(),
+            state.until.as_ref(),
+            state.set.as_deref(),
+            max.saturating_add(1),
+        )?;
+        let rest = (headers.len() > max).then(|| headers.split_off(max));
+        next_id = rest.and_then(|rest| rest.first().map(|first| first.instance.0));
+        let sets = sets_of(catalog, &headers, state.set.as_deref())?;
+        for header in &headers {
+            let named = (header, named(&sets, header));
+            if records {
+                given.extend(record(
+                    settings,
+                    catalog,
+                    named,
+                    state.format,
+                    &mut answer.broken,
+                )?);
+            } else {
+                given.push(header_xml(settings, named.0, named.1));
+            }
+        }
+    }
+    if given.is_empty() {
         return Err(vec![(
             OaiErrorCode::NoRecordsMatch,
             "No records match the request".to_owned(),
@@ -285,26 +315,12 @@ fn list(
     } else {
         "ListIdentifiers"
     };
-    let sets = sets_of(catalog, &headers, state.set.as_deref())?;
-    let mut xml = format!("<{name}>");
-    for header in &headers {
-        if records {
-            xml.push_str(&record(
-                settings,
-                catalog,
-                (header, named(&sets, header)),
-                state.format,
-                &mut answer.broken,
-            )?);
-        } else {
-            xml.push_str(&header_xml(settings, header, named(&sets, header)));
-        }
-    }
-    answer.records = headers.len();
-    let given = u64::try_from(headers.len()).unwrap_or(u64::MAX);
-    match next.as_ref().and_then(|rest| rest.first()) {
+    answer.records = given.len();
+    let mut xml = format!("<{name}>{}", given.concat());
+    let given = u64::try_from(given.len()).unwrap_or(u64::MAX);
+    match next_id {
         Some(first) => {
-            let token = state.token(given, first.instance.0);
+            let token = state.token(given, first);
             let _written = write!(
                 xml,
                 "<resumptionToken cursor=\"{}\">{}</resumptionToken>",
@@ -321,19 +337,20 @@ fn list(
     Ok(xml)
 }
 
-/// A whole record; hidden, deleted or broken, only its deleted header.
+/// A whole record; hidden or deleted, only its deleted header. `None` when it cannot be
+/// written, noted in `broken`: it is in the catalog, so it is never told as deleted.
 fn record(
     settings: &OaiSettings,
     catalog: &dyn OaiCatalog,
     (header, sets): (&OaiHeader, &[String]),
     format: MetadataFormat,
     broken: &mut Vec<i64>,
-) -> Result<String, Failure> {
+) -> Result<Option<String>, Failure> {
     let deleted = || {
-        format!(
+        Some(format!(
             "<record>{}</record>",
             deleted_header(settings, header, sets)
-        )
+        ))
     };
     if header.deleted {
         return Ok(deleted());
@@ -344,13 +361,13 @@ fn record(
         Err(OaiRecordError::Unavailable(error)) => return Err(error.into()),
         Err(OaiRecordError::Invalid(_)) => {
             broken.push(header.instance.0);
-            return Ok(deleted());
+            return Ok(None);
         }
     };
-    Ok(format!(
+    Ok(Some(format!(
         "<record>{}<metadata>{metadata}</metadata></record>",
         header_xml(settings, header, sets)
-    ))
+    )))
 }
 
 /// The record in `format`; `None` when it does not exist. BIBFRAME is written from the

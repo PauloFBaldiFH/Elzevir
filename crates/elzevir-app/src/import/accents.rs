@@ -3,7 +3,7 @@
 //! words that say it was found out wrong (docs/specs/catalog/import.md, items 2b to 2d).
 
 use elzevir_marc::{
-    DetectedEncoding, Field, Limits, Record, RecordRef, SourceCharset, unusual_word,
+    DetectedEncoding, Field, Limits, NoteBlock, Record, RecordRef, SourceCharset, unusual_word,
 };
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization as _;
@@ -93,6 +93,11 @@ impl AccentReport {
         if detected == DetectedEncoding::Utf8 {
             return Ok(None);
         }
+        record.split_long_notes(if family == "UNIMARC" {
+            NoteBlock::Unimarc
+        } else {
+            NoteBlock::Marc21
+        });
         let mut converted = Vec::with_capacity(bytes.len());
         record
             .write_iso2709(&mut converted)

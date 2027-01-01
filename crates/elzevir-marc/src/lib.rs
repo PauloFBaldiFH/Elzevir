@@ -13,6 +13,7 @@ mod charset;
 mod error;
 mod iso2709_writer;
 mod limits;
+mod long_notes;
 mod marc_text_reader;
 mod marcxml;
 mod marcxml_reader;
@@ -27,6 +28,7 @@ pub use charset::{
 };
 pub use error::{ReadError, RecordError, WriteError};
 pub use limits::Limits;
+pub use long_notes::NoteBlock;
 pub use marc_text_reader::{
     MAX_MRK_INPUT_BYTES, MAX_MRK_LINE_BYTES, MAX_MRK_LINES_PER_RECORD, MAX_MRK_RECORD_BYTES,
     MAX_MRK_RECORDS, MarcTextError, MarcTextReader, MrkLimits, MrkProblem,

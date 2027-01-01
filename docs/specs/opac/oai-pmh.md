@@ -100,7 +100,12 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
 ### Limits, logging, and performance
 
 17. A response has at most `max_count` records. A request never reads more than `max_count + 1` rows per page. Each record's date comes from the same page query. Its MARC is built one at a time, with no whole page kept in memory beyond the response.
-18. Database failure gives **503** with short text, as in OPAC. Failure building a record (invalid MARC) returns the record as deleted and logs the error so harvesting can continue. `bibframe` does not go through MARC, so such a record still goes out in it.
+18. Database failure gives **503** with short text, as in OPAC. A record that **cannot be written** in the format asked for (its stored MARC is damaged, or its text has a delimiter of ISO 2709) is in the catalog, so it is never told as deleted: a harvester would remove a record that exists (audit item I-3).
+    - **ListRecords** passes over it and goes on. When a page has nothing else, the next one takes its place, since the protocol wants at least one record in a list; a list with nothing left gives `noRecordsMatch`. The cursor counts the records sent.
+    - **GetRecord** gives `cannotDisseminateFormat`.
+    - **ListIdentifiers** names it, since it reads no record.
+    - The log names it (`oai.record_unwritable`), and [the system's health](../operations/system-health.md), item 8b, shows it to the staff until it can be written again.
+    - `bibframe` does not go through MARC, so such a record still goes out in it. A long note is no reason to leave a record out: [MARC writing](../marc/writing.md), item 9.
 19. Each request logs `oai.request` with verb, format, outcome (`answered`, an OAI error code, or `unavailable`), and records returned, without the client address.
 
 ## 2. Origin in Koha
@@ -133,6 +138,8 @@ Screen: `crates/elzevir/tests/harvest_sets_page.rs` proves item 11i through the 
 Switch: `koha_migration::oai_sets` has the rules that become a search and each reason for the others, and `crates/elzevir/tests/koha_switch_page.rs` the switch of a dump with both.
 
 Items: `crates/elzevir/tests/oai.rs` proves items 15a and 15b in every format, with one Item hidden by a rule and one with a staff note and prices, and `harvest_sets_page.rs` the form, its undo and its History.
+
+Records that cannot be written: `crates/elzevir/tests/long_notes.rs` proves item 18 over pages with damaged records, and `crates/elzevir/tests/health_page.rs` the warning in the running server.
 
 ## 4. Outside this task
 

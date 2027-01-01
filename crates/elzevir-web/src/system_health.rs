@@ -231,6 +231,7 @@ fn parts(
     let mut parts = vec![automatic(t, tasks), copies(t, tasks), database(t, tasks)];
     parts.push(search(t, server, now));
     parts.push(indexes(t, server));
+    parts.extend(harvest(t, &server.unharvested));
     parts.push(notices(t, server, center, now));
     parts.push(
         server
@@ -396,7 +397,7 @@ fn search(t: &I18n, server: &ServerHealth, now: &Zoned) -> HealthPart {
     }
     let mut troubles = Vec::new();
     if !server.unread.is_empty() {
-        troubles.push(unread_records(t, &server.unread));
+        troubles.push(numbered(t, "health-search-unread", &server.unread));
     }
     let trouble = search
         .trouble(server.up_since, now.timestamp())
@@ -413,18 +414,23 @@ fn search(t: &I18n, server: &ServerHealth, now: &Zoned) -> HealthPart {
 /// How many numbers the page writes; the log has them all.
 const NUMBERS_SHOWN: usize = 10;
 
-/// The records the search could not read, by number (item 8a).
-fn unread_records(t: &I18n, unread: &[InstanceId]) -> String {
-    let numbers: Vec<String> = unread
+/// The records a harvest had to leave out (item 8b); only when there are any.
+fn harvest(t: &I18n, unharvested: &[InstanceId]) -> Option<HealthPart> {
+    (!unharvested.is_empty()).then(|| {
+        let trouble = numbered(t, "health-harvest-left-out", unharvested);
+        part(t, "harvest", Vec::new(), vec![trouble])
+    })
+}
+
+/// The text `key` with how many `records` there are and the first numbers (items 8a and 8b).
+fn numbered(t: &I18n, key: &str, records: &[InstanceId]) -> String {
+    let numbers: Vec<String> = records
         .iter()
         .take(NUMBERS_SHOWN)
         .map(|instance| instance.0.to_string())
         .collect();
-    let count = unread.len().to_string();
-    t.get_texts(
-        "health-search-unread",
-        &[("count", &count), ("numbers", &numbers.join(", "))],
-    )
+    let count = records.len().to_string();
+    t.get_texts(key, &[("count", &count), ("numbers", &numbers.join(", "))])
 }
 
 /// What the index `name` holds, in words.

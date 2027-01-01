@@ -1510,7 +1510,7 @@ fn public_services(
     (settings, loaded): (&server_config::Settings, &config::Loaded),
     (store, catalog): (&Arc<ElzevirStore>, &Arc<dyn elzevir_app::oai::OaiCatalog>),
     index: &Arc<TantivyIndex>,
-    instance: &str,
+    probe: &Arc<health::Probe>,
 ) -> (
     Option<elzevir_web::OaiRepository>,
     Option<elzevir_web::SruServer>,
@@ -1519,11 +1519,11 @@ fn public_services(
         loaded
             .oai
             .as_ref()
-            .map(|oai| oai_config::repository(oai, settings, (store, catalog), instance)),
+            .map(|oai| oai_config::repository(oai, settings, (store, catalog), probe)),
         loaded
             .sru
             .as_ref()
-            .map(|settings| sru_config::server(settings, catalog, index, instance)),
+            .map(|settings| sru_config::server(settings, catalog, index, probe.instance())),
     )
 }
 
@@ -1840,8 +1840,7 @@ fn serve_library(
         let background = Background::from(&loaded);
         let keys = Arc::clone(&background.keys);
         let catalog = public_catalog(&store, settings);
-        let (oai, sru) =
-            public_services((settings, &loaded), (&store, &catalog), &index, &instance);
+        let (oai, sru) = public_services((settings, &loaded), (&store, &catalog), &index, &probe);
         let extras = OpacExtras::of(&loaded, &instance);
         let served = (instance.as_str(), &extras);
         let listeners = Listeners::open(&loaded, (&store, &catalog), &index, served)?;

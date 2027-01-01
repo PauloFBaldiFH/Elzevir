@@ -1478,3 +1478,16 @@ date: 2027-01-01
 ```
 
 In Koha, a record that is not in UTF-8 is read as MARC-8 whenever each byte has a place in its tables, and an accent with no letter after it is dropped: `Paraná` in Latin-1 becomes `Paran`. A record of ASCII bytes alone counts as UTF-8, so the escape sequences of MARC-8 stay in the text. In Elzevir, an accent at the end of a value, or before a space or a punctuation sign, says that the record is Latin-1, and the whole record is read so; and a record of ASCII bytes with a MARC-8 escape sequence is converted ([character conversion](specs/marc/character-conversion.md), items 1 and 2a). Records that are right in MARC-8 or in UTF-8 are read as before.
+
+## DEV-0110: A note too long for ISO 2709 goes as several notes
+
+```deviation
+id: DEV-0110
+area: marc
+koha: MARC::File::USMARC::encode, Koha::Exporter::Record::export
+scenarios: crates/elzevir-marc/src/long_notes.rs, crates/elzevir/tests/long_notes.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+In Koha, a note of more than 9,999 bytes makes an ISO 2709 record with a wrong directory, and the staff export, which reads each record again, leaves the whole record out of the file. In Elzevir the note goes as several notes of the same kind, broken at a space, and the record goes out with all its text ([MARC writing](specs/marc/writing.md), item 8). A record longer than 99,999 bytes, or with another field too long, stays out of that file in both, and goes whole in MARCXML.

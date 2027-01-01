@@ -66,6 +66,7 @@ fn well() -> ServerHealth {
             .collect(),
         remade: Vec::new(),
         unread: Vec::new(),
+        unharvested: Vec::new(),
         notices: Some(vec![
             channel(Transport::Email, ChannelSetUp::On),
             channel(Transport::Mobile, ChannelSetUp::Off),

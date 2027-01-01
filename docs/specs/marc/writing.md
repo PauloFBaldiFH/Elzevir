@@ -29,6 +29,13 @@
    - Write the export to a temporary file in the same directory, flush it to disk, and then rename it to the final name.
    - Readers of the final file see the previous version or the new version in full.
    - On write failure, delete the temporary file and leave the previous file intact.
+8. **A note too long for ISO 2709** (audit item I-3, deviation DEV-0110):
+   - Only in ISO 2709, a note whose field would take more than 9,999 bytes goes as as many notes as it needs, one after the other, with the same tag and indicators. No text is lost.
+   - It applies to the notes that may repeat: in MARC21, `5XX` but `507` and `514`, and the `887` of a cell an import kept; in UNIMARC, `3XX`.
+   - The text breaks between subfields when it can, otherwise at a space, which the break takes the place of, and between two characters where there is no space. `$2`, `$3` and `$5` say something of the whole note and go in each part.
+   - The same is done to a record that comes in with such a note from MARCXML, from mnemonic text, from a draft source, or whose text grew when it became UTF-8: Elzevir keeps the source as ISO 2709, and the note comes in as several. The record as it came stays beside it. A long summary (`520`) becomes the summary and, beside it, the rest.
+   - A record already stored with its source and not changed goes out with its stored bytes, as before.
+9. **The formats without a limit take the record whole.** MARCXML, UNIMARC XML, OAI-PMH, the citations and the count of what a MARC export leaves out are written from the record itself and not from its ISO 2709 bytes, so no note is broken there and no length is refused. The leader has the lengths the record has in ISO 2709, or zeros when it does not fit there.
 
 ## 2. Source in Koha
 
@@ -49,7 +56,7 @@
 
 1. Record with no fields: base 25, length 26.
 2. Data field with no subfields: indicators and terminator only.
-3. Field longer than 9,999 bytes or record longer than 99,999: Elzevir refuses the record with an error.
+3. Field longer than 9,999 bytes that is not a note of item 8, or record longer than 99,999, in ISO 2709: Elzevir refuses the record with an error, and it still goes in the formats of item 9.
    - `MARC::Record` would write an invalid record (length truncated to 99999, or a directory entry with 5 digits in place of 4).
    - Koha staff export rereads each record and skips records with warnings, so refusal gives the same result there.
 4. Value containing `0x1D`, `0x1E`, or `0x1F`, or a subfield code or indicator equal to one of those bytes: refused for the same reason as item 3.
