@@ -1,0 +1,21 @@
+{# The sales of a branch (docs/specs/circulation/sales.md, item 15). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("sales-list") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/circulacao/vendas">{{ t.get("sales-title") }}</a></p>
+<h1 tabindex="-1" autofocus>{{ t.get("sales-list") }}</h1>
+<form method="get" action="/equipe/circulacao/vendas/lista" class="waiting-filter">
+  {% if branches.len() > 1 %}<label>{{ t.get("cash-branch") }} <select name="biblioteca">{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>{% endif %}
+  <label>{{ t.get("sales-day") }} <input type="date" name="dia" value="{{ day }}"></label>
+  <button type="submit">{{ t.get("cash-show") }}</button>
+</form>
+<p class="muted" data-order>{{ total }}</p>
+{% if !rows.is_empty() %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("sales-sale") }}</th><th scope="col">{{ t.get("cash-when") }}</th><th scope="col">{{ t.get("sales-articles") }}</th><th scope="col">{{ t.get("receipt-total") }}</th><th scope="col">{{ t.get("cash-given-back") }}</th><th scope="col">{{ t.get("cash-who") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.number }}</a></th><td>{{ row.when }}</td><td>{{ row.articles }}</td><td class="account-money">{{ row.total }}</td><td class="account-money">{% if let Some(refunded) = row.refunded %}{{ refunded }}{% endif %}</td><td>{{ row.seller }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("sales-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

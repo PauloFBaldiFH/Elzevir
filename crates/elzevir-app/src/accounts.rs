@@ -667,6 +667,7 @@ impl LineKind {
                 DebitType::Reserve => "hold",
                 DebitType::ReserveExpired => "hold-expired",
                 DebitType::Void => "void",
+                DebitType::Sale => "sale",
             },
             Self::Credit(credit) => match credit {
                 CreditType::Cancellation => "cancellation",

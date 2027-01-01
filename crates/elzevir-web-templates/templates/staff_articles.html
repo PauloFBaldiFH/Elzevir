@@ -1,0 +1,17 @@
+{# The articles the library sells (docs/specs/circulation/sales.md, item 4). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("articles-title") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<h1 tabindex="-1" autofocus>{{ t.get("articles-title") }}</h1>
+<p class="form-hint">{{ t.get("articles-hint") }}</p>
+<p><a class="vendors-add" href="/equipe/admin/artigos/novo">{{ t.get("articles-new") }}</a></p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="muted"><span>{{ total }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-name") }}</span>{% endif %}</p>
+{% if !rows.is_empty() %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("sales-article") }}</th><th scope="col">{{ t.get("sales-unit") }}</th><th scope="col">{{ t.get("articles-branches") }}</th><th scope="col">{{ t.get("cash-state") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td class="account-money">{{ row.price }}</td><td>{{ row.branches }}</td><td>{% if row.archived %}{{ t.get("cash-registers-archived") }}{% else %}{{ t.get("articles-in-use") }}{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+</div>
+{% endblock %}

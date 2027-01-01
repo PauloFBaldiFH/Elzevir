@@ -27,22 +27,9 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
         &["description", "can_be_added_manually", "archived"],
     ),
     ("account_debit_types", OfKoha, &["is_system"]),
-    (
-        "account_debit_types",
-        StaysThere,
-        &[
-            "can_be_invoiced",
-            "can_be_sold",
-            "default_amount",
-            "archived",
-        ],
-    ),
+    ("account_debit_types", StaysThere, &["can_be_invoiced"]),
     ("accountlines", OfKoha, &["interface"]),
-    (
-        "accountlines",
-        StaysThere,
-        &["old_issue_id", "note", "manager_id"],
-    ),
+    ("accountlines", StaysThere, &["old_issue_id"]),
     ("additional_contents", OfKoha, &["code", "updated_on"]),
     ("additional_contents_localizations", OfKoha, &["updated_on"]),
     (

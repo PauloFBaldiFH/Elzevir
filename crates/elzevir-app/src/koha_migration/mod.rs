@@ -86,6 +86,7 @@ mod report_groups;
 mod restrictions;
 mod return_claims;
 mod rules;
+mod sales;
 mod search_filters;
 mod serials;
 mod shelf_pickup;
@@ -143,6 +144,10 @@ pub use cash::{
 pub use circulation::{
     CIRCULATION_PER_COMMAND, CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated,
     KohaHold, KohaHoldGroup, KohaHoldState, KohaItem, KohaLoan,
+};
+pub use sales::{
+    KohaArticle, KohaSale, KohaSales, KohaSalesBatch, KohaSalesMigrated, KohaSoldItem,
+    SALES_PER_COMMAND,
 };
 
 pub use bookings::{KohaBooking, KohaBookingEnd, KohaBookings};
@@ -691,6 +696,8 @@ pub struct KohaPlan {
     pub overlay_rules: Option<elzevir_domain::overlay::OverlayRules>,
     /// The cash registers and their cash-ups (cash-register.md, items 44 and 45).
     pub cash: KohaCash,
+    /// What the point of sale sold, and what it has to sell (sales.md, items 23 to 25).
+    pub sales: KohaSales,
     /// The interlibrary loans (interlibrary-loan.md, items 85 to 92).
     pub interlibrary: KohaInterlibrary,
     /// The electronic resources (electronic-resources.md, section 11).
@@ -1107,7 +1114,9 @@ pub fn plan_with(
     circulation_rules(&tables.rows, &mut plan);
     differences::read(&tables.rows, today, &mut plan);
     staff::read(&tables.rows, &marks, &mut plan);
-    // After the accounts and the staff, which it names.
+    // After the accounts and the staff, which they name; the lines of the sales go to the
+    // cash registers too.
+    sales::read(&tables.rows, zone, &mut plan);
     cash::read(&tables.rows, zone, &mut plan);
     modules(&tables.rows, today, &mut plan);
     contents::read(&tables.rows, &mut plan);

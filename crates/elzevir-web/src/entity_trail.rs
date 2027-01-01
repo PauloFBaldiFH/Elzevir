@@ -532,6 +532,33 @@ const CASH_SESSION: Kept = Kept {
     back: "trail-cash-session-back",
 };
 
+/// An article the library sells.
+const SALE_ARTICLE: Kept = Kept {
+    entity: AuditEntity::SaleArticle,
+    access: crate::sales::keeps,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::sales::ARTICLES),
+    address: |id| format!("{}/{id}/historico", crate::sales::ARTICLES),
+    about: "trail-article-about",
+    // An article is archived and never deleted.
+    gone: "trail-article-about",
+    list: crate::sales::ARTICLES,
+    back: "trail-article-back",
+};
+
+/// A sale.
+const SALE: Kept = Kept {
+    entity: AuditEntity::Sale,
+    access: crate::sales::sells,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::sales::PATH),
+    address: |id| format!("{}/{id}/historico", crate::sales::PATH),
+    about: "sales-numbered",
+    gone: "sales-numbered",
+    list: crate::sales::PATH,
+    back: "trail-sale-back",
+};
+
 /// A course.
 const COURSE: Kept = Kept {
     entity: AuditEntity::Course,
@@ -1112,6 +1139,21 @@ pub(crate) async fn of_cash(
     let (id, kept) = match of {
         crate::cash::Logged::Register(register) => (register.0, CASH_REGISTER),
         crate::cash::Logged::Session(session) => (session.0, CASH_SESSION),
+    };
+    history(state, headers, id, query.page(), &kept).await
+}
+
+/// The History of a sale, for who works at its branch, or of an article, which the caller has
+/// asked (docs/specs/circulation/sales.md, item 22).
+pub(crate) async fn of_sales(
+    state: &AppState,
+    headers: &HeaderMap,
+    of: crate::sales::Logged,
+    query: &TrailQuery,
+) -> Response {
+    let (id, kept) = match of {
+        crate::sales::Logged::Article(article) => (article.0, SALE_ARTICLE),
+        crate::sales::Logged::Sale(sale) => (sale.0, SALE),
     };
     history(state, headers, id, query.page(), &kept).await
 }

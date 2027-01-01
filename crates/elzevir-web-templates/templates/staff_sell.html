@@ -1,0 +1,44 @@
+{# Selling at the desk (docs/specs/circulation/sales.md, items 5 to 12). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("sales-title") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<h1{% if rows.is_empty() %} tabindex="-1" autofocus{% endif %}>{{ t.get("sales-title") }}</h1>
+<p><a href="/equipe/circulacao/vendas/lista">{{ t.get("sales-list") }}</a>{% if keeps %} · <a href="/equipe/admin/artigos">{{ t.get("articles-title") }}</a>{% endif %}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if branches.is_empty() %}<p>{{ t.get("staff-reach-nowhere") }}</p>
+{% else %}
+{% if branches.len() > 1 %}<form method="get" action="/equipe/circulacao/vendas" class="waiting-filter">
+  <label>{{ t.get("cash-branch") }} <select name="biblioteca">{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("cash-show") }}</button>
+</form>{% endif %}
+{% if rows.is_empty() %}<p>{{ t.get("sales-nothing") }}</p>
+{% else %}
+<form method="post" action="/equipe/circulacao/vendas" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="send" value="{{ send }}">
+  <input type="hidden" name="biblioteca" value="{{ branch }}">
+  <p class="form-hint" id="sales-hint">{{ t.get("sales-hint") }}</p>
+  <p class="muted"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-name") }}</span></p>
+  <div class="table-scroll"><table class="waiting-table">
+    <thead><tr><th scope="col">{{ t.get("sales-article") }}</th><th scope="col">{{ t.get("sales-unit") }}</th><th scope="col">{{ t.get("sales-quantity") }}</th></tr></thead>
+    <tbody>{% for row in rows %}<tr><th scope="row">{{ row.name }}<input type="hidden" name="artigo" value="{{ row.id }}"><input type="hidden" name="visto" value="{{ row.shown }}"></th><td><input type="text" name="preco" value="{{ row.price }}" inputmode="decimal" maxlength="12" size="8" aria-label="{{ t.get_with("sales-unit-of", "name", row.name) }}"></td><td><input type="number" name="quantos" value="{{ row.quantity }}" min="0" max="999" aria-label="{{ t.get_with("sales-quantity-of", "name", row.name) }}" aria-describedby="sales-hint"{% if loop.first %} autofocus{% endif %}></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if !methods.is_empty() %}<label>{{ t.get("account-method") }} <select name="metodo">
+    <option value="">{{ t.get("account-method-none") }}</option>
+    {% for (id, name, chosen) in methods %}<option value="{{ id }}"{% if *chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select></label>{% endif %}
+  {% if !cash.registers.is_empty() %}<label>{{ t.get("cash-pay-at") }} <select name="caixa">
+    {% if cash.unchosen %}<option value="">{{ t.get("cash-pay-choose") }}</option>{% endif %}{% for register in cash.registers %}<option value="{{ register.id }}"{% if register.selected %} selected{% endif %}>{{ register.name }}</option>{% endfor %}
+  </select></label>{% endif %}
+  {% if let Some(card) = card %}<label>{{ t.get("sales-card") }} <input type="text" name="cartao" value="{{ card }}" maxlength="64" aria-describedby="sales-card-hint"></label>
+  <p class="form-hint" id="sales-card-hint">{{ t.get("sales-card-hint") }}</p>{% endif %}
+  <label>{{ t.get("sales-handed") }} <input type="text" name="entregue" value="{{ handed }}" inputmode="decimal" maxlength="12" aria-describedby="sales-handed-hint"></label>
+  <p class="form-hint" id="sales-handed-hint">{{ t.get("sales-handed-hint") }}</p>
+  {% if let Some(sum) = sum %}<p role="status"><strong>{{ t.get_with("sales-total-is", "total", sum.total) }}</strong>{% if let Some(change) = sum.change %} {{ change }}{% endif %}</p>{% endif %}
+  <div class="form-actions"><button type="submit" name="acao" value="vender">{{ t.get("sales-sell") }}</button> <button type="submit" name="acao" value="somar" class="quiet">{{ t.get("sales-sum") }}</button></div>
+</form>
+{% endif %}{% endif %}
+</div>
+{% endblock %}

@@ -1505,7 +1505,7 @@ pub(super) static ACCOUNT_LINE: Entity = Entity {
                  WHEN 'NEW_CARD' THEN 6 WHEN 'OVERDUE' THEN 7 WHEN 'PAYOUT' THEN 8 WHEN \
                  'PROCESSING' THEN 9 WHEN 'RENT' THEN 10 WHEN 'RENT_DAILY' THEN 11 WHEN \
                  'RENT_DAILY_RENEW' THEN 12 WHEN 'RENT_RENEW' THEN 13 WHEN 'RESERVE' THEN 14 \
-                 WHEN 'RESERVE_EXPIRED' THEN 15 WHEN 'VOID' THEN 16 END, CASE credit_type \
+                 WHEN 'RESERVE_EXPIRED' THEN 15 WHEN 'VOID' THEN 16 WHEN 'SALE' THEN 17 END, CASE credit_type \
                  WHEN 'CANCELLATION' THEN 101 WHEN 'COMPENSATION' THEN 102 WHEN 'CREDIT' THEN \
                  103 WHEN 'DISCOUNT' THEN 104 WHEN 'FORGIVEN' THEN 105 WHEN 'LOST_FOUND' THEN \
                  106 WHEN 'OVERPAYMENT' THEN 107 WHEN 'PAYMENT' THEN 108 WHEN \
@@ -1562,13 +1562,14 @@ pub(super) static ACCOUNT_LINE: Entity = Entity {
         .optional(),
     ],
     relations: &[
-        // Whoever has the account, wherever they are registered, as with a loan.
+        // Whoever has the account, wherever they are registered, as with a loan. What was sold at the desk
+        // to nobody in particular has none.
         Relation {
             name: "patron",
             label: "studio-entity-patron",
             link: Link::Column("patron_id"),
             target: EntityId::Patron,
-            optional: false,
+            optional: true,
             whole: true,
         },
         // The Item it is about can be gone from the catalog.

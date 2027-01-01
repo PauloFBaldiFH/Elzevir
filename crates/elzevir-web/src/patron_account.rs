@@ -20,7 +20,7 @@ use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_payment_methods::PaymentMethodId;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::policy_choice::ChoiceKey;
-use elzevir_domain::account::{DebitType, PaymentKind};
+use elzevir_domain::account::{CreditType, DebitType, PaymentKind};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
@@ -73,7 +73,9 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
                     LineKind::Debit(kind) if !matches!(kind, DebitType::Payout | DebitType::Void)
                 ) && line.outstanding.0 > 0,
                 refundable: line.refundable.0 > 0,
-                voidable: matches!(line.kind, LineKind::Credit(_)) && !line.void,
+                // A sale is given back, not voided (sales.md, item 19).
+                voidable: matches!(line.kind, LineKind::Credit(kind) if kind != CreditType::Purchase)
+                    && !line.void,
                 asks_if_handed: line.handed,
                 receipt: matches!(line.kind, LineKind::Credit(_)),
                 receipt_number: line.receipt_number.clone(),
@@ -479,7 +481,6 @@ async fn recorded(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elzevir_domain::account::CreditType;
 
     #[test]
     fn every_type_of_line_has_a_name_in_both_languages() {

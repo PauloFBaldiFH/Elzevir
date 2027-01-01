@@ -1,0 +1,43 @@
+{# A sale, which is also its receipt (docs/specs/circulation/sales.md, items 13 and 16). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries cash cash-summary sale-receipt">
+<p class="print-hide"><a href="/equipe/circulacao/vendas">{{ t.get("sales-another") }}</a> · <a href="/equipe/circulacao/vendas/lista">{{ t.get("sales-list") }}</a> · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a>{% if let Some(buyer) = buyer %} · <a href="{{ buyer }}">{{ t.get("sales-buyer") }}</a>{% endif %} · {{ t.get("slip-print-hint") }}{% if prints %} <a href="{{ url }}?recibo=1" target="_blank" data-print-slip="sale">{{ t.get("account-receipt-open") }}</a>{% endif %}</p>
+{% if let Some(notice) = notice %}<p class="print-hide codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<h1 tabindex="-1"{% if !warns %} autofocus{% endif %}>{{ title }}</h1>
+<p>{{ branch }}</p>
+<p>{{ t.get("sales-not-fiscal") }}</p>
+<dl class="card-summary">
+  {% if let Some(receipt) = receipt %}<div class="summary-row"><dt>{{ t.get("receipt-number") }}</dt><dd>{{ receipt }}</dd></div>{% endif %}
+  <div class="summary-row"><dt>{{ t.get("cash-when") }}</dt><dd>{{ when }}</dd></div>
+  <div class="summary-row"><dt>{{ t.get("sales-seller") }}</dt><dd>{{ seller }}</dd></div>
+  {% if let Some(method) = method %}<div class="summary-row"><dt>{{ t.get("account-method") }}</dt><dd>{{ method }}</dd></div>{% endif %}
+</dl>
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("sales-article") }}</th><th scope="col">{{ t.get("sales-quantity") }}</th><th scope="col">{{ t.get("sales-unit") }}</th><th scope="col">{{ t.get("cash-amount") }}</th>{% if refunded.is_some() %}<th scope="col">{{ t.get("cash-given-back") }}</th>{% endif %}</tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.quantity }}</td><td class="account-money">{{ row.unit }}</td><td class="account-money">{{ row.amount }}</td>{% if refunded.is_some() %}<td class="account-money">{% if let Some(back) = row.refunded %}{{ back }}{% endif %}</td>{% endif %}</tr>
+  {% endfor %}</tbody>
+  <tfoot><tr><th scope="row" colspan="3">{{ t.get("receipt-total") }}</th><td class="account-money"><strong>{{ total }}</strong></td>{% if let Some(back) = refunded %}<td class="account-money">{{ back }}</td>{% endif %}</tr></tfoot>
+</table></div>
+{% if gives_back %}<form method="post" action="{{ url }}" class="content-form print-hide" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="send" value="{{ send }}">
+  <h2>{{ t.get("sales-give-back") }}</h2>
+  <fieldset><legend>{{ t.get("sales-give-back-of") }}</legend>
+    {% for row in rows %}{% if let Some(most) = row.refundable %}<label><input type="radio" name="linha" value="{{ row.line }}"{% if typed.line == Some(*row.line) %} checked{% endif %} required> {{ row.name }} ({{ t.get_with("sales-give-back-most", "most", most) }})</label>
+    {% endif %}{% endfor %}
+  </fieldset>
+  <label>{{ t.get("cash-amount") }} <input type="text" name="valor" value="{{ typed.amount }}" inputmode="decimal" maxlength="12" required{% if warns %} autofocus{% endif %}></label>
+  <label>{{ t.get("cash-reason") }} <textarea name="motivo" rows="2" maxlength="500" required>{{ typed.reason }}</textarea></label>
+  {% if !methods.is_empty() %}<label>{{ t.get("cash-refund-method") }} <select name="metodo">
+    <option value="">{{ t.get("account-method-none") }}</option>
+    {% for (id, name, chosen) in methods %}<option value="{{ id }}"{% if *chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select></label>{% endif %}
+  {% if !cash.registers.is_empty() %}<label>{{ t.get("cash-pay-at") }} <select name="caixa">
+    {% if cash.unchosen %}<option value="">{{ t.get("cash-pay-choose") }}</option>{% endif %}{% for register in cash.registers %}<option value="{{ register.id }}"{% if register.selected %} selected{% endif %}>{{ register.name }}</option>{% endfor %}
+  </select></label>{% endif %}
+  <div class="form-actions"><button type="submit">{{ t.get("sales-give-back") }}</button></div>
+</form>{% endif %}
+</div>
+{% endblock %}

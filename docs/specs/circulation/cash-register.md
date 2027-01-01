@@ -235,8 +235,9 @@ it, from the money put in at the start to the count at the end.
     - A cash-up came from Koha, so its page and its line in the list say "closed in Koha,
       not counted" and "written by Koha, with every payment method", and never "expected in
       the drawer", because Koha adds up the cards too.
-    - A sale to nobody has no patron and waits for `W7-03`. The switch counts these lines
-      and says how much they left in a drawer that comes open.
+    - A sale to nobody comes with its money, as [sales](sales.md), item 24, says. The switch
+      counts the lines of one that cannot come, and says how much they left in a drawer that
+      comes open.
 45. **`UseCashRegisters`** switches this module on when the library had it on.
     `RequireCashRegister` is the choice of item 34, which the switch saves already.
     The methods Koha treats as cash (`CASH` and `SIP00`) arrive marked as cash.
@@ -287,5 +288,5 @@ it, from the money put in at the start to the count at the end.
 
 ## 11. Out of scope
 
-Sale to nobody and articles (`W7-03`), the fiscal document, card machines, payment by the
+Sale to nobody and articles, which are in [sales](sales.md), the fiscal document, card machines, payment by the
 internet, and change given back as credit.

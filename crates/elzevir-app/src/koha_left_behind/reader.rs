@@ -243,6 +243,7 @@ impl LeftTables {
             | Table::Categories
             | Table::ItemTypes
             | Table::Loans
+            | Table::AccountLines
             | Table::Holds => {
                 for topic in options_of(table, cells) {
                     self.count(topic, 1);
@@ -430,7 +431,11 @@ impl Target for SavedTexts {
 fn topic_of(table: Table, cells: &Cells) -> Option<Topic> {
     let the_library_made = !cells.is_on("is_system");
     match table {
-        Table::CreditTypes | Table::DebitTypes => the_library_made.then_some(Topic::ChargeTypes),
+        Table::CreditTypes => the_library_made.then_some(Topic::ChargeTypes),
+        // One that is only for sale comes as an article (sales.md, item 23).
+        Table::DebitTypes => (the_library_made
+            && (!cells.is_on("can_be_sold") || cells.is_on("can_be_invoiced")))
+        .then_some(Topic::ChargeTypes),
         Table::RecordSources => the_library_made.then_some(Topic::RecordSources),
         // Those of an import come (record-matching.md, item 25).
         Table::OverlayRules => {
@@ -506,6 +511,11 @@ fn options_of(table: Table, cells: &Cells) -> Vec<Topic> {
             ),
         ],
         Table::Loans => vec![(Topic::LoanNotes, chosen("note", ""))],
+        // Those of a sale to nobody come with it (sales.md, item 24).
+        Table::AccountLines => vec![(
+            Topic::AccountNotes,
+            chosen("borrowernumber", "") && (chosen("note", "") || chosen("manager_id", "")),
+        )],
         Table::Holds => vec![(Topic::HoldsKeptLast, cells.is_on("lowestpriority"))],
         _ => Vec::new(),
     };
@@ -619,7 +629,8 @@ const fn columns(table: Table) -> &'static [&'static str] {
         Table::Frameworks => &["frameworkcode", "frameworktext"],
         Table::FrameworkFields => &["tagfield", "mandatory", "frameworkcode"],
         Table::FrameworkSubfields => &["tagfield", "tagsubfield", "mandatory", "frameworkcode"],
-        Table::CreditTypes | Table::DebitTypes | Table::RecordSources => &["is_system"],
+        Table::CreditTypes | Table::RecordSources => &["is_system"],
+        Table::DebitTypes => &["is_system", "can_be_sold", "can_be_invoiced"],
         Table::OverlayRules => &["module", "filter", "tag"],
         Table::MessageQueue => &["status"],
         Table::ReturnClaims => &["resolution"],
@@ -638,6 +649,7 @@ const fn columns(table: Table) -> &'static [&'static str] {
         ],
         Table::ItemTypes => &["checkprevcheckout", "checkinmsg", "automatic_checkin"],
         Table::Loans => &["note"],
+        Table::AccountLines => &["borrowernumber", "note", "manager_id"],
         Table::Holds => &["lowestpriority"],
         Table::Preferences => &["variable", "value"],
     }

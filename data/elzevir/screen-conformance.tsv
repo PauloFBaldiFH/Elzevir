@@ -23,6 +23,10 @@
 /equipe/circulacao/caixa/{register}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/caixa/sessoes/{session}/resumo	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/caixa/sessoes/{session}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/vendas	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/circulacao/vendas/lista	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/vendas/{sale}	yes	yes	yes	n/a	n/a:the articles of one sale	yes	yes	yes	yes:crates/elzevir/tests/cash_pages/sales.rs	yes
+/equipe/circulacao/vendas/{sale}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/cursos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/cursos/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/cursos/devolver	yes	yes	yes	yes	yes	yes	yes	yes	yes	yes
@@ -398,6 +402,10 @@
 /equipe/admin/valores-padrao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/visibilidade	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/caixas	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/admin/artigos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/admin/artigos/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/artigos/{article}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/artigos/{article}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/perfil-da-biblioteca	yes	yes	yes	n/a	n/a	yes:crates/elzevir/tests/library_profile/mod.rs	yes	yes	yes	yes
 /equipe/admin/perfil-da-biblioteca/cadastros	yes	yes	yes	n/a	n/a:a fixed set of suggestions of the profile	yes:crates/elzevir/tests/library_profile/people.rs	yes	yes	yes	yes
 /equipe/admin/modulos	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
