@@ -8,7 +8,7 @@ use elzevir_app::loans::{
     MovementKind, RenewRefusal, RenewRequest, RenewalChannel, Renewed, checked_barcode,
 };
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
-use elzevir_app::tasks::Task;
+use elzevir_app::tasks::{Task, Unread};
 use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal, RunResult, auto_renewal};
 use elzevir_domain::calendar::Calendar;
@@ -39,6 +39,7 @@ use crate::course_rules::current_policy;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::hold_requests::other_set_aside;
 use crate::holds::{hold_for_checkout, other_copies_fill_queue};
+use crate::left_unread::LeftUnread;
 use crate::loan_renewals::Counted;
 use crate::loans::{USE_DAYS_MODE, find_patron};
 use crate::notices::first_run_today;
@@ -944,7 +945,8 @@ pub(crate) fn set_auto_renew(
 /// patrons who want it get the result notice
 /// (docs/specs/circulation/automatic-renewal.md, items 3 to 12).
 ///
-/// The days on which the server was off are run first, in order (item 3a).
+/// The days on which the server was off are run first, in order (item 3a). A loan that cannot
+/// be read is left as it is (docs/specs/operations/tasks.md, item 6a).
 ///
 /// Koha: `misc/cronjobs/automatic_renewals.pl -c` and `Koha::Checkout::attempt_auto_renew`.
 pub(crate) fn auto_renew(
@@ -953,6 +955,7 @@ pub(crate) fn auto_renew(
     policy: &CirculationPolicy,
 ) -> Applied {
     let (mut renewed, mut refused) = (0, 0);
+    let mut unread = LeftUnread::default();
     let missed =
         crate::task_runs::days_off(connection, Task::AutoRenewals, now.date()).map_err(storage)?;
     if first_run_today(connection, Task::AutoRenewals.as_str(), now.date()).map_err(storage)? {
@@ -961,15 +964,16 @@ pub(crate) fn auto_renew(
             let Ok(then) = now.with().date(day).build() else {
                 continue;
             };
-            let (done, left) = auto_renew_day(connection, &then, policy)?;
+            let (done, left) = auto_renew_day(connection, &then, policy, &mut unread)?;
             (renewed, refused) = (renewed + done, refused + left);
         }
-        let (done, left) = auto_renew_day(connection, now, policy)?;
+        let (done, left) = auto_renew_day(connection, now, policy, &mut unread)?;
         (renewed, refused) = (renewed + done, refused + left);
     }
     Ok(WriteOutput::Circulation(CirculationOutput::AutoRenewed {
         renewed,
         refused,
+        unread: unread.into_vec(),
     }))
 }
 
@@ -978,26 +982,30 @@ fn auto_renew_day(
     connection: &Connection,
     now: &Zoned,
     policy: &CirculationPolicy,
+    unread: &mut LeftUnread,
 ) -> Result<(usize, usize), CommandFailed<WriteRefusal>> {
     let (mut renewed, mut refused) = (0, 0);
     {
         let rules = read_rules(connection).map_err(storage)?;
-        let items: Vec<i64> = connection
+        let loans: Vec<(i64, i64)> = connection
             .prepare(
-                "SELECT l.item_id FROM loans l JOIN patrons p ON p.id = l.patron_id
+                "SELECT l.id, l.item_id FROM loans l JOIN patrons p ON p.id = l.patron_id
                  WHERE l.auto_renew = 1 AND p.auto_renew = 1 ORDER BY l.patron_id, l.id",
             )
             .and_then(|mut statement| {
                 statement
-                    .query_map([], |row| row.get(0))?
+                    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
                     .collect::<rusqlite::Result<_>>()
             })
             .map_err(storage)?;
         let mut results = Vec::new();
-        for item in items {
-            if let Some(run) =
-                auto_renew_loan(connection, &rules, item, now, policy).map_err(storage)?
-            {
+        for (loan, item) in loans {
+            let done = unread
+                .alone(connection, Unread::Loan(loan), || {
+                    auto_renew_loan(connection, &rules, item, now, policy)
+                })
+                .map_err(storage)?;
+            if let Some(run) = done.flatten() {
                 match run.result {
                     AutoRenewal::Renewed { .. } => renewed += 1,
                     AutoRenewal::Refused(_) => refused += 1,

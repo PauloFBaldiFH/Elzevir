@@ -21,6 +21,7 @@ use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeOutcome, NoticeQueue, Pe
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::tasks::Unread;
 use elzevir_app::waiting_holds::{WaitingAction, WaitingHoldsChange};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::due_notice::{DueNotice, DueNotices, Transports};
@@ -254,6 +255,13 @@ impl Library {
 
     /// Runs the queue on `day`; how many reminders it queued and took away.
     fn run(&self, day: Date) -> (usize, usize) {
+        let (queued, dropped, unread) = self.run_leaving(day);
+        assert_eq!(unread, [], "every hold can be read");
+        (queued, dropped)
+    }
+
+    /// The same, with the holds it could not read.
+    fn run_leaving(&self, day: Date) -> (usize, usize, Vec<Unread>) {
         let done = submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::QueueHoldReminders { at: at(day) }),
@@ -261,11 +269,12 @@ impl Library {
         let Ok(WriteOutput::Circulation(CirculationOutput::HoldRemindersQueued {
             queued,
             dropped,
+            unread,
         })) = done
         else {
             panic!("not run: {done:?}");
         };
-        (queued, dropped)
+        (queued, dropped, unread)
     }
 
     /// Each reminder stored: card, transport, where it goes, the last day and the barcodes.
@@ -369,6 +378,30 @@ fn the_run_reminds_once_of_the_holds_whose_last_day_is_as_far_as_the_choice() {
         .find(|run| run.name == RunName::HoldReminders)
         .unwrap();
     assert_eq!((run.day, run.queued), (Some(TODAY), Some(2)));
+}
+
+/// docs/specs/operations/tasks.md, item 6a.
+#[test]
+fn a_hold_that_cannot_be_read_is_left_and_the_others_are_reminded() {
+    let library = library();
+    let day = TODAY + 2.days();
+    let holds = [("1", "A1"), ("2", "A2"), ("3", "A3")].map(|(cardnumber, barcode)| {
+        let patron = library.patron(cardnumber, (ANA, None), reminded_by(true, false));
+        library.waits(patron, library.central, barcode, Some(day))
+    });
+    assert_eq!(library.run(TODAY - 2.days()), (0, 0));
+    // Between the two days this run looks at, and no day at all.
+    library
+        .sql()
+        .execute(
+            "UPDATE holds SET expires_on = '2026-12-22x' WHERE id = ?1",
+            [holds[1].0],
+        )
+        .unwrap();
+    assert_eq!(
+        library.run_leaving(TODAY),
+        (2, 0, vec![Unread::Hold(holds[1].0)])
+    );
 }
 
 /// Item 4 and edge case 3; the choice off sends none, and on again starts at the day.

@@ -24,7 +24,7 @@ use elzevir_app::notices::{
     SuggestionHold,
 };
 use elzevir_app::staff::StaffId;
-use elzevir_app::tasks::Task;
+use elzevir_app::tasks::{Task, Unread};
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::BranchId;
@@ -50,6 +50,7 @@ use crate::account_messages::payment;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
 use crate::hold_reminders::STILL_WAITS;
+use crate::left_unread::LeftUnread;
 use crate::notice_destinations::destinations;
 use crate::restrictions::{lift, restrict_for_failed_notice, restrict_for_overdues};
 use crate::{CommandFailed, ElzevirStore, StoreError};
@@ -320,36 +321,44 @@ fn moment(row: &Row<'_>, index: usize) -> rusqlite::Result<Zoned> {
 }
 
 /// Every loan out whose Item is not lost, with the branch its notice is of.
-fn loans_out(connection: &Connection, of: OverdueNoticeOf) -> rusqlite::Result<Vec<LoanOut>> {
+fn loans_out(
+    connection: &Connection,
+    of: OverdueNoticeOf,
+    left: &mut LeftUnread,
+) -> rusqlite::Result<Vec<LoanOut>> {
     let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare(
         "SELECT l.patron_id,
                 CASE ?1 WHEN 'item-homebranch' THEN i.home_branch
                         WHEN 'patron-homebranch' THEN p.branch_id
                         ELSE l.branch_id END,
-                p.category_id, p.email, l.item_id, l.due, p.second_email
+                p.category_id, p.email, l.item_id, l.due, p.second_email, l.id
          FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
          WHERE i.lost = 0
          ORDER BY l.patron_id, 2, l.id",
     )?;
-    statement
-        .query_map([of.koha_name()], |row| {
-            let due = moment(row, 5)?;
-            let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(6)?);
-            Ok(LoanOut {
-                patron: row.get(0)?,
-                branch: row.get(1)?,
-                category: row.get(2)?,
-                email: choice.of(
-                    connection,
-                    PatronId(row.get(0)?),
-                    (first.as_deref(), second.as_deref()),
-                )?,
-                item: row.get(4)?,
-                due,
-            })
-        })?
-        .collect()
+    let read = |row: &Row<'_>| {
+        let due = moment(row, 5)?;
+        let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(6)?);
+        Ok(LoanOut {
+            patron: row.get(0)?,
+            branch: row.get(1)?,
+            category: row.get(2)?,
+            email: choice.of(
+                connection,
+                PatronId(row.get(0)?),
+                (first.as_deref(), second.as_deref()),
+            )?,
+            item: row.get(4)?,
+            due,
+        })
+    };
+    let mut rows = statement.query([of.koha_name()])?;
+    let mut loans = Vec::new();
+    while let Some(row) = rows.next()? {
+        loans.extend(left.skip(Unread::Loan(row.get(7)?), read(row))?);
+    }
+    Ok(loans)
 }
 
 /// The Items of one notice, with their due dates, by patron, branch and level.
@@ -376,11 +385,12 @@ fn due_today(
     rules: &Rules,
     (since, today): (Date, Date),
     policy: &CirculationPolicy,
+    left: &mut LeftUnread,
 ) -> rusqlite::Result<Found> {
     let settings: NoticeSettings = policy.notice();
     let mut calendars: HashMap<i64, Calendar> = HashMap::new();
     let mut found = Found::default();
-    for loan in loans_out(connection, policy.overdue_notice_of().value)? {
+    for loan in loans_out(connection, policy.overdue_notice_of().value, left)? {
         let Some(levels) = levels_for(rules, loan.branch, loan.category) else {
             continue;
         };
@@ -458,12 +468,16 @@ pub(crate) fn queue_overdue_notices(
     let since = last_run(connection, DAILY_RUN).map_err(storage)?;
     if !first_run_today(connection, DAILY_RUN, today).map_err(storage)? {
         return Ok(WriteOutput::Circulation(
-            CirculationOutput::OverdueNoticesQueued { queued },
+            CirculationOutput::OverdueNoticesQueued {
+                queued,
+                unread: Vec::new(),
+            },
         ));
     }
+    let mut left = LeftUnread::default();
     let rules = read_rules(connection).map_err(storage)?;
     let days = (first_day_to_look_at(today, since), today);
-    let found = due_today(connection, &rules, days, policy).map_err(storage)?;
+    let found = due_today(connection, &rules, days, policy, &mut left).map_err(storage)?;
     for ((patron, branch), level) in &found.restricting {
         let Some((category, _)) = found.patrons.get(patron) else {
             continue;
@@ -502,7 +516,10 @@ pub(crate) fn queue_overdue_notices(
         }
     }
     Ok(WriteOutput::Circulation(
-        CirculationOutput::OverdueNoticesQueued { queued },
+        CirculationOutput::OverdueNoticesQueued {
+            queued,
+            unread: left.into_vec(),
+        },
     ))
 }
 

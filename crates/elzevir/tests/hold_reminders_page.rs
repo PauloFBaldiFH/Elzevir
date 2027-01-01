@@ -357,7 +357,8 @@ fn the_desk_prints_the_reminder_only_while_the_hold_waits() {
             run,
             WriteOutput::Circulation(CirculationOutput::HoldRemindersQueued {
                 queued: 1,
-                dropped: 0
+                dropped: 0,
+                ..
             })
         ),
         "{run:?}"

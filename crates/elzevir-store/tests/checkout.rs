@@ -1131,7 +1131,9 @@ mod checkout_payments_report;
 mod checkout_policy_choices;
 mod checkout_reductions;
 mod checkout_restrictions;
+mod checkout_unreadable;
 mod checkout_voids;
+use checkout_unreadable::{charges, lost};
 use checkout_voids::void;
 
 fn charge_overdues(library: &Library, at: &str) -> OverduesCharged {
@@ -1172,10 +1174,7 @@ fn the_daily_run_grows_the_fine_of_a_loan_still_out_except_on_closed_days() {
     // Saturday: two days late.
     assert_eq!(
         charge_overdues(&library, "2026-11-28T10:00:00-03:00"),
-        OverduesCharged {
-            overdue: 1,
-            charged: 1
-        }
+        charges(1, 1)
     );
     assert_eq!(fine(), "UNRETURNED 100 100");
     submit(
@@ -1195,10 +1194,7 @@ fn the_daily_run_grows_the_fine_of_a_loan_still_out_except_on_closed_days() {
     // Sunday the annex is closed: nothing changes (`ChargeFinesOnClosedDays` off).
     assert_eq!(
         charge_overdues(&library, "2026-11-29T10:00:00-03:00"),
-        OverduesCharged {
-            overdue: 1,
-            charged: 0
-        }
+        charges(1, 0)
     );
     assert_eq!(fine(), "UNRETURNED 100 100");
     // Monday: the 27th, 28th and 30th count, Sunday does not.
@@ -1273,10 +1269,7 @@ fn long_overdue_items_are_declared_lost_and_charged_once() {
     );
     assert_eq!(
         mark_long_overdue(&library, "2026-12-27T10:00:00-03:00", flagged.clone()),
-        LongOverdueMarked {
-            lost: 2,
-            charged: 0
-        }
+        lost(2, 0)
     );
     let state = || {
         library.read::<String>(
@@ -1304,10 +1297,7 @@ fn long_overdue_items_are_declared_lost_and_charged_once() {
     };
     assert_eq!(
         mark_long_overdue(&library, "2026-12-28T10:00:00-03:00", charged.clone()),
-        LongOverdueMarked {
-            lost: 2,
-            charged: 2
-        }
+        lost(2, 2)
     );
     assert_eq!(
         state(),

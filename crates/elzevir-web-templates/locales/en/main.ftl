@@ -6617,6 +6617,10 @@ task-behind-failed-remote-copy = The last copy did not leave this computer. The 
 task-behind-failed-restore-rehearsal = The last backup did not open in the rehearsal, so it may not serve if it is needed. The server tries again tomorrow. Next step: make a new backup and use “Run now” here; if it fails again, show this to whoever looks after the server.
 task-behind-failed-database-check = The check of the database did not get to its end, so it is not known yet whether it is whole. The server tries again every hour. Next step: if this is still here tomorrow, show it to whoever looks after the server.
 task-behind-damaged = The database has damaged parts, and some records may not open. Delete no backup. Next step: show this today to whoever looks after the server, who checks the disk and restores the last good backup.
+task-behind-unread = { $count ->
+    [one] The last run left 1 record out, because it could not read what is stored in it. The others were handled. Next step: show this to whoever looks after the server, who finds its number in the server log.
+   *[other] The last run left { $count } records out, because it could not read what is stored in them. The others were handled. Next step: show this to whoever looks after the server, who finds the number of each in the server log.
+}
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-off = Off in this library.
 task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.

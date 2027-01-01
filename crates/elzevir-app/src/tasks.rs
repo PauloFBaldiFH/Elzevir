@@ -260,6 +260,20 @@ impl Task {
     pub const fn has_runs(self) -> bool {
         !matches!(self, Self::Backup | Self::RemoteCopy)
     }
+
+    /// Whether the only records this task leaves out are those it could not read, so that one
+    /// left needs somebody to look at it (item 19). The automatic renewals also leave the loans
+    /// that the rules refuse.
+    const fn leaves_only_unread(self) -> bool {
+        matches!(
+            self,
+            Self::Fines
+                | Self::OverdueNotices
+                | Self::DueNotices
+                | Self::HoldReminders
+                | Self::LongOverdue
+        )
+    }
 }
 
 /// A run in the history.
@@ -454,6 +468,35 @@ impl TaskOutcome {
     }
 }
 
+/// A record a run could not read and left behind, by its number (item 6a). None of them is a
+/// patron: the number goes to the log of the server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Unread {
+    /// A loan.
+    Loan(i64),
+    /// A hold.
+    Hold(i64),
+}
+
+impl Unread {
+    /// What it is, as the log names it.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Loan(_) => "loan",
+            Self::Hold(_) => "hold",
+        }
+    }
+
+    /// Its number.
+    #[must_use]
+    pub const fn number(self) -> i64 {
+        match self {
+            Self::Loan(number) | Self::Hold(number) => number,
+        }
+    }
+}
+
 /// One line of the history.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaskRun {
@@ -630,6 +673,8 @@ pub enum Behind {
     Failed,
     /// It found the database damaged (item 24a).
     Damaged,
+    /// It did the rest of its work, and left these many records it could not read (item 6a).
+    Unread(u64),
     /// It has not been done since this day, which is before yesterday.
     Since(Date),
 }
@@ -654,6 +699,9 @@ pub fn behind(
     }
     if task == Task::DatabaseCheck && last.is_some_and(|run| run.left_out > 0) {
         return Some(Behind::Damaged);
+    }
+    if let Some(run) = last.filter(|run| run.left_out > 0 && task.leaves_only_unread()) {
+        return Some(Behind::Unread(run.left_out));
     }
     let up = now.timestamp().duration_since(schedule.up_since) >= GRACE;
     let expected = if task.cadence() == Cadence::Scheduled {
@@ -820,6 +868,37 @@ mod tests {
         assert_eq!(behind(Task::Fines, on, up, &done("2026-12-30"), &now), None);
     }
 
+    /// Item 19: a record that could not be read needs somebody, and a refused renewal does not.
+    #[test]
+    fn what_a_task_could_not_read_needs_attention() {
+        let now = at("2026-12-23T08:10:00[America/Sao_Paulo]");
+        let up = up_since("2026-12-23T08:00:00[America/Sao_Paulo]");
+        let left = |left_out| TaskPast {
+            last: Some(TaskRun {
+                day: now.date(),
+                started: now.timestamp(),
+                ended: Some(now.timestamp()),
+                outcome: Some(TaskOutcome::Done),
+                handled: 5,
+                left_out,
+                asked_by: None,
+            }),
+            last_done: Some(now.date()),
+        };
+        let of = |task, left_out| behind(task, TaskSwitch::On, up, &left(left_out), &now);
+        for task in [
+            Task::Fines,
+            Task::OverdueNotices,
+            Task::DueNotices,
+            Task::HoldReminders,
+            Task::LongOverdue,
+        ] {
+            assert_eq!(of(task, 2), Some(Behind::Unread(2)), "{task:?}");
+            assert_eq!(of(task, 0), None, "{task:?}");
+        }
+        assert_eq!(of(Task::AutoRenewals, 2), None);
+    }
+
     #[test]
     fn a_failure_needs_attention_until_a_run_goes_well() {
         let up = up_since("2026-12-23T08:00:00[America/Sao_Paulo]");
@@ -846,7 +925,7 @@ mod tests {
         found.last.as_mut().unwrap().left_out = 1;
         let of = |task| behind(task, TaskSwitch::On, up, &found, &now);
         assert_eq!(of(Task::DatabaseCheck), Some(Behind::Damaged));
-        assert_eq!(of(Task::Fines), None);
+        assert_eq!(of(Task::AutoRenewals), None);
     }
 
     /// Item 21: a copy follows the days the library chose, not every day.

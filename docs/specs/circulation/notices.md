@@ -13,7 +13,7 @@
 
 ### Which notices are generated
 
-5. The daily run, `circ.queue_overdue_notices`, which the server attempts every hour alongside fines, runs once per day, like Koha's cron. The first attempt of the day takes effect and other attempts that day do nothing. It checks loans that came due by today and whose items are not lost.
+5. The daily run, `circ.queue_overdue_notices`, which the server attempts every hour alongside fines, runs once per day, like Koha's cron. The first attempt of the day takes effect and other attempts that day do nothing. It checks loans that came due by today and whose items are not lost. A loan that cannot be read is left out and told ([automatic tasks](../operations/tasks.md), item 6a).
 6. **The branch a notice is of** is the library's choice, `circulation.branches.overdue_notice_of` (evolution roadmap item `R-05`; [policy choices](../operations/policy-choices.md), item 126; Koha: `OverdueNoticeFrom`): the one where the checkout was made (`cron`, Koha's default), the one the Item belongs to (`item-homebranch`), or the patron's (`patron-homebranch`). "The branch" in items 7 to 13 is that one: its rules, its calendar, its name and its text (item 56). With the patron's branch, everything of the patron that is as late goes in one notice.
    - Koha's `cron` takes the branch from the command line of its script, which without an option is the one of the checkout, as `item-issuebranch` is. The two come as one value.
    - What ends the restriction (item 17a) still reads the rules of the branch of the checkout, as Koha does for every value.

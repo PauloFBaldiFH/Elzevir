@@ -486,6 +486,48 @@ fn a_failed_task_is_pending_until_it_runs_well() {
     says(&ana.run(99), &["404"]);
 }
 
+/// Item 6a: the run goes on without the loan it cannot read, says so until it can, and the log
+/// has its number.
+#[test]
+fn a_loan_that_cannot_be_read_is_told_and_does_not_stop_the_fines() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let due = "SELECT due FROM loans";
+    let database = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let was: String = database.query_row(due, [], |row| row.get(0)).unwrap();
+    database
+        .execute("UPDATE loans SET due = 'soon'", [])
+        .unwrap();
+    let (_server, address) = start(data);
+    first_round(data);
+    let ana = Person::of(address, "ana");
+    assert_eq!(number(data, LINES), 0);
+    let page = ana.get(PAGE);
+    for task in [FINES, OVERDUE_NOTICES] {
+        says(
+            row(&page, task),
+            &["Had to leave 1.", "The last run left 1 record out"],
+        );
+    }
+    says(&page, &["2 need attention."]);
+    let log: String = std::fs::read_dir(data.join("logs"))
+        .unwrap()
+        .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap())
+        .collect();
+    let unread = log
+        .lines()
+        .find(|line| line.contains("task.record_unread") && line.contains("\"fines\""))
+        .unwrap();
+    says(unread, &["\"kind\":\"loan\"", "\"number\":1"]);
+    database
+        .execute("UPDATE loans SET due = ?1", [was])
+        .unwrap();
+    says(&ana.run(FINES), &["200 OK"]);
+    assert_eq!(number(data, OWED), 500);
+    assert!(!row(&ana.get(PAGE), FINES).contains("record out"));
+}
+
 /// The page once the row of `task` says that it was done.
 fn until_done(person: &Person, task: i64) -> String {
     let deadline = Instant::now() + Duration::from_mins(1);

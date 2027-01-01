@@ -10,7 +10,7 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::koha_due_notices::{KohaDueNotice, letter_code};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal, notices_mark};
 use elzevir_app::read_mark::ReadMark;
-use elzevir_app::tasks::Task;
+use elzevir_app::tasks::{Task, Unread};
 use elzevir_domain::auto_renewal::{RunResult, renewal_notices};
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -21,13 +21,15 @@ use elzevir_domain::due_notice::{
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
 use rusqlite::types::Type;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::circulation_rules::scope_exists;
 use crate::koha_migration::Keyed;
+use crate::left_unread::LeftUnread;
 use crate::notice_destinations::{NewNotice, destinations, insert_notice};
 use crate::notices::first_run_today;
 use crate::places::Coded;
+use crate::renewals::zoned;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -255,6 +257,7 @@ type Writing = HashMap<PatronId, (DuePatron, Option<String>)>;
 fn loans_and_patrons(
     connection: &Connection,
     at: &Zoned,
+    left: &mut LeftUnread,
 ) -> rusqlite::Result<(Vec<DueLoan>, Writing)> {
     let mut patrons = HashMap::new();
     let choice = crate::notice_destinations::notice_email(connection)?;
@@ -274,25 +277,24 @@ fn loans_and_patrons(
         patrons.insert(patron, (wanted, email));
     }
     let mut statement = connection.prepare(
-        "SELECT l.patron_id, l.branch_id, l.item_id, l.due FROM loans l
+        "SELECT l.patron_id, l.branch_id, l.item_id, l.due, l.id FROM loans l
          JOIN due_notice_preferences d ON d.patron_id = l.patron_id AND d.kind IN ('ADVANCE', 'DUE')
          GROUP BY l.id ORDER BY l.patron_id, l.id",
     )?;
-    let loans = statement
-        .query_map([], |row| {
-            let due: String = row.get(3)?;
-            let due: Zoned =
-                elzevir_domain::moment::stored(&due).map_err(|error: jiff::Error| {
-                    rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error.into())
-                })?;
-            Ok(DueLoan {
-                patron: PatronId(row.get(0)?),
-                branch: BranchId(row.get(1)?),
-                item: ItemId(row.get(2)?),
-                due: due.with_time_zone(at.time_zone().clone()).date(),
-            })
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let read = |row: &Row<'_>| {
+        let due = zoned(&row.get::<_, String>(3)?, 3)?;
+        Ok(DueLoan {
+            patron: PatronId(row.get(0)?),
+            branch: BranchId(row.get(1)?),
+            item: ItemId(row.get(2)?),
+            due: due.with_time_zone(at.time_zone().clone()).date(),
+        })
+    };
+    let mut rows = statement.query([])?;
+    let mut loans = Vec::new();
+    while let Some(row) = rows.next()? {
+        loans.extend(left.skip(Unread::Loan(row.get(4)?), read(row))?);
+    }
     Ok((loans, patrons))
 }
 
@@ -310,10 +312,14 @@ pub(crate) fn queue(connection: &Connection, at: &Zoned) -> Applied {
         crate::notices::last_run(connection, Task::DueNotices.as_str()).map_err(storage)?;
     if !first_run_today(connection, Task::DueNotices.as_str(), today).map_err(storage)? {
         return Ok(WriteOutput::Circulation(
-            CirculationOutput::DueNoticesQueued { queued },
+            CirculationOutput::DueNoticesQueued {
+                queued,
+                unread: Vec::new(),
+            },
         ));
     }
-    let (loans, patrons) = loans_and_patrons(connection, at).map_err(storage)?;
+    let mut left = LeftUnread::default();
+    let (loans, patrons) = loans_and_patrons(connection, at, &mut left).map_err(storage)?;
     let wanted: HashMap<PatronId, DuePatron> = patrons
         .iter()
         .map(|(patron, (wanted, _))| (*patron, *wanted))
@@ -345,7 +351,10 @@ pub(crate) fn queue(connection: &Connection, at: &Zoned) -> Applied {
         }
     }
     Ok(WriteOutput::Circulation(
-        CirculationOutput::DueNoticesQueued { queued },
+        CirculationOutput::DueNoticesQueued {
+            queued,
+            unread: left.into_vec(),
+        },
     ))
 }
 
@@ -433,7 +442,8 @@ pub(crate) fn koha_number(text: &str, what: &str) -> rusqlite::Result<u64> {
 
 /// The notices the run would queue at `at`, by Koha's numbers, without writing.
 fn in_koha_keys(connection: &Connection, at: &Zoned) -> rusqlite::Result<Vec<KohaDueNotice>> {
-    let (loans, patrons) = loans_and_patrons(connection, at)?;
+    // This only compares with Koha: the run of the day is what says which loans it left.
+    let (loans, patrons) = loans_and_patrons(connection, at, &mut LeftUnread::default())?;
     let wanted: HashMap<PatronId, DuePatron> = patrons
         .iter()
         .map(|(patron, (wanted, _))| (*patron, *wanted))

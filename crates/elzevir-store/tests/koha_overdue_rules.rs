@@ -307,7 +307,7 @@ fn run(store: &ElzevirStore, day: Date) -> usize {
         store,
         WriteCommand::Circulation(CirculationCommand::QueueOverdueNotices { at: at(day) }),
     ) {
-        WriteOutput::Circulation(CirculationOutput::OverdueNoticesQueued { queued }) => queued,
+        WriteOutput::Circulation(CirculationOutput::OverdueNoticesQueued { queued, .. }) => queued,
         other => panic!("{other:?}"),
     }
 }
@@ -426,7 +426,7 @@ fn the_other_daily_runs_of_the_day_of_the_switch_are_kohas_too() {
         &store,
         WriteCommand::Circulation(CirculationCommand::QueueDueNotices { at: at(day) }),
     ) {
-        WriteOutput::Circulation(CirculationOutput::DueNoticesQueued { queued }) => queued,
+        WriteOutput::Circulation(CirculationOutput::DueNoticesQueued { queued, .. }) => queued,
         other => panic!("{other:?}"),
     };
     assert_eq!(due_soon(today), 0);

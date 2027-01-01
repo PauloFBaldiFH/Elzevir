@@ -20,7 +20,7 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 
 ### The daily run
 
-6. The daily run, `circ.queue_due_notices`, which the server attempts every hour with the overdue notices, runs once a day like Koha's cron (`advance_notices.pl -c` in `koha-common.cron.daily`). The first attempt of the day takes effect.
+6. The daily run, `circ.queue_due_notices`, which the server attempts every hour with the overdue notices, runs once a day like Koha's cron (`advance_notices.pl -c` in `koha-common.cron.daily`). The first attempt of the day takes effect. A loan that cannot be read is left out and told ([automatic tasks](../operations/tasks.md), item 6a).
 6a. **Days the server was off.** The notice before the due date whose day passed since the last run still goes out while the due date is ahead, with the real due date in it, and at most once for a loan. The notice of the due date itself never goes out late: the next day it would be wrong, and the overdue notices take over. The last run is the row of `daily_runs`; with none, only today counts, so a new library sends nothing for the past. Koha looks at today alone ([DEV-0074](../../known-deviations.md)).
 7. **The loans it looks at** (Koha: `C4::Circulation::GetUpcomingDueIssues`, `-m` 30 by default). Every loan out, with or without a lost Item, whose due date is from today to 30 days after today. The days until the due date are calendar days between today and the due date in the library time zone, without the calendar (Koha: `TO_DAYS(date_due) - TO_DAYS(NOW())`).
 8. **On the due date.** A loan due today gives a due notice when its patron has the "on the due date" preference.

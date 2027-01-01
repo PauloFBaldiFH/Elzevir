@@ -27,7 +27,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::return_claims::ReturnClaimCommand;
 use elzevir_app::self_registration::SelfRegistrations as _;
-use elzevir_app::tasks::TaskEnd;
+use elzevir_app::tasks::{Task, TaskEnd, Unread};
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_store::ElzevirStore;
@@ -276,20 +276,38 @@ fn told(instance: &str, (event, handled): (Event, Option<usize>)) -> TaskEnd {
     handled.map_or(TaskEnd::FAILED, |handled| TaskEnd::done(count(handled)))
 }
 
+/// Logs each record `task` could not read, by its number; how many
+/// (docs/specs/operations/tasks.md, item 6a).
+fn left(instance: &str, task: Task, unread: &[Unread]) -> u64 {
+    for record in unread {
+        logging::emit(
+            instance,
+            Event::TaskRecordUnread {
+                task,
+                record: *record,
+            },
+        );
+    }
+    count(unread.len())
+}
+
 /// Charges the fines of the overdue loans.
 pub(crate) async fn charge(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &str) -> TaskEnd {
     let run = CirculationCommand::ChargeOverdues { at: at.clone() };
-    let done = match submit(store, run).await {
+    let (done, unread) = match submit(store, run).await {
         Some(CirculationOutput::OverduesCharged(charged)) => (
-            Event::OverdueFinesCharged {
-                overdue: count(charged.overdue),
-                charged: count(charged.charged),
-            },
-            Some(charged.charged),
+            (
+                Event::OverdueFinesCharged {
+                    overdue: count(charged.overdue),
+                    charged: count(charged.charged),
+                },
+                Some(charged.charged),
+            ),
+            charged.unread,
         ),
-        _ => (Event::OverdueFinesFailed, None),
+        _ => ((Event::OverdueFinesFailed, None), Vec::new()),
     };
-    told(instance, done)
+    told(instance, done).leaving(left(instance, Task::Fines, &unread))
 }
 
 /// Resumes the suspended holds whose day came. Always on, as Koha's cron job: only a hold
@@ -338,8 +356,12 @@ pub(crate) async fn auto_renew(
     instance: &str,
 ) -> TaskEnd {
     let run = CirculationCommand::AutoRenew { at: at.clone() };
-    let (done, left) = match submit(store, run).await {
-        Some(CirculationOutput::AutoRenewed { renewed, refused }) => (
+    let (done, refused, unread) = match submit(store, run).await {
+        Some(CirculationOutput::AutoRenewed {
+            renewed,
+            refused,
+            unread,
+        }) => (
             (
                 Event::AutoRenewed {
                     renewed: count(renewed),
@@ -348,10 +370,12 @@ pub(crate) async fn auto_renew(
                 Some(renewed),
             ),
             refused,
+            unread,
         ),
-        _ => ((Event::AutoRenewFailed, None), 0),
+        _ => ((Event::AutoRenewFailed, None), 0, Vec::new()),
     };
-    told(instance, done).leaving(count(left))
+    let unread = left(instance, Task::AutoRenewals, &unread);
+    told(instance, done).leaving(count(refused) + unread)
 }
 
 /// Queues the overdue notices.
@@ -361,16 +385,16 @@ pub(crate) async fn overdue_notices(
     instance: &str,
 ) -> TaskEnd {
     let run = CirculationCommand::QueueOverdueNotices { at: at.clone() };
-    let done = match submit(store, run).await {
-        Some(CirculationOutput::OverdueNoticesQueued { queued }) => (
-            Event::OverdueNoticesQueued {
+    let (done, unread) = match submit(store, run).await {
+        Some(CirculationOutput::OverdueNoticesQueued { queued, unread }) => {
+            let event = Event::OverdueNoticesQueued {
                 queued: count(queued),
-            },
-            Some(queued),
-        ),
-        _ => (Event::OverdueNoticesFailed, None),
+            };
+            ((event, Some(queued)), unread)
+        }
+        _ => ((Event::OverdueNoticesFailed, None), Vec::new()),
     };
-    told(instance, done)
+    told(instance, done).leaving(left(instance, Task::OverdueNotices, &unread))
 }
 
 /// Queues the notices before and on the due date.
@@ -380,16 +404,16 @@ pub(crate) async fn due_notices(
     instance: &str,
 ) -> TaskEnd {
     let run = CirculationCommand::QueueDueNotices { at: at.clone() };
-    let done = match submit(store, run).await {
-        Some(CirculationOutput::DueNoticesQueued { queued }) => (
-            Event::DueNoticesQueued {
+    let (done, unread) = match submit(store, run).await {
+        Some(CirculationOutput::DueNoticesQueued { queued, unread }) => {
+            let event = Event::DueNoticesQueued {
                 queued: count(queued),
-            },
-            Some(queued),
-        ),
-        _ => (Event::DueNoticesFailed, None),
+            };
+            ((event, Some(queued)), unread)
+        }
+        _ => ((Event::DueNoticesFailed, None), Vec::new()),
     };
-    told(instance, done)
+    told(instance, done).leaving(left(instance, Task::DueNotices, &unread))
 }
 
 /// Queues the notices of the enrolments about to end; `phone` says whether the library has a
@@ -423,13 +447,19 @@ pub(crate) async fn hold_reminders(
     instance: &str,
 ) -> TaskEnd {
     let run = CirculationCommand::QueueHoldReminders { at: at.clone() };
-    let (done, queued) = match submit(store, run).await {
-        Some(CirculationOutput::HoldRemindersQueued { queued, dropped }) => {
-            (Some((count(queued), count(dropped))), Some(queued))
-        }
-        _ => (None, None),
+    let (done, queued, unread) = match submit(store, run).await {
+        Some(CirculationOutput::HoldRemindersQueued {
+            queued,
+            dropped,
+            unread,
+        }) => (Some((count(queued), count(dropped))), Some(queued), unread),
+        _ => (None, None, Vec::new()),
     };
-    told(instance, (Event::HoldReminders { done }, queued))
+    told(instance, (Event::HoldReminders { done }, queued)).leaving(left(
+        instance,
+        Task::HoldReminders,
+        &unread,
+    ))
 }
 
 /// Cancels the holds past their last day in the queue, and those past their last day to
@@ -469,15 +499,18 @@ pub(crate) async fn long_overdue(
         at: at.clone(),
         settings,
     };
-    let done = match submit(store, run).await {
+    let (done, unread) = match submit(store, run).await {
         Some(CirculationOutput::LongOverdueMarked(marked)) => (
-            Event::LongOverdueMarked {
-                lost: count(marked.lost),
-                charged: count(marked.charged),
-            },
-            Some(marked.lost),
+            (
+                Event::LongOverdueMarked {
+                    lost: count(marked.lost),
+                    charged: count(marked.charged),
+                },
+                Some(marked.lost),
+            ),
+            marked.unread,
         ),
-        _ => (Event::LongOverdueFailed, None),
+        _ => ((Event::LongOverdueFailed, None), Vec::new()),
     };
-    told(instance, done)
+    told(instance, done).leaving(left(instance, Task::LongOverdue, &unread))
 }

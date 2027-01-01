@@ -4628,6 +4628,10 @@ task-behind-failed-remote-copy = A última cópia não saiu deste computador. O 
 task-behind-failed-restore-rehearsal = A última cópia de segurança não abriu no ensaio, então ela pode não servir se for preciso. O servidor tenta de novo amanhã. Próximo passo: faça uma cópia de segurança nova e use “Executar agora” aqui; se falhar de novo, mostre isto a quem cuida do servidor.
 task-behind-failed-database-check = A conferência do banco de dados não chegou ao fim, então ainda não se sabe se ele está inteiro. O servidor tenta de novo a cada hora. Próximo passo: se isto continuar aqui amanhã, mostre a quem cuida do servidor.
 task-behind-damaged = O banco de dados tem partes estragadas, e alguns cadastros podem não abrir. Não apague nenhuma cópia de segurança. Próximo passo: mostre isto hoje a quem cuida do servidor, que confere o disco e restaura a última cópia de segurança boa.
+task-behind-unread = { $count ->
+    [one] A última execução deixou 1 registro de fora, porque não conseguiu ler o que está guardado nele. Os outros foram tratados. Próximo passo: mostre isto a quem cuida do servidor, que encontra o número dele no registro do servidor.
+   *[other] A última execução deixou { $count } registros de fora, porque não conseguiu ler o que está guardado neles. Os outros foram tratados. Próximo passo: mostre isto a quem cuida do servidor, que encontra o número de cada um no registro do servidor.
+}
 task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
 task-off = Desligada nesta biblioteca.
 task-off-age-moves = Desligada nesta biblioteca: quem passou da idade da categoria espera a equipe mudar. A escolha fica em Administração, Escolhas de política.
