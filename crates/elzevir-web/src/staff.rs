@@ -266,12 +266,27 @@ pub(crate) async fn start_at(
     }
 }
 
-/// Starts the session of an account that was proved, at `branch`.
+/// Starts the session of an account that was proved, at `branch`, or asks first for the code
+/// of its second factor (docs/specs/operations/second-factor.md, item 9). Every session of the
+/// staff starts here.
 pub(crate) async fn opened(
     state: &AppState,
     identity: StaffIdentity,
     branch: Option<i64>,
     (origin, by): (Origin, By),
+) -> Response {
+    match crate::second_factor::asked_at_the_door(state, identity, branch, (origin, by)).await {
+        Ok((identity, by)) => admit(state, identity, branch, (origin, by, false)).await,
+        Err(response) => *response,
+    }
+}
+
+/// Starts the session: nothing more is asked of the account.
+pub(crate) async fn admit(
+    state: &AppState,
+    identity: StaffIdentity,
+    branch: Option<i64>,
+    (origin, by, with_code): (Origin, By, bool),
 ) -> Response {
     let staff = identity.id;
     let (provider, name) = match by {
@@ -282,6 +297,7 @@ pub(crate) async fn opened(
         staff,
         origin,
         provider: name,
+        with_code,
     };
     record_accepted(state, signed_in).await;
     let preferences = crate::staff_preferences::starting(state, staff).await;
@@ -360,6 +376,7 @@ pub(crate) async fn check_password(
                 refusals: counted.refusals,
                 wait_seconds: counted.wait.map_or(0, |wait| wait.as_secs()),
                 unchecked: counted.unchecked,
+                after_proof: false,
             };
             record(state, refusal).await;
             return Err(PasswordRefused::Wrong(counted.wait));
@@ -383,7 +400,7 @@ async fn record_accepted(state: &AppState, signed_in: SignedIn) {
 }
 
 /// Writes a refused sign-in to the audit log, when the log is connected.
-async fn record(state: &AppState, refusal: SignInRefused) {
+pub(crate) async fn record(state: &AppState, refusal: SignInRefused) {
     let Some(journal) = state.sign_in_journal.clone() else {
         return;
     };
@@ -411,7 +428,7 @@ pub(crate) fn wait_text(state: &AppState, wait: Duration) -> String {
 }
 
 /// `wait` in whole seconds, rounded up, and at least one.
-fn wait_seconds(wait: Duration) -> u64 {
+pub(crate) fn wait_seconds(wait: Duration) -> u64 {
     let whole = wait.as_secs();
     if wait.subsec_nanos() > 0 {
         whole.saturating_add(1)

@@ -173,3 +173,60 @@ fn cli_inventories_the_q7_mysqldump_only_with_mixed_source_access() {
     let rows: u64 = tables.values().map(|t| t["rows"].as_u64().unwrap()).sum();
     assert_eq!(rows, 7150);
 }
+
+/// Who made the only import of `data`, as its register says.
+fn importer(data: &Path) -> Option<i64> {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.query_row(
+        "SELECT a.actor FROM audit_log a WHERE a.kind = 'catalog.open_import' ORDER BY a.seq LIMIT 1",
+        [],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+/// One fictional record, in ISO 2709.
+fn one_record(sources: &Path) -> PathBuf {
+    let path = sources.join("one.mrc");
+    fs::write(
+        &path,
+        b"00055nam a2200037   4500245001700000\x1e10\x1faLivro avulso\x1e\x1d",
+    )
+    .unwrap();
+    path
+}
+
+#[test]
+fn the_direct_import_says_its_author_when_one_is_given() {
+    for operator in [Some(7), None] {
+        let (data, sources) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        staff_account(data.path(), 7, &["staff_interface", "cataloguing"], false);
+        let mut import = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        import.args(["import", "--data-dir"]).arg(data.path());
+        if let Some(operator) = operator {
+            import.args(["--operator", &operator.to_string()]);
+        }
+        let said = success(import.arg(one_record(sources.path())).output().unwrap());
+        assert_eq!(said.contains("without its author"), operator.is_none());
+        assert_eq!(importer(data.path()), operator);
+    }
+}
+
+#[test]
+fn the_direct_import_refuses_an_author_who_may_not_catalog() {
+    let (data, sources) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    staff_account(data.path(), 7, &["staff_interface"], false);
+    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", "--data-dir"])
+        .arg(data.path())
+        .args(["--operator", "7"])
+        .arg(one_record(sources.path()))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let stored: i64 = db
+        .query_row("SELECT count(*) FROM instances", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(stored, 0);
+}

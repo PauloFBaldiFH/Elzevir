@@ -13,7 +13,7 @@ use elzevir_app::import::batches::{
 };
 use elzevir_app::import::containers::{self, Inventory};
 use elzevir_app::import::edits::{Recipe, RenderReport, render_page};
-use elzevir_app::import::preview::MAX_IMPORT_FILE_BYTES;
+use elzevir_app::import::preview::{MAX_IMPORT_FILE_BYTES, PreviewError};
 use elzevir_app::import::sheet::TableSettings;
 use elzevir_app::import::table::{Delimiter, Encoding};
 use elzevir_app::import_detection::{
@@ -63,7 +63,7 @@ pub(crate) struct Batch {
     version: u32,
     institution: String,
     operator: u64,
-    id: String,
+    pub(crate) id: String,
     format: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     selected: Option<ImportFormat>,
@@ -81,6 +81,10 @@ pub(crate) struct Batch {
     pub(crate) recipe: Recipe,
     pub(crate) preview_sha256: Option<String>,
     pub(crate) receipt: Option<serde_json::Value>,
+    /// Records the confirmation began to send, so that one that stops midway says how far it
+    /// went (docs/specs/catalog/import.md, item 13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) sent: Option<u64>,
     /// The records whose order lines were made, by zero-based position
     /// (docs/specs/acquisitions/orders.md, item 15).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -326,6 +330,7 @@ impl Batches {
             recipe: Recipe::default(),
             preview_sha256: None,
             receipt: None,
+            sent: None,
             ordered: BTreeSet::new(),
         };
         self.save(&batch)?;
@@ -375,6 +380,9 @@ impl Batches {
         let format = if table {
             ImportFormat::Delimited
         } else {
+            if detected.evidence == Evidence::MarcXmlWithoutNamespace {
+                return Err(SourceFailure::Refused(BatchRefusal::XmlWithoutNamespace));
+            }
             select_prepared(detected, selected)
                 .ok_or_else(|| {
                     format!("unsupported or inconclusive input: {:?}", detected.evidence)
@@ -466,11 +474,13 @@ impl Batches {
         &self,
         batch: &Batch,
         from: Option<u64>,
-    ) -> Result<(std::fs::File, RenderReport, String), String> {
-        let dir = self.batch_dir(&batch.id)?;
-        let source = read_file(&dir, SOURCE)?;
-        if source.metadata().map_err(io_error)?.len() > MAX_IMPORT_FILE_BYTES as u64 {
-            return Err("original exceeds the import file limit".into());
+    ) -> Result<(std::fs::File, RenderReport, String), BatchError> {
+        let dir = self.batch_dir(&batch.id).map_err(BatchError::Invalid)?;
+        let source = read_file(&dir, SOURCE).map_err(BatchError::Invalid)?;
+        if source.metadata().map_err(invalid)?.len() > MAX_IMPORT_FILE_BYTES as u64 {
+            return Err(BatchError::Invalid(
+                "original exceeds the import file limit".into(),
+            ));
         }
         let source = HashInput::new(source);
         let mut input = BufReader::new(source);
@@ -478,7 +488,7 @@ impl Batches {
         if input.into_inner().digest() != batch.sha256
             || format!("{:?}", result.1.detection.format) != batch.format
         {
-            return Err("original identity changed".into());
+            return Err(BatchError::Invalid("original identity changed".into()));
         }
         Ok(result)
     }
@@ -489,19 +499,25 @@ impl Batches {
         from: Option<u64>,
         input: impl BufRead,
         selected: Option<ImportFormat>,
-    ) -> Result<(std::fs::File, RenderReport, String), String> {
-        let dir = self.batch_dir(&batch.id)?;
-        let mut output = HashInput::new(tempfile::tempfile().map_err(io_error)?);
+    ) -> Result<(std::fs::File, RenderReport, String), BatchError> {
+        let dir = self.batch_dir(&batch.id).map_err(BatchError::Invalid)?;
+        let mut output = HashInput::new(tempfile::tempfile().map_err(invalid)?);
         let recipe = serde_json::to_vec(&(&batch.sha256, batch.revision, &batch.recipe))
-            .map_err(|_| "cannot encode preview identity")?;
+            .map_err(|_| BatchError::Invalid("cannot encode preview identity".into()))?;
         output.hash.update(recipe);
-        let limit = usize::try_from(self.available(&dir)?)
+        let limit = usize::try_from(self.available(&dir).map_err(BatchError::Invalid)?)
             .unwrap_or(usize::MAX)
             .min(MAX_IMPORT_FILE_BYTES);
         let report = render_page(input, &mut output, &batch.recipe, limit, from, selected)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| match error {
+                PreviewError::Format(Detection {
+                    evidence: Evidence::MarcXmlWithoutNamespace,
+                    ..
+                }) => BatchRefusal::XmlWithoutNamespace.into(),
+                error => BatchError::Invalid(error.to_string()),
+            })?;
         let stamp = format!("{:x}", output.hash.finalize());
-        output.input.rewind().map_err(io_error)?;
+        output.input.rewind().map_err(invalid)?;
         Ok((output.input, report, stamp))
     }
 
@@ -767,7 +783,7 @@ fn valid_id(id: &str) -> bool {
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SourceFailure {
     #[error(transparent)]
-    TooLarge(BatchRefusal),
+    Refused(BatchRefusal),
     #[error("{0}")]
     Other(String),
 }
@@ -781,7 +797,7 @@ impl From<String> for SourceFailure {
 impl From<containers::Error> for SourceFailure {
     fn from(error: containers::Error) -> Self {
         match error {
-            containers::Error::Limit(_) => Self::TooLarge(BatchRefusal::SourceTooLarge),
+            containers::Error::Limit(_) => Self::Refused(BatchRefusal::SourceTooLarge),
             other => Self::Other(other.to_string()),
         }
     }
@@ -790,10 +806,14 @@ impl From<containers::Error> for SourceFailure {
 impl From<SourceFailure> for BatchError {
     fn from(failure: SourceFailure) -> Self {
         match failure {
-            SourceFailure::TooLarge(refusal) => Self::Refused(refusal),
+            SourceFailure::Refused(refusal) => Self::Refused(refusal),
             SourceFailure::Other(detail) => Self::Invalid(detail),
         }
     }
+}
+
+fn invalid(error: impl std::fmt::Display) -> BatchError {
+    BatchError::Invalid(io_error(error))
 }
 
 fn io_error(error: impl std::fmt::Display) -> String {

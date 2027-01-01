@@ -25,5 +25,5 @@ Every sign-in of staff and patrons goes through one port, which separates **who 
 ## 4. Out of scope
 
 - Any provider other than the local one, matching by an external identifier, and what to do with a person who has no record: `U-01`, by [ADR 0049](../../adr/0049-institutional-identity.md). A provider can already be registered and tested, without signing anybody in ([institution's login](institutional-login.md)).
-- A second factor for staff.
+- A second factor for staff, which comes after the identity is proved ([second factor](second-factor.md)).
 - **Checks of the local password that are not sign-ins.** The patron's password in the SIP2 patron messages, the password asked again before the download of the Privacy page, and the change of one's own password compare the password the Elzevir keeps, by definition. What they do for a person without a local password is decided with `U-01`.

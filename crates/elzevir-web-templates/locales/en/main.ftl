@@ -2728,6 +2728,14 @@ import-refused-size = The recipe is too large to save.
 import-refused-format = Choose a format from the list.
 import-refused-columns = Choose a destination for each spreadsheet column in Spreadsheet columns, then preview again.
 import-refused-cell = A row of the spreadsheet was refused. Fix it and preview again.
+import-refused-already-in = This batch is in the catalog already. Nothing enters twice.
+import-refused-partly-in = Part of this batch is in the catalog. Undo that import before reviewing the batch again.
+import-refused-number = It is import { $number }, in the list of imports already made.
+import-refused-namespace = The file looks like MARCXML but does not say so: its first element lacks xmlns="http://www.loc.gov/MARC21/slim". Export it again from the system it came from with that option, or add this to the beginning of the file.
+import-stopped-partly = The import stopped midway: { $entered } of { $of } records entered. Undo what entered and come back here to review and confirm again, so that nothing is repeated.
+import-stopped-empty = The import stopped before anything entered: 0 of { $of } records are in the catalog. You can review and confirm it again.
+import-stopped-undo = Open import { $number } to undo it
+import-stopped-review = Review again
 import-refused-operator = Your staff account cannot write what this batch confirms: it is disabled or lacks the Cataloging permission. Ask whoever manages staff accounts to check it in Staff profiles, then confirm again. Nothing was stored.
 import-cell-place = Row { $row }, column { $column }:
 import-cell-out-of-order = the rows are not in the order of the file.
@@ -3043,6 +3051,40 @@ import-problem-missing-barcode = Missing barcode.
 import-problem-repeated-barcode = This barcode appears more than once in the batch.
 import-problem-used-barcode = This barcode is already in the catalog.
 import-problem-match = Possible match with record { $record } in this batch.
+import-defect-length = The record is damaged in the file: the length noted in it is not the one it has. If the mark of its end is missing, the next record goes with it.
+import-defect-cut = The file ends in the middle of this record.
+import-defect-size = The record, or one of its fields, is larger than an import accepts.
+import-defect-characters = The text of the record is not in UTF-8.
+import-defect-charset = The record is not in the character set chosen for the file.
+import-defect-authority = It is an authority record, not one of a book.
+import-defect-structure = The record is damaged in the file: its leader is missing, or a field is malformed.
+import-unreadable = Damaged records in the file
+import-unreadable-found = { $records ->
+    [one] 1 record could not be read.
+   *[other] { $records } records could not be read.
+  } The problems below say which. The others can enter without them.
+import-unreadable-left-out = { $records ->
+    [0] No damaged record. If there is one, it is left out.
+    [one] 1 record could not be read and is left out of the import.
+   *[other] { $records } records could not be read and are left out of the import.
+  }
+import-unreadable-more = There are others. The report at the end of the import has them all.
+import-unreadable-leave-out = Leave them out and go on
+import-unreadable-require = Do not leave them out
+import-uncompared = { $records ->
+    [one] 1 record was not compared with the catalog: it lacks the control number (001) or the code of the library that gave it (003). It enters as new, even if it is there already.
+   *[other] { $records } records were not compared with the catalog: they lack the control number (001) or the code of the library that gave it (003). They enter as new, even if they are there already.
+  }
+import-not-compared = Records not compared by control number
+import-accents = Accents of the file
+import-accents-found = Records read as UTF-8 or without accents: { $utf8 } · as MARC-8: { $marc8 } · as Latin-1: { $latin1 }.
+import-accents-warning = Some texts came out with letters Portuguese does not have, such as “{ $word }” in record { $record } (records like that: { $records }). The file may be in Latin-1. Choose the accents below and check again.
+import-accents-label = How the file was written
+import-accents-auto = Find out
+import-accents-latin1 = Latin-1 (Windows)
+import-accents-help = If accents look wrong in the preview, choose another option. Older Brazilian systems usually write Latin-1.
+import-accents-save = Use it and check again
+import-charset-invalid = Choose one of the options for the accents.
 import-replace-items-note = The selected matching action can replace catalog items with the same barcode.
 import-table = Import CSV or TSV
 import-table-limit = CSV or TSV in UTF-8 or Latin-1, up to 512 MiB.
@@ -4921,6 +4963,14 @@ choice-wrong-passwords-before-wait = After how many wrong passwords in a row mus
 choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
 choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
 choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
+choice-second-factor = Does the staff type a code from the phone, besides the password, to sign in?
+choice-second-factor-search = second factor, two factors, code, phone, authenticator, app, sign-in, password, security, staff, TwoFactorAuthentication
+choice-second-factor-disabled = No
+choice-second-factor-enabled = Who wants to, and the profiles that require it
+choice-second-factor-enforced = Everybody
+choice-second-factor-after-institution = Is the code asked after the institution’s login too?
+choice-second-factor-after-institution-search = second factor, two factors, code, phone, institution, google, microsoft, university, sign-in, staff
+choice-second-factor-after-institution-no-origin = Koha always asks for the code after the institution’s login too.
 choice-staff-by-institution-only = Do the staff linked to the institution’s login enter only by it?
 choice-staff-by-institution-only-search = password, login, sign-in, institution, google, microsoft, university, only, emergency, staff, staffShibOnly
 choice-ask-branch = Must each person choose the branch where they will work when signing in?
@@ -5486,6 +5536,15 @@ choice-preview-patron-passwords-end = { $passwords ->
     [0] No patron with a password is linked to the institution’s login yet, so every password goes on opening. Whoever is linked later enters only by that login.
     [one] The password of one patron, linked to the institution’s login, stops opening on the public site. Whoever is not linked keeps theirs.
    *[other] The passwords of { $passwords } patrons, linked to the institution’s login, stop opening on the public site. Whoever is not linked keeps theirs.
+}
+choice-preview-second-factor = { $accounts ->
+    [0] Nobody is asked for a code at the next sign-in.
+    [one] One account is asked for a code at its next sign-in.
+   *[other] { $accounts } accounts are asked for a code at their next sign-in.
+} { $without ->
+    [0] {""}
+    [one] One of them has to turn it on then, with the phone at hand.
+   *[other] { $without } of them have to turn it on then, with the phone at hand.
 }
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
@@ -16901,6 +16960,70 @@ trail-staff-take-invitation-back = Invitation cancelled
 trail-staff-link-sign-in = Account linked to the login { $name }
 trail-staff-unlink-sign-in = Link to the login { $name } undone
 trail-staff-signed-in-by = Signed in by the login { $name }
+
+# The second factor of the staff (docs/specs/operations/second-factor.md)
+second-factor-title = Second factor
+second-factor-hint = Besides the password, signing in asks for a code that an app on your phone shows. Who learns your password does not enter without the phone.
+second-factor-required-hint = It is required of this account: it can change phones, and cannot be turned off.
+second-factor-off = It is off.
+second-factor-owed = It is off. The account turns it on at its next sign-in.
+second-factor-since = On since { $when }.
+second-factor-codes-left = { $codes ->
+    [0] No recovery code is left.
+    [one] One recovery code is left.
+   *[other] { $codes } recovery codes are left.
+}
+second-factor-few = Make new ones now, so that a lost phone does not keep you out.
+second-factor-begin = Turn on
+second-factor-new-codes = Make new recovery codes
+second-factor-change-phone = Change the phone
+second-factor-turn-off = Turn off
+second-factor-code = Code from the phone, or a recovery code
+second-factor-app-code = Code that the app shows
+second-factor-new-key = Turn on the second factor
+second-factor-new-key-hint = It counts only after a right code. This page is good for 10 minutes.
+second-factor-step-app = On the phone, open an authenticator app (any will do) and choose to add an account.
+second-factor-step-read = Point the camera at the square below, or type the letters under it.
+second-factor-step-code = Type here the 6 numbers that the app shows.
+second-factor-square = Square to be read by the phone’s app
+second-factor-letters = Without a camera, type this key in the app:
+second-factor-turn-on = Turn on
+second-factor-turn-on-enter = Turn on and enter
+second-factor-ask = Account { $login }: type the code that the app on your phone shows now.
+second-factor-required = The library asks for a second factor from the account { $login }. Turn it on now to enter.
+second-factor-enter = Enter
+second-factor-no-phone = Without the phone? Type one of your recovery codes. Without them too, ask whoever manages staff accounts to remove the second factor of your account.
+second-factor-again = Begin again
+second-factor-codes = Recovery codes
+second-factor-codes-hint = Print or write down these codes and keep them in a safe place, away from the phone. Each opens your account once if the phone is lost. They are not shown again.
+second-factor-kept-enter = I kept the codes: enter
+second-factor-turned-on = The second factor is on.
+second-factor-turned-off = The second factor is off.
+second-factor-codes-made = There are new recovery codes. The ones before no longer count.
+second-factor-key-lost = Nothing was turned on: it took more than 10 minutes. Try again.
+second-factor-lost = The sign-in took more than 10 minutes, was already used, or the account changed. Type the password again.
+second-factor-wrong = The code was not accepted. Type the one that the app shows now, and see whether the phone’s clock is right.
+second-factor-used = This code was already used. Wait for the app to show the next one.
+second-factor-waiting = There were too many wrong codes for this account.
+second-factor-keys-gone = This server cannot check the codes of the app, because the file with its key is missing or damaged. Enter with a recovery code, or ask whoever manages staff accounts to remove the second factor of your account.
+second-factor-no-account = Nothing was changed: the account is disabled or no longer exists.
+second-factor-not-on = Nothing was changed: the account has no second factor.
+second-factor-not-used = Nothing was changed: the library does not use the second factor. It is chosen under Administration, in Policy choices.
+second-factor-is-required = Nothing was changed: the library requires the second factor of this account.
+second-factor-own = You turn off your own second factor on the page of your sign-in.
+second-factor-emergency = This is an emergency access account: keep its recovery codes printed in a safe place of the library.
+second-factor-remove = Remove the second factor
+second-factor-remove-hint = For who lost the phone and the recovery codes. Whoever is in with this account has to sign in again. If the phone was stolen, give the account a new password too.
+second-factor-removed = The second factor was removed from the account.
+staff-profiles-second-factor = Requires the second factor (code from the phone) to sign in
+trail-staff-second-factor-on = Second factor turned on
+trail-staff-second-factor-codes = New recovery codes made
+trail-staff-second-factor-recovered = Recovery code used
+trail-staff-second-factor-off = Second factor turned off
+trail-staff-second-factor-removed = Second factor removed by whoever manages the accounts
+trail-staff-code-refused = Sign-in refused: wrong code of the second factor, after the right password or the institution’s login
+trail-staff-signed-in-with-code = Signed in, with the code of the second factor
+trail-staff-signed-in-by-with-code = Signed in by the login { $name }, with the code of the second factor
 
 # The servers records are copied from (docs/specs/catalog/copy-cataloging.md, items 6b to 6h)
 sources-title = Servers of other catalogs

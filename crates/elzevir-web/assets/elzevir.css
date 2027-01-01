@@ -371,6 +371,9 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .strip-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 3px 0 3px 10px; border-left: 3px solid var(--elzevir-tone-circulation); }
 .strip-line.strip-refused { border-left-color: var(--elzevir-color-signal-out); }
 .strip-code { font-family: ui-monospace, monospace; font-weight: 650; }
+/* The square a phone reads needs light around it in any theme; the codes are to copy by hand. */
+.key-square { display: block; padding: 10px; background: #fff; border-radius: 6px; }
+.recovery-codes { columns: 2; max-width: 24rem; padding: 0; list-style: none; line-height: 2; }
 .strip-warn { color: var(--elzevir-color-out-text); }
 .strip-title { font-style: italic; overflow-wrap: anywhere; }
 .strip-next-label { color: var(--elzevir-color-muted); }

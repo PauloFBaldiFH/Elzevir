@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::io::Read;
 
+use elzevir_domain::catalog::BatchId;
 use serde::{Deserialize, Serialize};
 
 use super::edits::{Recipe, RenderReport};
@@ -218,6 +219,18 @@ pub struct BatchSummary {
     pub unfinished: Option<(u64, u64)>,
 }
 
+/// How far a confirmation that stopped midway went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InterruptedBatch {
+    /// Records created or written over.
+    pub entered: u64,
+    /// Records there were to send.
+    pub of: u64,
+    /// The import that has to be undone before the batch is reviewed again; `None` when
+    /// nothing is in the catalog.
+    pub import: Option<BatchId>,
+}
+
 /// One operator's staged batch, as the library-wide list shows it.
 pub struct LibraryBatch {
     /// The batch, with its removal date.
@@ -285,6 +298,8 @@ pub struct BatchView {
     pub table: Option<TableSource>,
     /// Preview when requested.
     pub preview: Option<BatchPreview>,
+    /// How far its confirmation went, when it stopped midway and that was noted.
+    pub interrupted: Option<InterruptedBatch>,
 }
 
 /// The header of the selected spreadsheet and the settings that read it, so that
@@ -319,6 +334,11 @@ pub struct Receipt {
     pub prepared: u64,
     /// Records explicitly excluded.
     pub excluded: u64,
+    /// Records left out because they could not be read.
+    pub unreadable: usize,
+    /// Records not looked for in the catalog by their control number, for not having one of
+    /// a named library (MARC 001 and 003).
+    pub uncompared: u64,
     /// Records stored.
     pub stored: u64,
     /// Records matched.
@@ -347,7 +367,7 @@ pub struct Completion {
     pub error: Option<String>,
     /// The number by which the import can be undone; none when nothing entered
     /// (docs/specs/catalog/undoing-an-import.md, items 4 and 5).
-    pub import: Option<elzevir_domain::catalog::BatchId>,
+    pub import: Option<BatchId>,
     /// What stayed only in the source records of what was stored.
     pub left: super::left::LeftInSource,
 }
@@ -456,6 +476,9 @@ pub enum BatchCommand {
     Confirm(String, u64),
     /// Remove a batch, explicitly acknowledging an interrupted confirmation when applicable.
     Cancel(String, Option<u64>, bool),
+    /// Take a batch whose confirmation stopped midway back to the review, once nothing of it
+    /// is in the catalog.
+    Reopen(String, u64),
     /// Read the records of a reviewed MARC batch for ordering, at its revision
     /// (docs/specs/acquisitions/orders.md, item 15).
     Order(String, u64, OrderPick),
@@ -626,6 +649,30 @@ pub enum BatchRefusal {
         /// The exact barcode.
         barcode: String,
     },
+    /// The batch is in the catalog already.
+    #[error("this batch is already in the catalog: it is import {}", import.0)]
+    AlreadyIn {
+        /// The number of its import.
+        import: BatchId,
+    },
+    /// Part of the batch is in the catalog and has to be undone before it is confirmed again.
+    #[error(
+        "{entered} records of this batch are in the catalog, as import {}; undo that import \
+         before taking the batch back to the review",
+        import.0
+    )]
+    PartlyIn {
+        /// The number of the import that stopped midway.
+        import: BatchId,
+        /// Records it entered or changed.
+        entered: u64,
+    },
+    /// The root of the XML is that of MARCXML without the address of its namespace.
+    #[error(
+        "the XML does not say that it is MARCXML: its first element lacks \
+         xmlns=\"http://www.loc.gov/MARC21/slim\""
+    )]
+    XmlWithoutNamespace,
     /// The requested source format is not one of the offered choices.
     #[error("invalid source format")]
     UnknownFormat,

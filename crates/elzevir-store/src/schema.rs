@@ -1917,7 +1917,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("value_lists.sql"),
     // 519: the Items kept in a kit (kits.md, items 14 to 22).
     include_str!("kit_items.sql"),
-    // 520: the categories of an additional patron field, several in place of one, and the
+    // 520: the second factor of the staff (second-factor.md), and two columns added by
+    // `circulation_columns::add_second_factor_columns`.
+    include_str!("second_factor.sql"),
+    // 521: the categories of an additional patron field, several in place of one, and the
     // template of the desk form; the column of the one goes in `patron_template::migrate`.
     include_str!("patron_template.sql"),
 ];
@@ -1930,7 +1933,7 @@ const FORM_DEMANDS_VERSION: i64 = 510;
 /// The migration that adds where the value of a template's field comes from.
 const FORM_SOURCES_VERSION: i64 = 518;
 /// The migration of the template of the patron form.
-const PATRON_TEMPLATE_VERSION: i64 = 520;
+const PATRON_TEMPLATE_VERSION: i64 = 521;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;
@@ -2305,6 +2308,8 @@ const OVERLAY_VERSION: i64 = 483;
 const INSTITUTION_ONLY_VERSION: i64 = 515;
 /// The migration of who has no record at the library.
 const NEWCOMERS_VERSION: i64 = 517;
+/// The migration of the second factor of the staff.
+const SECOND_FACTOR_VERSION: i64 = 520;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;

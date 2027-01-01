@@ -319,6 +319,7 @@ fn staff(
             Ok(WriteOutput::SignInRecorded)
         }
         StaffCommand::Link(command) => crate::staff_links::apply(tx, command),
+        StaffCommand::SecondFactor(command) => crate::second_factor::apply(tx, command),
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
         StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),

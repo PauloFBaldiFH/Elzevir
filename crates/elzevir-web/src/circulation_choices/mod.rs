@@ -368,6 +368,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             };
             return t.get_numbers(key, &[("passwords", passwords)]);
         }
+        Impact::SecondFactorAsked { accounts, without } => {
+            return t.get_numbers(
+                "choice-preview-second-factor",
+                &[("accounts", accounts), ("without", without)],
+            );
+        }
         Impact::PatronsToMove { patrons } => {
             return t.get_numbers("choice-preview-patrons-to-move", &[("patrons", patrons)]);
         }
@@ -648,6 +654,10 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
         ChoiceKey::StaffByInstitutionOnly => rows.staff.staff_by_institution_only.is_some(),
+        ChoiceKey::SecondFactor => rows.staff.second_factor.is_some(),
+        ChoiceKey::SecondFactorAfterInstitution => {
+            rows.staff.second_factor_after_institution.is_some()
+        }
         ChoiceKey::PatronsByInstitutionOnly => rows.opac.patrons_by_institution_only.is_some(),
         ChoiceKey::SessionMinutes => rows.staff.session_minutes.is_some(),
         ChoiceKey::AskBranch => rows.staff.ask_branch.is_some(),

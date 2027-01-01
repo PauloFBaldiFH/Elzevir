@@ -1303,6 +1303,22 @@ pub(crate) fn add_institution_only_columns(connection: &Connection) -> rusqlite:
     )
 }
 
+/// Migration 520: whether the staff sign in with a second factor, and whether after the
+/// institution's sign-in too (second-factor.md, items 1 and 13), empty at first, so nobody
+/// is asked for one.
+pub(crate) fn add_second_factor_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(connection, &["second_factor_after_institution"])?;
+    add_missing_to(
+        connection,
+        "staff_settings",
+        &[(
+            "second_factor",
+            "ALTER TABLE staff_settings ADD COLUMN second_factor TEXT
+             CHECK (second_factor IN ('disabled', 'enabled', 'enforced'))",
+        )],
+    )
+}
+
 /// Whose rules decide a loan and which branch stands for an Item (migration 405;
 /// policy-choices.md, item 94), empty at first, which is Koha's default.
 const LOAN_BRANCH_COLUMNS: [(&str, &str); 2] = [

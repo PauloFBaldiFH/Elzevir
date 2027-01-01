@@ -4,15 +4,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Read};
 
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, MatchRule};
 use elzevir_domain::statement::{EntityKind, check_description};
-use elzevir_marc::{Limits, ReadError, Record};
+use elzevir_marc::{
+    Limits, MarcTextReader, MarcXmlReader, MrkLimits, ReadError, Record, XmlLimits,
+};
 
 use super::{
     FailedRecord, ImportError, ImportOptions, LeftInSource, MarcReader, RawPlace, RawRecord,
     RecordFailure, SourceLeft, encode_source, prepare,
 };
 use crate::catalog::{CatalogReadError, CatalogRefusal, ItemData, NewRecord, RecordItem};
+use crate::hosts::own_control_number;
 use crate::import_detection::{
     Detection, Evidence, ImportFormat, MAX_DETECTION_BYTES, detect_format, select_prepared,
 };
@@ -114,9 +117,72 @@ pub struct PreviewIssue {
     pub kind: IssueKind,
 }
 
+/// What is wrong with a record of the file that cannot be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Defect {
+    /// The length it declares is not the one it has: a byte went missing, was added, or the
+    /// mark of its end did.
+    Length,
+    /// The file ends in the middle of it.
+    Cut,
+    /// It is larger than one record, one field or one list of fields can be.
+    TooLarge,
+    /// Its text is not in UTF-8.
+    Characters,
+    /// It is not in the character set chosen for the file.
+    Charset,
+    /// It describes an authority, not a book.
+    Authority,
+    /// Its leader, its fields or its tags are malformed.
+    Structure,
+}
+
+impl Defect {
+    /// The defect `failure` is, when it is of the file and not of the description.
+    #[must_use]
+    pub const fn of(failure: &RecordFailure) -> Option<Self> {
+        use elzevir_marc::{MrkProblem, RecordError, WriteError, XmlProblem};
+        Some(match failure {
+            RecordFailure::Unreadable(error) => match error {
+                RecordError::LengthMismatch { .. } => Self::Length,
+                RecordError::TooShort { .. } | RecordError::Truncated { .. } => Self::Cut,
+                RecordError::TooLong { .. } | RecordError::TooManyFields { .. } => Self::TooLarge,
+                _ => Self::Structure,
+            },
+            RecordFailure::NotInCharset => Self::Charset,
+            RecordFailure::Xml(problem) => match problem {
+                XmlProblem::Limit(_) => Self::TooLarge,
+                XmlProblem::Invalid(what) | XmlProblem::Forbidden(what) => Self::named(what),
+                XmlProblem::Input => Self::Structure,
+            },
+            RecordFailure::MarcText(problem) => match problem {
+                MrkProblem::Limit(_) => Self::TooLarge,
+                MrkProblem::Invalid(what) => Self::named(what),
+                MrkProblem::Input => Self::Structure,
+            },
+            RecordFailure::Source(
+                WriteError::FieldTooLong { .. } | WriteError::RecordTooLong { .. },
+            ) => Self::TooLarge,
+            RecordFailure::Source(_) => Self::Structure,
+            _ => return None,
+        })
+    }
+
+    /// The defect behind a fixed label of the readers.
+    const fn named(what: &str) -> Self {
+        match what.as_bytes() {
+            b"XML character" | b"UTF-8 text" | b"UTF-8 reference" => Self::Characters,
+            b"authority record" | b"authority leader" | b"record type" => Self::Authority,
+            _ => Self::Structure,
+        }
+    }
+}
+
 /// Reason a preview requires review.
 #[derive(Clone, Copy)]
 pub enum IssueKind {
+    /// The source record cannot be read at all; the operator may leave it out.
+    Unreadable(Defect),
     /// Source record could not be converted or mapped.
     InvalidRecord,
     /// A prepared description failed validation.
@@ -141,6 +207,20 @@ pub(super) fn batch_match_reason(index: u64) -> String {
     format!("possible match within the batch with record {}", index + 1)
 }
 
+impl PreviewIssue {
+    /// A record that cannot be read or mapped, with the reason.
+    pub(super) fn refused(error: &FailedRecord) -> Self {
+        Self {
+            index: error.index,
+            offset: error.offset,
+            item: None,
+            reason: error.failure.to_string(),
+            kind: Defect::of(&error.failure)
+                .map_or(IssueKind::InvalidRecord, IssueKind::Unreadable),
+        }
+    }
+}
+
 /// Results of inspecting the whole source against one catalog view.
 pub struct PreviewReport {
     /// Provisional format and its evidence.
@@ -161,6 +241,9 @@ pub struct PreviewReport {
     pub issues: Vec<PreviewIssue>,
     /// What would stay only in the source records.
     pub left: LeftInSource,
+    /// Records not looked for in the catalog, when the match is by control number, for having
+    /// no number of their own or not saying whose it is (MARC 001 and 003).
+    pub uncompared: u64,
 }
 
 /// Prepares a MARC stream against an existing catalog or an empty catalog.
@@ -242,6 +325,7 @@ fn inspection<'a>(
             matches: Vec::new(),
             issues: Vec::new(),
             left: LeftInSource::default(),
+            uncompared: 0,
         },
     }
 }
@@ -282,17 +366,18 @@ pub(super) fn scan_as(
         ImportFormat::Iso2709 => {
             let mut reader = MarcReader::new(input.take(MAX_IMPORT_FILE_BYTES as u64 + 1), limits);
             loop {
-                let offset = reader.offset();
-                let place = RawPlace { index, offset };
                 let record = match reader.next_record() {
-                    Some(Ok(record)) => Ok(RawRecord {
-                        text: None,
-                        index: place.index,
-                        offset,
-                        bytes: record.as_bytes().to_vec(),
-                    }),
-                    Some(Err(ReadError::Record { error, .. })) => {
-                        Err(place.failed(RecordFailure::Unreadable(error)))
+                    Some(Ok(record)) => {
+                        let bytes = record.as_bytes().to_vec();
+                        Ok(RawRecord {
+                            text: None,
+                            index,
+                            offset: reader.record_offset(),
+                            bytes,
+                        })
+                    }
+                    Some(Err(ReadError::Record { offset, error, .. })) => {
+                        Err(RawPlace { index, offset }.failed(RecordFailure::Unreadable(error)))
                     }
                     Some(Err(ReadError::Io(error))) => return Err(ImportError::Io(error).into()),
                     None => {
@@ -305,8 +390,8 @@ pub(super) fn scan_as(
                 index += 1;
             }
         }
-        ImportFormat::MarcXml => scan_text(super::xml_records(input), &mut visit)?,
-        ImportFormat::MarcText => scan_text(super::mnemonic_records(input), &mut visit)?,
+        ImportFormat::MarcXml => scan_xml(input, &mut visit)?,
+        ImportFormat::MarcText => scan_mnemonic(input, &mut visit)?,
         ImportFormat::KohaSqlDump => {
             let records = super::koha_sql::with_originals(input).map_err(ImportError::from)?;
             if !records.is_empty() {
@@ -335,6 +420,70 @@ pub(super) fn scan_as(
         _ => return Err(PreviewError::Format(detection)),
     }
     Ok(detection)
+}
+
+/// Reads every record of a MARCXML document; one that cannot be read is visited as a failure
+/// and the next ones still come. What is wrong with the document itself ends the reading.
+fn scan_xml(
+    input: impl BufRead,
+    visit: &mut impl FnMut(u64, Result<RawRecord, FailedRecord>) -> Result<(), PreviewError>,
+) -> Result<(), PreviewError> {
+    let mut reader = MarcXmlReader::new(input, XmlLimits::default());
+    for index in 0.. {
+        let Some(next) = reader.next() else { break };
+        let place = RawPlace {
+            index,
+            offset: reader.record_offset(),
+        };
+        let record = match next {
+            Ok(record) => {
+                let text = super::TextOriginal {
+                    bytes: reader.take_record_bytes(),
+                    serialization: "MARCXML",
+                    declared: reader.declares_utf8(),
+                };
+                encode_source(&record, place, text)
+            }
+            Err(error) if reader.skip_record(error) => {
+                Err(place.failed(RecordFailure::Xml(error.problem)))
+            }
+            Err(error) => return Err(ImportError::from(error).into()),
+        };
+        visit(index, record)?;
+    }
+    Ok(())
+}
+
+/// As [`scan_xml`], for the mnemonic text of `MarcEdit`.
+fn scan_mnemonic(
+    input: impl BufRead,
+    visit: &mut impl FnMut(u64, Result<RawRecord, FailedRecord>) -> Result<(), PreviewError>,
+) -> Result<(), PreviewError> {
+    let mut reader = MarcTextReader::new(input, MrkLimits::default());
+    for index in 0.. {
+        let Some(next) = reader.next() else { break };
+        let record = match next {
+            Ok(record) => {
+                let place = RawPlace {
+                    index,
+                    offset: reader.record_offset(),
+                };
+                let text = super::TextOriginal {
+                    bytes: reader.take_record_bytes(),
+                    serialization: "MRK",
+                    declared: false,
+                };
+                encode_source(&record, place, text)
+            }
+            Err(error) if reader.skip_record(error) => {
+                let offset = reader.record_offset();
+                Err(RawPlace { index, offset }.failed(RecordFailure::MarcText(error.problem)))
+            }
+            Err(error) => return Err(ImportError::from(error).into()),
+        };
+        visit(index, record)?;
+    }
+    Ok(())
 }
 
 pub(super) fn scan_text(
@@ -434,15 +583,7 @@ impl Inspection<'_> {
         let (place, (record, left)) = match prepared {
             Ok(record) => record,
             Err(error) => {
-                self.issue(
-                    RawPlace {
-                        index: error.index,
-                        offset: error.offset,
-                    },
-                    None,
-                    IssueKind::InvalidRecord,
-                    error.failure.to_string(),
-                );
+                self.report.issues.push(PreviewIssue::refused(&error));
                 return Ok(());
             }
         };
@@ -456,6 +597,15 @@ impl Inspection<'_> {
         left: Option<&SourceLeft>,
     ) -> Result<(), PreviewError> {
         self.report.prepared += 1;
+        if self
+            .options
+            .matching
+            .is_some_and(|matching| matching.rule == MatchRule::ControlNumber)
+            && own_control_number(&record.instance.description.statements)
+                .is_none_or(|own| own.agency.is_none())
+        {
+            self.report.uncompared += 1;
+        }
         if place.index >= self.from && self.report.samples.len() < MAX_PREVIEW_RECORDS {
             self.report.samples.push(PreviewSample {
                 index: place.index,

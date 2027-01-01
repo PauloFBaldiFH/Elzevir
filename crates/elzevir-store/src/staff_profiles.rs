@@ -213,6 +213,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
             name,
             permissions,
             read,
+            second_factor,
         } => {
             crate::read_marks::unchanged(
                 read.as_ref(),
@@ -224,6 +225,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
                 ProfileRefusal::Stale,
             )?;
             let id = save(connection, *profile, name, permissions)?;
+            if let Some(required) = second_factor {
+                crate::second_factor::require(connection, id, *required)
+                    .map_err(StoreError::from)?;
+            }
             created = profile.is_none().then_some(id);
         }
         ProfileCommand::Remove(profile) => remove(connection, *profile)?,
@@ -574,7 +579,8 @@ fn unavailable(error: &impl ToString) -> ProfileError {
 
 pub(crate) fn read_profiles(connection: &Connection) -> Result<Vec<StaffProfile>, rusqlite::Error> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, name, (SELECT count(*) FROM staff_profile_members m WHERE m.profile_id = p.id)
+        "SELECT id, name, (SELECT count(*) FROM staff_profile_members m WHERE m.profile_id = p.id),
+                EXISTS(SELECT 1 FROM profiles_with_second_factor r WHERE r.profile_id = p.id)
          FROM staff_profiles p ORDER BY name COLLATE NOCASE, id",
     )?;
     let mut profiles = statement
@@ -584,6 +590,7 @@ pub(crate) fn read_profiles(connection: &Connection) -> Result<Vec<StaffProfile>
                 name: row.get(1)?,
                 permissions: BTreeSet::new(),
                 accounts: row.get(2)?,
+                requires_second_factor: row.get(3)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;

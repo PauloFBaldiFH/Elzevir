@@ -1,0 +1,23 @@
+{# The code asked before a session starts (docs/specs/operations/second-factor.md, items 9 to 12). #}
+{% extends "base.html" %}
+{% block accent %}{% endblock %}
+{% block backdrop %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block title %}{{ t.get("second-factor-title") }}{% endblock %}
+{% block header %}{% include "staff_sign_in_bar.html" %}{% endblock %}
+{% block content %}
+<section class="staff-welcome" aria-labelledby="code-title">
+  <h1 id="code-title">{{ t.get("second-factor-title") }}</h1>
+{% if let Some(text) = refused %}<p class="error" role="alert">{{ text }}</p>{% endif %}
+{% if let Some(key) = key %}<p class="welcome-lead">{{ t.get_with("second-factor-required", "login", login) }}</p>
+{% include "second_factor_key.html" %}{% else %}<p class="welcome-lead">{{ t.get_with("second-factor-ask", "login", login) }}</p>{% endif %}
+<form class="login" action="{{ page }}" method="post" aria-labelledby="code-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="code">{{ t.get("second-factor-code") }}</label>
+  <input id="code" name="code" type="text" maxlength="40" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required autofocus>
+  <button type="submit">{% if key.is_some() %}{{ t.get("second-factor-turn-on-enter") }}{% else %}{{ t.get("second-factor-enter") }}{% endif %}</button>
+</form>
+{% if key.is_none() %}<p>{{ t.get("second-factor-no-phone") }}</p>{% endif %}
+<p><a href="{{ again }}">{{ t.get("second-factor-again") }}</a></p>
+</section>
+{% endblock %}

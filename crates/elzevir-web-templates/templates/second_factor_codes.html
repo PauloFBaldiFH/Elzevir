@@ -1,0 +1,3 @@
+{# Recovery codes just made, told once (docs/specs/operations/second-factor.md, item 7). #}
+<p>{{ t.get("second-factor-codes-hint") }}</p>
+<ul class="recovery-codes">{% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>

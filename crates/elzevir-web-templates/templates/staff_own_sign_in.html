@@ -5,9 +5,26 @@
 {% block content %}
 <div class="content-form">
 <h1>{{ t.get("staff-own-sign-in") }}</h1>
-<p class="muted">{{ t.get_with("staff-own-sign-in-hint", "login", login) }}</p>
+{% if !rows.is_empty() %}<p class="muted">{{ t.get_with("staff-own-sign-in-hint", "login", login) }}</p>{% endif %}
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ notice.text }}</p>{% endif %}
-{% if rows.is_empty() %}<p>{{ t.get("staff-own-sign-in-none") }}</p>{% endif %}
+{% if let Some(code) = code %}<section class="checkout-box" aria-labelledby="second-factor">
+<h2 id="second-factor">{{ t.get("second-factor-title") }}</h2>
+{% if !code.codes.is_empty() %}{% let codes = &code.codes %}{% include "second_factor_codes.html" %}{% endif %}
+<p>{% if let Some(since) = code.since %}{{ since }}{% else %}{{ t.get("second-factor-off") }}{% endif %}</p>
+{% if let Some(left) = code.left %}<p>{{ left }}{% if code.few %} <strong>{{ t.get("second-factor-few") }}</strong>{% endif %}</p>{% endif %}
+<form method="post" action="{{ code.page }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if code.since.is_some() %}<label for="proof">{{ t.get("second-factor-code") }}</label>
+<input id="proof" name="proof" type="text" maxlength="40" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required>
+<button type="submit" name="action" value="novos">{{ t.get("second-factor-new-codes") }}</button>
+<button type="submit" name="action" value="comecar" class="tool-btn">{{ t.get("second-factor-change-phone") }}</button>
+{% if !code.required %}<button type="submit" name="action" value="desligar" class="tool-btn">{{ t.get("second-factor-turn-off") }}</button>{% endif %}{% else %}{% if code.by_password %}<label for="proof">{{ t.get("staff-link-password") }}</label>
+<input id="proof" name="proof" type="password" autocomplete="current-password" required>{% endif %}
+<button type="submit" name="action" value="comecar">{{ t.get("second-factor-begin") }}</button>{% endif %}
+</form>
+<p class="form-hint">{% if code.required %}{{ t.get("second-factor-required-hint") }}{% else %}{{ t.get("second-factor-hint") }}{% endif %}</p>
+</section>{% endif %}
+{% if rows.is_empty() && code.is_none() %}<p>{{ t.get("staff-own-sign-in-none") }}</p>{% endif %}
 {% for row in rows %}<section class="checkout-box" aria-labelledby="way-{{ row.id }}">
 <h2 id="way-{{ row.id }}">{{ row.name }}</h2>
 {% if let Some(since) = row.since %}<p>{{ since }}</p>

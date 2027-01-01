@@ -320,6 +320,7 @@ fn write(ports: &Ports, t: &I18n, actor: StaffId, starter: Starter) -> Result<()
                 name,
                 permissions: permissions(staff),
                 read: None,
+                second_factor: None,
             };
             match ports.profiles.change(actor, command) {
                 Ok(_) => Ok(()),
