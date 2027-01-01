@@ -89,8 +89,8 @@ fn types_become_fields_and_values_follow_their_rules() {
         .iter()
         .map(|line| {
             let kind = match &line.spec.kind {
-                FieldKind::Text => "text",
-                FieldKind::Date => "date",
+                FieldKind::Text(_) => "text",
+                FieldKind::Date(_) => "date",
                 FieldKind::List(_) => "list",
             };
             (line.spec.name.as_str(), kind, line.patrons)

@@ -12,7 +12,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::patron_fields::{ExtraProblem, ExtraValue, FieldKind, PatronFieldLine, checked_value};
+use crate::patron_fields::{ExtraProblem, ExtraValue, FieldKind, PatronFieldLine};
 use crate::patrons::{PatronCommand, PatronDesk, PatronDeskError, PatronOutput, PatronRefusal};
 use crate::staff::StaffId;
 
@@ -178,19 +178,19 @@ pub fn checked_new_value(
     if field.spec.unique {
         return bad(ExtraProblem::Taken);
     }
-    let value = match value.map(checked_value).transpose() {
+    let value = match value
+        .map(|value| field.spec.kind.written(value))
+        .transpose()
+    {
         Ok(value) => value.flatten(),
         Err(problem) => return bad(problem),
     };
     let fits = match (&value, &field.spec.kind) {
         (None, _) if field.spec.required => return bad(ExtraProblem::Missing),
-        (None, _)
-        | (Some(ExtraValue::Text(_)), FieldKind::Text)
-        | (Some(ExtraValue::Date(_)), FieldKind::Date) => true,
         (Some(ExtraValue::Option(chosen)), FieldKind::List(options)) => {
             options.iter().any(|option| option.id == Some(*chosen))
         }
-        _ => false,
+        _ => true,
     };
     if fits {
         Ok(NewValue {
@@ -654,10 +654,10 @@ mod tests {
         };
         let other = ExtraValue::Option(PatronFieldOptionId(6));
         refused(&list, Some(other), ExtraProblem::Invalid);
-        refused(&class(FieldKind::Text), Some(five), ExtraProblem::Invalid);
+        refused(&class(FieldKind::TEXT), Some(five), ExtraProblem::Invalid);
         let long = ExtraValue::Text("x".repeat(256));
-        refused(&class(FieldKind::Text), Some(long), ExtraProblem::Invalid);
-        let mut required = class(FieldKind::Text);
+        refused(&class(FieldKind::TEXT), Some(long), ExtraProblem::Invalid);
+        let mut required = class(FieldKind::TEXT);
         required.spec.required = true;
         let blank = ExtraValue::Text(" ".to_owned());
         refused(&required, Some(blank), ExtraProblem::Missing);

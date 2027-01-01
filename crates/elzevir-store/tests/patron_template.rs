@@ -76,7 +76,7 @@ impl Library {
     fn field(&self, name: &str) -> PatronFieldId {
         let spec = PatronFieldSpec {
             name: name.to_owned(),
-            kind: FieldKind::Date,
+            kind: FieldKind::DATE,
             repeatable: false,
             unique: false,
             required: false,

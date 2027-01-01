@@ -452,7 +452,7 @@ fn only_fields_printed_on_cards_are_parts() {
 fn turma() -> PatronFieldSpec {
     PatronFieldSpec {
         name: "Turma".to_owned(),
-        kind: FieldKind::Text,
+        kind: FieldKind::TEXT,
         repeatable: false,
         unique: false,
         required: false,

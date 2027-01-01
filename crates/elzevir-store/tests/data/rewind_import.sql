@@ -1,3 +1,9 @@
+-- Undo migration 525 (the format of an additional patron field).
+ALTER TABLE patron_fields DROP COLUMN latest;
+ALTER TABLE patron_fields DROP COLUMN earliest;
+ALTER TABLE patron_fields DROP COLUMN longest;
+ALTER TABLE patron_fields DROP COLUMN shortest;
+ALTER TABLE patron_fields DROP COLUMN format;
 -- Undo migration 524 (the self-service stations).
 DROP TABLE self_service_acts;
 DROP TABLE self_service_several;

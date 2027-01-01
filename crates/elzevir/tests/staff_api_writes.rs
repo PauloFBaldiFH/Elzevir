@@ -23,6 +23,7 @@ use elzevir_app::patron_template::PatronTemplateChange;
 use elzevir_app::patrons::{CategoryChange, PatronCommand, PatronOutput};
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
+use elzevir_domain::patron_field_format::{TextFormat, TextLength};
 use elzevir_domain::patron_form::{FieldDemand, FormField};
 use elzevir_domain::patron_template::{PatronTemplate, TemplateEntry, TemplatePart, TemplateRow};
 use elzevir_store::ElzevirStore;
@@ -235,7 +236,7 @@ fn another_form(store: &ElzevirStore, student: PatronCategoryId) {
     };
     let course = PatronFieldSpec {
         name: "Course".to_owned(),
-        kind: FieldKind::Text,
+        kind: FieldKind::TEXT,
         repeatable: false,
         unique: false,
         required: false,
@@ -309,6 +310,40 @@ fn a_change_of_category_keeps_what_the_form_of_the_new_one_leaves_out() {
     });
     changes(&library, near, &tag(&library, near), &gone, 200);
     assert_eq!((held(address), held(course)), (0, 0));
+}
+
+/// Item 21b: a value that the field does not accept has a reason of its own, and the record
+/// stays as it was.
+#[test]
+fn a_value_outside_the_format_of_its_field_says_so() {
+    let mut library = library();
+    let near = library.near.0;
+    library.while_stopped(|store| {
+        let number = PatronFieldSpec {
+            name: "Student number".to_owned(),
+            kind: FieldKind::Text(TextFormat::Digits(TextLength::ANY)),
+            repeatable: false,
+            unique: false,
+            required: false,
+            categories: Vec::new(),
+            opac_shown: false,
+            searchable: false,
+            printed_on_cards: false,
+        };
+        let create = PatronCommand::ChangeField(Box::new(FieldChange::Create(number)));
+        submit(store, WriteCommand::Patrons(create));
+    });
+    let sent = |value: &str| json!({"fields": [{"name": "Student number", "value": value}]});
+    let refused = changes(&library, near, &tag(&library, near), &sent("12-A"), 409);
+    assert_eq!(
+        (&refused["reason"], &refused["field"]),
+        (&json!("format"), &json!("Student number"))
+    );
+    let held = "SELECT count(*) FROM patron_field_values";
+    assert_eq!(how_many(&library, held), 0);
+
+    changes(&library, near, &tag(&library, near), &sent("1204"), 200);
+    assert_eq!(how_many(&library, held), 1);
 }
 
 #[test]

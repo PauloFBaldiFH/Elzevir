@@ -646,6 +646,14 @@ impl PatronDesk for ElzevirStore {
             .map_err(unavailable)
     }
 
+    fn values_outside_format(
+        &self,
+    ) -> Result<Vec<(elzevir_domain::patron::PatronFieldId, u64)>, PatronDeskError> {
+        self.readers()
+            .read(crate::patron_fields::outside_format)
+            .map_err(unavailable)
+    }
+
     fn form_template(
         &self,
         category: Option<PatronCategoryId>,

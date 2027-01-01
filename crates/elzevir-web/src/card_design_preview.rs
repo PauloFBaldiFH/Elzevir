@@ -58,8 +58,8 @@ pub(crate) fn samples(
                 FieldKind::List(options) => options
                     .first()
                     .map_or_else(|| t.get("card-sample-field"), |option| option.label.clone()),
-                FieldKind::Date => enrolled.clone(),
-                FieldKind::Text => t.get("card-sample-field"),
+                FieldKind::Date(_) => enrolled.clone(),
+                FieldKind::Text(_) => t.get("card-sample-field"),
             };
             (CardPart::AdditionalField(field.id.0), value)
         })

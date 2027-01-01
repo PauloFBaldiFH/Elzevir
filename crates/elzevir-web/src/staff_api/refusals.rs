@@ -60,6 +60,7 @@ pub(super) fn refused(refusal: PatronRefusal, lists: &Lists) -> Response {
         let reason = match problem {
             ExtraProblem::Missing => "required",
             ExtraProblem::Invalid => "invalid",
+            ExtraProblem::Format => "format",
             ExtraProblem::Repeated => "one_value_only",
             ExtraProblem::Taken => "taken",
         };

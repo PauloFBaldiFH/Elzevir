@@ -1931,6 +1931,9 @@ const MIGRATIONS: &[&str] = &[
     // 524: the stations where patrons serve themselves, and the choice of who borrows on a
     // device of their own (self-service.md, items 2 to 5 and 19).
     include_str!("self_service.sql"),
+    // 525: the format of the values of an additional patron field, columns added by
+    // `patron_fields::add_format_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1942,6 +1945,8 @@ const FORM_DEMANDS_VERSION: i64 = 510;
 const FORM_SOURCES_VERSION: i64 = 518;
 /// The migration of the template of the patron form.
 const PATRON_TEMPLATE_VERSION: i64 = 521;
+/// The migration of the format of an additional patron field.
+const FIELD_FORMATS_VERSION: i64 = 525;
 
 /// The migration that creates `instance_notes`.
 const NOTES_VERSION: i64 = 6;

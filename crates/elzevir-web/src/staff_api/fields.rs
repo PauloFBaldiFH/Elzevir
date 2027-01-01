@@ -187,8 +187,8 @@ fn set<T: Clone>(field: &mut Option<T>, sent: Option<&Option<T>>) {
 fn value_of(line: &PatronFieldLine, text: &str) -> Result<ExtraValue, Problem> {
     let text = text.trim();
     let value = match &line.spec.kind {
-        FieldKind::Text => (!text.is_empty()).then(|| ExtraValue::Text(text.to_owned())),
-        FieldKind::Date => text.parse().ok().map(ExtraValue::Date),
+        FieldKind::Text(_) => (!text.is_empty()).then(|| ExtraValue::Text(text.to_owned())),
+        FieldKind::Date(_) => text.parse().ok().map(ExtraValue::Date),
         FieldKind::List(options) => (options.iter())
             .find(|option| option.label == text)
             .and_then(|option| option.id)
