@@ -611,6 +611,28 @@ fn answer_as(store: &elzevir_store::ElzevirStore, profile: LibraryProfile) -> Re
     Ok(())
 }
 
+/// A new library starts refusing an inventory number another Item has
+/// (docs/specs/catalog/quality-rules.md, item 34); one that exists keeps what it chose.
+fn give_each_number_to_one_item(store: &elzevir_store::ElzevirStore) -> Result<(), String> {
+    use elzevir_app::circulation_settings::{
+        Choice, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+    };
+    use elzevir_data::policy_choice::ChoiceKey;
+    let rows = store.rows().map_err(|error| error.to_string())?;
+    let command = CirculationSettingsCommand::Save {
+        choice: Choice(ChoiceKey::UniqueInventoryNumber),
+        value: ChoiceValue::Boolean(true),
+        row_version: rows.version(ChoiceKey::UniqueInventoryNumber),
+        reason: None,
+    };
+    store
+        .submit(WriteCommand::CirculationSettings(command))
+        .map_err(|error| error.to_string())?
+        .wait()
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
 fn populate(
     data_dir: &Path,
     config: &Path,
@@ -630,6 +652,7 @@ fn populate(
         .map_err(|error| error.to_string())?
         .wait()
         .map_err(|error| error.to_string())?;
+    give_each_number_to_one_item(&data.store)?;
     if let Some(profile) = profile {
         use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
         answer_as(&data.store, profile)?;

@@ -352,6 +352,52 @@ fn a_taken_barcode_skips_its_copy_and_is_reported() {
     );
 }
 
+/// docs/specs/catalog/quality-rules.md, item 35.
+#[test]
+fn an_arrived_issue_gives_an_inventory_number_to_one_item() {
+    let library = library();
+    let id = subscribe(&library);
+    let issue = expected(&library, id).id;
+    library
+        .db
+        .execute_batch(
+            "INSERT INTO items (instance_id, inventory_number, home_branch, holding_branch, policy_id)
+             VALUES (10, '700', 1, 1, 1);
+             UPDATE technical_settings SET unique_inventory_number = 1;",
+        )
+        .unwrap();
+    let numbered = |number: &str, copies| {
+        let mut block = block(ItemsFor::Listed(issue), None, copies);
+        block.fields.inventory_number = Some(number.to_owned());
+        received(vec![block])
+    };
+    for (number, copies, problem) in [
+        ("700", 1, RowProblem::InventoryNumberTaken),
+        ("701", 2, RowProblem::InventoryNumberShared),
+    ] {
+        let refused = receive(
+            &library,
+            id,
+            IssueState::Arrived,
+            None,
+            numbered(number, copies),
+        );
+        assert_eq!(
+            refused.unwrap_err(),
+            IssueRefusal::Items(vec![ItemsReasons {
+                issue: ItemsFor::Listed(issue),
+                problems: vec![ItemsProblem::Place {
+                    column: ItemColumn::InventoryNumber,
+                    problem,
+                }],
+            }])
+        );
+    }
+    let (_, _, made) =
+        receive(&library, id, IssueState::Arrived, None, numbered("701", 1)).unwrap();
+    assert_eq!(made.items.len(), 1);
+}
+
 #[test]
 fn an_empty_barcode_is_numbered_only_when_the_library_asks() {
     let library = library();

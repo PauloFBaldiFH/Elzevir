@@ -25,7 +25,7 @@ use elzevir_app::currencies::{
 };
 use elzevir_app::history::{Change, HistoryReader, entry};
 use elzevir_app::item_deletion::{DeleteRefusal, DeletedResult};
-use elzevir_app::items::ItemFields;
+use elzevir_app::items::{ItemColumn, ItemFields, RowProblem};
 use elzevir_app::material::ContentKind;
 use elzevir_app::order_cancellations::{
     CancelReasonId, Cancellation, CancelledRecord, LineCancel, RecordKept,
@@ -890,6 +890,73 @@ fn a_line_ordered_makes_its_items_on_order() {
         with_items(1, ItemsMade::Receiving, None),
     ));
     assert!(line_items(&library, later).is_empty());
+}
+
+/// Turns on the choice of one inventory number for one Item.
+fn give_each_number_to_one_item(library: &Library) {
+    library
+        .connection()
+        .execute_batch("UPDATE technical_settings SET unique_inventory_number = 1")
+        .unwrap();
+}
+
+fn numbered(number: &str) -> LineCopies {
+    let mut numbered = copies(None);
+    numbered.fields.inventory_number = Some(number.to_owned());
+    numbered
+}
+
+/// The inventory number of each Item of line `line`.
+fn numbers(library: &Library, line: LineId) -> Vec<Option<String>> {
+    let connection = library.connection();
+    let mut statement = connection
+        .prepare(
+            "SELECT i.inventory_number FROM order_line_items o
+             JOIN items i ON i.id = o.item_id WHERE o.line_id = ?1 ORDER BY i.id",
+        )
+        .unwrap();
+    statement
+        .query_map([line.0], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// quality-rules.md, item 35.
+#[test]
+fn an_order_gives_an_inventory_number_to_one_item() {
+    let library = library_with_places();
+    let ordered = |quantity, number| {
+        let items = with_items(quantity, ItemsMade::Ordering, Some(numbered(number)));
+        add(&library, library.buyer, items)
+    };
+    let problem = |result| match refusal(result) {
+        LineChangeRefusal::Items(ItemsRefusal::Copies(ItemsProblem::Place {
+            column: ItemColumn::InventoryNumber,
+            problem,
+        })) => problem,
+        other => panic!("expected a refused number, got {other:?}"),
+    };
+    // Off, as in a library that exists: numbers repeat, and a copied line repeats them.
+    let first = saved(ordered(2, "700"));
+    saved(ordered(1, "700"));
+    let other = other_vendor(&library, "Distribuidora Fictícia");
+    let copied = |line| match duplicate(&library, library.buyer, &[line], other, None) {
+        Ok(LineOutput::Duplicated(copies)) => numbers(&library, copies[0]),
+        other => panic!("expected a copy, got {other:?}"),
+    };
+    assert_eq!(copied(first), vec![Some("700".to_owned()); 2]);
+
+    give_each_number_to_one_item(&library);
+    assert_eq!(problem(ordered(1, "700")), RowProblem::InventoryNumberTaken);
+    assert_eq!(
+        problem(ordered(2, "701")),
+        RowProblem::InventoryNumberShared
+    );
+    let free = saved(ordered(1, "701"));
+    assert_eq!(numbers(&library, free), [Some("701".to_owned())]);
+    // A copied line leaves the number with the Item that has it.
+    assert_eq!(copied(free), [None]);
 }
 
 #[test]

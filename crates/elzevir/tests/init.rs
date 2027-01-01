@@ -456,7 +456,8 @@ fn answers_as(store: &ElzevirStore, profile: Option<&str>) {
     let Some(profile) = profile else {
         assert_eq!(applications, []);
         let policies = store.policies_in_force().unwrap();
-        // Three choices start answered in every library, because Koha's own value would end a
+        // The installation answers that an inventory number belongs to one Item
+        // (quality-rules.md, item 34). Three more choices start answered in every library, because Koha's own value would end a
         // session too late, show the reading history or write a code nobody chose
         // (policy-choices.md).
         let answered: Vec<_> = (ChoiceKey::ALL.into_iter())
@@ -467,7 +468,8 @@ fn answers_as(store: &ElzevirStore, profile: Option<&str>) {
             [
                 ChoiceKey::SessionMinutes,
                 ChoiceKey::OrganizationCode,
-                ChoiceKey::StaffSeeHistory
+                ChoiceKey::StaffSeeHistory,
+                ChoiceKey::UniqueInventoryNumber
             ]
         );
         return;

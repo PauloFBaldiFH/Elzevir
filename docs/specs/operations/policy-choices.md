@@ -1774,7 +1774,8 @@
     file. The switch from Koha saves them: the first is on when Koha's list
     names `stocknumber`, and the other columns of the list have no equivalent.
     Koha installs that list with `barcode`, which is unique here in every
-    library, so `koha_defaults` records it. Their effect is in
+    library, so `koha_defaults` records it. A new library starts with the first
+    on, saved by the installation. Their effect is in
     [quality rules](../catalog/quality-rules.md), items 34 to 40.
 146. **What the copy of a subscription leaves empty, in the group "Serials"**
     (evolution roadmap item `W3-21`). Migration 478 adds
