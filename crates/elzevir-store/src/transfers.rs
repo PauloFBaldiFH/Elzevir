@@ -10,6 +10,7 @@ use elzevir_app::transfers::{
     TransferOutcome, TransferRefusal, TransferRequest, Transferred, limits_mark,
 };
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
+use elzevir_domain::checkin::LoanOutcome;
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
@@ -117,6 +118,11 @@ pub(crate) fn transfer(
             branch_desk: None,
         };
         match crate::returns::checkin(connection, &checkin, policy) {
+            Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(back)))
+                if back.loan == LoanOutcome::KeptLost =>
+            {
+                return Err(refused(TransferRefusal::KeptLost));
+            }
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(back))) => back.patron,
             Err(CommandFailed::Rejected(WriteRefusal::Circulation(
                 CirculationRefusal::Checkin(CheckinRefusal::Withdrawn),

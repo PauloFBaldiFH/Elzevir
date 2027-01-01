@@ -5,6 +5,8 @@
 
 use elzevir_app::circulation_rules::OverdueNoticeRule;
 use elzevir_app::circulation_settings::{MoneyLimit, OptionName};
+use elzevir_app::loans::LoanId;
+use elzevir_app::return_claims::{MakeClaim, ReturnClaimCommand};
 use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
 use elzevir_domain::patron::PatronCategoryId;
 
@@ -140,6 +142,106 @@ fn a_lost_item_that_ends_the_loan_ends_the_suspension_too() {
     )
     .unwrap();
     assert_eq!(restrictions(&library), 0);
+}
+
+/// `0002`, late too, is claimed as returned or given up, and its loan stays open.
+fn out_of_the_notices(library: &Library, how: &str) {
+    let (item, loan): (i64, i64) = (
+        library.read("SELECT id FROM items WHERE barcode = '0002'"),
+        library.read(
+            "SELECT l.id FROM loans l JOIN items i ON i.id = l.item_id WHERE barcode = '0002'",
+        ),
+    );
+    if how == "claimed" {
+        let claim = ReturnClaimCommand::Make(MakeClaim {
+            patron: library.patron,
+            loan: LoanId(loan),
+            item: ItemId(item),
+            note: None,
+            charge: false,
+            give_back: false,
+            desk: library.annex,
+            at: at("2026-11-25"),
+        });
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::ReturnClaim(claim)),
+        )
+        .unwrap();
+    } else {
+        rusqlite::Connection::open(library.read::<String>("SELECT file FROM pragma_database_list"))
+            .unwrap()
+            .execute("UPDATE items SET lost = 1 WHERE id = ?1", [item])
+            .unwrap();
+    }
+}
+
+/// The notices leave a lost Item alone, one the patron says was returned included, so it does not
+/// keep the suspension where only what would suspend does. Where any delay keeps it, it is one
+/// still, as in Koha.
+#[test]
+fn an_item_the_notices_leave_alone_does_not_keep_the_suspension() {
+    for (how, end, left) in [
+        ("claimed", "when_no_overdue_causing_debarment", 0),
+        ("lost", "when_no_overdue_causing_debarment", 0),
+        ("claimed", "when_no_overdue", 1),
+        ("lost", "when_no_overdue", 1),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let library = suspended(&dir);
+        choose(&library, end);
+        out_of_the_notices(&library, how);
+        give_back(&library, "0001", "2026-12-05");
+        assert_eq!(restrictions(&library), left, "{how} {end}");
+    }
+}
+
+/// A branch with rules for another category alone sends this patron no notice and restricts
+/// nobody of theirs (item 7), so a loan of it does not keep the suspension either.
+#[test]
+fn a_branch_whose_rules_are_of_another_category_does_not_keep_the_suspension() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = suspended(&dir);
+    choose(&library, "when_no_overdue_causing_debarment");
+    let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(child)))) = submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Infantil".to_owned(),
+            enrolment: Enrolment::Until(date(2026, 12, 31)),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::SetOverdueNoticeRule(
+            OverdueNoticeRule {
+                branch: Some(library.annex),
+                category: child,
+                levels: vec![OverdueLevel {
+                    level: NoticeLevel::First,
+                    delay: 5,
+                    transports: Transports {
+                        email: false,
+                        print: false,
+                    },
+                    restrict: false,
+                }],
+                read: None,
+            },
+        )),
+    )
+    .unwrap();
+    give_back(&library, "0001", "2026-12-05");
+    assert_eq!(restrictions(&library), 0);
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::QueueOverdueNotices {
+            at: at("2026-12-05"),
+        }),
+    )
+    .unwrap();
+    assert_eq!(restrictions(&library), 0, "the notices of the day agree");
 }
 
 /// The patron owes 6.00 and the library has no renewal limit: with the choice on, any debt

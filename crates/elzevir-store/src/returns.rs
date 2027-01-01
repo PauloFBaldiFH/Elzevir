@@ -31,7 +31,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::{FineNow, close_overdue};
+use crate::accounts::{FineNow, LoanOfFine, close_overdue};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
@@ -404,8 +404,11 @@ fn fine_late(
     }
     close_overdue(
         connection,
-        loan.patron,
-        item.id,
+        LoanOfFine {
+            loan: loan.id,
+            patron: loan.patron,
+            item: item.id,
+        },
         OverdueStatus::Returned,
         &request.at.to_string(),
     )?;

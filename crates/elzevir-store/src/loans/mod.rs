@@ -472,6 +472,9 @@ fn record_loan(
     let active = (request.patron, Activity::CheckOut, request.at.date());
     crate::patron_activity::note(connection, policy, active)?;
     let from = (request.desk, &request.at);
+    if before.lost > 0 {
+        before.loss = Some(Box::new(crate::undo_checkout::open_loss(connection, item)?));
+    }
     if let Some(found) = leaves(connection, (item, before.lost), from, policy)? {
         before.settled = crate::undo_checkout::settled(&found);
     }
@@ -1195,6 +1198,19 @@ fn of_partner(
     Ok((day.flatten(), another.then_some(Impossible::CameForAnother)))
 }
 
+/// The category and the last day of the enrolment of who borrows; an anonymized patron does not.
+fn borrower(
+    connection: &Connection,
+    patron: PatronId,
+) -> Result<(PatronCategoryId, Date), CommandFailed<WriteRefusal>> {
+    if !crate::patrons::on_file(connection, patron).map_err(storage)? {
+        return Err(refused(CheckoutRefusal::UnknownPatron));
+    }
+    find_patron(connection, patron)
+        .map_err(storage)?
+        .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))
+}
+
 /// The check of a checkout, which only reads. `past` is the one of [`lend`].
 ///
 /// The rules that apply are those of the branch the network chose (`lending_branch`), the
@@ -1213,9 +1229,7 @@ fn checked(
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
     not_in_kit(connection, ItemId(item.id))?;
-    let (category, expires) = find_patron(connection, request.patron)
-        .map_err(storage)?
-        .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))?;
+    let (category, expires) = borrower(connection, request.patron)?;
     known_branch(connection, request.desk)?;
     let (who, place) = (Borrower::of(request), (request.desk, &request.at));
     item.facts.on_loan = holder(connection, &item, who, place, policy).map_err(storage)?;
@@ -1368,6 +1382,13 @@ pub(crate) fn lend(
         rental,
         booking,
     } = checked(connection, (request, actor), policy, past)?;
+    let on_site = if item.facts.on_loan == Some(LoanHolder::ThisPatronOnSite) {
+        let on_site =
+            crate::undo_checkout::on_site(connection, item.id, request.patron, &request.at);
+        Some(on_site.map_err(storage)?)
+    } else {
+        None
+    };
     let returned_from = return_first(
         connection,
         (&request.barcode, Some(request.patron)),
@@ -1386,8 +1407,13 @@ pub(crate) fn lend(
         auto_renew: renews_itself(request, policy, &rules, &scope),
         keeps_hold,
     };
-    let (loan, before, hold_fee) =
+    let (loan, mut before, hold_fee) =
         write_loan(connection, (request, actor), &agreed, policy).map_err(storage)?;
+    if let Some((ended, then)) = on_site {
+        before.on_site = Some(ended);
+        before.holding_branch = then.holding_branch;
+        before.stood = then.stood;
+    }
     if let Some(booking) = booking {
         crate::bookings::collect(connection, booking, loan.0, &request.at).map_err(storage)?;
     }

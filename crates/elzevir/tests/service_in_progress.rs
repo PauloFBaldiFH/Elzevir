@@ -580,6 +580,43 @@ fn a_checkout_of_this_service_is_undone_with_a_reason() {
     }
 }
 
+/// The patron had the Item on an on-site loan, which the checkout ended: undone, it is open again
+/// and the desk reads so. Of a late one the checkout is not undone, and the desk reads why.
+#[test]
+fn undoing_a_checkout_brings_the_on_site_loan_back_unless_it_was_late() {
+    for (due, says) in [
+        ("2999-01-02", "on-site loan of the item is open again"),
+        ("2026-01-02", "on an on-site loan that was late"),
+    ] {
+        let data = tempfile::tempdir().unwrap();
+        library(data.path());
+        stock(data.path());
+        let database = Connection::open(data.path().join("elzevir.db")).unwrap();
+        database
+            .execute("UPDATE circulation_settings SET switch_on_site = 1", [])
+            .unwrap();
+        database
+            .execute(
+                "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+                 VALUES (9, 71, 1, '2026-01-01T10:00:00-03:00[America/Sao_Paulo]',
+                         ?1 || 'T23:59:00-03:00[America/Sao_Paulo]', 1)",
+                [due],
+            )
+            .unwrap();
+        let (_server, address) = start(data.path());
+        let desk = Browser::new(address, "desk");
+        desk.get("/equipe/leitores/71");
+        let lent = lend(&desk, 71);
+        assert!(lent.contains("Lent in this service (1)"), "{lent}");
+        let undone = undo(&desk, 71, "undo", "Wrong+book");
+        assert!(undone.contains(says), "{undone}");
+        let on_site: bool = database
+            .query_row("SELECT on_site FROM loans", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(on_site, due == "2999-01-02");
+    }
+}
+
 /// Only the service that lent undoes: the next patron ends it, and a renewal leaves the
 /// check-in as the way back.
 #[test]

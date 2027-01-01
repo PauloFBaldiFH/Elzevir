@@ -41,7 +41,7 @@ pub(crate) struct LendForm {
 /// What a checkout from the pill did.
 enum Lent {
     /// Lent to this patron; without what it found when the answer is not a checkout's.
-    Done(PatronId, Option<LentNow>),
+    Done(PatronId, Option<Box<LentNow>>),
     /// Refused before the rules, with the message key.
     Refused(&'static str),
     /// Refused by the circulation rules.
@@ -107,7 +107,7 @@ pub(crate) async fn lend(
                         });
                         match loans.circulate(actor, command) {
                             Ok(CirculationOutput::CheckedOut(lent)) => {
-                                Lent::Done(patron, Some(LentNow::of((desk, at), &lent)))
+                                Lent::Done(patron, Some(Box::new(LentNow::of((desk, at), &lent))))
                             }
                             Ok(_) => Lent::Done(patron, None),
                             Err(CirculationDeskError::Refused(refusal)) => Lent::Rules(refusal),
@@ -146,7 +146,7 @@ pub(crate) async fn lend(
         // Lent to the patron being served, it is part of that service (checkout.md, item 44).
         Lent::Done(patron, kept) => {
             if let Some(kept) = kept.filter(|_| session.serving == Some(patron)) {
-                crate::undo_checkout::note(&state, &session, &headers, patron, [kept]).await;
+                crate::undo_checkout::note(&state, &session, &headers, patron, [*kept]).await;
             }
             Vec::new()
         }

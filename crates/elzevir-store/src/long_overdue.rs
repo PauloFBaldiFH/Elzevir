@@ -211,14 +211,8 @@ pub(crate) fn mark_long_overdue(
             if policy.lost_items().forgives_fine {
                 forgive_growing_fine(connection, &loan.about, None, &when).map_err(storage)?;
             }
-            close_overdue(
-                connection,
-                loan.about.patron,
-                loan.about.item,
-                OverdueStatus::Lost,
-                &when,
-            )
-            .map_err(storage)?;
+            close_overdue(connection, (&loan.about).into(), OverdueStatus::Lost, &when)
+                .map_err(storage)?;
             let charged = if policy.lost_items().charges {
                 charge_lost(
                     connection,

@@ -2,11 +2,11 @@
 //! The credits a lost Item gives: what a finding gives back, and the overdue fine forgiven
 //! when the loss is declared (docs/specs/circulation/lost-items.md, items 4, 11 and 12).
 
-use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
+use elzevir_domain::account::CreditType;
 use elzevir_domain::catalog::{BranchId, Money};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::{OverdueLoan, void_credit};
+use crate::accounts::{OverdueLoan, growing_fines, void_credit};
 
 /// The debit a credit is about, and what the credit's line says.
 pub(crate) struct CreditOn {
@@ -96,20 +96,16 @@ pub(crate) fn forgive_growing_fine(
     desk: Option<BranchId>,
     at: &str,
 ) -> rusqlite::Result<Option<Money>> {
-    let fine: Option<(i64, i64)> = connection
-        .query_row(
-            "SELECT id, outstanding FROM account_lines
-             WHERE patron_id = ?1 AND item_id = ?2 AND debit_type = ?3 AND status = ?4
-             ORDER BY id LIMIT 1",
-            params![
-                about.patron.0,
-                about.item,
-                DebitType::Overdue.code(),
-                OverdueStatus::Unreturned.code()
-            ],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()?;
+    let (own, _) = growing_fines(connection, about.into())?;
+    let fine = own
+        .map(|line| {
+            connection.query_row(
+                "SELECT id, outstanding FROM account_lines WHERE id = ?1",
+                [line],
+                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+            )
+        })
+        .transpose()?;
     let Some((debit, owed)) = fine.filter(|(_, owed)| *owed > 0) else {
         return Ok(None);
     };

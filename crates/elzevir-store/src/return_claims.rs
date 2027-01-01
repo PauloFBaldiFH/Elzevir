@@ -30,7 +30,7 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::{OverdueLoan, close_overdue};
+use crate::accounts::{LoanOfFine, OverdueLoan, close_overdue};
 use crate::circulation_rules::read_rules;
 use crate::long_overdue::{charged_for_loss, not_yet_charged, post_charges, processing_fee};
 use crate::lost_credits::{forgive_growing_fine, take_back_forgiven};
@@ -171,14 +171,7 @@ fn make(
         if choices.forgives_fine {
             forgiven = forgive_growing_fine(connection, &about, desk, &at).map_err(storage)?;
         }
-        close_overdue(
-            connection,
-            asked.patron,
-            asked.item.0,
-            OverdueStatus::Lost,
-            &at,
-        )
-        .map_err(storage)?;
+        close_overdue(connection, (&about).into(), OverdueStatus::Lost, &at).map_err(storage)?;
     }
     let charged = if choices.charges {
         not_yet_charged(connection, asked.loan.0, made.charges).map_err(storage)?
@@ -453,6 +446,40 @@ fn withdraw(connection: &Connection, asked: &SettleClaim, claim: &Claim) -> Appl
     }))
 }
 
+/// The claim that finding the Item would settle or date, and whether it is open.
+pub(crate) fn met_by_finding(
+    connection: &Connection,
+    item: i64,
+) -> rusqlite::Result<Option<(ReturnClaimId, bool)>> {
+    if let Some(claim) = open_claim(connection, item)? {
+        return Ok(Some((claim.id, true)));
+    }
+    connection
+        .query_row(
+            "SELECT id FROM return_claims
+             WHERE id = (SELECT id FROM return_claims WHERE item_id = ?1 ORDER BY id DESC LIMIT 1)
+               AND outcome = 'lost' AND found_at IS NULL",
+            [item],
+            |row| Ok((ReturnClaimId(row.get(0)?), false)),
+        )
+        .optional()
+}
+
+/// The checkout that found the Item was undone, so its claim is as [`met_by_finding`] read it.
+pub(crate) fn not_found_after_all(
+    connection: &Connection,
+    (claim, open): (ReturnClaimId, bool),
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE return_claims
+         SET found_at = NULL, outcome = CASE WHEN ?2 THEN NULL ELSE outcome END,
+             settled_at = CASE WHEN ?2 THEN NULL ELSE settled_at END
+         WHERE id = ?1",
+        params![claim.0, open],
+    )?;
+    Ok(())
+}
+
 /// The Item turned up at `place`: its open claim is settled in the patron's favor and the
 /// loan ends, if a check-in has not ended it already (items 8 and 9). An Item given up before
 /// gets the day in its claim (item 13).
@@ -478,7 +505,12 @@ pub(crate) fn item_found(
     };
     close(connection, claim.id, ClaimOutcome::FoundHere, &at)?;
     if let Some(holding) = still_out(connection, claim.loan)? {
-        close_overdue(connection, claim.patron, item, OverdueStatus::Returned, &at)?;
+        let of = LoanOfFine {
+            loan: claim.loan,
+            patron: claim.patron,
+            item,
+        };
+        close_overdue(connection, of, OverdueStatus::Returned, &at)?;
         let end = LoanEnd {
             returned: now,
             now,

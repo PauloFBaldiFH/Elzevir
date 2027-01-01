@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::desk_exceptions::{DeskException, DeskExceptionRefusal};
 use crate::loans::LoanId;
+use crate::return_claims::ReturnClaimId;
 
 /// What a checkout found and changed, so that undoing it can put it back (item 40). The
 /// checkout answers with it, and whoever may offer the undo keeps it: nothing of it is
@@ -41,6 +42,47 @@ pub struct BeforeCheckout {
     /// (docs/specs/circulation/transfers.md, item 8a).
     #[serde(default)]
     pub transfer: Option<i64>,
+    /// What the loss of the Item had left open, which the checkout closed without a credit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loss: Option<Box<OpenLoss>>,
+    /// The patron's on-site loan of the Item that became this one
+    /// (docs/specs/circulation/checkout.md, item 23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_site: Option<EndedOnSite>,
+}
+
+/// The charges and the claim of a loss before the Item was found.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenLoss {
+    /// The charges not yet settled by a finding.
+    pub charges: Vec<OpenCharge>,
+    /// The claim that the Item had been returned, and whether it was still open.
+    pub claim: Option<(ReturnClaimId, bool)>,
+}
+
+/// A charge of a loss, as stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenCharge {
+    /// Its `account_lines.id`.
+    pub line: i64,
+    /// Its status.
+    pub status: Option<String>,
+    /// When it last changed.
+    pub updated_at: String,
+}
+
+/// An on-site loan that a checkout ended, which stays among the returned ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EndedOnSite {
+    /// The loan.
+    pub loan: LoanId,
+    /// Whether it would renew itself.
+    pub auto_renew: bool,
+    /// Whether the checkout notice that had not gone out named it.
+    pub in_notice: bool,
+    /// Whether it was late: its end charged or suspended as the rules say, so the checkout is not
+    /// undone (item 41).
+    pub late: bool,
 }
 
 /// The status of an Item and where it stood, which the rules of the desk change (lost-items.md)
@@ -169,6 +211,8 @@ pub struct CheckoutUndone {
     pub hold: Option<HoldId>,
     /// The hold of someone else that has the Item set aside again.
     pub aside_again: Option<HoldId>,
+    /// Whether the on-site loan that the checkout ended is open again.
+    pub on_site_again: bool,
 }
 
 /// What happened to a loan or its Item after the checkout, which leaves the check-in as the
@@ -197,6 +241,9 @@ pub enum UndoRefusal {
     /// The checkout found a lost Item and settled its charges.
     #[error("the checkout settled the charges of a lost item")]
     LossSettled,
+    /// The checkout ended a late on-site loan of the patron, with what the rules do about it.
+    #[error("the checkout ended a late on-site loan")]
+    OnSiteLate,
     /// The account did not make the checkout and lacks the desk exception permission.
     #[error("only who lent, or an account with the desk exception permission, undoes it")]
     NotPermitted,
@@ -216,6 +263,7 @@ impl UndoRefusal {
             Self::Happened(HappenedSince::Noticed) => "undo-checkout-error-noticed",
             Self::Happened(HappenedSince::ItemChanged) => "undo-checkout-error-item-changed",
             Self::LossSettled => "undo-checkout-error-loss-settled",
+            Self::OnSiteLate => "undo-checkout-error-on-site-late",
             Self::NotPermitted => "undo-checkout-error-not-permitted",
             Self::Reason(DeskExceptionRefusal::ReasonRequired) => "undo-checkout-error-reason",
             Self::Reason(DeskExceptionRefusal::NoteRequired) => "undo-checkout-error-note",
