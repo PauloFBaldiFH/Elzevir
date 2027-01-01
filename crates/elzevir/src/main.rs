@@ -15,6 +15,7 @@ mod auto_renew_koha_cli;
 mod background;
 mod backup_archive;
 mod backup_cli;
+mod backup_leftovers;
 mod backup_retries;
 mod bin_purge_run;
 mod cancellation;

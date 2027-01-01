@@ -250,6 +250,18 @@ pub(crate) fn failed(instance: &str, failure: &Failure, omitted: u64) {
     }
 }
 
+/// Records what backups cut short had left, removed when the server starts
+/// (docs/specs/operations/backup.md, "A backup cut short"): never a name or a path.
+pub(crate) fn leftovers_removed(removed: &crate::backup_leftovers::Removed) {
+    let (items, bytes, kept) = (removed.items, removed.bytes, removed.kept);
+    if items > 0 {
+        tracing::info!(target: TARGET, institution = "local", event = "backup.leftovers_removed", items, bytes, "removed what a backup cut short had left");
+    }
+    if kept > 0 {
+        tracing::warn!(target: TARGET, institution = "local", event = "backup.leftovers_kept", items = kept, "could not remove what a backup cut short had left");
+    }
+}
+
 /// Records the rehearsal of a restore (docs/specs/operations/tasks.md, item 24): how many
 /// records the last backup has, or why it could not be restored.
 pub(crate) fn restore_rehearsed(instance: &str, rehearsed: &Result<u64, String>) {

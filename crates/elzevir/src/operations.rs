@@ -423,6 +423,7 @@ impl Worker {
             }
         }
         save_history(&directory, &history)?;
+        crate::logging::leftovers_removed(&crate::backup_leftovers::remove(&directory));
         let client = Client(Arc::new(Shared {
             store: Arc::clone(&store),
             account_slot: Arc::new(tokio::sync::Semaphore::new(1)),
