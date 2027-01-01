@@ -4,25 +4,14 @@
 {% block footer %}{% endblock %}
 {% block title %}{{ t.get("staff-login-title") }}{% endblock %}
 {# The staff sign-in has the staff bar's brand row and no search row: nothing is searched before signing in (appearance.md, item 14). #}
-{% block header %}<header class="topbar staff-bar sign-in-bar">
-  <div class="top-row">
-    <div class="brand-side">
-      <a class="staff-brand" href="/equipe" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</a>
-      <span class="product-label">{{ t.get("bar-product") }}</span>
-    </div>
-    <nav class="top-tools">
-      <a class="tool-link" href="/">{{ t.get("nav-catalog") }}</a>
-      <button type="button" class="icon-btn" data-theme-toggle hidden aria-label="{{ t.get("bar-theme") }}" title="{{ t.get("bar-theme") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-theme"></use></svg></button>
-    </nav>
-  </div>
-</header>{% endblock %}
+{% block header %}{% include "staff_sign_in_bar.html" %}{% endblock %}
 {% block content %}
 <section class="staff-welcome" aria-labelledby="staff-welcome-title">
   <h1 id="staff-welcome-title">{{ t.get("staff-login-welcome") }}</h1>
   <p class="welcome-lead">{{ t.get("staff-login-welcome-lead") }}</p>
 {% let sign_in = t.site_blocks().staff_sign_in %}{% for html in sign_in %}<div class="content-body site-block sign-in-block">{{ html|safe }}</div>{% endfor %}
-{% if let Some(key) = error %}
-<p class="error" role="alert">{{ t.get(key) }}{% if let Some(wait) = wait %} {{ wait }}{% endif %}</p>
+{% if let Some(text) = error %}
+<p class="error" role="alert">{{ text }}</p>
 {% endif %}
 <form class="login" action="/equipe/login" method="post" aria-label="{{ t.get("staff-login-title") }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -37,5 +26,9 @@
   </select>{% endif %}
   <button type="submit">{{ t.get("staff-login-submit") }}</button>
 </form>
+{# Links and not a form: the browser goes on to the provider, and what was typed above stays here. #}
+{% if !providers.is_empty() %}<div class="login sign-in-ways">
+  {% for (name, url) in providers %}<a class="tool-btn" href="{{ url }}">{{ t.get_with("staff-by-provider", "provider", name) }}</a>{% endfor %}
+</div>{% endif %}
 </section>
 {% endblock %}

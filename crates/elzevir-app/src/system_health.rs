@@ -27,17 +27,20 @@ pub enum IndexName {
     Acquisitions,
     /// The pages of the portal.
     Pages,
+    /// The titles of packages without a record.
+    LooseTitles,
 }
 
 impl IndexName {
     /// Every index, in the order the page shows them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Records,
         Self::LoneWorks,
         Self::Authorities,
         Self::Subscriptions,
         Self::Acquisitions,
         Self::Pages,
+        Self::LooseTitles,
     ];
 
     /// Its name in the server's log and in the folders of the indexes.
@@ -50,6 +53,7 @@ impl IndexName {
             Self::Subscriptions => "subscriptions",
             Self::Acquisitions => "acquisitions",
             Self::Pages => "pages",
+            Self::LooseTitles => "loose_titles",
         }
     }
 }

@@ -4,7 +4,7 @@
 use crate::Weekdays;
 
 /// An operation confirmed by the user, delivered once to the composition boundary.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Operation {
     /// Cloud configuration through the limited service worker.
     Cloud(crate::CloudOperation),
@@ -77,6 +77,16 @@ pub enum Operation {
         /// Additional destination directory.
         folder: String,
     },
+    /// Export the selected entry to a directory, after saying what it holds, with a password
+    /// when the person wants one.
+    ExportCopy {
+        /// Stable catalogue identity.
+        id: String,
+        /// Additional destination directory.
+        folder: String,
+        /// Empty for a copy without one. It never enters debug output or the history of tasks.
+        password: zeroize::Zeroizing<String>,
+    },
     /// Authenticate the newest completed managed backup.
     VerifyLatest,
     /// Export a completed encrypted backup to a new file.
@@ -109,6 +119,13 @@ pub enum Operation {
         /// Explicit IANA time zone.
         zone: String,
     },
+}
+
+// An operation may carry a password, so only its name enters debug output.
+impl std::fmt::Debug for Operation {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.key())
+    }
 }
 
 impl Operation {
@@ -147,6 +164,7 @@ impl Operation {
             Self::VerifyArtifact(_) => "bc-verify-selected",
             Self::VerifyLatest => "op-backup-verify",
             Self::ExportArtifact { .. } => "bc-copy-selected",
+            Self::ExportCopy { .. } => "bc-copy-protect",
             Self::ExportLatest { .. } => "op-backup-export",
             Self::ExportKey { .. } => "op-key-export",
             Self::Restore { .. } => "restore-validate",
@@ -492,6 +510,15 @@ pub struct Form {
     /// Translation keys for the fields.
     pub labels: Vec<&'static str>,
 }
+/// The fewest characters of the password of an exported copy.
+pub const COPY_PASSWORD_LENGTH: usize = 8;
+/// The field with the password of a copy, masked.
+pub(crate) const COPY_PASSWORD: &str = "copy-password";
+/// The field where the same password is typed again, masked.
+pub(crate) const COPY_PASSWORD_AGAIN: &str = "copy-password-again";
+/// The field with the password of a copy to restore, masked.
+pub(crate) const RESTORE_PASSWORD: &str = "restore-password";
+
 /// The field that marks days of the week instead of picking one value.
 pub(crate) const DAYS: &str = "op-days";
 
@@ -658,6 +685,10 @@ impl Form {
             Operation::ExportArtifact { folder, .. } => {
                 (vec!["backup-folder"], vec![folder.clone()])
             }
+            Operation::ExportCopy { .. } => (
+                vec![COPY_PASSWORD, COPY_PASSWORD_AGAIN],
+                vec![String::new(), String::new()],
+            ),
             Operation::ApplyRestore(_) => (vec!["restore-decision"], vec!["back".into()]),
             Operation::Restore { input, key } => {
                 (vec!["op-input", "op-key"], vec![input.clone(), key.clone()])
@@ -689,11 +720,60 @@ impl Form {
             labels,
         }
     }
+    /// Whether the backup to restore is a copy that a password opens.
+    pub(crate) fn restores_protected(&self) -> bool {
+        matches!(self.operation, Operation::Restore { .. })
+            && self
+                .values
+                .first()
+                .is_some_and(|raw| self.checks[0].protected(raw))
+    }
+
+    /// Asks for the password of a protected copy, or for the older key of another file.
+    pub(crate) fn follow_protection(&mut self) {
+        let label = if self.restores_protected() {
+            RESTORE_PASSWORD
+        } else {
+            "op-key"
+        };
+        if matches!(self.operation, Operation::Restore { .. })
+            && let Some(current) = self.labels.get_mut(1)
+            && *current != label
+        {
+            *current = label;
+            if let Some(typed) = self.values.get_mut(1) {
+                typed.clear();
+            }
+        }
+    }
+
+    /// The first password of a copy that cannot be used, and why. Two empty ones ask for none.
+    pub(crate) fn refused_password(&self) -> Option<(usize, &'static str)> {
+        let Operation::ExportCopy { .. } = self.operation else {
+            return None;
+        };
+        let [first, again] = self.values.as_slice() else {
+            return None;
+        };
+        if first.is_empty() && again.is_empty() {
+            None
+        } else if first.chars().count() < COPY_PASSWORD_LENGTH {
+            Some((0, "copy-password-short"))
+        } else if first != again {
+            Some((1, "copy-password-differs"))
+        } else {
+            None
+        }
+    }
+
     pub(crate) fn field_count(&self) -> usize {
         if matches!(self.operation, Operation::Restore { .. })
             && let Some(raw) = self.values.first()
         {
             let resolved = self.checks[0].resolved(raw);
+            if self.restores_protected() {
+                return self.labels.len();
+            }
             let path = std::path::Path::new(resolved.as_deref().unwrap_or(raw));
             // Only an old encrypted file has a key; a path still being typed asks for none.
             if path.extension().is_none_or(|kind| kind != "age") {
@@ -778,13 +858,18 @@ impl Form {
         }
     }
     pub(crate) fn restore_files(&self) -> Option<(String, String)> {
-        let input = self.checks[0].resolved(self.values.first()?)?;
-        let key =
-            if BackupFormat::from_path(std::path::Path::new(&input)) == BackupFormat::Zstandard {
-                String::new()
-            } else {
-                self.checks[1].resolved(self.values.get(1)?)?
-            };
+        let raw = self.values.first()?;
+        let input = self.checks[0].resolved(raw)?;
+        let key = if self.checks[0].protected(raw) {
+            self.values
+                .get(1)
+                .filter(|typed| !typed.is_empty())?
+                .clone()
+        } else if BackupFormat::from_path(std::path::Path::new(&input)) == BackupFormat::Zstandard {
+            String::new()
+        } else {
+            self.checks[1].resolved(self.values.get(1)?)?
+        };
         Some((input, key))
     }
     /// Whether all fields are ready for explicit confirmation.
@@ -855,6 +940,11 @@ impl Form {
             Operation::ExportArtifact { id, .. } => Operation::ExportArtifact {
                 id,
                 folder: values.next()?,
+            },
+            Operation::ExportCopy { id, folder, .. } => Operation::ExportCopy {
+                id,
+                folder,
+                password: values.next()?.into(),
             },
             Operation::VerifyLatest => Operation::VerifyLatest,
             Operation::ExportLatest { .. } => Operation::ExportLatest {

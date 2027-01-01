@@ -4711,6 +4711,7 @@ health-index-authorities = Autoridades
 health-index-subscriptions = Assinaturas
 health-index-acquisitions = Aquisições
 health-index-pages = Páginas do portal
+health-index-loose-titles = Títulos de pacotes eletrônicos sem registro
 health-index-complete = { $documents }, todos.
 health-index-updating = { $documents } de { $rows }, em atualização.
 health-index-differs = { $documents } na busca e { $rows } no banco de dados.
@@ -12765,6 +12766,9 @@ opac-record-online-whom-category = { $name }
 opac-record-online-whom-branch = leitores de { $name }
 opac-record-online-whom-in-library = quem está em um computador da biblioteca
 opac-record-online-sign-in = Entre na sua conta para saber se você pode abrir
+opac-loose-titles = Também para ler on-line
+opac-loose-titles-about = O que a biblioteca assina e não está no catálogo.
+opac-loose-titles-more = Há outros. Digite mais palavras para achar o que você procura.
 opac-full-text = Procurar o texto completo
 opac-record-files = Arquivos digitais
 opac-record-files-link = Link permanente
@@ -16380,7 +16384,7 @@ authority-sources-close = Fechar as fontes de autoridade
 # O login da instituição (docs/specs/operations/institutional-login.md)
 signin-title = Login da instituição
 signin-hint = A universidade ou a prefeitura pode já ter um login próprio, como Google Workspace, Microsoft Entra ID ou Keycloak. Aqui a biblioteca cadastra esse login e testa se ele responde.
-signin-nobody-enters = Ninguém entra no Elzevir por ele ainda: esta página só o prepara, e todos continuam usando a senha guardada aqui.
+signin-nobody-enters = Ninguém entra no Elzevir por um login antes de a página dele oferecer esse caminho à equipe, e a senha guardada aqui continua valendo ao lado.
 signin-new = Cadastrar um login
 signin-back = Voltar ao login da instituição
 signin-total = { $count ->
@@ -16468,6 +16472,70 @@ signin-test-unfit-time = A resposta foi recusada: o horário dela está vencido.
 signin-test-unfit-nonce = A resposta foi recusada: não é a resposta deste teste. Teste de novo.
 signin-test-unfit-organization = A resposta foi recusada: a conta não é da instituição. Use uma conta da instituição, ou confira os domínios ou o número (tenant) no endereço.
 signin-test-unfit-unreadable = A resposta foi recusada: o Elzevir não conseguiu ler. Avise a instituição, que precisa seguir o OpenID Connect.
+signin-staff = Para a equipe
+signin-staff-on = A equipe pode entrar no Elzevir por este login.
+signin-staff-off = A equipe não entra por este login.
+signin-staff-waits = Ele está oferecido à equipe, mas foi mudado depois do último teste. Ninguém entra por ele até um teste funcionar de novo.
+signin-staff-hint = Antes, cada conta precisa ser ligada à sua pessoa: na página da conta ou por cada um, em “Minha entrada”. A senha guardada aqui continua valendo.
+signin-staff-needs-test = Para oferecer à equipe, faça o teste antes.
+signin-staff-offer = Oferecer à equipe
+signin-staff-take-back = Parar de oferecer à equipe
+signin-staff-saved = Salvo.
+signin-linked = { $count ->
+    [one] { $count } conta está ligada a ele.
+   *[other] { $count } contas estão ligadas a ele.
+}
+signin-remove-linked = Elas deixam de entrar por ele, e quem está dentro por ele agora precisa entrar de novo. A senha guardada aqui continua valendo.
+signin-refused-not-tested = Nada foi mudado: este login foi mudado depois do último teste. Faça o teste e depois ofereça à equipe.
+signin-not-offered = Nada foi mudado: alguém mudou este login depois que você abriu a página, que agora mostra como ele está. Tente de novo se ainda fizer sentido.
+signin-refused-linked = { $count ->
+    [one] O endereço e o identificador do cliente não mudam enquanto { $count } conta está ligada a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue a conta a ele e depois retire este.
+   *[other] O endereço e o identificador do cliente não mudam enquanto { $count } contas estão ligadas a este login, porque o mesmo número pode ser de outra pessoa lá. Cadastre o login novo ao lado deste, ligue as contas a ele e depois retire este.
+}
+staff-by-provider = Entrar com { $provider }
+staff-by-provider-branch = Onde você vai trabalhar?
+staff-by-provider-proved = { $provider } confirmou quem você é. Escolha a unidade para entrar.
+staff-by-provider-nobody = { $provider } confirmou quem você é, mas nenhuma conta da biblioteca está ligada a você ainda. Entre com a senha daqui e faça a ligação em “Minha entrada”, ou peça um convite a quem cuida das contas da equipe.
+staff-by-provider-down = { $provider } não respondeu como devia, por isso ninguém entrou. Use a senha daqui por enquanto e avise quem administra o sistema.
+staff-by-provider-denied = A entrada em { $provider } foi cancelada ou recusada lá. Tente de novo ou use a senha daqui.
+staff-by-provider-other-institution = A conta usada em { $provider } não é da instituição. Tente de novo com a sua conta da instituição.
+staff-by-provider-unfit = A resposta de { $provider } não foi aceita, por isso ninguém entrou. Tente de novo. Se continuar, avise quem administra o sistema.
+staff-by-provider-gone = Este caminho mudou ou não é mais oferecido. Use um dos que estão abaixo.
+staff-by-provider-lost = A entrada não foi concluída: demorou mais de 10 minutos, já tinha sido usada ou voltou em outro navegador. Tente de novo.
+staff-own-sign-in = Minha entrada
+staff-own-sign-in-hint = Além da senha daqui, a conta { $login } pode entrar pelo login da instituição, depois de ligada.
+staff-own-sign-in-none = A biblioteca não oferece login da instituição à equipe.
+staff-own-sign-in-back = Voltar às minhas preferências
+staff-link-since = Ligada desde { $when }
+staff-link-none = Não está ligada
+staff-link-begin = Ligar a minha conta
+staff-link-undo = Desfazer a ligação
+staff-link-undo-hint = A pessoa deixa de entrar por este login, e quem está dentro com esta conta precisa entrar de novo.
+staff-link-undo-own-hint = Você continua entrando com a senha daqui.
+staff-link-title = Ligar a conta
+staff-link-who = { $provider } diz que você é:
+staff-link-to = Daqui em diante, esta pessoa entra no Elzevir como { $login }.
+staff-link-password = Sua senha do Elzevir
+staff-link-do = Ligar
+staff-link-not-you = Não é você? Feche esta página: nada foi ligado.
+staff-link-made = Sua conta está ligada. Da próxima vez, você já pode entrar pelo login da instituição.
+staff-link-undone = A ligação foi desfeita.
+staff-link-lost = Nada foi ligado: demorou mais de 10 minutos, já tinha sido usado ou voltou em outro navegador. Tente de novo.
+staff-link-no-account = Nada foi mudado: a conta está desativada ou não existe mais.
+staff-link-provider-changed = Nada foi mudado: este login mudou ou não é mais oferecido à equipe. Abra a página de novo para ver como ele está.
+staff-link-invitation-ended = Este convite não vale mais: já foi usado, passou dos 7 dias ou foi trocado por outro. Peça um novo a quem cuida das contas da equipe.
+staff-link-person-taken = Nada foi ligado: esta pessoa da instituição já está ligada a outra conta da biblioteca. Fale com quem cuida das contas da equipe.
+staff-link-account-taken = Nada foi ligado: esta conta já está ligada a outra pessoa neste login. Desfaça aquela ligação antes.
+staff-invitation-title = Convite para ligar uma conta
+staff-invitation-for = Este convite é para a conta { $login }. Entre no login da instituição para ligar o seu a ela.
+staff-invitation-no-way = A biblioteca não oferece login da instituição à equipe agora. Fale com quem cuida das contas da equipe.
+staff-invitation-hint = O convite é um endereço para a pessoa abrir e ligar o login dela na instituição a esta conta. Vale por 7 dias e uma vez só. Quem tiver o endereço entra como esta conta, por isso entregue só à pessoa.
+staff-invitation-make = Fazer um convite
+staff-invitation-another = Fazer outro convite
+staff-invitation-take-back = Cancelar o convite
+staff-invitation-until = Há um convite esperando, válido até { $when }.
+staff-invitation-made = Convite feito. Copie o endereço agora, porque ele não aparece de novo:
+staff-invitation-taken-back = O convite foi cancelado.
 trail-sign-in-about = Login da instituição { $name }
 trail-sign-in-gone = Login da instituição número { $number }, apagado
 trail-sign-in-back = Voltar ao login
@@ -16476,6 +16544,15 @@ trail-sign-in-edit-provider = Login alterado:
 trail-sign-in-edit-provider-whole = Login alterado (não há versão anterior no Histórico para comparar)
 trail-sign-in-remove-provider = Login apagado
 trail-sign-in-provider-tested = Teste que funcionou
+trail-sign-in-offer-to-staff = { $state ->
+    [on] Oferecido à equipe
+   *[off] Não é mais oferecido à equipe
+}
+trail-staff-invite-to-link = Convite para ligar a conta ao login da instituição
+trail-staff-take-invitation-back = Convite cancelado
+trail-staff-link-sign-in = Conta ligada ao login { $name }
+trail-staff-unlink-sign-in = Ligação com o login { $name } desfeita
+trail-staff-signed-in-by = Entrou pelo login { $name }
 
 # Os servidores de onde se copiam registros (docs/specs/catalog/copy-cataloging.md, itens 6b a 6h)
 sources-title = Servidores de outros catálogos
@@ -20403,6 +20480,8 @@ online-audience-in-library = Quem usa um computador da biblioteca
 online-audience-in-library-hint = São os computadores das redes informadas em Administração, nas páginas restritas.
 online-audience-category = Categoria { $name }
 online-audience-branch = Leitores da unidade { $name }
+online-shows-loose = Mostrar na busca pública os títulos deste pacote que não têm registro
+online-shows-loose-hint = Eles aparecem abaixo dos resultados, separados do catálogo, e não viram registros. Os que têm registro já aparecem nele.
 online-refused-for-nobody = Este pacote ficou só para quem está marcado, e ninguém foi marcado. Marque ao menos um grupo, ou escolha “para todos”.
 online-refused-audience-unknown = Uma categoria ou unidade marcada não existe mais. Confira as marcas e salve de novo.
 online-platform = Plataforma

@@ -148,5 +148,9 @@ pub(crate) fn set_active(
     connection
         .execute(sql, params![staff.0])
         .map_err(StoreError::from)?;
+    if !active {
+        // An account enabled again later is invited again, by whoever decides it then.
+        crate::staff_links::take_invitation_back(connection, staff)?;
+    }
     Ok(())
 }

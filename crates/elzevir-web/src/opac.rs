@@ -604,6 +604,7 @@ pub(crate) async fn search(
     let library_pages = pages_asked
         .then(|| crate::contents_shown::library_pages_lookup(&state, &headers, &params.q))
         .flatten();
+    let asks = pages_asked.then(|| crate::opac_online::Asks::of(&state, &headers, viewer.patron));
     // An HTMX request swaps only the result list.
     let list_only = headers.contains_key("hx-request");
     let slot = state.search_slot().await;
@@ -616,16 +617,7 @@ pub(crate) async fn search(
         let reader = repository
             .as_deref()
             .map(|port| port as &dyn DiscoveryReader);
-        let headings = params
-            .browse
-            .as_ref()
-            .map(|(field, from)| {
-                ports
-                    .index
-                    .browse(*field, from, sight.scope())
-                    .map(|page| crate::browse_view::view(&page, *field, params.asked()))
-            })
-            .transpose()?;
+        let headings = browsed(&ports, &params, sight)?;
         let asked = OpacSearch {
             text: if headings.is_some() { "" } else { &params.q },
             scope: params.scope,
@@ -671,7 +663,9 @@ pub(crate) async fn search(
                 crate::see_references::above(&worker_state, &*lookup, &*ports.index, &params.rows)
             })
             .unwrap_or_default();
-        let shown = (headings, suggestion, library_pages, seen);
+        let asks = asks.filter(|_| params.only_words());
+        let loose = crate::opac_online::loose(&worker_state, &params.q, asks);
+        let shown = (headings, suggestion, library_pages, seen, loose);
         let read = (results, beside, (counts, codes), params, (shown, sight));
         Ok::<_, opac::OpacError>(Found::Results(Box::new(read)))
     })
@@ -681,7 +675,7 @@ pub(crate) async fn search(
         Ok(Ok(Found::Record(record))) => return to_record(record, list_only),
         _ => return unavailable(),
     };
-    let (headings, suggestion, library_pages, seen) = shown;
+    let (headings, suggestion, library_pages, seen, (loose, depends_on_reader)) = shown;
     if results.total == 0 {
         params.count_missed(&state);
     }
@@ -691,10 +685,26 @@ pub(crate) async fn search(
     let mut page = results_page(&state, &results, &beside, refined, (headings, holding));
     page.suggestion = suggestion;
     page.library_pages = library_pages;
+    page.loose = loose;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
     page.keeping = crate::opac_rules::own_searches::keeping(&state, &headers).await;
     page.place = params.looking_in(&state.inner.i18n, codes);
-    results_answer(&page, list_only, sight, params.own_branch.is_some())
+    let by_patron = params.own_branch.is_some() || depends_on_reader;
+    results_answer(&page, list_only, sight, by_patron)
+}
+
+/// The headings a search looks through, when it does.
+fn browsed(
+    ports: &OpacPorts,
+    params: &SearchParams,
+    sight: OpacSight,
+) -> Result<Option<HeadingsView>, opac::OpacError> {
+    let Some((field, from)) = &params.browse else {
+        return Ok(None);
+    };
+    let page = ports.index.browse(*field, from, sight.scope())?;
+    let asked = params.asked();
+    Ok(Some(crate::browse_view::view(&page, *field, asked)))
 }
 
 /// The page of the results, or their list alone, kept by no cache when it is not the
@@ -1039,6 +1049,7 @@ fn results_page<'a>(
             }) => ResultsPanel::Shown(Box::new(panel)),
         },
         library_pages: Vec::new(),
+        loose: elzevir_web_templates::LooseTitles::default(),
         headings,
         suggestion: None,
         no_results: if browsing {

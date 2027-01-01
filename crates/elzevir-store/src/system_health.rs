@@ -39,6 +39,12 @@ const fn rows_of(index: IndexName) -> &'static str {
             "SELECT count(*) FROM contents
              WHERE kind = 'page' AND state = 'published' AND audience IN ('opac', 'both')"
         }
+        IndexName::LooseTitles => {
+            "SELECT count(*) FROM online_titles t
+             JOIN online_shown_packages s ON s.package_id = t.package_id
+             JOIN online_packages k ON k.id = t.package_id AND k.in_use = 1
+             WHERE t.instance_id IS NULL"
+        }
     }
 }
 

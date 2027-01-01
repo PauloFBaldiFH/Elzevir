@@ -1886,6 +1886,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("form_choices.sql"),
     // 507: the bookings and what may be booked (bookings.md).
     include_str!("bookings.sql"),
+    // 508: the staff by the institution's sign-in (institutional-login.md, section 4).
+    include_str!("staff_links.sql"),
+    // 509: the packages whose titles without a record show in the public search.
+    include_str!("online_shown.sql"),
 ];
 
 /// The migration that creates `match_keys`.

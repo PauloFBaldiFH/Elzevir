@@ -3396,6 +3396,9 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .staff-welcome .sign-in-block { margin: 0 0 14px; }
 .staff-welcome .login input { min-height: 42px; border-color: var(--elzevir-color-border-strong); border-radius: 9px; }
 .staff-welcome .login button { width: 100%; min-height: 44px; margin-top: 6px; border-radius: 9px; font-weight: 700; }
+/* The institution's sign-in, below the password (institutional-login.md, item 15). */
+.staff-welcome .sign-in-ways { display: grid; gap: 8px; margin-top: 12px; }
+.staff-welcome .sign-in-ways .tool-btn { justify-content: center; height: auto; min-height: 44px; border-radius: 9px; text-align: center; overflow-wrap: anywhere; }
 /* Serial frequencies (docs/specs/serials/frequencies-and-patterns.md, items 16 and 17). */
 .serial-table td.serial-actions { text-align: right; white-space: nowrap; }
 .serial-actions form { display: inline-flex; align-items: center; gap: 6px; }

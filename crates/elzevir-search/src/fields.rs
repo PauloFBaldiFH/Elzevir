@@ -503,3 +503,24 @@ fn any_of(queries: impl Iterator<Item = Box<dyn Query>>) -> Box<dyn Query> {
     }
     Box::new(BooleanQuery::new(clauses))
 }
+
+/// `82*` or `869.3*` (digits and dots before a final `*`) asks for a classification prefix.
+pub(crate) fn classification_prefix(typed: &str) -> Option<String> {
+    let prefix = typed.strip_suffix('*')?;
+    (!prefix.is_empty() && prefix.bytes().all(|b| b.is_ascii_digit() || b == b'.'))
+        .then(|| prefix.replace('.', "\\."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classification_prefixes_are_digits_and_dots() {
+        assert_eq!(classification_prefix("82*").as_deref(), Some("82"));
+        assert_eq!(classification_prefix("869.3*").as_deref(), Some("869\\.3"));
+        assert_eq!(classification_prefix("82"), None);
+        assert_eq!(classification_prefix("*"), None);
+        assert_eq!(classification_prefix("dom*"), None);
+    }
+}

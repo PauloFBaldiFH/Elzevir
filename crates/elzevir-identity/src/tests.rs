@@ -190,6 +190,7 @@ fn registered() -> SignInProvider {
             secret: SecretState::Kept("0".into()),
         },
         tested_at: None,
+        for_staff: false,
     }
 }
 
@@ -354,7 +355,7 @@ fn an_attempt_goes_to_the_provider_with_what_binds_the_answer_to_it() {
     }
     // What proves who began it stays here.
     assert!(!asked.contains(begun.attempt.verifier.as_str()));
-    assert!(!asked.contains("prompt=") && !asked.contains("max_age="));
+    assert!(asked.contains("prompt=login") && asked.contains("max_age=0"));
     let shown = format!("{begun:?}");
     assert!(!shown.contains(begun.attempt.verifier.as_str()));
     let other = talk.begin().attempt;

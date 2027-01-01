@@ -256,7 +256,8 @@ Paulo approved on 2026-12-19 (decision F-10 of the v7.5 audit) that the permissi
 48b. **Who works at some branches only manages only those (Paulo, 2026-12-31).** In a network, an account with a reach (item 42a) and the staff accounts permission manages the accounts of its branches, and not everybody's. For such an account the writer refuses:
     - any change to an account that works at a branch outside its own, or at every branch (`BeyondReach`), and to a profile that such an account follows;
     - giving, by a profile saved, given or used to open an account, a permission it does not have, and any change to an account or a profile that has one (`BeyondOwn`, which names the permission): whoever sets the password of an account can do all that the account can;
-    - a reach or a report branch outside its own branches.
+    - a reach or a report branch outside its own branches;
+    - an invitation to the institution's login, taken back or not, or the end of a link, for an account outside its reach or its permissions ([institution's login](institutional-login.md), items 18 and 19).
 
     An account it opens starts with its own branches. Its own password (item 15b) is not a change of this kind. An account that works at every branch, which is what every account is until someone narrows it, is refused nothing here.
 49. **Profiles by segment.** The setup profiles (school, public, university, network) bring staff profiles that use the split, such as a desk assistant without exceptions and without money. They come with the library profiles of `W4-19` ([library profiles](library-profiles.md), items 22 to 28): the library marks the ones it wants, and each becomes an ordinary profile.

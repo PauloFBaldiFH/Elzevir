@@ -13,8 +13,8 @@ use std::path::Path;
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::system_health::{IndexName, IndexedDocuments, Remade};
 use elzevir_search::{
-    AcquisitionsIndex, OpenError, PagesIndex, TantivyAuthorities, TantivyIndex, TantivyLoneWorks,
-    TantivySubscriptions, emptied, set_aside,
+    AcquisitionsIndex, LooseTitlesIndex, OpenError, PagesIndex, TantivyAuthorities, TantivyIndex,
+    TantivyLoneWorks, TantivySubscriptions, emptied, set_aside,
 };
 use elzevir_store::ElzevirStore;
 
@@ -82,6 +82,12 @@ impl<'a> Opener<'a> {
     /// The index of the Works with no Instance (docs/specs/catalog/moving.md, item 28).
     pub(crate) fn lone_works(&self) -> Result<TantivyLoneWorks, String> {
         self.open(IndexName::LoneWorks, TantivyLoneWorks::open)
+    }
+
+    /// The index of the titles of packages without a record
+    /// (docs/specs/acquisitions/electronic-resources.md, item 72).
+    pub(crate) fn loose_titles(&self) -> Result<LooseTitlesIndex, String> {
+        self.open(IndexName::LooseTitles, LooseTitlesIndex::open)
     }
 
     /// Opens the index `name` with `open`. A damaged one is set aside, and one with changes

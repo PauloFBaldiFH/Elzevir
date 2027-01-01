@@ -8,7 +8,7 @@ What the library subscribes to and does not keep: databases, packages of journal
 
 - **Part 1** (`W7-04`): the module, the agreements with what warns of them, the platforms, and the packages (sections 2 to 5).
 - **Part 2** (`W7-04`): the list of titles of a package, the KBART file, next month's file, and the ties to the catalog (section 7); then the documents of item 12.
-- **Part 3** (`W7-05`): the online access of the OPAC: sources, windows, audiences, proxy, and embargo (section 8); then the light results.
+- **Part 3** (`W7-05`): the online access of the OPAC: sources, windows, audiences, proxy, and embargo (section 8); then the titles without a record in the public search (section 12).
 - **Part 4** (`W7-06`): usage and cost per use (COUNTER), sections 9 and 10.
 - **The switch from Koha** (section 11), after the parts it fills.
 
@@ -148,3 +148,20 @@ Each part writes its own sections here before its code.
 - Two packages or two services with the same name: the second one has its number of Koha beside the name.
 - A document or a report past what the switch reads of one dump is counted, and stays in Koha.
 - A package that Koha only names, with its titles at an outside provider: it comes without titles, and its note says the provider and the number there.
+
+## 12. The titles without a record in the public search (part 5, `W7-05`)
+
+71. **By choice of the library, package by package.** The form of a package has one more box: "Show in the public search the titles of this package that have no record". It starts empty. With it, a title in the list and tied to no record, whatever the reason (missing, in doubt, or said to have none), can be found by who searches the OPAC (ADR 0044, decision 3).
+72. **A search of its own.** They have their own index beside the catalog's, by name, by ISSN or ISBN with hyphens or without, and by author, with accents and case ignored. A change of a package, the end of a file, a tie made by hand, and the deletion of a record that a title was tied to have it built again. The page of the system's health counts it with the others.
+73. **Apart from the results.** A search with words alone, on its first page, shows up to five of them in a block of their own below the results, also when the catalog has none: the name, the author of a book, and one line for each platform, with the issues, the way or for whom it is, and the proxy, exactly as items 36 to 40 say. Those that nobody can read today are left out. The same title in many packages shows once. When there are more, the block says so and asks for more words.
+74. **They are not records.** They have no page, are not counted among the results, have no filter, and are not in the API, in the feeds, in SRU, in Z39.50, in OAI-PMH, or in an export. The address follows item 39: who may not open it does not receive it, and the answer that depends on who asks is kept by no cache.
+
+### Edge cases
+
+- The package goes out of use, or the module is turned off: its titles leave the search at once, because what is shown is read at the moment.
+- A title gets a record: it leaves the block at once and is found by the record.
+- A search with a filter, in an advanced form, or in the repository shows no block: the vendors' lists do not have what the filters ask.
+
+### Out of scope
+
+- A page of the title, a hold, or a list with one of them.

@@ -42,7 +42,7 @@ impl Library {
         }
     }
 
-    fn change_package(
+    pub(super) fn change_package(
         &self,
         change: impl FnOnce(&mut PackageDetails),
     ) -> Result<OnlineOutput, OnlineError> {

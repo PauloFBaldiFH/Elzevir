@@ -59,7 +59,12 @@ impl Target {
 /// The panel's side of the restore: checks the chosen file, then applies the reviewed one.
 pub(crate) struct Restorer {
     target: Target,
-    reviewed: Option<(RestoreReview, PathBuf, PathBuf, String)>,
+    reviewed: Option<(
+        RestoreReview,
+        PathBuf,
+        crate::protected_copy::Unlock,
+        String,
+    )>,
     result: Option<&'static str>,
     finished: Arc<Mutex<Option<String>>>,
 }
@@ -104,11 +109,7 @@ impl Restorer {
     fn review(&mut self, input: &str, key: &str) -> Result<(), archive::ReadError> {
         let input =
             crate::installation::absolute(Path::new(input)).map_err(archive::ReadError::Source)?;
-        let key = if key.is_empty() {
-            PathBuf::new()
-        } else {
-            crate::installation::absolute(Path::new(key))?
-        };
+        let key = crate::protected_copy::Unlock::typed(&input, key)?;
         let extracted = archive::extract(&input, &key)?;
         let signature = crate::managed_restore::signature(&extracted.manifest)?;
         let manifest = extracted.manifest.clone();

@@ -206,22 +206,9 @@ impl Person {
         )
     }
 
-    /// Goes to the provider: the cookie of the attempt, its state and its nonce.
+    /// Goes to the provider for its test: the cookie of the attempt, its state and its nonce.
     fn goes(&self, provider: i64) -> (String, String, String) {
-        let gone = self.get(&format!("{LIST}/{provider}/testar"));
-        status(&gone, 303);
-        let address = header(&gone, "location").unwrap();
-        let of = |name: &str| {
-            let (_, rest) = address.split_once(&format!("&{name}=")).unwrap();
-            rest.split('&').next().unwrap().to_owned()
-        };
-        let cookie = header(&gone, "set-cookie").unwrap();
-        assert!(cookie.contains("HttpOnly"), "{cookie}");
-        (
-            between(cookie, "", ';').to_owned(),
-            of("state"),
-            of("nonce"),
-        )
+        went(&self.get(&format!("{LIST}/{provider}/testar")))
     }
 
     /// Comes back with `cookie`, and the page then shown.
@@ -238,6 +225,83 @@ impl Person {
         let page = format!("{LIST}/{provider}");
         assert_eq!(header(&back, "location"), Some(page.as_str()));
         self.get(&page)
+    }
+}
+
+/// The answer that sends the browser to the provider: the cookie of the attempt, its state and
+/// its nonce.
+#[track_caller]
+fn went(gone: &str) -> (String, String, String) {
+    status(gone, 303);
+    let address = header(gone, "location").unwrap();
+    let of = |name: &str| {
+        let (_, rest) = address.split_once(&format!("&{name}=")).unwrap();
+        rest.split('&').next().unwrap().to_owned()
+    };
+    // Computers are shared: the password is asked of whoever is signed in there, too.
+    assert!(address.contains("prompt=login"), "{address}");
+    let cookie = header(gone, "set-cookie").unwrap();
+    assert!(cookie.contains("HttpOnly"), "{cookie}");
+    (
+        between(cookie, "", ';').to_owned(),
+        of("state"),
+        of("nonce"),
+    )
+}
+
+/// A browser at the address the staff open, with nobody signed in and `cookies`.
+struct Browser {
+    address: SocketAddr,
+    cookies: String,
+}
+
+impl Browser {
+    fn new(address: SocketAddr) -> Self {
+        Self {
+            address,
+            cookies: String::new(),
+        }
+    }
+
+    fn head(&self) -> String {
+        format!("Cookie: {}\r\n", self.cookies)
+    }
+
+    fn get(&self, path: &str) -> String {
+        request(self.address, "GET", path, &self.head(), "")
+    }
+
+    fn post(&self, path: &str, fields: &str) -> String {
+        let head = self.head() + "Content-Type: application/x-www-form-urlencoded\r\n";
+        request(self.address, "POST", path, &head, fields)
+    }
+
+    /// Goes to the provider by the link at `way`, where the person of `subject` signs in, and
+    /// comes back: the answer.
+    fn enters(&mut self, provider: &Provider, way: &str, subject: &str) -> String {
+        let (cookie, state, nonce) = went(&self.get(way));
+        let session = std::mem::replace(&mut self.cookies, cookie);
+        if !session.is_empty() {
+            self.cookies = format!("{session}; {}", self.cookies);
+        }
+        provider.someone_signs_in(&nonce, "library");
+        let mut claims = provider.claims.lock().unwrap();
+        claims
+            .as_object_mut()
+            .unwrap()
+            .insert("sub".to_owned(), json!(subject));
+        drop(claims);
+        let back = format!("/equipe/entrar/1?code=fictional-code&state={state}");
+        let came = self.get(&back);
+        if let Some(cookie) = header(&came, "set-cookie") {
+            let given = between(cookie, "", ';').to_owned();
+            self.cookies = if session.is_empty() || given.starts_with("elzevir_session") {
+                given
+            } else {
+                format!("{session}; {given}")
+            };
+        }
+        came
     }
 }
 
@@ -307,7 +371,12 @@ fn a_login_is_registered_with_a_secret_that_shows_nowhere() {
         let one = Person::of(address, login);
         status(&one.get(LIST), 403);
         status(&one.post(&format!("{LIST}/novo"), "nome=x"), 403);
-        status(&one.get("/equipe/entrar/1"), 403);
+        // Nobody began anything: each goes to what is of their own account.
+        let nothing = one.get("/equipe/entrar/1");
+        assert_eq!(
+            header(&nothing, "location"),
+            Some("/equipe/minha-entrada?feito=perdida")
+        );
     }
     let page = ana.get(LIST);
     status(&page, 200);
@@ -468,8 +537,11 @@ fn the_test_shows_who_came_and_opens_nothing() {
         "",
         "",
     );
-    status(&stranger, 303);
-    assert_eq!(header(&stranger, "location"), Some("/equipe/login"));
+    status(&stranger, 401);
+    assert!(
+        stranger.contains("The sign-in was not completed"),
+        "{stranger}"
+    );
 
     // Another client is another way to prove people: it needs a test of its own.
     let other = fields(&provider, 2, &format!("&rede=1&segredo={SECRET}"));
@@ -478,5 +550,185 @@ fn the_test_shows_who_came_and_opens_nothing() {
     assert!(
         ana.get(LIST).contains("Not tested since the last change"),
         "the test no longer counts"
+    );
+}
+
+/// Registers the provider, tests it and offers it to the staff.
+fn offered(ana: &Person, provider: &Provider) {
+    let whole = fields(provider, 0, &format!("&rede=1&segredo={SECRET}"));
+    status(&ana.post(&format!("{LIST}/novo"), &whole), 303);
+    // Not before it is tested.
+    let early = ana.post(&format!("{LIST}/1/equipe"), "row_version=1&equipe=sim");
+    status(&early, 422);
+    assert!(early.contains("Test it, then offer it"), "{early}");
+    let (cookie, attempt, nonce) = ana.goes(1);
+    provider.someone_signs_in(&nonce, "library");
+    assert!(
+        ana.comes_back(1, &cookie, &attempt)
+            .contains("The test worked")
+    );
+    let done = ana.post(&format!("{LIST}/1/equipe"), "row_version=1&equipe=sim");
+    status(&done, 303);
+}
+
+#[test]
+fn the_staff_enter_by_it_once_their_account_is_linked() {
+    let data = tempfile::tempdir().unwrap();
+    let provider = Provider::start(data.path());
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    let way = "/equipe/entrar/1/ir?daqui=1";
+    assert!(
+        !Browser::new(address)
+            .get("/equipe/login")
+            .contains("Enter with")
+    );
+    offered(&ana, &provider);
+    let page = Browser::new(address).get("/equipe/login");
+    assert!(
+        page.contains("Enter with University") && page.contains("/equipe/entrar/1/ir"),
+        "{page}"
+    );
+    // A browser that came by another address goes first to the one the provider knows.
+    let elsewhere = Browser::new(address).get("/equipe/entrar/1/ir");
+    let there = format!("{STAFF}{way}");
+    assert_eq!(header(&elsewhere, "location"), Some(there.as_str()));
+
+    // Proved, and of nobody here: neither the user name nor the e-mail finds an account.
+    let mut stranger = Browser::new(address);
+    let nobody = stranger.enters(&provider, way, "f3a1");
+    status(&nobody, 401);
+    assert!(
+        nobody.contains("no account of the library is linked"),
+        "{nobody}"
+    );
+    assert!(
+        stranger
+            .get("/equipe/minha-entrada")
+            .contains("/equipe/login")
+    );
+
+    // Rui links their own account, with the password of here.
+    let rui = Person::of(address, "rui");
+    let own = rui.get("/equipe/minha-entrada");
+    assert!(own.contains("Link my account"), "{own}");
+    let session = rui.session.trim_end().trim_start_matches("Cookie: ");
+    let mut desk = Browser {
+        address,
+        cookies: session.to_owned(),
+    };
+    let came = desk.enters(&provider, "/equipe/minha-entrada/1/ligar", "f3a1");
+    status(&came, 303);
+    let confirm = "/equipe/entrar/1/ligar";
+    assert_eq!(header(&came, "location"), Some(confirm));
+    let page = desk.get(confirm);
+    assert!(
+        page.contains("Ana Fictícia") && page.contains("enters Elzevir as"),
+        "{page}"
+    );
+    let csrf = between(&page, "name=\"csrf\" value=\"", '"').to_owned();
+    status(&desk.post(confirm, "csrf=forged&password=x"), 403);
+    let wrong = desk.post(confirm, &format!("csrf={csrf}&password=wrong"));
+    status(&wrong, 401);
+    let done = desk.post(confirm, &format!("csrf={csrf}&password={PASSWORD}"));
+    status(&done, 303);
+    assert!(rui.get("/equipe/minha-entrada").contains("Linked since"));
+
+    // From then on the person enters, and the password goes on working.
+    let mut browser = Browser::new(address);
+    let entered = browser.enters(&provider, way, "f3a1");
+    status(&entered, 303);
+    assert!(browser.get("/equipe").contains("rui"));
+    let _ = Person::of(address, "rui");
+    let history = ana.get("/equipe/admin/perfis/contas/2/historico");
+    assert!(
+        history.contains("Account linked to the login University") && !history.contains("f3a1"),
+        "{history}"
+    );
+
+    // Whoever keeps the accounts undoes the link, and the session ends.
+    let account = "/equipe/admin/perfis/contas/2";
+    let undone = ana.post(&format!("{account}/entrada"), "action=desligar&provider=1");
+    status(&undone, 303);
+    assert_eq!(
+        header(&browser.get("/equipe"), "location"),
+        Some("/equipe/login")
+    );
+    status(&Browser::new(address).enters(&provider, way, "f3a1"), 401);
+}
+
+#[test]
+fn an_invitation_links_the_account_and_enters() {
+    let data = tempfile::tempdir().unwrap();
+    let provider = Provider::start(data.path());
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    offered(&ana, &provider);
+    let account = "/equipe/admin/perfis/contas/3";
+    // Eva administers the system: Rui, who does not, cannot invite for that account.
+    let rui = Person::of(address, "rui");
+    status(
+        &rui.post(&format!("{account}/entrada"), "action=convidar"),
+        409,
+    );
+    let made = ana.post(&format!("{account}/entrada"), "action=convidar");
+    status(&made, 303);
+    let page = ana.get(account);
+    let invitation = between(&page, &format!("<code>{STAFF}"), '<').to_owned();
+    assert!(invitation.starts_with("/equipe/convite/"), "{page}");
+    // It is told once.
+    let again = ana.get(account);
+    assert!(!again.contains("/equipe/convite/") && again.contains("valid until"));
+
+    let mut eva = Browser::new(address);
+    let page = eva.get(&invitation);
+    status(&page, 200);
+    assert!(
+        page.contains("eva") && page.contains("Enter with University"),
+        "{page}"
+    );
+    status(
+        &eva.enters(&provider, &format!("{invitation}/1"), "b7c2"),
+        303,
+    );
+    let confirm = "/equipe/entrar/1/ligar";
+    let page = eva.get(confirm);
+    assert!(!page.contains("type=\"password\""), "{page}");
+    let csrf = between(&page, "name=\"csrf\" value=\"", '"').to_owned();
+    let entered = eva.post(confirm, &format!("csrf={csrf}"));
+    status(&entered, 303);
+    assert_eq!(header(&entered, "location"), Some("/equipe"));
+
+    let used = Browser::new(address).get(&invitation);
+    status(&used, 404);
+    assert!(used.contains("no longer valid"), "{used}");
+    // The address and its secret are in no file of the server.
+    let secret = invitation.rsplit('/').next().unwrap().as_bytes();
+    for file in ["elzevir.db", "elzevir.db-wal", "output.log"] {
+        let bytes = std::fs::read(data.path().join(file)).unwrap_or_default();
+        assert!(
+            !bytes.windows(secret.len()).any(|part| part == secret),
+            "{file}"
+        );
+    }
+
+    // The provider goes, and its people with it: sessions and links.
+    let mut browser = Browser::new(address);
+    status(
+        &browser.enters(&provider, "/equipe/entrar/1/ir?daqui=1", "b7c2"),
+        303,
+    );
+    let page = ana.get(&format!("{LIST}/1"));
+    assert!(page.contains("1 account is linked to it."), "{page}");
+    let removed = ana.post(&format!("{LIST}/1/remover"), "row_version=2");
+    status(&removed, 303);
+    assert_eq!(
+        header(&browser.get("/equipe"), "location"),
+        Some("/equipe/login")
+    );
+    assert!(
+        !Browser::new(address)
+            .get("/equipe/login")
+            .contains("Enter with")
     );
 }

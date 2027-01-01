@@ -31,6 +31,8 @@ use jiff::civil::{Date, date};
 mod access;
 #[path = "online_titles/costs.rs"]
 mod costs;
+#[path = "online_titles/loose.rs"]
+mod loose;
 #[path = "online_titles/usage.rs"]
 mod usage;
 
