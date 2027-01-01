@@ -606,6 +606,7 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
         Behind::Damaged => t.get("task-behind-damaged"),
         Behind::Unread(left) => t.get_numbers("task-behind-unread", &[("count", left)]),
         Behind::Since(day) => t.get_with("task-behind-since", "date", &shown(t, day)),
+        Behind::Never(day) => t.get_with("task-behind-never", "date", &shown(t, day)),
     });
     TaskRow {
         number: known.task.number(),

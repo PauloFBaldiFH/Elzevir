@@ -270,6 +270,7 @@ fn a_run_that_was_asked_for_keeps_who_asked() {
     assert_eq!(last.outcome, Some(TaskOutcome::Done));
     assert_eq!((last.handled, last.left_out), (4, 1));
     assert_eq!(past.last_done, Some(DAY));
+    assert_eq!(past.first_try, Some(DAY));
     let again = library.ask(task, DAY);
     assert!(
         matches!(

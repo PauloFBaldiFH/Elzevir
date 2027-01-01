@@ -74,7 +74,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
     - An hourly task looks at what is there now: a fine is the amount owed today, not one more charge, and a hold that ended does not end again.
     - Two people who ask at the same moment, or one who asks while the server runs the same task: the second is refused, because it is running.
     - A task that is off does not run, and the refusal says who turns it on.
-19. **What needs attention.** A task whose last run failed, that could not read a record (item 6a), or that has not been done since before yesterday, is marked on the page and counted in Administration, Pending. A task that is off never is, nor one the history knows nothing of. The automatic renewals also leave out the loans the rules refuse, so their number alone asks for nothing: a loan they cannot read is in the log. In the first hour after the server starts only a failure counts, because the server is still catching up. A run that ends well clears it.
+19. **What needs attention.** A task whose last run failed, that could not read a record (item 6a), or that has not been done since before yesterday, is marked on the page and counted in Administration, Pending. One that began and never came to its end counts from the day of its first try, the oldest run the history has. A task that is off never is, nor one the history knows nothing of. The automatic renewals also leave out the loans the rules refuse, so their number alone asks for nothing: a loan they cannot read is in the log. In the first hour after the server starts only a failure counts, because the server is still catching up. A run that ends well clears it.
 20. **Who may.** The pages and "Run now" need the permission **automatic tasks** ([staff profiles](staff-profiles.md), item 43k). Asking for a run is a command of its own (`tasks.run_now`), so the History of the task has who asked and when, and not what the server does every hour.
 
 ### The operation tasks
@@ -124,5 +124,6 @@ Not a parity area: each task keeps the rule of its own specification, and its pa
 7. Somebody asks for a run and the server stops in the middle: the run is `interrupted`, with who asked, and the task runs again under item 8.
 8. The server was off for a week: for an hour after it starts nothing is late, and by then each task was tried.
 9. The panel starts a backup and, at the same moment, somebody uses "Run now": the second is refused, because the worker is busy.
-10. One of 300 late loans has a due date that is no date: 299 are charged, and the page says that one was left. Once the date is corrected, the next hour charges it for all its days and the mark goes away.
-11. The history of the copies cannot be read: the page answers that it is not available, and the tasks go on running.
+10. A library whose server stops in the middle of every backup: from the day after the first chosen time that passed, the backup needs attention, although no backup was ever made.
+11. One of 300 late loans has a due date that is no date: 299 are charged, and the page says that one was left. Once the date is corrected, the next hour charges it for all its days and the mark goes away.
+12. The history of the copies cannot be read: the page answers that it is not available, and the tasks go on running.

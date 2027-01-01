@@ -6622,6 +6622,7 @@ task-behind-unread = { $count ->
    *[other] The last run left { $count } records out, because it could not read what is stored in them. The others were handled. Next step: show this to whoever looks after the server, who finds the number of each in the server log.
 }
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
+task-behind-never = It was first tried on { $date } and never came to its end. Next step: use “Run now”; if that does not work, show this to whoever looks after the server.
 task-off = Off in this library.
 task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
 task-off-return-claims = Off in this library: an open claim waits until the staff settles it, and settled claims are kept. The choices are in Administration, Policy choices.
