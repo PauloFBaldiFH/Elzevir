@@ -86,6 +86,28 @@ pub(crate) fn merge_authorities(
     merge_in_batch(tx, merge, batch)
 }
 
+/// The authority `from` goes, and what the library keeps of it leads to `into`.
+fn remove_merged(tx: &WriteTx<'_>, class: &Class, from: i64, into: i64) -> Result<(), StoreError> {
+    let connection = tx.connection();
+    // Earlier merges into the removed authority now lead to the one kept (edge case 4).
+    connection.execute(
+        "UPDATE authority_merges SET kept = ?3 WHERE class = ?1 AND kept = ?2",
+        params![class.name, from, into],
+    )?;
+    connection.execute(
+        "INSERT OR REPLACE INTO authority_merges (class, removed, kept, audit_seq)
+             VALUES (?1, ?2, ?3, ?4)",
+        params![class.name, from, into, tx.audit_seq()],
+    )?;
+    // The removed authority's "Not the same" marks go with it (item 18).
+    connection.execute(
+        "DELETE FROM authority_distinct WHERE class = ?1 AND (low = ?2 OR high = ?2)",
+        params![class.name, from],
+    )?;
+    connection.execute(class.delete, params![from])?;
+    Ok(())
+}
+
 /// [`merge_authorities`] as part of `batch`.
 pub(crate) fn merge_in_batch(
     tx: &WriteTx<'_>,
@@ -163,30 +185,7 @@ pub(crate) fn merge_in_batch(
     crate::authority_own_identifiers::write(connection, merge.pair.into(), &identifiers)
         .map_err(StoreError::from)?;
     keeping.finish(connection)?;
-    // Earlier merges into the removed authority now lead to the one kept (edge case 4).
-    connection
-        .execute(
-            "UPDATE authority_merges SET kept = ?3 WHERE class = ?1 AND kept = ?2",
-            params![class.name, from, into],
-        )
-        .map_err(StoreError::from)?;
-    connection
-        .execute(
-            "INSERT OR REPLACE INTO authority_merges (class, removed, kept, audit_seq)
-             VALUES (?1, ?2, ?3, ?4)",
-            params![class.name, from, into, tx.audit_seq()],
-        )
-        .map_err(StoreError::from)?;
-    // The removed authority's "Not the same" marks go with it (item 18).
-    connection
-        .execute(
-            "DELETE FROM authority_distinct WHERE class = ?1 AND (low = ?2 OR high = ?2)",
-            params![class.name, from],
-        )
-        .map_err(StoreError::from)?;
-    connection
-        .execute(class.delete, params![from])
-        .map_err(StoreError::from)?;
+    remove_merged(tx, class, from, into)?;
     let mut all = changed.clone();
     all.extend(touched.into_iter().filter(|work| !changed.contains(work)));
     works_changed(tx, &all)?;

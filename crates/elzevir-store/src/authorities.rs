@@ -394,34 +394,9 @@ pub(crate) fn link_authority(
             relator,
             identifier,
         } => {
-            let linked = exists_with(
-                connection,
-                "SELECT 1 FROM contributions c JOIN agents a ON a.id = c.agent_id
-                 LEFT JOIN terms t ON t.id = c.role
-                 WHERE c.work_id = ?1 AND a.kind = ?2 AND a.heading = ?3
-                   AND coalesce(t.code, '') = coalesce(?4, '')",
-                params![work.0, kind.code(), heading, relator],
-            )?;
-            if linked {
-                return Err(refused(CatalogRefusal::AlreadyLinked(heading.clone())));
-            }
-            let contribution = NewContribution {
-                kind: *kind,
-                heading: heading.clone(),
-                role: relator.clone(),
-                role_term: None,
-                primary: false,
-                name_parts: Vec::new(),
-                identifiers: authority_record(identifier.as_deref()),
-                authority: None,
-            };
-            let next = next_position(
-                connection,
-                "SELECT coalesce(max(position) + 1, 0) FROM contributions WHERE work_id = ?1",
-                work.0,
-            )?;
-            check(tx, Some(work.0), std::slice::from_ref(&contribution), &[])?;
-            link_contributions_at(connection, work.0, next, &[contribution])?;
+            let identifier = identifier.as_deref();
+            let contribution = contribution(*kind, heading, relator.as_ref(), identifier);
+            link_to_work(tx, work, &contribution)?;
         }
         AuthorityRole::Subject {
             kind,
@@ -429,17 +404,6 @@ pub(crate) fn link_authority(
             thesaurus,
             identifier,
         } => {
-            let linked = exists_with(
-                connection,
-                "SELECT 1 FROM work_subjects w JOIN subjects s ON s.id = w.subject_id
-                 LEFT JOIN terms t ON t.id = s.thesaurus
-                 WHERE w.work_id = ?1 AND s.kind = ?2 AND s.heading = ?3
-                   AND coalesce(t.code, '') = coalesce(?4, '')",
-                params![work.0, kind.code(), heading, thesaurus],
-            )?;
-            if linked {
-                return Err(refused(CatalogRefusal::AlreadyLinked(heading.clone())));
-            }
             let subject = NewSubject {
                 kind: *kind,
                 heading: heading.clone(),
@@ -450,13 +414,7 @@ pub(crate) fn link_authority(
                 identifiers: authority_record(identifier.as_deref()),
                 authority: None,
             };
-            let next = next_position(
-                connection,
-                "SELECT coalesce(max(position) + 1, 0) FROM work_subjects WHERE work_id = ?1",
-                work.0,
-            )?;
-            check(tx, Some(work.0), &[], std::slice::from_ref(&subject))?;
-            link_subjects_at(connection, work.0, next, &[subject])?;
+            link_subject_to_work(tx, work, &subject)?;
         }
         AuthorityRole::EditionContribution {
             instance,
@@ -465,16 +423,8 @@ pub(crate) fn link_authority(
             relator,
             identifier,
         } => {
-            let contribution = NewContribution {
-                kind: *kind,
-                heading: heading.clone(),
-                role: relator.clone(),
-                role_term: None,
-                primary: false,
-                name_parts: Vec::new(),
-                identifiers: authority_record(identifier.as_deref()),
-                authority: None,
-            };
+            let identifier = identifier.as_deref();
+            let contribution = contribution(*kind, heading, relator.as_ref(), identifier);
             let row_version =
                 crate::edition_contributions::link(tx, work, *instance, &contribution)?;
             return Ok(CatalogOutput::InstanceUpdated {
@@ -505,6 +455,85 @@ pub(crate) fn link_authority(
         record_changed(tx, InstanceId(instance))?;
     }
     Ok(CatalogOutput::WorkUpdated { work, row_version })
+}
+
+/// The contribution a link writes: never the main entry.
+fn contribution(
+    kind: AgentKind,
+    heading: &str,
+    relator: Option<&String>,
+    identifier: Option<&str>,
+) -> NewContribution {
+    NewContribution {
+        kind,
+        heading: heading.to_owned(),
+        role: relator.cloned(),
+        role_term: None,
+        primary: false,
+        name_parts: Vec::new(),
+        identifiers: authority_record(identifier),
+        authority: None,
+    }
+}
+
+/// `contribution` after the other contributors of `work`, unless it has that one.
+fn link_to_work(
+    tx: &WriteTx<'_>,
+    work: WorkId,
+    contribution: &NewContribution,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let (kind, heading, role) = (contribution.kind, &contribution.heading, &contribution.role);
+    let linked = exists_with(
+        connection,
+        "SELECT 1 FROM contributions c JOIN agents a ON a.id = c.agent_id
+         LEFT JOIN terms t ON t.id = c.role
+         WHERE c.work_id = ?1 AND a.kind = ?2 AND a.heading = ?3
+           AND coalesce(t.code, '') = coalesce(?4, '')",
+        params![work.0, kind.code(), heading, role],
+    )?;
+    if linked {
+        return Err(refused(CatalogRefusal::AlreadyLinked(heading.clone())));
+    }
+    let next = next_position(
+        connection,
+        "SELECT coalesce(max(position) + 1, 0) FROM contributions WHERE work_id = ?1",
+        work.0,
+    )?;
+    let contributions = std::slice::from_ref(contribution);
+    check(tx, Some(work.0), contributions, &[])?;
+    link_contributions_at(connection, work.0, next, contributions)?;
+    Ok(())
+}
+
+/// `subject` after the other subjects of `work`, unless it has that one.
+fn link_subject_to_work(
+    tx: &WriteTx<'_>,
+    work: WorkId,
+    subject: &NewSubject,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let (kind, heading, thesaurus) = (subject.kind, &subject.heading, &subject.thesaurus);
+    let linked = exists_with(
+        connection,
+        "SELECT 1 FROM work_subjects w JOIN subjects s ON s.id = w.subject_id
+         LEFT JOIN terms t ON t.id = s.thesaurus
+         WHERE w.work_id = ?1 AND s.kind = ?2 AND s.heading = ?3
+           AND coalesce(t.code, '') = coalesce(?4, '')",
+        params![work.0, kind.code(), heading, thesaurus],
+    )?;
+    if linked {
+        return Err(refused(CatalogRefusal::AlreadyLinked(heading.clone())));
+    }
+    let next = next_position(
+        connection,
+        "SELECT coalesce(max(position) + 1, 0) FROM work_subjects WHERE work_id = ?1",
+        work.0,
+    )?;
+    let subjects = std::slice::from_ref(subject);
+    check(tx, Some(work.0), &[], subjects)?;
+    link_subjects_at(connection, work.0, next, subjects)?;
+    Ok(())
 }
 
 /// The `$0` of an authority approved from a source, if any (fontes-de-autoridade.md,
