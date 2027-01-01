@@ -9,12 +9,15 @@
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::modules::{ModuleCommand, ModuleSettings as _};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronQuery, PatronRefusal,
     ReadingHistory,
 };
 use elzevir_app::registries::{RegistryChange, RegistryEntry, RegistryList, RegistryRefusal};
+use elzevir_app::self_service::{StationCommand, StationEntry, StationRefusal};
 use elzevir_app::staff::StaffId;
+use elzevir_data::module::Module;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -65,6 +68,38 @@ fn new_category(store: &ElzevirStore, name: &str) -> Answer {
             enrolment: Enrolment::Months(12),
         },
     )
+}
+
+/// Turns the self-service stations on, which come off, with an account that keeps them.
+fn open_stations(store: &ElzevirStore, dir: &tempfile::TempDir) {
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'chefe', '');
+             INSERT INTO staff_permissions (staff_id, permission)
+             VALUES (1, 'staff_interface'), (1, 'self_check_terminals');",
+        )
+        .unwrap();
+    let states = store.modules().unwrap();
+    let state = states
+        .iter()
+        .find(|state| state.module == Module::SelfService)
+        .unwrap();
+    let command = ModuleCommand::Switch {
+        module: Module::SelfService,
+        on: true,
+        row_version: state.row_version,
+    };
+    store.change_module(StaffId(0), command).unwrap();
+}
+
+fn station(store: &ElzevirStore, branch: BranchId, name: &str) -> Answer {
+    let entry = StationEntry {
+        name: name.to_owned(),
+        ..StationEntry::new(branch)
+    };
+    let command = WriteCommand::SelfService(StationCommand::Add(entry));
+    store.submit_as(1, command).unwrap().wait()
 }
 
 fn patron(store: &ElzevirStore, surname: &str, branch: BranchId, category: PatronCategoryId) {
@@ -172,6 +207,8 @@ fn a_name_is_not_repeated_with_other_accents_or_case() {
         create(&store, list, "São José");
     }
     new_category(&store, "São José").unwrap();
+    open_stations(&store, &dir);
+    station(&store, branch, "São José").unwrap();
     for name in ["SÃO JOSÉ", "Sao Jose", " são josé "] {
         for list in [
             RegistryList::Branches,
@@ -184,6 +221,16 @@ fn a_name_is_not_repeated_with_other_accents_or_case() {
             assert!(is_taken(&answer), "{list:?}");
         }
         assert!(is_taken(&new_category(&store, name)), "{name}");
+        let named = station(&store, branch, name);
+        assert!(
+            matches!(
+                named,
+                Err(CommandFailed::Rejected(WriteRefusal::SelfService(
+                    StationRefusal::NameTaken(_)
+                )))
+            ),
+            "{name}"
+        );
     }
     // The name of the entry itself gets its accents and its case right.
     let name = "Sao José".to_owned();
