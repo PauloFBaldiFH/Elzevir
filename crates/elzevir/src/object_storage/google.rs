@@ -27,6 +27,8 @@ const AUTHORIZE: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 /// Where the owner of a code turns Google Drive on for it.
 const ACTIVATE: &str = "https://console.cloud.google.com/apis/library/drive.googleapis.com";
 const SCOPE: &str = "https://www.googleapis.com/auth/drive.file";
+/// How long Google has to answer what is not a copy.
+const ANSWER: Duration = Duration::from_mins(1);
 const API: &str = "https://www.googleapis.com";
 /// The folder that appears in the person's Drive.
 pub(super) const FOLDER: &str = "Elzevir";
@@ -150,6 +152,7 @@ impl Service {
                 "application/x-www-form-urlencoded",
             )
             .body(body)
+            .timeout(ANSWER)
             .send()
             .await
             .map_err(|_| Failure::Unreachable)?;
@@ -187,6 +190,7 @@ impl Service {
                 self.api
             ))
             .bearer_auth(access)
+            .timeout(ANSWER)
             .send()
             .await
             .map_err(|_| Failure::Unreachable)?;
@@ -207,7 +211,9 @@ impl Service {
         let service = Gdrive::default().root(FOLDER).access_token("managed");
         let op = Operator::new(service).map_err(|_| "Check the Google Drive settings.")?;
         let transport = HttpTransporter::new(Signed {
-            inner: opendal_http_transport_reqwest::ReqwestTransport::new(self.client.clone()),
+            inner: super::Paced::new(opendal_http_transport_reqwest::ReqwestTransport::new(
+                self.client.clone(),
+            )),
             access: Arc::new(Mutex::new(None)),
             permission: Arc::new(permission.clone()),
             service: self.clone(),
@@ -274,7 +280,7 @@ struct Access {
 
 /// Puts the current access token in each request to Drive.
 struct Signed {
-    inner: opendal_http_transport_reqwest::ReqwestTransport,
+    inner: super::Paced,
     access: Arc<Mutex<Option<Access>>>,
     permission: Arc<Permission>,
     service: Service,

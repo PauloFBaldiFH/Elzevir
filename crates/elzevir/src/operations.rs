@@ -126,6 +126,9 @@ impl StorageFailure {
     }
 
     fn from_error(error: &str) -> Option<Self> {
+        if crate::object_storage::damaged_object(error).is_some() {
+            return Some(Self::Integrity);
+        }
         match error {
             crate::object_storage::OCCUPIED => Some(Self::Occupied),
             crate::object_storage::CORRUPT => Some(Self::Integrity),
@@ -136,7 +139,9 @@ impl StorageFailure {
             crate::object_storage::UPLOAD_LIMIT => Some(Self::UploadLimit),
             crate::object_storage::DENIED => Some(Self::RemoteDenied),
             crate::object_storage::MISSING => Some(Self::RemoteMissing),
-            crate::object_storage::INTERRUPTED => Some(Self::ReadInterrupted),
+            crate::object_storage::INTERRUPTED | crate::object_storage::SLOW => {
+                Some(Self::ReadInterrupted)
+            }
             crate::object_storage::REFUSED => Some(Self::AuthorizationRefused),
             crate::object_storage::EXPIRED => Some(Self::AuthorizationExpired),
             crate::object_storage::FULL => Some(Self::RemoteFull),
@@ -156,6 +161,10 @@ pub(crate) struct Job {
     pub phase: Option<archive::Phase>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage_failure: Option<StorageFailure>,
+    /// The object of the remote folder that a person has to delete, while the server that
+    /// found it runs: [`save_history`] leaves it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damaged_object: Option<String>,
     pub at: String,
 }
 
@@ -252,7 +261,13 @@ fn save_history(directory: &Path, history: &History) -> Result<(), String> {
     if std::fs::symlink_metadata(&path).is_ok() {
         archive::regular(&path)?;
     }
-    let bytes = serde_json::to_vec(history).map_err(|_| "cannot encode operational history")?;
+    // A server of before refuses a history with a field that it does not know, and it has to
+    // start after an update is undone.
+    let mut kept = history.clone();
+    for job in &mut kept.jobs {
+        job.damaged_object = None;
+    }
+    let bytes = serde_json::to_vec(&kept).map_err(|_| "cannot encode operational history")?;
     if bytes.len() > 65_536 {
         return Err("operational history exceeds limit".to_owned());
     }
@@ -395,6 +410,7 @@ impl Client {
             task,
             phase: None,
             storage_failure: None,
+            damaged_object: None,
             state: State::Queued,
             at: jiff::Timestamp::now().to_string(),
         };
@@ -664,6 +680,11 @@ impl Client {
                 .as_ref()
                 .err()
                 .and_then(|e| StorageFailure::from_error(e));
+            entry.damaged_object = result
+                .as_ref()
+                .err()
+                .and_then(|e| crate::object_storage::damaged_object(e))
+                .map(str::to_owned);
         }
         if entry.state == State::Failed && matches!(job.task, Task::Backup { .. }) {
             entry.storage_failure = archive::short_of_space(&self.0.directory)
@@ -906,6 +927,7 @@ fn claim_due(
             task,
             phase: None,
             storage_failure: None,
+            damaged_object: None,
             state: State::Queued,
             at: at.to_string(),
         };
@@ -1285,6 +1307,25 @@ mod tests {
     }
 
     #[test]
+    fn a_server_of_before_reads_the_history_of_a_damaged_object() {
+        let directory = tempfile::tempdir().unwrap();
+        let record = serde_json::json!({"id":"0123456789abcdef0123456789abcdef",
+            "task":{"type":"configure_cloud"}, "state":"failed",
+            "storage_failure":"integrity", "damaged_object":"abc.v1.3",
+            "at":"2026-12-04T00:00:00Z"});
+        let history = History {
+            jobs: vec![serde_json::from_value(record).unwrap()],
+            ..History::default()
+        };
+        save_history(directory.path(), &history).unwrap();
+        let saved =
+            std::fs::read_to_string(directory.path().join("operations-history.json")).unwrap();
+        assert!(!saved.contains("damaged_object"), "{saved}");
+        assert!(saved.contains("integrity"), "{saved}");
+        assert!(read_history(directory.path()).is_ok());
+    }
+
+    #[test]
     fn storage_failure_history_uses_only_known_codes() {
         let record = serde_json::json!({"id":"test", "task":{"type":"configure_cloud"},
             "state":"failed", "at":"2026-12-04T00:00:00Z"});
@@ -1310,6 +1351,7 @@ mod tests {
             (crate::object_storage::DENIED, "remote_denied"),
             (crate::object_storage::MISSING, "remote_missing"),
             (crate::object_storage::INTERRUPTED, "read_interrupted"),
+            (crate::object_storage::SLOW, "read_interrupted"),
         ] {
             job.storage_failure = StorageFailure::from_error(message);
             let saved = serde_json::to_value(&job).unwrap();
@@ -1489,6 +1531,7 @@ mod tests {
                 },
                 phase: None,
                 storage_failure: None,
+                damaged_object: None,
                 state: State::Completed,
                 at: "2026-11-17T00:00:00Z".to_owned(),
             });

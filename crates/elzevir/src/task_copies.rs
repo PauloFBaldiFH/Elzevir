@@ -298,6 +298,7 @@ mod tests {
             state,
             phase: None,
             storage_failure: None,
+            damaged_object: None,
             at: moment.to_string(),
         }
     }

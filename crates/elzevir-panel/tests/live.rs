@@ -1613,6 +1613,7 @@ fn interrupted_upload() -> Panel {
             job: "job".into(),
             archive: id,
             state: "dav-interrupted",
+            damaged: None,
         });
     }
     panel
@@ -1644,6 +1645,31 @@ fn webdav_retry_is_visible_after_interruption_even_with_an_older_receipt() {
                     assert!(rendered.contains(".elzevir.zst"), "{rendered}");
                     assert!(rendered.contains(&m.get("bc-keyless")), "{rendered}");
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_slow_line_and_a_damaged_part_say_what_to_do() {
+    let mut panel = interrupted_upload();
+    panel.backups.page = elzevir_panel::BackupPage::Result;
+    let part = format!("{}.v1.12", "0123456789abcdef".repeat(4));
+    for (state, damaged, help) in [
+        ("dav-slow", None, "dav-help-slow"),
+        ("dav-corrupt", Some(part), "dav-help-delete"),
+    ] {
+        if let Mode::Live(live) = &mut panel.mode {
+            let ops = &mut live.snapshot.as_mut().unwrap().operations;
+            ops.webdav_attempts[0].state = state;
+            ops.webdav_attempts[0].damaged = damaged;
+        }
+        for lang in ["en", "pt-BR"] {
+            let m = Messages::new(lang).unwrap();
+            let shown = sized_screen(&panel, lang, 80, 24);
+            let help = m.values(help, &[("file", "01234567….v1.12".into())]);
+            for text in [m.get(state), help, m.get("dav-resend")] {
+                assert!(shown.contains(&text), "{text}\n{shown}");
             }
         }
     }
@@ -1745,6 +1771,7 @@ fn a_reopened_panel_keeps_download_history_separate_from_uploads() {
                 job,
                 archive: "a".repeat(32),
                 state: state_key,
+                damaged: None,
             }];
         }
         for lang in ["en", "pt-BR"] {
@@ -1968,6 +1995,7 @@ fn download_history_distinguishes_local_failures_for_the_same_archive() {
                     job,
                     archive: "a".repeat(32),
                     state,
+                    damaged: None,
                 });
             }
         }
@@ -2024,6 +2052,7 @@ fn uncertain_or_interrupted_download_guides_the_operator_even_after_reopening() 
                     job,
                     archive: archive.clone(),
                     state,
+                    damaged: None,
                 }];
                 ops.recovery_result = (!reopened).then(|| elzevir_panel::WebdavRecovery {
                     archive: archive.clone(),
@@ -2127,6 +2156,7 @@ fn failed_recovery_offers_guidance_in_a_compact_terminal() {
                 archive: result.archive,
                 job: "job".into(),
                 state: result.state,
+                damaged: None,
             });
         }
         for (language, hint) in [

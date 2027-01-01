@@ -48,6 +48,7 @@ fn well() -> ServerHealth {
     ServerHealth {
         names_gone: Some(Vec::new()),
         has_file: true,
+        has_certificates: true,
         search: Some(SearchHealth {
             changes: WaitingChanges {
                 waiting: 0,

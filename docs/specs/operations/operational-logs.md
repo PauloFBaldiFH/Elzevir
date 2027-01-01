@@ -14,7 +14,8 @@
    could not read (`indexer.record_unread`), what each task did, that it
    failed, or which record it could not read (`task.record_unread`), the
    requests of the protocols, and what failed inside the system
-   (items 7 to 11), and what did not go out or was not copied (item 13).
+   (items 7 to 11), what did not go out or was not copied (item 13), and a
+   computer without certificates (`connections.no_certificates`).
    The context is `institution = local` (one institution per process)
    and the random run identity. Startup includes the PID. Commits include
    only the numeric effect count.

@@ -16,10 +16,11 @@ async fn large_copy_requires_a_verified_set_and_recovers_in_order() {
     op.write(&last, "bad bytes").await.unwrap();
     let upload = || put_file(&op, File::open(&source).unwrap(), &digest);
     op.write(&digest, "shadow").await.unwrap();
-    assert_eq!(upload().await.unwrap_err(), CORRUPT);
+    assert_eq!(upload().await.unwrap_err(), damaged(&digest));
     assert!(!op.exists(&format!("{digest}.v1.0")).await.unwrap());
     op.delete(&digest).await.unwrap();
-    assert_eq!(upload().await.unwrap_err(), CORRUPT);
+    // It says which part to delete, and with it gone the rest is used as it is.
+    assert_eq!(upload().await.unwrap_err(), damaged(&last));
     assert!(!op.exists(&marker).await.unwrap());
     assert!(get(&op, &digest, &output).await.is_err());
     assert!(!output.exists());
@@ -47,6 +48,9 @@ async fn large_copy_requires_a_verified_set_and_recovers_in_order() {
     op.write(&marker, "999999999999999").await.unwrap();
     assert!(get(&op, &digest, &other).await.is_err());
     assert!(!other.exists());
+    assert_eq!(upload().await.unwrap_err(), damaged(&last));
+    op.delete(&last).await.unwrap();
+    assert_eq!(upload().await.unwrap_err(), damaged(&marker));
 }
 
 #[test]

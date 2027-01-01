@@ -102,7 +102,13 @@ pub(super) fn transfer(
     let blocked = blocked(panel, artifact);
     let retry = matches!(
         state,
-        "dav-unconfirmed" | "dav-interrupted" | "dav-denied-upload" | "dav-limit" | "dav-full"
+        "dav-unconfirmed"
+            | "dav-interrupted"
+            | "dav-denied-upload"
+            | "dav-limit"
+            | "dav-full"
+            | "dav-slow"
+            | "dav-corrupt"
     );
     let label = if retry && blocked.is_none() {
         "dav-resend"
@@ -131,13 +137,36 @@ pub(super) fn transfer(
         "dav-denied-upload" => Some("dav-help-denied"),
         "dav-limit" => Some("dav-help-limit"),
         "dav-full" => Some("dav-help-full"),
+        "dav-slow" => Some("dav-help-slow"),
         "dav-corrupt" => Some("dav-help-corrupt"),
         "dav-unconfirmed" | "dav-interrupted" => Some("dav-help-unconfirmed"),
         "dav-none" => Some("dav-help-idle"),
         _ => None,
     });
     if let Some(key) = help {
-        line(ui.f, row(area, 2, 1), ui.m.get(key), theme::MUTED, false);
+        let damaged = damaged(ops, &artifact.id).filter(|_| key == "dav-help-corrupt");
+        let text = damaged.map_or_else(
+            || ui.m.get(key),
+            |name| {
+                ui.m.values("dav-help-delete", &[("file", short_name(name))])
+            },
+        );
+        line(ui.f, row(area, 2, 1), text, theme::MUTED, false);
+    }
+}
+
+/// The object that the last transfer of this archive found damaged.
+fn damaged<'a>(ops: &'a Operations, archive: &str) -> Option<&'a str> {
+    let attempt = ops.webdav_attempts.iter().find(|a| a.archive == archive)?;
+    attempt.damaged.as_deref()
+}
+
+/// A name that fits the line: the beginning of the archive's digest, which sixty-four
+/// letters write, and its end, which tells the parts from one another.
+fn short_name(name: &str) -> String {
+    match name.get(..8).zip(name.get(64..)) {
+        Some((start, end)) => format!("{start}…{end}"),
+        None => name.to_owned(),
     }
 }
 

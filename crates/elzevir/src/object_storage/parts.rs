@@ -2,8 +2,8 @@
 //! `WebDAV` accepts one buffer per PUT. A versioned length record commits an
 //! ordered set of bounded objects after their combined read-back hash matches.
 use super::{
-    CORRUPT, File, LIMIT, MISSING, Operator, PART, Read, Sha256, Write, bounded, check_hash, put,
-    read_object, write_missing,
+    CORRUPT, File, LIMIT, MISSING, Operator, PART, Read, Sha256, Write, bounded, check_hash,
+    damaged, put, read_back, read_object, write_missing,
 };
 use sha2::Digest as _;
 
@@ -77,7 +77,7 @@ pub(super) async fn put_file(op: &Operator, mut file: File, digest: &str) -> Res
     }
     // Recovery reads a single object first. A conflicting one would hide this set.
     if op.exists(digest).await.map_err(|e| super::failure(&e))? {
-        return Err(CORRUPT.into());
+        return Err(damaged(digest));
     }
     let mut sum = Sha256::new();
     for index in 0..size.div_ceil(PART) {
@@ -86,18 +86,24 @@ pub(super) async fn put_file(op: &Operator, mut file: File, digest: &str) -> Res
         let mut data = vec![0; usize::try_from(length).map_err(|_| CORRUPT)?];
         file.read_exact(&mut data)
             .map_err(|_| "Cannot read the staged file.")?;
+        sum.update(&data);
+        let sent = Sha256::digest(&data);
         write_missing(op, &key, data).await?;
-        if read_object(op, &key, length, std::io::sink(), &mut sum).await? != length {
-            return Err(CORRUPT.into());
+        let mut stored = Sha256::new();
+        read_back(op, &key, length, &mut stored).await?;
+        if stored.finalize() != sent {
+            return Err(damaged(&key));
         }
     }
     check_hash(sum, digest)?;
     let marker = format!("{digest}.parts-v1");
     write_missing(op, &marker, size.to_string().into_bytes()).await?;
-    if read_size(op, &marker).await? != size {
-        return Err(CORRUPT.into());
+    match read_size(op, &marker).await {
+        Ok(stored) if stored == size => Ok(()),
+        Err(error) if error == MISSING => Err(super::UNCONFIRMED.into()),
+        Err(error) if error != CORRUPT => Err(error),
+        Ok(_) | Err(_) => Err(damaged(&marker)),
     }
-    Ok(())
 }
 
 pub(super) async fn download(

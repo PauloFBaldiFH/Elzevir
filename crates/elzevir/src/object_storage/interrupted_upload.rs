@@ -25,8 +25,12 @@ impl HttpTransport for LostAcknowledgement {
 async fn lost_upload_acknowledgement_requires_matching_remote_bytes() {
     for (stored, expected) in [
         (Some(b"managed archive".as_slice()), Ok(())),
-        (Some(b"damaged".as_slice()), Err(CORRUPT)),
-        (None, Err(MISSING)),
+        (
+            Some(b"damaged".as_slice()),
+            Err(damaged(&hash(b"managed archive"))),
+        ),
+        // The folder is there: it is the copy that did not arrive.
+        (None, Err(UNCONFIRMED.to_owned())),
     ] {
         let bytes = b"managed archive";
         let digest = hash(bytes);
@@ -90,7 +94,7 @@ async fn lost_upload_acknowledgement_requires_matching_remote_bytes() {
                 opendal_http_transport_reqwest::ReqwestTransport::new(client),
             )));
         let result = put(&op.with_context(ctx), bytes.to_vec(), &digest).await;
-        assert_eq!(result, expected.map_err(str::to_owned));
+        assert_eq!(result, expected);
         assert_eq!(uploads.load(Ordering::SeqCst), 1);
         server.abort();
     }

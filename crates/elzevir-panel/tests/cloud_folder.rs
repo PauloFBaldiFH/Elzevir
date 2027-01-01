@@ -71,6 +71,7 @@ fn connect(panel: &mut Panel) {
         job: "a".repeat(32),
         archive: "b".repeat(32),
         state: "dav-confirmed",
+        damaged: None,
     }];
 }
 
