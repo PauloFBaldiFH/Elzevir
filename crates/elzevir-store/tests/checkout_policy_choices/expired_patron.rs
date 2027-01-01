@@ -46,6 +46,7 @@ fn renew_alone(library: &Library) -> Result<(), RenewRefusal> {
             by_patron: Some(library.patron),
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
             chosen_due: None,
         })),

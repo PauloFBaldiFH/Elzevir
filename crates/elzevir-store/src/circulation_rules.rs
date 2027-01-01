@@ -145,6 +145,7 @@ fn decide(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::shelf_rules::change(connection, change)
         }
         CirculationCommand::PlaceHold(request) => {
+            holds::sent_before(tx, command, (request.patron, request.send.as_ref()))?;
             let placer = if request.by_patron {
                 HoldPlacer::Patron
             } else {
@@ -156,7 +157,10 @@ fn decide(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             let asked = (request, tx.actor(), HoldPlacer::Terminal);
             holds::place_hold(connection, asked, &policy)
         }
-        CirculationCommand::HoldAnyEdition(asked) => hold_any_edition(connection, asked, &policy),
+        CirculationCommand::HoldAnyEdition(asked) => {
+            holds::sent_before(tx, command, (asked.patron, asked.send.as_ref()))?;
+            hold_any_edition(connection, asked, &policy)
+        }
         CirculationCommand::TakeEditionOut(removal) => take_edition_out(connection, removal),
         CirculationCommand::FollowRequests { at } => follow_requests(connection, at, &policy),
         CirculationCommand::CancelHold(request) => holds::cancel_hold(connection, request),

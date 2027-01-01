@@ -152,6 +152,7 @@ impl Family {
             until: None,
             note: None,
             at: AT.parse().unwrap(),
+            send: None,
             by_patron,
             without: Vec::new(),
         }

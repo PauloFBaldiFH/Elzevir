@@ -21,7 +21,7 @@ use jiff::tz::TimeZone;
 use crate::clock_watch::Clock;
 use crate::logging::{self, Event};
 use crate::notice_languages::NoticeLanguages;
-use crate::notice_queue::{self, Delivery, Done, RefusedKeys, failed};
+use crate::notice_queue::{self, Delivery, Done, RefusedKeys, Stopped, failed};
 
 /// How long between runs, as for e-mail.
 const EVERY: Duration = Duration::from_mins(15);
@@ -419,10 +419,10 @@ pub(crate) async fn run(
             Some((done, turn))
         })
         .await;
-        let mut reached = false;
+        let mut stopped = Some(Stopped::Unreachable);
         if let Ok(Some((done, next))) = done {
             turn = next;
-            reached = !done.stopped;
+            stopped = done.stopped;
             // A quiet run leaves no line in the log.
             if (done.sent, done.failed) != (0, 0) {
                 logging::emit(
@@ -435,8 +435,9 @@ pub(crate) async fn run(
                 );
             }
         }
-        if !reached {
-            logging::emit(&instance, Event::NoticesSendFailed { by: "phone" });
+        if let Some(stopped) = stopped {
+            let (by, cause) = ("phone", stopped.cause());
+            logging::emit(&instance, Event::NoticesSendFailed { by, cause });
         }
         tokio::select! {
             () = tokio::time::sleep(EVERY) => {}

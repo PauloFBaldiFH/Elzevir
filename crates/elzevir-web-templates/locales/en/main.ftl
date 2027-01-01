@@ -6418,6 +6418,8 @@ task-behind-failed = The last try failed. The server tries again every hour. Nex
 task-behind-failed-backup = The last backup failed. The server tries again by itself up to three times in the day. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
 task-behind-failed-remote-copy = The last copy did not leave this computer. The server tries again by itself when it can. Next step: if this is still here tomorrow, show it to whoever looks after the server.
 task-behind-failed-restore-rehearsal = The last backup did not open in the rehearsal, so it may not serve if it is needed. The server tries again tomorrow. Next step: make a new backup and use “Run now” here; if it fails again, show this to whoever looks after the server.
+task-behind-failed-database-check = The check of the database did not get to its end, so it is not known yet whether it is whole. The server tries again every hour. Next step: if this is still here tomorrow, show it to whoever looks after the server.
+task-behind-damaged = The database has damaged parts, and some records may not open. Delete no backup. Next step: show this today to whoever looks after the server, who checks the disk and restores the last good backup.
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-off = Off in this library.
 task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
@@ -6680,6 +6682,10 @@ health-backup-rehearsal = Restore rehearsal: { $last }
 health-backup-never = No backup was ever made. Whoever looks after the server chooses its days in the panel; one can be made now in Automatic tasks.
 health-backup-stays = No copy leaves this computer: if it breaks, the backup is lost with it. Whoever looks after the server chooses a place in the panel, under Cloud.
 health-backup-unrehearsed = Nobody knows yet whether the backup can be restored: it was never rehearsed. The server does it by itself; it can also be done now in Automatic tasks.
+health-database = Database
+health-database-about = Where everything the library records is kept. The server checks once a day that it is whole.
+health-database-now = Check: { $last }
+health-database-soon = The first check is made by itself in the next minutes.
 health-search = Changes on their way to the search
 health-search-about = What was changed and the search does not have yet. The desk goes on working by barcode.
 health-search-now = { $count ->
@@ -6706,7 +6712,7 @@ health-index-differs = { $documents } in the search and { $rows } in the databas
 health-index-unread = it could not be read.
 health-index-remade-damaged = the files of this search were damaged when the server started, and it was made again from the database. Nothing was lost.
 health-index-remade-ahead = when the server started, this search had changes the database does not have, which happens when the power goes out. It was made again from the database. See whether what was recorded in the last seconds before is there.
-health-index-trouble = A search does not match the database, and nothing is on its way. Whoever looks after the server makes the search index again.
+health-index-trouble = A search does not match the database, and nothing is on its way. Nothing was lost, but the search may not find everything. Next step, for whoever looks after the server: stop the server, delete only the folder “index” inside the data folder, and start it again. The search is made again by itself, and the desk works by barcode meanwhile.
 health-notices = Notices to patrons
 health-notices-about = What went out, failed, and waits, by channel.
 health-notices-email = E-mail
@@ -6822,6 +6828,10 @@ task-name-remote-copy = Copy outside the computer
 task-about-remote-copy = Sends the backup to the place the library chose, so that it is not lost with the computer.
 task-name-restore-rehearsal = Restore rehearsal
 task-about-restore-rehearsal = Opens the last backup in a separate place, to prove that it can be restored, and then deletes what it opened. The library’s data is not touched.
+task-name-database-check = Database check
+task-about-database-check = Reads the whole database, once a day, to find damaged parts before somebody needs them. It changes nothing.
+task-database-whole = The database is whole.
+task-database-damaged = The database has damaged parts.
 task-index-name = Search index
 task-index-about = Puts in the search what was cataloged or changed.
 task-index-next = Follows each change, within seconds
@@ -8153,6 +8163,7 @@ renewal-desk-title = Renewal
 renewal-desk-hint = Scan each item on loan; it is renewed under the same rules as on the patron's record.
 renewal-desk-renew = Renew
 renewal-desk-done = Renewed: { $barcode }, until { $date }.
+renewal-desk-moments-ago = { $barcode } had already been renewed at { $time }, until { $date }. Nothing was recorded again. To give it more time still, use the Renew button of the loan on the patron's record.
 renewal-desk-refused = Not renewed: { $barcode }.
 renewal-desk-not-on-loan = { $barcode } is not on loan.
 renewal-desk-look-up = Look up the item
@@ -9788,6 +9799,10 @@ trail-patrons-anonymize = Anonymized
 trail-patrons-delete = Record deleted
 trail-patrons-export = Data exported
 trail-patrons-link-sign-in = Linked to the login { $name }
+trail-patrons-register-by-sign-in = Registered by the login { $name }, and linked to it
+trail-patrons-bring-by-sign-in-names = Name changed by the login { $name }
+trail-patrons-bring-by-sign-in-email = E-mail changed by the login { $name }
+trail-patrons-bring-by-sign-in-both = Name and e-mail changed by the login { $name }
 trail-patrons-unlink-sign-in = Link to the login { $name } undone
 trail-patrons-set-password = Password changed
 trail-patrons-change-own-password = Password changed by the patron
@@ -10422,6 +10437,10 @@ hold-set-aside-transit = Send it to { $branch } for the hold.
 hold-error-wrong-item = This item cannot fill this hold.
 hold-error-of-partner = This book is of a partner library and came for one request, so it goes back when it is returned. Source: the request between libraries. Next step: ask a partner library for another one for this patron.
 hold-error-item-on-loan = This item was lent in the meantime, so the hold was not set aside and keeps its place in the queue. The next return of the item offers the hold again.
+hold-error-item-for-another = This item was set aside for another hold in the meantime, so this hold was not set aside and keeps its place in the queue. Read the item at Return to see who it is for.
+hold-error-item-withdrawn = This item was withdrawn in the meantime, so the hold was not set aside and keeps its place in the queue for the next item. If the withdrawal is a mistake, undo it in Item status and read the item at Return again.
+hold-error-item-lost = This item was marked as lost in the meantime, so the hold was not set aside and keeps its place in the queue. If the item is here, read it at Return again.
+hold-error-item-out-of-use = This item took a status that fills no hold in the meantime, so the hold was not set aside and keeps its place in the queue for the next item. If the status is a mistake, correct it in the item and read it at Return again.
 hold-error-other-edition = Another edition of the same request was set aside in the meantime, so this item is free. Check it in again to see who is next.
 hold-error-not-in-request = This hold is not part of a request for any edition.
 any-edition-error-off = The library takes no holds for any edition.
@@ -16652,7 +16671,7 @@ signin-patrons-return-address = For the patrons, the institution registers this 
 signin-patrons-no-address = The patrons cannot enter by it yet, because the server does not know the address of the public site. Next step: ask whoever looks after the server to write server.public_address in the server’s configuration file.
 signin-patrons-needs-test = To offer it to the patrons, test it first.
 signin-patrons-find = How to find the patron’s record the first time
-signin-patrons-find-hint = From the second time on, the person enters straight away, even if this number changes. Whoever is not found is told to go to the desk.
+signin-patrons-find-hint = From the second time on, the person enters straight away, even if this number changes. What happens to whoever is not found is chosen below.
 signin-find-external-id = By the external identifier (recommended)
 signin-find-card-number = By the card number
 signin-find-email = By the e-mail, when the institution says that it checked it. An address may be given to another person when somebody leaves.
@@ -16663,11 +16682,27 @@ signin-patrons-found = { $count ->
 }
 signin-patrons-field = Field of the institution’s login with this number
 signin-patrons-field-hint = The test above shows the names of the fields that came. For the e-mail, leave it blank.
+signin-newcomers = Who has no record at the library
+signin-newcomers-refuse = Do not let them in, and tell them to go to the desk
+signin-newcomers-ask = Let them in, and leave the registration waiting for the staff to confirm it
+signin-newcomers-ask-needs = It needs a patron category marked for new patrons to wait in, on the page of the categories.
+signin-newcomers-register = Register them at once, in the branch and the category below
+signin-newcomers-stopped = Nobody new is registered now: no patron category is marked for new patrons to wait in. Next step: mark one on the page of the categories, or choose another option here.
+signin-newcomers-hint = The record has the name, the number and the checked e-mail that the institution sends. Whoever may already be on file is not registered, and is told to go to the desk. The category is only for registering at once.
+signin-newcomers-branch = Branch of the new records
+signin-newcomers-category = Category of whoever is registered at once
+signin-newcomers-choose = Choose
+signin-brings = What each sign-in changes on the record
+signin-brings-hint = When the institution sends something different from what is on file, the library keeps what came. The category, the branch, the dates and the number never change by it.
+signin-brings-names = Surname and given name
+signin-brings-email = E-mail, when the institution says it was checked
 signin-patrons-offer = Offer to the patrons
-signin-patrons-save = Save how to find the record
+signin-patrons-save = Save what is chosen for the patrons
 signin-patrons-take-back = Stop offering to the patrons
 signin-patrons-refused-not-tested = Nothing was changed: this login was changed after its last test. Test it, then offer it to the patrons.
 signin-refused-patron-field = Nothing was changed: the name of the field is blank or has a space in it. Type it exactly as the test shows it.
+signin-refused-newcomer-place = Nothing was changed: choose the branch of the new records and, to register at once, the category too.
+signin-refused-no-waiting-category = Nothing was changed: no patron category is marked for new patrons to wait in. Next step: mark one on the page of the categories, or choose another option.
 opac-by-provider = Sign in with { $provider }
 opac-by-provider-nobody = The institution confirmed who you are, but the library did not find your record by it. Ask at the desk, or sign in with your card number and password.
 opac-by-provider-down = The institution’s login did not answer as it should. Try again later, or sign in with your card number and password.
@@ -16748,6 +16783,7 @@ trail-sign-in-about = Institution’s login { $name }
 trail-sign-in-gone = Institution’s login number { $number }, removed
 trail-sign-in-back = Back to the login
 trail-sign-in-add-provider = Login registered
+trail-sign-in-bring-provider = Login brought from Koha, without its secret
 trail-sign-in-edit-provider = Login changed:
 trail-sign-in-edit-provider-whole = Login changed (there is no earlier version in the History to compare)
 trail-sign-in-remove-provider = Login removed
@@ -16761,6 +16797,17 @@ trail-sign-in-offer-to-patrons = { $how ->
     [email] Offered to the patrons, whose record is found by the e-mail
     [card_number] Offered to the patrons, whose card number comes in the field { $field }
    *[external_id] Offered to the patrons, whose external identifier comes in the field { $field }
+}
+trail-sign-in-newcomers = { $newcomers ->
+    [ask] Who has no record: a registration waits for the staff.
+    [register] Who has no record: registered at once.
+   *[refuse] Who has no record: refused.
+}
+trail-sign-in-brings = { $brings ->
+    [names] Each sign-in brings the name.
+    [email] Each sign-in brings the e-mail.
+    [both] Each sign-in brings the name and the e-mail.
+   *[nothing] A sign-in changes nothing on the record.
 }
 trail-staff-invite-to-link = Invitation to link the account to the institution’s login
 trail-staff-take-invitation-back = Invitation cancelled

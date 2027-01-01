@@ -39,6 +39,10 @@ CARRIED = {
 # The updaters of every version refuse a LICENSE over 4 MiB.
 MOST = 3 * 1024 * 1024
 
+# Who holds the copyright of crates that were published without a notice and name no author:
+# the publisher that crates.io shows, by repository.
+HOLDERS = {"https://github.com/wravery/webview2-rs": ["Bill Avery"]}
+
 APACHE = "crates/elzevir-web/assets/blockly/LICENSE"
 
 MIT = """Copyright (c) {holders}
@@ -110,17 +114,26 @@ def home(crate):
     return "/".join(address.split("/")[:5]).lower()
 
 
-def lent_text(crate, siblings):
+def holders_of(crate):
+    """The people a crate names as its authors, without their addresses."""
+    return [re.sub(r"\s*<[^>]*>", "", author) for author in crate.get("authors") or []]
+
+
+def lent_text(crate, siblings, holders):
     """The notice of a crate that was published without one: that of a crate of the same
-    repository, or the text of a license it names."""
+    repository, or the text of a license it names. `holders` has the authors of each
+    repository, for a crate that names none."""
     if home(crate) and siblings.get(home(crate)):
         return siblings[home(crate)]
     names = re.split(r"[^A-Za-z0-9.\-]+", crate.get("license") or "")
     if "Apache-2.0" in names:
         return [text_of(ROOT / APACHE)]
-    holders = [re.sub(r"\s*<[^>]*>", "", author) for author in crate.get("authors") or []]
-    if "MIT" in names and holders:
-        return [MIT.format(holders=", ".join(holders))]
+    people = holders_of(crate) or holders.get(home(crate)) or HOLDERS.get(home(crate))
+    if "MIT" in names and people:
+        return [MIT.format(holders=", ".join(people))]
+    # "unless such copies [...] are solely in the form of machine-executable object code".
+    if "BSL-1.0" in names:
+        return [f"Under the license {crate['license']}, which asks for no notice in a program."]
     # The license asks for no notice.
     if "0BSD" in names or "CC0-1.0" in names:
         return [f"Under the license {crate['license']}, which asks for no notice."]
@@ -131,7 +144,10 @@ def notices(crates, carried, program="elzevir"):
     """Each text once, after the names of everything it is the notice of."""
     own = {id(crate): own_texts(crate) for crate in crates}
     siblings = {}
+    holders = {}
     for crate in crates:
+        if home(crate) and holders_of(crate):
+            holders.setdefault(home(crate), holders_of(crate))
         if own[id(crate)]:
             siblings.setdefault(home(crate), own[id(crate)])
     texts = {}
@@ -145,7 +161,7 @@ def notices(crates, carried, program="elzevir"):
         add(name, text_of(ROOT / path))
     for crate in crates:
         name = f"{crate['name']} {crate['version']}"
-        found = own[id(crate)] or lent_text(crate, siblings)
+        found = own[id(crate)] or lent_text(crate, siblings, holders)
         if not found:
             without.append(f"{name} ({crate.get('license')})")
         for text in found:

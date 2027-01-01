@@ -33,7 +33,7 @@ use crate::opac_holds::{SuggestedRecord, suggested_record};
 use crate::opac_rules::Viewer;
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{shown, today};
-use crate::security::tokens_match;
+use crate::security::{sending, tokens_match};
 use crate::session::Live;
 use crate::{AppState, render};
 
@@ -227,6 +227,7 @@ async fn list_page(state: &AppState, reader: &Reader, notice: Option<Notice>) ->
                     Some(SuggestedRecord::MayHold(pickup)) => SuggestionHoldRow::Offered {
                         pickup: pickup.id,
                         branch: pickup.name,
+                        send: sending(""),
                     },
                     Some(SuggestedRecord::InCatalog) | None => SuggestionHoldRow::None,
                 },

@@ -256,6 +256,7 @@ pub(crate) fn write_snapshot_zst(
     let output = if let Some(path) = output {
         path
     } else {
+        crate::as_owner::work(data_dir)?;
         let folder = data_dir.join("backups");
         make_directory(&folder)?;
         folder.join(format!("elzevir-{}.elzevir.zst", archive::identifier()?))
@@ -397,6 +398,7 @@ fn now(target: Target) -> Result<(), String> {
     let directory = &settings.data_dir;
     if crate::status::inspect(directory).state == "stopped" {
         let _lock = lock(directory)?;
+        crate::as_owner::work(directory)?;
         make_directory(&directory.join("backups"))?;
         let output = artifact(directory, &archive::identifier()?)?;
         let config = crate::server_config::snapshot(&settings)

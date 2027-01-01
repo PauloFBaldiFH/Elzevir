@@ -10,11 +10,13 @@ mod access_config;
 mod addresses;
 mod admin;
 mod age_run;
+mod as_owner;
 mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
 mod backup_archive;
 mod backup_cli;
+mod backup_leftovers;
 mod backup_retries;
 mod bin_purge_run;
 mod cancellation;
@@ -27,6 +29,7 @@ mod config;
 mod cover_finder;
 mod cover_run;
 mod covers_config;
+mod database_check;
 mod deleted_data;
 mod designation_run;
 mod desk_day_cli;
@@ -94,6 +97,7 @@ mod koha_recalls_cli;
 mod koha_report_groups_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
+mod koha_sign_in_providers_cli;
 mod koha_source_servers_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;
@@ -111,6 +115,7 @@ mod local_artifacts;
 mod local_disk;
 mod local_https;
 mod local_listener;
+mod log_ceiling;
 mod logging;
 mod lost_database;
 mod managed_restore;
@@ -166,6 +171,7 @@ mod sip2_server;
 mod sip2_tls;
 mod source_directory;
 mod sru_config;
+mod start_failure;
 mod starting_servers_cli;
 mod status;
 mod stoppable;
@@ -1762,7 +1768,29 @@ pub(crate) fn say_missing_secrets(loaded: &config::Loaded) {
     }
 }
 
+/// Serves the library until asked to stop. What kept the server from answering stays beside
+/// the library, for whoever started it as a service.
 fn serve_controlled(
+    settings: &server_config::Settings,
+    control: &shutdown::Control,
+    ready: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    let answered = std::cell::Cell::new(false);
+    let result = serve_library(settings, control, || {
+        ready()?;
+        answered.set(true);
+        start_failure::forget(&settings.data_dir);
+        Ok(())
+    });
+    if let Err(reason) = &result
+        && !answered.get()
+    {
+        start_failure::keep(&settings.data_dir, reason);
+    }
+    result
+}
+
+fn serve_library(
     settings: &server_config::Settings,
     control: &shutdown::Control,
     ready: impl FnOnce() -> Result<(), String>,
@@ -1772,6 +1800,7 @@ fn serve_controlled(
     }
     access_config::check_previous_hosts(&settings.data_dir, &settings.staff)?;
     let data_dir = &settings.data_dir;
+    as_owner::work(data_dir)?;
     let loaded = config::load(data_dir)?;
     say_loaded(data_dir, &loaded);
     let DataDir {

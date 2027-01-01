@@ -166,6 +166,19 @@ pub(crate) fn selected_service(
     verify(executable, directory, config, &binding.service)?;
     Ok(binding.service)
 }
+/// The data folder and the configuration `service` serves with the program `executable`;
+/// none when the program is not bound to that service.
+pub(crate) fn bound(
+    executable: &Path,
+    service: &str,
+) -> Result<Option<(PathBuf, PathBuf)>, String> {
+    let path = record_path(executable)?;
+    if std::fs::symlink_metadata(&path).is_err() {
+        return Ok(None);
+    }
+    let binding = read(&path)?;
+    Ok((binding.service == service).then_some((binding.directory, binding.config)))
+}
 pub(crate) fn release(executable: &Path, service: &str) -> Result<(), String> {
     let path = record_path(executable)?;
     if path.exists() && read(&path)?.service == service {

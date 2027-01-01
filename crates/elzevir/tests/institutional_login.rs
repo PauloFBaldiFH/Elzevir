@@ -12,6 +12,7 @@
 // and its like obey.
 #![cfg(target_os = "linux")]
 
+mod institution_newcomers;
 mod institution_only;
 mod running_server;
 

@@ -998,18 +998,18 @@ date: 2026-12-28
 
 A type of restriction in Koha may end by itself when the patron pays (`lift_after_payment`). In Elzevir a restriction the staff placed ends on its day or when the staff lift it. The report of the switch counts the patrons with a restriction of such a type ([patrons](specs/migration/koha-patrons.md), item 15a). Paulo approved on 2026-12-28 the plan of the audit of rules, which has every difference said to the library before it accepts the switch.
 
-## DEV-0073: A hold whose Item is lost or sent elsewhere goes back to the queue
+## DEV-0073: A hold whose Item is lost, withdrawn or sent elsewhere goes back to the queue
 
 ```deviation
 id: DEV-0073
 area: reservas
-koha: C4::Circulation::LostItem, circ/branchtransfers.pl, circ/returns.pl
-scenarios: crates/elzevir-store/tests/data/koha-hold-item-gone-oracle.tsv, crates/elzevir-store/tests/hold_rules/item_gone.rs
+koha: C4::Circulation::LostItem, Koha::Item::store, circ/branchtransfers.pl, circ/returns.pl
+scenarios: crates/elzevir-store/tests/data/koha-hold-item-gone-oracle.tsv, crates/elzevir-store/tests/data/koha-audit-code-cases.tsv, crates/elzevir-store/tests/hold_rules/item_gone.rs
 decided_by: Paulo
 date: 2026-12-29
 ```
 
-An Item waits on the hold shelf for a patron, or travels to them. When the staff say it is lost, send it by hand to another branch, or cancel its trip, Koha leaves the hold as it was: the patron is told to pick up a lost book, or waits for one that nobody sends. Elzevir puts the hold back at the head of the queue in the three cases, as both do when the desk lends the Item to someone else, and says so to the desk. A loan written down while the server was off does the same, where Koha's leaves the hold with the Item ([holds](specs/circulation/holds.md), item 16b).
+An Item waits on the hold shelf for a patron, or travels to them. When the staff say it is lost, withdraw it, make it not for loan, send it by hand to another branch, or cancel its trip, Koha leaves the hold as it was: the patron is told to pick up a lost book, or waits for one that nobody sends, while another copy that comes back is not offered to them. Elzevir puts the hold back at the head of the queue in all these cases, as both do when the desk lends the Item to someone else, and says so to the desk. A loan written down while the server was off does the same, where Koha's leaves the hold with the Item ([holds](specs/circulation/holds.md), item 16b).
 
 ## DEV-0074: The notices of the days the server was off go out when it is on again
 
@@ -1440,10 +1440,23 @@ date: 2026-12-31
 
 In Koha, a mandatory field is checked by the script of the cataloging page alone: a form sent without it is saved, even without a title, and so is a record of the REST API or of an import. In Elzevir, the server refuses the form of a person who creates a record without a required field, or who empties one, and says which field and which template. An import, a batch, a merge, an undo and the protocols are still never refused: their records come in and are marked as incomplete ([record templates](specs/catalog/record-templates.md), items 8 to 10).
 
-## DEV-0107: A patron's wrong passwords at a terminal make the card wait, and the wait ends by itself
+## DEV-0107: The same Item read twice in Renewal is renewed once
 
 ```deviation
 id: DEV-0107
+area: circulacao
+koha: circ/renew.pl, C4::Circulation::AddRenewal
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/rental_fees.rs, crates/elzevir/tests/operate_by_code/repeated.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+Koha's renewal desk renews at each reading, so a book read twice by mistake takes two periods from the patron's renewals and, where the library charges for a loan, two fees. At the staff's desk Elzevir answers that the loan had already been renewed, and writes nothing, when the staff renewed it in the last 5 minutes, as it answers a checkout or a return read twice (DEV-0015; [operating by code](specs/catalog/barcode-scan.md), item 30). The button of the loan on the patron's record renews each time, the patron's own renewal is not counted as the desk's, and self-service terminals keep the 60 seconds of DEV-0086.
+
+## DEV-0108: A patron's wrong passwords at a terminal make the card wait, and the wait ends by itself
+
+```deviation
+id: DEV-0108
 area: sip2
 koha: C4::SIP::ILS::Patron::check_password, C4::Auth::checkpw, Koha::Patron::account_locked
 scenarios: crates/elzevir/tests/sip2_patron_passwords/mod.rs, crates/elzevir/tests/data/koha-sip2-patron-passwords-oracle.tsv

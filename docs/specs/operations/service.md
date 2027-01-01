@@ -64,6 +64,16 @@
    holds the lock while waiting. The manager's external deadline can forcibly
    terminate it. WAL recovery guarantees apply in that case, without claiming
    clean shutdown. Service status is separate from `elzevir status`.
+10. **`start` and `restart` wait for the library to answer**, for a minute at
+    most, and only then say that the service started. The configuration is read
+    before the service is touched, so a mistake in it stops nothing that runs.
+    A server that ends before it answers leaves the reason in
+    `start-failure.txt`, a private file of the data folder, which goes away at
+    the next start that works. `start`, `restart`, and `service status` (in
+    `reason`) show it. When the program that runs the command is not the one
+    the service runs, it cannot tell, and says that the start was asked for.
+    A unit of systemd that waits for another try after a failure is `failed`,
+    and not `starting`.
 
 ## 1a. Before installing by hand
 

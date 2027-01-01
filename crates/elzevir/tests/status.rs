@@ -96,6 +96,77 @@ fn status_tracks_live_and_stopped_servers_despite_stale_metadata() {
     assert!(report["catalog_url"].is_null() && report["staff_url"].is_null());
 }
 
+/// docs/specs/operations/service.md, item 10.
+#[test]
+fn what_kept_the_server_from_starting_stays_until_it_starts() {
+    let root = tempfile::tempdir().unwrap();
+    let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = taken.local_addr().unwrap().to_string();
+    let refused = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["serve", "--listen", &port, "--data-dir"])
+        .arg(root.path())
+        .output()
+        .unwrap();
+    assert!(!refused.status.success());
+    let kept = root.path().join("start-failure.txt");
+    let reason = std::fs::read_to_string(&kept).unwrap();
+    assert!(
+        reason.contains(&format!("cannot listen on {port}")),
+        "{reason}"
+    );
+    let _server = start(root.path());
+    assert!(!kept.exists());
+}
+
+/// docs/specs/operations/backup.md, "Run by the administrator". Only an administrator can
+/// give files to another account, so without one there is nothing to try.
+#[cfg(target_os = "linux")]
+#[test]
+fn what_an_administrator_runs_belongs_to_the_owner_of_the_library() {
+    use std::os::unix::fs::{MetadataExt as _, chown, symlink};
+    const OWNER: u32 = 65_534;
+    fn of_root(folder: &Path, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            let seen = std::fs::symlink_metadata(&path).unwrap();
+            if seen.uid() == 0 {
+                found.push(path.file_name().unwrap().to_str().unwrap().to_owned());
+            }
+            if seen.is_dir() {
+                of_root(&path, found);
+            }
+        }
+    }
+    let root = tempfile::tempdir().unwrap();
+    if std::fs::metadata(root.path()).unwrap().uid() != 0 {
+        // Only an administrator can try it.
+        return;
+    }
+    let (data, system) = (root.path().join("data"), root.path().join("system"));
+    std::fs::create_dir(&data).unwrap();
+    std::fs::write(&system, "a file of the system").unwrap();
+    // As earlier versions left it: everything of the administrator but the folder and the database.
+    drop(start(&data));
+    for owned in [&data, &data.join("elzevir.db")] {
+        chown(owned, Some(OWNER), Some(OWNER)).unwrap();
+    }
+    std::fs::hard_link(&system, data.join("logs/second-name")).unwrap();
+    symlink(&system, data.join("logs/link")).unwrap();
+    let backup = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["backup", "now", "--data-dir"])
+        .arg(&data)
+        .output()
+        .unwrap();
+    assert!(backup.status.success(), "{backup:?}");
+    drop(start(&data));
+    let mut found = Vec::new();
+    of_root(&data, &mut found);
+    found.sort();
+    // `stdout.log` is this test's own.
+    assert_eq!(found, ["link", "second-name", "stdout.log"]);
+    assert_eq!(std::fs::metadata(&system).unwrap().uid(), 0);
+}
+
 #[test]
 fn without_a_directory_status_reads_the_default_one_and_creates_nothing() {
     let root = tempfile::tempdir().unwrap();

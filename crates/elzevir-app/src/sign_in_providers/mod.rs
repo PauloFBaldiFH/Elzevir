@@ -13,6 +13,7 @@ use crate::staff::StaffId;
 mod flow;
 mod issuer;
 mod links;
+mod newcomers;
 mod patrons;
 
 pub use flow::{
@@ -24,6 +25,7 @@ pub use links::{
     AccountLinks, AccountProvider, INVITATION_LASTS, InvitationDigest, LinkCommand, LinkError,
     LinkRefusal, LinkedBy, NamedProvider, SESSION_AT_MOST, StaffLinks,
 };
+pub use newcomers::{Brings, Names, Newcomers};
 pub use patrons::{
     Arrival, FindBy, PatronLink, PatronLinkCommand, PatronLinkError, PatronLinkRefusal,
     PatronLinks, PatronOffer,
@@ -98,6 +100,9 @@ pub enum ProviderProblem {
     /// The field of the provider with the number of the patron has no name (item 26).
     #[error("the field with the number of the patron is not named")]
     PatronField,
+    /// The branch or the category of the new records is missing or gone (item 39).
+    #[error("where the new records are made is not chosen")]
+    NewcomerPlace,
 }
 
 impl ProviderEntry {
@@ -216,6 +221,8 @@ impl SignInProvider {
 pub enum ProviderCommand {
     /// Registers one.
     Add(Box<ProviderEntry>),
+    /// Registers one of a Koha, by the switch alone and without a secret (item 45).
+    BringFromKoha(Box<ProviderEntry>),
     /// Writes everything about one again.
     Edit {
         /// Which one.
@@ -267,6 +274,7 @@ impl ProviderCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Add(_) => "sign_in.add_provider",
+            Self::BringFromKoha(_) => "sign_in.bring_provider",
             Self::Edit { .. } => "sign_in.edit_provider",
             Self::Remove { .. } => "sign_in.remove_provider",
             Self::Tested { .. } => "sign_in.provider_tested",

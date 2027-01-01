@@ -175,6 +175,7 @@ pub(super) fn place(setup: &Setup, patron: PatronId, barcode: &str, how: &str) {
                 setup.unit
             },
             at: zoned(ASKED),
+            send: None,
             by_patron: false,
             from: None,
             until: None,

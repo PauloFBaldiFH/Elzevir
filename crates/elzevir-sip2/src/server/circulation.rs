@@ -484,6 +484,7 @@ fn renewal(
         by_patron: None,
         as_shown: None,
         self_check: true,
+        at_desk: false,
         through_api: false,
         chosen_due: None,
     });

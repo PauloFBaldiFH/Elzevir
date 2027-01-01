@@ -5,7 +5,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use elzevir_app::sign_in_providers::{
-    Email, FindBy, PatronOffer, Person, ProviderEntry, ProviderId, SecretState, Unfit,
+    Brings, Email, FindBy, Newcomers, PatronOffer, Person, ProviderEntry, ProviderId, SecretState,
+    Unfit,
 };
 use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair as _};
 use serde_json::json;
@@ -260,6 +261,8 @@ fn a_person_is_proved_by_a_whole_answer() {
             issuer: ISSUER.into(),
             subject: "f3a1".into(),
             name: Some("Ana Fictícia".into()),
+            family_name: None,
+            given_name: None,
             email: Some(Email {
                 address: "ana@ficticia.example".into(),
                 verified: true,
@@ -272,12 +275,24 @@ fn a_person_is_proved_by_a_whole_answer() {
 }
 
 #[test]
+fn the_names_come_apart_when_the_provider_parts_them() {
+    let talk = Talk::new();
+    talk.set("family_name", json!(" Fictícia "));
+    talk.set("given_name", json!("Ana"));
+    let person = talk.sign_in().unwrap().person;
+    assert_eq!(person.family_name.as_deref(), Some("Fictícia"));
+    assert_eq!(person.given_name.as_deref(), Some("Ana"));
+}
+
+#[test]
 fn the_number_of_a_patron_comes_from_the_field_the_library_chose() {
     let talk = Talk::new();
     let offered = |field: &str| SignInProvider {
         for_patrons: Some(PatronOffer {
             find_by: FindBy::ExternalId,
             field: Some(field.to_owned()),
+            newcomers: Newcomers::Refuse,
+            brings: Brings::default(),
         }),
         ..registered()
     };

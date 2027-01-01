@@ -45,6 +45,7 @@ pub(crate) fn rehearse(
             by_patron: None,
             as_shown: None,
             self_check: false,
+            at_desk: false,
             through_api: false,
             chosen_due: None,
         };

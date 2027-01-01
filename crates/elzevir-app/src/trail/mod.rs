@@ -1024,7 +1024,27 @@ fn minute(at: &jiff::Zoned) -> i64 {
 }
 
 /// The links of a patron at the institution's sign-in.
-const PATRON_SIGN_IN_KINDS: [&str; 2] = ["patrons.link_sign_in", "patrons.unlink_sign_in"];
+const PATRON_SIGN_IN_KINDS: [&str; 4] = [
+    "patrons.link_sign_in",
+    "patrons.register_by_sign_in",
+    "patrons.bring_by_sign_in",
+    "patrons.unlink_sign_in",
+];
+
+/// Which part of the record the institution's sign-in brought, after a dot; nothing for the
+/// commands that bring none (institutional-login.md, item 44).
+fn brought(command: &Value) -> &'static str {
+    let fields = command.get("fields").and_then(Value::as_array);
+    let Some(fields) = fields.filter(|fields| !fields.is_empty()) else {
+        return "";
+    };
+    let email = fields.iter().any(|field| field == "email");
+    match (email, fields.len()) {
+        (true, 1) => ".email",
+        (true, _) => ".both",
+        (false, _) => ".names",
+    }
+}
 
 /// The line of a command this build cannot read: its kind, and the Item, the desk
 /// exception and the chosen due date of a circulation command, which stay when an ended
@@ -1047,7 +1067,7 @@ fn without_patron(entry: &TrailEntry) -> What {
         && let Some(name) = command.get("provider").and_then(Value::as_str)
     {
         return What::Named {
-            kind: entry.kind.clone(),
+            kind: format!("{}{}", entry.kind, brought(&command)),
             name: name.to_owned(),
         };
     }

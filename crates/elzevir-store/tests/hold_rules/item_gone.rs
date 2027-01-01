@@ -9,6 +9,7 @@
 use elzevir_app::circulation_settings::{ChoiceKey, ChoiceValue};
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::HoldCancellation;
+use elzevir_app::item_list::{ItemListChange, ItemResult, ListLoans, ListSet, ListedOutcome};
 use elzevir_app::item_status::{ItemStatusChange, StatusKind};
 use elzevir_app::loans::{CheckedOut, LoanDesk as _};
 use elzevir_app::pending::CirculationPending as _;
@@ -17,6 +18,7 @@ use elzevir_app::undo_checkout::UndoCheckout;
 use elzevir_app::waiting_holds::{CollectWaitingHold, CollectedDestination};
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::checkin::{Destination, TransferReason};
+use elzevir_domain::hold::HoldMatch;
 
 use super::*;
 
@@ -73,9 +75,13 @@ impl Network {
 
     /// Bia's hold on the title, to pick up at `pickup`.
     pub(super) fn hold(&self, pickup: BranchId) -> HoldId {
+        self.hold_of(self.bia, pickup)
+    }
+
+    fn hold_of(&self, patron: PatronId, pickup: BranchId) -> HoldId {
         let output = self.send(CirculationCommand::PlaceHold(HoldRequest {
             exception: None,
-            patron: self.bia,
+            patron,
             barcode: "000A".to_owned(),
             level: HoldLevel::Record,
             pickup,
@@ -83,6 +89,7 @@ impl Network {
             until: None,
             note: None,
             at: day(2),
+            send: None,
             by_patron: false,
         }));
         let CirculationOutput::HoldPlaced(placed) = output else {
@@ -92,8 +99,12 @@ impl Network {
     }
 
     fn read(&self, desk: BranchId, on: u8) -> elzevir_app::loans::CheckedIn {
+        self.read_copy("000A", desk, on)
+    }
+
+    fn read_copy(&self, barcode: &str, desk: BranchId, on: u8) -> elzevir_app::loans::CheckedIn {
         let output = self.send(CirculationCommand::Checkin(CheckinRequest {
-            barcode: "000A".to_owned(),
+            barcode: barcode.to_owned(),
             desk,
             at: day(on),
             returned: None,
@@ -110,13 +121,25 @@ impl Network {
 
     /// Sets the Item aside at the Central branch for `hold`: it waits there or travels.
     fn set_aside(&self, hold: HoldId) {
-        self.send(CirculationCommand::SetHoldAside(HoldAside {
+        assert_eq!(self.confirm(hold), Ok(()));
+    }
+
+    /// The desk's confirmation that the Item is set aside for `hold`, or why it is refused.
+    fn confirm(&self, hold: HoldId) -> Result<(), HoldRefused> {
+        let command = CirculationCommand::SetHoldAside(HoldAside {
             hold,
             barcode: "000A".to_owned(),
             desk: self.library.central,
             branch_desk: None,
             at: day(3),
-        }));
+        });
+        match submit(&self.library.store, WriteCommand::Circulation(command)) {
+            Ok(_) => Ok(()),
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Hold(
+                refusal,
+            )))) => Err(refusal),
+            other => panic!("{other:?}"),
+        }
     }
 
     pub(super) fn lend_to_ana(&self) -> CheckedOut {
@@ -202,9 +225,15 @@ impl Network {
 
     /// The staff mark the Item as lost; whether its hold went back to the queue.
     fn lose(&self) -> bool {
+        self.mark(StatusKind::Lost)
+    }
+
+    /// The staff give the Item the first status of `kind`; whether its hold went back to the
+    /// queue.
+    fn mark(&self, kind: StatusKind) -> bool {
         let output = self.send(CirculationCommand::SetItemStatus(ItemStatusChange {
             item: ItemId(1),
-            kind: StatusKind::Lost,
+            kind,
             from: 0,
             to: 1,
             desk: None,
@@ -215,6 +244,32 @@ impl Network {
             panic!("{output:?}");
         };
         changed.hold_back
+    }
+
+    /// The staff change one field of the Item in a batch; whether its hold went back.
+    fn in_batch(&self, set: ListSet) -> bool {
+        let change = ItemListChange {
+            items: vec![ItemId(1)],
+            set: vec![set],
+            loans: ListLoans::Kept,
+            desk: None,
+            at: Some(day(4)),
+        };
+        let command = WriteCommand::Catalog(CatalogCommand::ChangeItemList(Box::new(change)));
+        match submit(&self.library.store, command) {
+            Ok(WriteOutput::Catalog(CatalogOutput::ItemListChanged(outcomes))) => {
+                match &outcomes[..] {
+                    [
+                        ListedOutcome {
+                            result: ItemResult::Changed { circulation, .. },
+                            ..
+                        },
+                    ] => circulation.hold_back,
+                    other => panic!("{other:?}"),
+                }
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     /// The staff send the Item and ignore its hold; whether the hold went back to the queue.
@@ -355,6 +410,88 @@ fn an_item_lost_sent_away_or_stopped_gives_its_hold_back_and_says_so() {
     network.set_aside(hold);
     assert!(network.lose());
     assert_eq!(network.state().0, ["queue 1 - -"]);
+}
+
+#[test]
+fn an_item_withdrawn_gives_its_hold_back_and_another_copy_answers_it() {
+    let network = network();
+    let here = network.library.central;
+    network.library.item("000B", ItemStatus::default());
+    let hold = network.hold(here);
+    network.set_aside(hold);
+    assert!(!network.mark(StatusKind::Damaged), "damaged keeps its hold");
+    assert_eq!(network.state().0, ["W 0 1 2026-11-10"]);
+
+    assert!(network.mark(StatusKind::Withdrawn));
+    assert_eq!(network.state().0, ["queue 1 - -"]);
+    let other = network.read_copy("000B", here, 5);
+    assert_eq!(other.hold.unwrap().found, HoldMatch::Reserved(hold));
+}
+
+#[test]
+fn an_item_withdrawn_on_its_way_gives_its_hold_back_and_still_travels() {
+    let network = network();
+    let hold = network.hold(network.annex);
+    network.set_aside(hold);
+    assert!(network.mark(StatusKind::Withdrawn));
+    assert_eq!(network.state().0, ["queue 1 - -"]);
+    assert_eq!(network.state().1, ["Central > Annex Reserve"]);
+}
+
+#[test]
+fn a_batch_that_takes_an_item_out_of_circulation_gives_its_hold_back() {
+    for (set, back) in [
+        (ListSet::Withdrawn(1), true),
+        (ListSet::NotForLoan(1), true),
+        (ListSet::Damaged(1), false),
+    ] {
+        let network = network();
+        let hold = network.hold(network.library.central);
+        network.set_aside(hold);
+        assert_eq!(network.in_batch(set.clone()), back, "{set:?}");
+        let queue = if back {
+            "queue 1 - -"
+        } else {
+            "W 0 1 2026-11-10"
+        };
+        assert_eq!(network.state().0, [queue], "{set:?}");
+    }
+}
+
+#[test]
+fn a_late_confirmation_leaves_an_item_that_no_longer_serves() {
+    // Two desks read the Item in and it is offered to Bia; the other desk was faster.
+    let taken = network();
+    let here = taken.library.central;
+    let (bia, ana) = (taken.hold(here), taken.hold_of(taken.ana, here));
+    taken.set_aside(ana);
+    assert_eq!(taken.confirm(bia), Err(HoldRefused::ItemForAnother));
+    assert_eq!(taken.state().0, ["queue 1 - -", "W 0 1 2026-11-10"]);
+    // The one it waits for is confirmed again as before.
+    taken.set_aside(ana);
+
+    for (set, refusal) in [
+        (ListSet::Withdrawn(1), HoldRefused::ItemWithdrawn),
+        (ListSet::Lost(1), HoldRefused::ItemLost),
+        (ListSet::NotForLoan(1), HoldRefused::ItemOutOfUse),
+    ] {
+        let network = network();
+        let hold = network.hold(network.library.central);
+        assert!(!network.in_batch(set), "no hold had it");
+        assert_eq!(network.confirm(hold), Err(refusal));
+        assert_eq!(network.state().0, ["queue 1 - -"]);
+    }
+}
+
+#[test]
+fn a_library_that_keeps_lost_items_lost_at_the_return_sets_them_aside() {
+    let network = network();
+    network
+        .library
+        .choose(ChoiceKey::BlockLostReturns, ChoiceValue::Boolean(true));
+    let hold = network.hold(network.library.central);
+    network.in_batch(ListSet::Lost(1));
+    network.set_aside(hold);
 }
 
 /// A hold waiting at the Annex that the hourly run ended.
@@ -518,4 +655,40 @@ fn a_hold_whose_item_goes_is_left_as_in_koha() {
         compared += 1;
     }
     assert_eq!(compared, 8);
+}
+
+/// Koha leaves the hold with an Item withdrawn or made not for loan, and offers it no other copy;
+/// here it goes back to the queue (DEV-0073).
+#[test]
+fn a_hold_whose_item_leaves_circulation_goes_back_where_koha_keeps_it() {
+    let recorded = include_str!("../data/koha-audit-code-cases.tsv");
+    let mut compared = 0;
+    for line in recorded.lines().filter(|line| line.starts_with("held\t")) {
+        let row: Vec<&str> = line.split('\t').collect();
+        let [_, state, change, found, priority, item, other, ..] = row.as_slice() else {
+            panic!("{line}");
+        };
+        assert_eq!([found, priority, item], [state, &"0", &"first"], "{line}");
+        assert_eq!(*other, "not offered", "{line}");
+        let set = match *change {
+            "withdrawn=1" => ListSet::Withdrawn(1),
+            "notforloan=1" => ListSet::NotForLoan(1),
+            // Nothing changes, so the hold keeps its Item in both.
+            "withdrawn=0" => continue,
+            other => panic!("{other}"),
+        };
+        let network = network();
+        let pickup = if *state == "W" {
+            network.library.central
+        } else {
+            network.annex
+        };
+        let hold = network.hold(pickup);
+        network.set_aside(hold);
+        assert!(network.state().0[0].starts_with(state), "{line}");
+        assert!(network.in_batch(set), "{line}");
+        assert_eq!(network.state().0, ["queue 1 - -"], "{line}");
+        compared += 1;
+    }
+    assert_eq!(compared, 4);
 }
