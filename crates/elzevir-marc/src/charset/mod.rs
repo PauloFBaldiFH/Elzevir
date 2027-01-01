@@ -145,7 +145,7 @@ impl Record {
     /// Koha: `C4::Charset::MarcToUTF8Record` without a source encoding, for MARC21
     /// (`_default_marc21_charconv_to_utf8`). Unlike it, an accent with no letter to go on and
     /// the escapes of a record in plain ASCII are looked at (docs/known-deviations.md,
-    /// DEV-0108).
+    /// DEV-0109).
     pub fn marc21_to_utf8(&mut self) -> DetectedEncoding {
         let detected = if self.is_utf8() {
             DetectedEncoding::Utf8

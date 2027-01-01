@@ -111,6 +111,7 @@ const fn step_name(step: SwitchStep) -> &'static str {
         SwitchStep::InterlibraryLoan => "the requests to other libraries",
         SwitchStep::CourseReserves => "the course reserves",
         SwitchStep::Bookings => "the bookings",
+        SwitchStep::Kits => "the kits",
         SwitchStep::Recalls => "the recalls",
         SwitchStep::NewItems => "where new items start",
         SwitchStep::FineValues => "the fine values of the circulation rules",

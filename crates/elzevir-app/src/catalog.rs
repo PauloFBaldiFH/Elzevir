@@ -1056,6 +1056,9 @@ pub enum Movement {
     InTransit,
     /// Waiting on the hold shelf for a patron's hold.
     OnHoldShelf,
+    /// Kept in a kit, and lent with it only: it reads as not for loan
+    /// (docs/specs/circulation/kits.md, item 17).
+    InKit,
 }
 
 /// What the public catalog knows of an Item's availability.
@@ -1917,9 +1920,9 @@ impl ItemView {
     /// `damaged` and `notforloan` on its own, so a damaged Item on loan is both.
     #[must_use]
     pub fn statuses(&self) -> Vec<&'static str> {
-        let status = self.status;
+        let status = self.status_shown();
         let movement = match self.movement {
-            Movement::Shelved => None,
+            Movement::Shelved | Movement::InKit => None,
             Movement::InTransit => Some("in_transit"),
             Movement::OnHoldShelf => Some("on_hold_shelf"),
         };
@@ -1935,6 +1938,17 @@ impl ItemView {
         .into_iter()
         .flatten()
         .collect()
+    }
+
+    /// Its status numbers as they are shown: one kept in a kit reads as not for loan, and its
+    /// own number is left alone (docs/specs/circulation/kits.md, item 17).
+    #[must_use]
+    pub const fn status_shown(&self) -> ItemStatus {
+        let mut status = self.status;
+        if status.not_for_loan == 0 && matches!(self.movement, Movement::InKit) {
+            status.not_for_loan = 1;
+        }
+        status
     }
 
     /// What the public catalog knows of its availability.
@@ -1956,10 +1970,10 @@ impl ItemView {
         if self.due.is_some() {
             return ShelfSignal::OnLoan;
         }
-        let status = self.status.signal();
+        let status = self.status_shown().signal();
         match (status, self.movement) {
             (ShelfSignal::Withdrawn | ShelfSignal::OutOfCirculation, _)
-            | (_, Movement::Shelved) => status,
+            | (_, Movement::Shelved | Movement::InKit) => status,
             (_, Movement::OnHoldShelf) => ShelfSignal::OnHold,
             (_, Movement::InTransit) => ShelfSignal::InTransit,
         }

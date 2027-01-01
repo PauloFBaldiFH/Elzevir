@@ -1453,10 +1453,23 @@ date: 2027-01-01
 
 Koha's renewal desk renews at each reading, so a book read twice by mistake takes two periods from the patron's renewals and, where the library charges for a loan, two fees. At the staff's desk Elzevir answers that the loan had already been renewed, and writes nothing, when the staff renewed it in the last 5 minutes, as it answers a checkout or a return read twice (DEV-0015; [operating by code](specs/catalog/barcode-scan.md), item 30). The button of the loan on the patron's record renews each time, the patron's own renewal is not counted as the desk's, and self-service terminals keep the 60 seconds of DEV-0086.
 
-## DEV-0108: A lone accent says that a record is Latin-1
+## DEV-0108: A hold for an Item kept in a kit is refused, unless the library accepts it
 
 ```deviation
 id: DEV-0108
+area: circulacao
+koha: C4::Reserves::CanItemBeReserved, Koha::Item::add_to_bundle
+scenarios: crates/elzevir-domain/tests/data/koha-kits-oracle.tsv
+decided_by: Paulo
+date: 2026-12-31
+```
+
+Koha accepts a hold for a piece of a bundle, and the hold waits for as long as the piece is in it. In Elzevir such a hold is refused by default, and the library may accept it, as in Koha, with `circulation.holds.hold_item_in_kit` ([kits](specs/circulation/kits.md), item 17a).
+
+## DEV-0109: A lone accent says that a record is Latin-1
+
+```deviation
+id: DEV-0109
 area: marc
 koha: C4::Charset::MarcToUTF8Record, C4::Charset::_default_marc21_charconv_to_utf8
 scenarios: crates/elzevir-marc/tests/charset.rs, crates/elzevir-app/tests/import_damaged.rs

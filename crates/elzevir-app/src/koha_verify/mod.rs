@@ -82,6 +82,8 @@ pub struct Footprint {
     pub holds: BTreeMap<String, Vec<FoundHold>>,
     /// The bookings that came from Koha, by `booking_id`.
     pub bookings: BTreeMap<u64, FoundBooking>,
+    /// The Items in a kit, by `itemnumber`: that of the kit.
+    pub kits: BTreeMap<u64, u64>,
     /// Patron accounts, by `borrowernumber`: the balance in cents and the number of lines.
     pub accounts: BTreeMap<String, (i64, usize)>,
     /// Returned loans, by `issue_id`: whether the patron is kept with it.
@@ -241,6 +243,8 @@ pub enum Table {
     Recalls,
     /// The open `bookings`, by `booking_id`.
     Bookings,
+    /// `item_bundles`, by `item`.
+    ItemBundles,
     /// The accounts of `accountlines`, by `borrowernumber`.
     Accounts,
     /// `old_issues`, by `issue_id`.
@@ -477,6 +481,7 @@ pub fn verify(
         circulation::holds(plan, found),
         circulation::recalls(plan, found),
         circulation::bookings(plan, found),
+        circulation::kits(plan, found),
         circulation::accounts(plan, found),
         circulation::returned(plan, found),
         rules::rules(plan, found),

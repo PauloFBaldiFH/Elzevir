@@ -3894,6 +3894,7 @@ koha-switch-step-cash-registers = Read by the switch to turn on the module Cash 
 koha-switch-step-interlibrary = Read by the switch to bring the partner libraries and the requests, and to turn on the module Interlibrary loan.
 koha-switch-step-course-reserves = Read by the switch to turn on the module Course reserves.
 koha-switch-step-bookings = Read by the switch to turn on the module Bookings, when Koha had something to book.
+koha-switch-step-kits = Read by the switch to put each Item in its kit: here being in a kit, or missing from it, is no status of the Item.
 koha-switch-step-recalls = Read by the switch to turn on the module Books asked back, and to write how many days a book waits as a circulation rule.
 koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
@@ -4264,7 +4265,6 @@ koha-left-topic-ratings = star ratings
 koha-left-topic-catalog-concerns = answers to the catalog concerns
 koha-left-topic-problem-reports = problems reported in the OPAC
 koha-left-topic-item-groups = item groups
-koha-left-topic-item-bundles = item bundles
 koha-left-topic-vendor-exchange = EDIFACT and file exchange accounts of vendors
 koha-left-topic-vendor-sites = sites and accounts of vendors
 koha-left-topic-vendor-issues = issues noted about vendors
@@ -4385,6 +4385,9 @@ choice-default-end-unit-years = Years
 choice-default-end-unit-search = hold, queue, end, expire, unit, days, weeks, months, years, DefaultHoldExpirationdateUnitOfTime
 choice-hold-by-volume = May a hold ask for one volume of a title?
 choice-hold-by-volume-search = hold, volume, volumes, part, number, enumeration, group of items, EnableItemGroups, EnableItemGroupHolds
+choice-hold-item-in-kit = May an item that is in a kit be held by itself? With "Yes", the hold waits until the item is taken out of the kit.
+choice-hold-item-in-kit-search = hold, kit, piece, pieces, item, box, by itself
+choice-hold-item-in-kit-no-origin = Koha has no preference for it. It always accepts the hold, and the item is not set aside while it is in the kit.
 choice-default-pickup = Which pickup branch does a hold placed by the staff start with?
 choice-default-pickup-loggedinlibrary = The branch where the staff member works
 choice-default-pickup-homebranch = The home branch of the Item
@@ -8475,6 +8478,39 @@ pieces-list-label = Pieces, one to a line, with the number first
 pieces-list-hint = For example: 24 cards. A line without a number is one piece. An empty list means that the item is not counted any more.
 pieces-list-save = Save the list
 pieces-list-saved = List of pieces saved.
+kit-items = Items in the kit
+kit-items-change = Put an item in the kit, or take one out
+kit-item-in-label = Barcode of the item that goes into the kit
+kit-item-put = Put in the kit
+kit-item-take-out = Take out
+kit-item-take-out-label = Take out of the kit: { $item }
+kit-item-here = Is here
+kit-item-here-label = Is here now: { $item }
+kit-item-missing-since = missing since { $date }
+kit-item-in = The item is in the kit.
+kit-item-out = The item left the kit, and may be lent by itself.
+kit-read-label = Or scan the barcodes, one to a line
+kit-read-hint = To count by scanning, first clear the boxes above. An item that is scanned counts as here.
+kit-count-strangers = Scanned, and not of this kit: { $barcodes }. They stay as they are. Next: set them apart, or open the kit they are of.
+kit-within = This item is in the kit { $kit }, and is lent with it.
+kit-within-open = Open the kit
+kit-error-unknown-item = Nothing changed: no item has this barcode. Source: the catalog now. Next: scan it again.
+kit-error-itself = Nothing changed: this is the barcode of the kit itself. Next: scan the item that goes into it.
+kit-error-is-kit = Nothing changed: this item has others in it, and a kit is not put inside another. Source: the items of each kit. Next: take them out of it first.
+kit-error-kit-in-kit = Nothing changed: this item is in a kit, so it has none in it. Source: the items of each kit. Next: take it out of its kit first.
+kit-error-already-in-kit = Nothing changed: the item is in the kit { $kit }. Source: the items of each kit. Next: take it out of there first.
+kit-error-kit-on-loan = Nothing changed: the kit is on loan. Source: its loan. Next: wait until it is returned.
+kit-error-item-on-loan = Nothing changed: the item is on loan. Source: its loan. Next: return it, then put it in the kit.
+kit-error-item-on-hold = Nothing changed: there is a hold for this item. Source: the holds. Next: cancel it, or choose another copy.
+kit-error-full = Nothing changed: a kit has at most 200 items.
+kit-error-not-in-kit = Nothing changed: the item is not in this kit any more. Source: the items of the kit now.
+checkout-error-in-kit = This item is in a kit and is lent with it. Source: the items of the kit. Next: lend the kit, or ask who catalogs to take the item out.
+checkin-in-kit = It belongs in the kit { $kit }. Put it back there.
+delete-block-open-kits = See the kits
+trail-kits-put = Item put in a kit
+trail-kits-take-out = Item taken out of a kit
+item-batches-refusal-in-kit = It is in a kit, or has items in it: take them out first
+item-batches-refusals-in-kit = { $count } in a kit, or with items in them: take them out first
 pieces-incomplete = Kits with a piece missing
 pieces-incomplete-total = { $count ->
     [0] No kit has a piece missing.
@@ -19578,6 +19614,7 @@ subscription-issues-done-kept = Item { $barcode } was kept, without its issue: {
     [has-holds] a hold asks for it.
     [linked] another record links to it.
     [last-item-for-hold] it is the last Item of a record with holds.
+    [in-kit] it is in a kit, or has items in it.
     [of-partner] a partner library lent it.
    *[in-transit] it is in transit.
 }

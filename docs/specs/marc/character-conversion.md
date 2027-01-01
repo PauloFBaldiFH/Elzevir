@@ -78,7 +78,7 @@ The differential scenario with a corpus of legacy records converted by the oracl
 
 ## 5. Deviations
 
-[DEV-0108](../../known-deviations.md#dev-0108-a-lone-accent-says-that-a-record-is-latin-1): a lone accent says that the record is Latin-1 (item 2a), and ASCII with MARC-8 escapes is converted (item 1).
+[DEV-0109](../../known-deviations.md#dev-0109-a-lone-accent-says-that-a-record-is-latin-1): a lone accent says that the record is Latin-1 (item 2a), and ASCII with MARC-8 escapes is converted (item 1).
 
 ## 6. Out of scope
 

@@ -1,3 +1,13 @@
+-- Undo migration 519 (the Items kept in a kit).
+DROP TRIGGER kit_item_added;
+DROP TRIGGER kit_item_removed;
+DROP VIEW items_out;
+CREATE VIEW items_out (item_id, due) AS
+    SELECT item_id, due FROM loans
+    UNION ALL
+    SELECT item_id, due FROM interlibrary_sendings WHERE ended_at IS NULL;
+DROP TABLE kit_items;
+ALTER TABLE circulation_settings DROP COLUMN hold_item_in_kit;
 -- Undo migration 518 (the lists of values and the sources of the record templates).
 ALTER TABLE form_template_fields DROP COLUMN list_id;
 ALTER TABLE form_template_fields DROP COLUMN source;

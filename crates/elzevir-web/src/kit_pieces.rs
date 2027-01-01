@@ -16,17 +16,19 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::item_status::ItemAtTheDesk;
 use elzevir_app::kit_pieces::{
-    CountPieces, CountPiecesRefusal, IncompleteKit, ItemPieces, KITS_PER_PAGE, KitsAsked,
+    CountPieces, CountPiecesRefusal, IncompleteKit, ItemPieces, KITS_PER_PAGE, KitCommand, KitItem,
+    KitRefusal, KitsAsked,
 };
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::pieces::{
     CountRefusal, CountedPiece, MissingPiece, PIECES_PROPERTY, Piece, PiecesRefusal, parts_with,
     read_pieces,
 };
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::{
-    DeskOption, I18n, IncompleteKitRow, KitView, Notice, PieceRow, StaffKitPieces, url_encode,
+    DeskOption, I18n, IncompleteKitRow, KitItemRow, KitView, Notice, PieceRow, StaffKitPieces,
+    url_encode,
 };
 use serde::Deserialize;
 
@@ -41,6 +43,8 @@ use crate::{AppState, render};
 /// The page's address.
 pub(crate) const PATH: &str = "/equipe/circulacao/pecas";
 
+/// Most barcodes read in one count.
+const MAX_READ: usize = 1_000;
 /// Most pages asked for; a list is far shorter.
 const MAX_PAGE: usize = 100_000;
 
@@ -85,8 +89,8 @@ pub(crate) struct Params {
 /// What a refused form had typed, to show again.
 enum Typed {
     Nothing,
-    /// How many of each piece were here.
-    Count(Vec<String>),
+    /// How many of each piece were here, and which Items.
+    Count(Vec<String>, Vec<i64>),
     /// The list of pieces.
     List(String),
 }
@@ -112,6 +116,23 @@ fn piece_row(t: &I18n, piece: Piece, missing: &[MissingPiece], typed: Option<&St
     }
 }
 
+/// An Item of the kit; `here` are those a refused count said were.
+fn item_row(t: &I18n, item: &KitItem, here: Option<&[i64]>) -> KitItemRow {
+    KitItemRow {
+        item: item.item.0,
+        barcode: (item.barcode.clone()).unwrap_or_else(|| t.get("pull-no-barcode")),
+        title: item.title.clone(),
+        here: here.map_or(item.missing_since.is_none(), |here| {
+            here.contains(&item.item.0)
+        }),
+        missing: item.missing_since.map_or_else(String::new, |since| {
+            t.get_with("kit-item-missing-since", "date", &shown(t, since))
+        }),
+        label: t.get_with("kit-item-here-label", "item", &item.told()),
+        take_out: t.get_with("kit-item-take-out-label", "item", &item.told()),
+    }
+}
+
 fn kit_view(
     (state, session): (&AppState, &ActiveSession),
     (item, kit): (ItemAtTheDesk, &ItemPieces),
@@ -119,13 +140,13 @@ fn kit_view(
 ) -> KitView {
     let t = &state.inner.i18n;
     let (pieces, missing) = (kit.pieces(), kit.missing());
-    let (counted, listed) = match typed {
-        Typed::Nothing => (Vec::new(), None),
-        Typed::Count(counted) => (counted, None),
-        Typed::List(list) => (Vec::new(), Some(list)),
+    let (counted, here, listed) = match typed {
+        Typed::Nothing => (Vec::new(), None, None),
+        Typed::Count(counted, here) => (counted, Some(here), None),
+        Typed::List(list) => (Vec::new(), None, Some(list)),
     };
     let writes = session.identity.can(Permission::Cataloguing);
-    let list_open = pieces.is_empty() || listed.is_some();
+    let list_open = !kit.is_kit() || listed.is_some();
     let as_text = || {
         let lines = pieces
             .iter()
@@ -148,6 +169,10 @@ fn kit_view(
             .enumerate()
             .map(|(row, piece)| piece_row(t, piece, &missing, counted.get(row)))
             .collect(),
+        items: (kit.items.iter())
+            .map(|one| item_row(t, one, here.as_deref()))
+            .collect(),
+        within: (kit.within.as_ref()).map(|kit| (kit.name.clone(), address(&kit.name))),
         barcode: item.barcode,
         title: item.title,
         holding: item.holding_name,
@@ -239,7 +264,13 @@ fn kit_row(t: &I18n, kit: &IncompleteKit) -> IncompleteKitRow {
         url: kit.barcode.as_deref().map(address),
         barcode: (kit.barcode.clone()).unwrap_or_else(|| t.get("pull-no-barcode")),
         branch: kit.branch.clone(),
-        missing: kit.missing.iter().map(missing).collect(),
+        missing: (kit.missing.iter().map(missing))
+            .chain(kit.items.iter().filter_map(|item| {
+                let since = shown(t, item.missing_since?);
+                let what = item.told();
+                Some(t.get_texts("pieces-row-missing", &[("piece", &what), ("date", &since)]))
+            }))
+            .collect(),
     }
 }
 
@@ -358,6 +389,12 @@ struct Posted {
     names: Vec<String>,
     counts: Vec<String>,
     here: Vec<String>,
+    /// The Items of the kit, as they were read.
+    items: Vec<i64>,
+    /// Those that are here.
+    items_here: Vec<i64>,
+    /// The barcodes read one by one.
+    read: Vec<String>,
 }
 
 impl Posted {
@@ -369,6 +406,9 @@ impl Posted {
             names: Vec::new(),
             counts: Vec::new(),
             here: Vec::new(),
+            items: Vec::new(),
+            items_here: Vec::new(),
+            read: Vec::new(),
         };
         for (name, value) in fields {
             match name.as_str() {
@@ -377,6 +417,12 @@ impl Posted {
                 "tudo" => posted.all_here = true,
                 "nome" => posted.names.push(value),
                 "tem" => posted.counts.push(value),
+                "exemplar" => posted.items.extend(value.parse::<i64>()),
+                "presente" => posted.items_here.extend(value.parse::<i64>()),
+                "lidos" => {
+                    let codes = value.lines().map(str::trim).filter(|code| !code.is_empty());
+                    posted.read = codes.take(MAX_READ).map(str::to_owned).collect();
+                }
                 "aqui" => posted.here.push(value.trim().to_owned()),
                 _ => {}
             }
@@ -435,7 +481,7 @@ pub(crate) async fn count(
         Ok(session) => session,
         Err(response) => return *response,
     };
-    let posted = Posted::of(fields);
+    let mut posted = Posted::of(fields);
     if !tokens_match(&session.csrf, &posted.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
@@ -447,8 +493,8 @@ pub(crate) async fn count(
         return StatusCode::NOT_FOUND.into_response();
     };
     let t = &state.inner.i18n;
-    let item = match read(&state, &posted.barcode).await {
-        Ok(Some((item, _))) => item.item,
+    let (item, kit) = match read(&state, &posted.barcode).await {
+        Ok(Some((item, kit))) => (item.item, kit),
         Ok(None) => {
             let nothing = (Vec::new(), Typed::Nothing);
             return kit_page(&state, &session, &posted.barcode, nothing).await;
@@ -459,13 +505,23 @@ pub(crate) async fn count(
         Ok(counted) => counted,
         Err(piece) => {
             let notices = vec![refused(t.get_with("pieces-error-number", "piece", &piece))];
-            let again = (notices, Typed::Count(posted.here));
+            let again = (notices, Typed::Count(posted.here, posted.items_here));
             return kit_page(&state, &session, &posted.barcode, again).await;
         }
     };
+    let (read_here, strangers) = told_apart(&kit, &posted.read);
+    posted.items_here.extend(read_here);
     let asked = CountPieces {
         item,
         counted,
+        items: (posted.items.iter())
+            .map(|one| {
+                (
+                    ItemId(*one),
+                    posted.all_here || posted.items_here.contains(one),
+                )
+            })
+            .collect(),
         at: now(&state),
     };
     let missing = asked.missing();
@@ -474,7 +530,11 @@ pub(crate) async fn count(
     let sent = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let (notices, typed) = match sent {
         Ok(Ok(_)) => {
-            let said = vec![ok(t.get_numbers("pieces-counted", &[("count", missing)]))];
+            let mut said = vec![ok(t.get_numbers("pieces-counted", &[("count", missing)]))];
+            said.extend((!strangers.is_empty()).then(|| {
+                let codes = strangers.join(", ");
+                refused(t.get_with("kit-count-strangers", "barcodes", &codes))
+            }));
             return done(&state, (&headers, &session), &posted.barcode, said).await;
         }
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
@@ -483,17 +543,107 @@ pub(crate) async fn count(
             let typed = if matches!(&refusal, CirculationRefusal::Pieces(why) if *why == changed) {
                 Typed::Nothing
             } else {
-                Typed::Count(posted.here)
+                Typed::Count(posted.here, posted.items_here)
             };
             (count_refused(t, &refusal), typed)
         }
         Ok(Err(CirculationDeskError::Busy)) => (
             vec![refused(t.get("circulation-busy"))],
-            Typed::Count(posted.here),
+            Typed::Count(posted.here, posted.items_here),
         ),
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     kit_page(&state, &session, &posted.barcode, (notices, typed)).await
+}
+
+/// The Items of the kit among the barcodes `read`, and the barcodes that are of none of them:
+/// told, and left where they are (item 18).
+fn told_apart(kit: &ItemPieces, read: &[String]) -> (Vec<i64>, Vec<String>) {
+    let mut here = Vec::new();
+    let mut strangers = Vec::new();
+    for code in read {
+        let found = (kit.items.iter()).find(|one| one.barcode.as_ref() == Some(code));
+        match found {
+            Some(one) => here.push(one.item.0),
+            None => strangers.push(code.clone()),
+        }
+    }
+    (here, strangers)
+}
+
+/// What puts an Item in the kit, or takes it out.
+#[derive(Deserialize)]
+pub(crate) struct ItemForm {
+    csrf: String,
+    codigo: String,
+    #[serde(default)]
+    entra: String,
+    sai: Option<i64>,
+}
+
+/// `POST /equipe/circulacao/pecas/exemplares`: an Item goes into the kit, or leaves it (items
+/// 14 to 16).
+pub(crate) async fn change_items(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<ItemForm>,
+) -> Response {
+    let session = match open(&state, &headers) {
+        Ok(session) => session,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let writes = |session: &ActiveSession| session.identity.can(Permission::Cataloguing);
+    if !writes(&session) {
+        return crate::refusal::lacking(&session, writes);
+    }
+    let Some(loans) = state.loans.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let barcode = form.codigo.trim().to_owned();
+    let nothing = || (Vec::new(), Typed::Nothing);
+    let kit = match read(&state, &barcode).await {
+        Ok(Some((item, _))) => item.item,
+        Ok(None) => return kit_page(&state, &session, &barcode, nothing()).await,
+        Err(response) => return response,
+    };
+    let (command, said) = if let Some(item) = form.sai {
+        let item = ItemId(item);
+        (KitCommand::TakeOut { kit, item }, "kit-item-out")
+    } else {
+        let (barcode, at) = (form.entra, now(&state));
+        (KitCommand::Put { kit, barcode, at }, "kit-item-in")
+    };
+    let t = &state.inner.i18n;
+    let command = CirculationCommand::Kit(command);
+    let actor = session.identity.id;
+    let sent = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
+    let notice = match sent {
+        Ok(Ok(_)) => {
+            return done(
+                &state,
+                (&headers, &session),
+                &barcode,
+                vec![ok(t.get(said))],
+            )
+            .await;
+        }
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Kit(
+            KitRefusal::AlreadyInKit(kit),
+        )))) => t.get_with("kit-error-already-in-kit", "kit", &kit),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => t.get(refusal.message_key()),
+        Ok(Err(CirculationDeskError::Busy)) => t.get("circulation-busy"),
+        _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    kit_page(
+        &state,
+        &session,
+        &barcode,
+        (vec![refused(notice)], Typed::Nothing),
+    )
+    .await
 }
 
 /// The list of pieces as posted.
