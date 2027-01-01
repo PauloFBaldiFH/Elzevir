@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
@@ -31,7 +31,7 @@ use serde::Deserialize;
 use crate::baskets::basket_page;
 use crate::budgets::{amount_text, balance_text};
 use crate::circulation::{ok, refused};
-use crate::inventory::cell;
+use crate::csv_file::CsvFile;
 use crate::patrons::{shown, today};
 use crate::print_notices::built_in_text;
 use crate::security::tokens_match;
@@ -480,39 +480,18 @@ fn csv_line(t: &I18n, line: &WaitingLine, today: Date) -> [String; 11] {
 ///
 /// Koha: `acqui/lateorders-export.pl` with `csv/lateorders.tt`
 fn csv(t: &I18n, lines: &[WaitingLine], today: Date) -> Response {
-    let joined = |cells: &[String]| {
-        cells
-            .iter()
-            .map(|value| cell(value))
-            .collect::<Vec<_>>()
-            .join(",")
-    };
     let headings: Vec<String> = CSV_HEADINGS.iter().map(|key| t.get(key)).collect();
-    let mut body = format!("{}\r\n", joined(&headings));
+    let mut file = CsvFile::new(t, &headings);
     for line in lines {
-        body.push_str(&joined(&csv_line(t, line, today)));
-        body.push_str("\r\n");
+        file.line(&csv_line(t, line, today));
     }
-    let count = [
+    file.line(&[
         String::new(),
         String::new(),
         t.get("late-orders-csv-count"),
         lines.len().to_string(),
-    ];
-    body.push_str(&joined(&count));
-    body.push_str("\r\n");
-    (
-        [
-            (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
-            (
-                header::CONTENT_DISPOSITION,
-                "attachment; filename=\"late-orders.csv\"",
-            ),
-            (header::CACHE_CONTROL, "no-store"),
-        ],
-        body,
-    )
-        .into_response()
+    ]);
+    file.response("late-orders.csv")
 }
 
 /// `POST /equipe/aquisicao/pedidos-atrasados/csv` (item 7): the ticked lines that still

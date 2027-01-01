@@ -25,8 +25,9 @@ use elzevir_web_templates::{
 use serde::Deserialize;
 
 use crate::circulation::now;
+use crate::csv_file::csv_file;
 use crate::inventory::{
-    InventoryFields, LIST_COLUMNS, counted, csv_file, form_of, problems, scheme_key, session_of,
+    InventoryFields, LIST_COLUMNS, counted, form_of, problems, scheme_key, session_of,
 };
 use crate::label_batches::{moment, stamp};
 use crate::security::{random_token, tokens_match};
@@ -412,7 +413,7 @@ fn list_answer(
             })
             .collect();
         let name = format!("inventario-{}-{}.csv", session.id.0, words.path);
-        return csv_file(&name, &columns, &rows);
+        return csv_file(t, &name, &columns, &rows);
     }
     let (page, ..) = asked.part();
     let pages = total.div_ceil(PAGE).max(1);
