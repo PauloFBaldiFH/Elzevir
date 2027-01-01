@@ -141,7 +141,7 @@ topics! {
         CurbsidePickups,
         /// Patrons served at home.
         Housebound,
-        /// Agreements, licences, packages and usage of electronic resources.
+        /// Saved reports about the usage of electronic resources.
         ElectronicResources,
         /// Trains and treatments of the preservation module.
         Preservation,
@@ -358,6 +358,19 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "class_split_rules"
         | "cover_images"
         | "course_instructors"
+        | "erm_agreements"
+        | "erm_agreement_periods"
+        | "erm_agreement_licenses"
+        | "erm_licenses"
+        | "erm_user_roles"
+        | "erm_agreement_relationships"
+        | "erm_documents"
+        | "erm_eholdings_packages"
+        | "erm_eholdings_packages_agreements"
+        | "erm_eholdings_titles"
+        | "erm_eholdings_resources"
+        | "erm_usage_data_providers"
+        | "erm_counter_files"
         | "illbatches"
         | "illbatch_statuses"
         | "illcomments"
@@ -493,22 +506,13 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "deletedbiblio_metadata"
         | "deletedbiblioitems"
         | "edifact_errors"
-        | "erm_agreement_licenses"
-        | "erm_agreement_periods"
-        | "erm_agreement_relationships"
-        | "erm_counter_files"
         | "erm_counter_logs"
-        | "erm_default_usage_reports"
-        | "erm_documents"
-        | "erm_eholdings_packages_agreements"
-        | "erm_eholdings_resources"
         | "erm_usage_databases"
         | "erm_usage_items"
         | "erm_usage_mus"
         | "erm_usage_platforms"
         | "erm_usage_titles"
         | "erm_usage_yus"
-        | "erm_user_roles"
         | "housebound_role"
         | "housebound_visit"
         | "identity_provider_domains"
@@ -561,11 +565,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "clubs" => counted(Topic::Clubs),
         "curbside_pickups" => counted(Topic::CurbsidePickups),
         "housebound_profile" => counted(Topic::Housebound),
-        "erm_agreements"
-        | "erm_licenses"
-        | "erm_eholdings_packages"
-        | "erm_eholdings_titles"
-        | "erm_usage_data_providers" => counted(Topic::ElectronicResources),
+        "erm_default_usage_reports" => counted(Topic::ElectronicResources),
         "preservation_processings" | "preservation_trains" => counted(Topic::Preservation),
         "stockrotationrotas" => counted(Topic::StockRotation),
         "collections" => counted(Topic::RotatingCollections),

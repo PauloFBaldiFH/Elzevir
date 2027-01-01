@@ -471,7 +471,7 @@ A **planned choice** names the card of the [roadmap](../../architecture/03-recon
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `ERMModule` | `0` | Planned choice (`W7-04`): Subscribed electronic resources are a module of its own, off by default (ADR 0044). |
+| `ERMModule` | `0` | Interface: The module of the electronic resources is turned on under Administration > Modules (docs/specs/acquisitions/electronic-resources.md). The switch brings the agreements, the packages with their titles and the reports of usage, and turns the module on when Koha had it on. |
 | `ERMProviderEbscoApiKey` | (empty) | Deferred: The service needs a paid key, and choosing a title there writes to the vendor's account. The same list comes as a KBART file (ADR 0044). Resumes when a library in use has the contract with the service. |
 | `ERMProviderEbscoCustomerID` | (empty) | Deferred: The service needs a paid key, and choosing a title there writes to the vendor's account. The same list comes as a KBART file (ADR 0044). Resumes when a library in use has the contract with the service. |
 | `ERMProviders` | `local` | Deferred: The service needs a paid key, and choosing a title there writes to the vendor's account. The same list comes as a KBART file (ADR 0044). Resumes when a library in use has the contract with the service. |

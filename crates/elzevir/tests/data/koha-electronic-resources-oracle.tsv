@@ -1,0 +1,152 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/electronic_resources.pl
+# value	category	value	description
+value	ERM_AGREEMENT_CLOSURE_REASON	cancelled	Cancelado
+value	ERM_AGREEMENT_CLOSURE_REASON	expired	Vencido
+value	ERM_AGREEMENT_LICENSE_LOCATION	cupboard	Armário
+value	ERM_AGREEMENT_LICENSE_LOCATION	filing_cabinet	Armário de arquivo
+value	ERM_AGREEMENT_LICENSE_STATUS	controlling	Controlador
+value	ERM_AGREEMENT_LICENSE_STATUS	future	Futuro
+value	ERM_AGREEMENT_LICENSE_STATUS	history	Histórico
+value	ERM_AGREEMENT_RENEWAL_PRIORITY	cancel	Cancelar
+value	ERM_AGREEMENT_RENEWAL_PRIORITY	for_review	Para revisão
+value	ERM_AGREEMENT_RENEWAL_PRIORITY	renew	Renovação
+value	ERM_AGREEMENT_STATUS	active	Ativo
+value	ERM_AGREEMENT_STATUS	closed	Fechado
+value	ERM_AGREEMENT_STATUS	in_negotiation	Em negociação
+value	ERM_LICENSE_STATUS	active	Ativo
+value	ERM_LICENSE_STATUS	expired	Vencido
+value	ERM_LICENSE_STATUS	in_negotiation	Em negociação
+value	ERM_LICENSE_STATUS	not_yet_active	Ainda não ativo
+value	ERM_LICENSE_STATUS	rejected	Rejeitado
+value	ERM_LICENSE_TYPE	alliance	Aliança
+value	ERM_LICENSE_TYPE	consortial	Consorciado
+value	ERM_LICENSE_TYPE	local	Local
+value	ERM_LICENSE_TYPE	national	Nacional
+value	ERM_PACKAGE_CONTENT_TYPE	AbstractAndIndex	Resumo e índice
+value	ERM_PACKAGE_CONTENT_TYPE	AggregatedFullText	Agrupamento completo
+value	ERM_PACKAGE_CONTENT_TYPE	EBook	E-book
+value	ERM_PACKAGE_CONTENT_TYPE	EJournal	Periódico online
+value	ERM_PACKAGE_CONTENT_TYPE	MixedContent	Conteúdo misto
+value	ERM_PACKAGE_CONTENT_TYPE	OnlineReference	Referência online
+value	ERM_PACKAGE_CONTENT_TYPE	Print	Impresso
+value	ERM_PACKAGE_CONTENT_TYPE	StreamingMedia	Streaming de mídia
+value	ERM_PACKAGE_CONTENT_TYPE	Unknown	Desconhecido
+value	ERM_PACKAGE_TYPE	complete	Completo
+value	ERM_PACKAGE_TYPE	local	Local
+value	ERM_REPORT_TYPES	DR	DR – Relatório principal do banco de dados
+value	ERM_REPORT_TYPES	DR_D1	DR_D1 - Pesquisa de banco de dados e uso de itens
+value	ERM_REPORT_TYPES	DR_D2	DR_D2 - Acesso ao banco de dados negado
+value	ERM_REPORT_TYPES	IR	IR - Relatório principal de itens
+value	ERM_REPORT_TYPES	IR_A1	IR_A1 - Solicitações de artigos de periódicos
+value	ERM_REPORT_TYPES	IR_M1	IR_M1 - Solicitações de itens multimídia
+value	ERM_REPORT_TYPES	PR	PR - Relatório principal da plataforma
+value	ERM_REPORT_TYPES	PR_P1	PR_P1 – Uso da plataforma
+value	ERM_REPORT_TYPES	TR	TR - Relatório principal de título
+value	ERM_REPORT_TYPES	TR_B1	TR_B1 - Solicitações de livros (excluindo OA_Gold)
+value	ERM_REPORT_TYPES	TR_B2	TR_B2 - Acessos negados a livros
+value	ERM_REPORT_TYPES	TR_B3	TR_B3 - Utilização de livro por tipo de acesso
+value	ERM_REPORT_TYPES	TR_J1	TR_J1 - Solicitações de periódicos (excluindo OA_Gold)
+value	ERM_REPORT_TYPES	TR_J2	TR_J2 - Acessos negados à periódicos
+value	ERM_REPORT_TYPES	TR_J3	TR_J3 - Utilização do periódico por tipo de acesso
+value	ERM_REPORT_TYPES	TR_J4	TR_J4 - Solicitações de periódico por YOP(excluindo OA_Gold)
+value	ERM_TITLE_PUBLICATION_TYPE	audiobook	Áudio-livro
+value	ERM_TITLE_PUBLICATION_TYPE	book	Livro
+value	ERM_TITLE_PUBLICATION_TYPE	bookseries	Série de livros
+value	ERM_TITLE_PUBLICATION_TYPE	database	Base de dados
+value	ERM_TITLE_PUBLICATION_TYPE	ebook	E-book
+value	ERM_TITLE_PUBLICATION_TYPE	journal	Periódico
+value	ERM_TITLE_PUBLICATION_TYPE	newsletter	Newsletter
+value	ERM_TITLE_PUBLICATION_TYPE	newspaper	Jornal
+value	ERM_TITLE_PUBLICATION_TYPE	proceedings	Anais
+value	ERM_TITLE_PUBLICATION_TYPE	report	Relatório
+value	ERM_TITLE_PUBLICATION_TYPE	streamingaudio	Streaming de áudio
+value	ERM_TITLE_PUBLICATION_TYPE	streamingvideo	Streaming de vídeo
+value	ERM_TITLE_PUBLICATION_TYPE	thesisdissertation	Tese/Dissertação
+value	ERM_TITLE_PUBLICATION_TYPE	unspecified	Não especificado
+value	ERM_TITLE_PUBLICATION_TYPE	website	Website
+value	ERM_USER_ROLES	librarian	Bibliotecário de Gestão de Recursos Eletrônicos
+value	ERM_USER_ROLES	subject_specialist	Especialista no assunto
+row	kept	erm_agreement_licenses	agreement_license_id=#1	agreement_id=#1	license_id=#1	status=controlling	physical_location=cupboard	notes=Assinada	uri=https://licenca.example/1
+row	kept	erm_agreement_licenses	agreement_license_id=#2	agreement_id=#1	license_id=#2	status=history	physical_location=NULL	notes=NULL	uri=NULL
+row	kept	erm_agreement_periods	agreement_period_id=#1	agreement_id=#1	started_on=2025-01-01	ended_on=2025-12-31	cancellation_deadline=2025-10-31	notes=Primeiro ano
+row	kept	erm_agreement_periods	agreement_period_id=#2	agreement_id=#1	started_on=2025-12-01	ended_on=NULL	cancellation_deadline=NULL	notes=NULL
+row	kept	erm_agreement_relationships	agreement_id=#1	related_agreement_id=#2	relationship=supersedes	notes=Trocou de editora
+row	kept	erm_agreement_relationships	agreement_id=#2	related_agreement_id=#1	relationship=is-superseded-by	notes=Trocou de editora
+row	kept	erm_agreements	agreement_id=#1	vendor_id=#1	name=Acordo fictício	description=Periódicos do portal	status=active	closure_reason=NULL	is_perpetual=1	renewal_priority=renew	license_info=Ver a licença
+row	kept	erm_agreements	agreement_id=#2	vendor_id=NULL	name=Acordo encerrado	description=NULL	status=closed	closure_reason=expired	is_perpetual=0	renewal_priority=NULL	license_info=NULL
+row	kept	erm_documents	document_id=#1	agreement_id=#1	license_id=NULL	file_name=contrato.txt	file_type=text/plain	file_description=Contrato	physical_location=Pasta 3	uri=https://documento.example	notes=Original
+row	kept	erm_eholdings_packages	package_id=#1	vendor_id=#1	name=Periódicos fictícios	external_id=NULL	provider=NULL	package_type=complete	content_type=AggregatedFullText	notes=Do portal
+row	kept	erm_eholdings_packages	package_id=#2	vendor_id=NULL	name=Livros fictícios	external_id=77	provider=NULL	package_type=local	content_type=EBook	notes=NULL
+row	kept	erm_eholdings_packages_agreements	package_id=#1	agreement_id=#1
+row	kept	erm_licenses	license_id=#1	vendor_id=#1	name=Licença fictícia	description=Uso em aula.\nSem robôs.	type=consortial	status=active	started_on=2024-01-01	ended_on=2026-12-31
+row	kept	erm_licenses	license_id=#2	vendor_id=NULL	name=Licença antiga	description=	type=local	status=expired	started_on=NULL	ended_on=NULL
+row	kept	erm_user_roles	user_role_id=#1	agreement_id=NULL	license_id=#1	user_id=#1	role=subscription_agent
+row	kept	erm_user_roles	user_role_id=#2	agreement_id=#1	license_id=NULL	user_id=#2	role=librarian
+row	kept	erm_user_roles	user_role_id=#3	agreement_id=#1	license_id=NULL	user_id=#1	role=subscription_agent
+# kbart	file	rows	imported	duplicates	failed
+kbart	first	4	3	0	1
+row	titles first	erm_eholdings_resources	resource_id=#1	title_id=#1	package_id=#1	vendor_id=NULL	started_on=1998-01-01	ended_on=NULL	proxy=NULL
+row	titles first	erm_eholdings_resources	resource_id=#2	title_id=#2	package_id=#1	vendor_id=NULL	started_on=2001-05-01	ended_on=NULL	proxy=NULL
+row	titles first	erm_eholdings_resources	resource_id=#3	title_id=#3	package_id=#1	vendor_id=NULL	started_on=2010-01-15	ended_on=2020-01-01	proxy=NULL
+row	titles first	erm_eholdings_titles	title_id=#1	biblio_id=NULL	publication_title=Revista Igual	external_id=A1	print_identifier=1234-5679	online_identifier=2345-6789	date_first_issue_online=1998	num_first_vol_online=1	num_first_issue_online=NULL	date_last_issue_online=	num_last_vol_online=NULL	num_last_issue_online=NULL	title_url=https://portal.example/1	first_author=NULL	embargo_info=P1Y	coverage_depth=fulltext	notes=Sem suplementos	publisher_name=Editora	publication_type=serial	date_monograph_published_print=NULL	date_monograph_published_online=NULL	monograph_volume=NULL	monograph_edition=NULL	first_editor=NULL	parent_publication_title_id=NULL	preceding_publication_title_id=NULL	access_type=P
+row	titles first	erm_eholdings_titles	title_id=#2	biblio_id=NULL	publication_title=Revista Mudada	external_id=A2	print_identifier=	online_identifier=3456-7898	date_first_issue_online=2001-05	num_first_vol_online=	num_first_issue_online=NULL	date_last_issue_online=	num_last_vol_online=NULL	num_last_issue_online=NULL	title_url=https://portal.example/2	first_author=NULL	embargo_info=	coverage_depth=fulltext	notes=	publisher_name=Editora	publication_type=serial	date_monograph_published_print=NULL	date_monograph_published_online=NULL	monograph_volume=NULL	monograph_edition=NULL	first_editor=NULL	parent_publication_title_id=NULL	preceding_publication_title_id=NULL	access_type=P
+row	titles first	erm_eholdings_titles	title_id=#3	biblio_id=NULL	publication_title=Revista Saída	external_id=A3	print_identifier=	online_identifier=4567-8901	date_first_issue_online=2010-01-15	num_first_vol_online=	num_first_issue_online=NULL	date_last_issue_online=2020	num_last_vol_online=NULL	num_last_issue_online=NULL	title_url=https://portal.example/3	first_author=NULL	embargo_info=	coverage_depth=abstracts	notes=	publisher_name=	publication_type=serial	date_monograph_published_print=NULL	date_monograph_published_online=NULL	monograph_volume=NULL	monograph_edition=NULL	first_editor=NULL	parent_publication_title_id=NULL	preceding_publication_title_id=NULL	access_type=F
+kbart	second	4	2	2	0
+row	titles second	erm_eholdings_resources	resource_id=#1	title_id=#1	package_id=#1	vendor_id=NULL	started_on=1998-01-01	ended_on=NULL	proxy=NULL
+row	titles second	erm_eholdings_resources	resource_id=#2	title_id=#2	package_id=#1	vendor_id=NULL	started_on=2001-05-01	ended_on=NULL	proxy=NULL
+row	titles second	erm_eholdings_resources	resource_id=#3	title_id=#3	package_id=#1	vendor_id=NULL	started_on=2010-01-15	ended_on=2020-01-01	proxy=NULL
+row	titles second	erm_eholdings_resources	resource_id=#4	title_id=#4	package_id=#1	vendor_id=NULL	started_on=2002-05-01	ended_on=NULL	proxy=NULL
+row	titles second	erm_eholdings_resources	resource_id=#5	title_id=#5	package_id=#1	vendor_id=NULL	started_on=2025-01-01	ended_on=NULL	proxy=NULL
+row	titles second	erm_eholdings_titles	title_id=#1	biblio_id=NULL	publication_title=Revista Igual	external_id=A1	print_identifier=1234-5679	online_identifier=2345-6789	date_first_issue_online=1998	num_first_vol_online=1	num_first_issue_online=NULL	date_last_issue_online=	num_last_vol_online=NULL	num_last_issue_online=NULL	title_url=https://portal.example/1	first_author=NULL	embargo_info=P1Y	coverage_depth=fulltext	notes=Sem suplementos	publisher_name=Editora	publication_type=serial	date_monograph_published_print=NULL	date_monograph_published_online=NULL	monograph_volume=NULL	monograph_edition=NULL	first_editor=NULL	parent_publication_title_id=NULL	preceding_publication_title_id=NULL	access_type=P
+row	titles second	erm_eholdings_titles	title_id=#2	biblio_id=NULL	publication_title=Revista Mudada	external_id=A2	print_identifier=	online_identifier=3456-7898	date_first_issue_online=2001-05	num_first_vol_online=	num_first_issue_online=NULL	date_last_issue_online=	num_last_vol_online=NULL	num_last_issue_online=NULL	title_url=https://portal.example/2	first_author=NULL	embargo_info=	coverage_depth=fulltext	notes=	publisher_name=Editora	publication_type=serial	date_monograph_published_print=NULL	date_monograph_published_online=NULL	monograph_volume=NULL	monograph_edition=NULL	first_editor=NULL	parent_publication_title_id=NULL	preceding_publication_title_id=NULL	access_type=P
+row	titles second	erm_eholdings_titles	title_id=#3	biblio_id=NULL	publication_title=Revista Saída	external_id=A3	print_identifier=	online_identifier=4567-8901	date_first_issue_online=2010-01-15	num_first_vol_online=	num_first_issue_online=NULL	date_last_issue_online=2020	num_last_vol_online=NULL	num_last_issue_online=NULL	title_url=https://portal.example/3	first_author=NULL	embargo_info=	coverage_depth=abstracts	notes=	publisher_name=	publication_type=serial	date_monograph_published_print=NULL	date_monograph_published_online=NULL	monograph_volume=NULL	monograph_edition=NULL	first_editor=NULL	parent_publication_title_id=NULL	preceding_publication_title_id=NULL	access_type=F
+row	titles second	erm_eholdings_titles	title_id=#4	biblio_id=NULL	publication_title=Revista Mudada	external_id=A2	print_identifier=	online_identifier=3456-7898	date_first_issue_online=2002-05	num_first_vol_online=	num_first_issue_online=NULL	date_last_issue_online=	num_last_vol_online=NULL	num_last_issue_online=NULL	title_url=https://portal.example/2	first_author=NULL	embargo_info=	coverage_depth=fulltext	notes=	publisher_name=Editora	publication_type=serial	date_monograph_published_print=NULL	date_monograph_published_online=NULL	monograph_volume=NULL	monograph_edition=NULL	first_editor=NULL	parent_publication_title_id=NULL	preceding_publication_title_id=NULL	access_type=P
+row	titles second	erm_eholdings_titles	title_id=#5	biblio_id=NULL	publication_title=Revista Nova	external_id=A4	print_identifier=	online_identifier=5678-9012	date_first_issue_online=2025	num_first_vol_online=	num_first_issue_online=NULL	date_last_issue_online=	num_last_vol_online=NULL	num_last_issue_online=NULL	title_url=https://portal.example/4	first_author=NULL	embargo_info=	coverage_depth=fulltext	notes=	publisher_name=Editora	publication_type=serial	date_monograph_published_print=NULL	date_monograph_published_online=NULL	monograph_volume=NULL	monograph_edition=NULL	first_editor=NULL	parent_publication_title_id=NULL	preceding_publication_title_id=NULL	access_type=P
+row	usage one month	erm_counter_files	erm_counter_files_id=#1	usage_data_provider_id=#1	type=TR_J1	filename=one month.csv
+row	usage one month	erm_counter_logs	erm_counter_log_id=#1	borrowernumber=NULL	counter_files_id=#1	usage_data_provider_id=#1	filename=one month.csv	logdetails=NULL
+row	usage one month	erm_usage_data_providers	erm_usage_data_provider_id=#1	name=Portal fictício	description=Só para a gravação	active=0	method=sushi	aggregator=NULL	service_type=sushi	service_url=https://sushi.example	report_release=5.1	customer_id=cliente	requestor_id=pedinte	api_key=chave-inventada	requestor_name=NULL	requestor_email=NULL	report_types=TR_J1;	service_platform=NULL
+row	usage one month	erm_usage_mus	monthly_usage_summary_id=#1	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=1	usage_count=10	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage one month	erm_usage_mus	monthly_usage_summary_id=#2	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=1	usage_count=15	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage one month	erm_usage_titles	title_id=#1	title=Revista Igual	usage_data_provider_id=#1	title_doi=	proprietary_id=P:1	platform=Portal	print_issn=1234-5679	online_issn=2345-6789	title_uri=	publisher=Editora	publisher_id=	isbn=NULL
+row	usage one month	erm_usage_titles	title_id=#2	title=Revista Mudada	usage_data_provider_id=#1	title_doi=	proprietary_id=P:2	platform=Portal	print_issn=1234-5679	online_issn=2345-6789	title_uri=	publisher=Editora	publisher_id=	isbn=NULL
+row	usage one month	erm_usage_yus	yearly_usage_summary_id=#1	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=10	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage one month	erm_usage_yus	yearly_usage_summary_id=#2	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=15	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage two months	erm_counter_files	erm_counter_files_id=#1	usage_data_provider_id=#1	type=TR_J1	filename=one month.csv
+row	usage two months	erm_counter_files	erm_counter_files_id=#2	usage_data_provider_id=#1	type=TR_J1	filename=two months.csv
+row	usage two months	erm_counter_logs	erm_counter_log_id=#1	borrowernumber=NULL	counter_files_id=#1	usage_data_provider_id=#1	filename=one month.csv	logdetails=NULL
+row	usage two months	erm_counter_logs	erm_counter_log_id=#2	borrowernumber=NULL	counter_files_id=#2	usage_data_provider_id=#1	filename=two months.csv	logdetails=NULL
+row	usage two months	erm_usage_data_providers	erm_usage_data_provider_id=#1	name=Portal fictício	description=Só para a gravação	active=0	method=sushi	aggregator=NULL	service_type=sushi	service_url=https://sushi.example	report_release=5.1	customer_id=cliente	requestor_id=pedinte	api_key=chave-inventada	requestor_name=NULL	requestor_email=NULL	report_types=TR_J1;	service_platform=NULL
+row	usage two months	erm_usage_mus	monthly_usage_summary_id=#1	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=1	usage_count=10	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage two months	erm_usage_mus	monthly_usage_summary_id=#2	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=1	usage_count=15	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage two months	erm_usage_mus	monthly_usage_summary_id=#3	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=2	usage_count=4	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage two months	erm_usage_mus	monthly_usage_summary_id=#4	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=2	usage_count=6	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage two months	erm_usage_titles	title_id=#1	title=Revista Igual	usage_data_provider_id=#1	title_doi=	proprietary_id=P:1	platform=Portal	print_issn=1234-5679	online_issn=2345-6789	title_uri=	publisher=Editora	publisher_id=	isbn=NULL
+row	usage two months	erm_usage_titles	title_id=#2	title=Revista Mudada	usage_data_provider_id=#1	title_doi=	proprietary_id=P:2	platform=Portal	print_issn=1234-5679	online_issn=2345-6789	title_uri=	publisher=Editora	publisher_id=	isbn=NULL
+row	usage two months	erm_usage_yus	yearly_usage_summary_id=#1	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=10	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage two months	erm_usage_yus	yearly_usage_summary_id=#2	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=15	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage two months	erm_usage_yus	yearly_usage_summary_id=#3	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=14	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage two months	erm_usage_yus	yearly_usage_summary_id=#4	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=21	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_counter_files	erm_counter_files_id=#1	usage_data_provider_id=#1	type=TR_J1	filename=one month.csv
+row	usage corrected	erm_counter_files	erm_counter_files_id=#2	usage_data_provider_id=#1	type=TR_J1	filename=two months.csv
+row	usage corrected	erm_counter_files	erm_counter_files_id=#3	usage_data_provider_id=#1	type=TR_J1	filename=corrected.csv
+row	usage corrected	erm_counter_logs	erm_counter_log_id=#1	borrowernumber=NULL	counter_files_id=#1	usage_data_provider_id=#1	filename=one month.csv	logdetails=NULL
+row	usage corrected	erm_counter_logs	erm_counter_log_id=#2	borrowernumber=NULL	counter_files_id=#2	usage_data_provider_id=#1	filename=two months.csv	logdetails=NULL
+row	usage corrected	erm_counter_logs	erm_counter_log_id=#3	borrowernumber=NULL	counter_files_id=#3	usage_data_provider_id=#1	filename=corrected.csv	logdetails=NULL
+row	usage corrected	erm_usage_data_providers	erm_usage_data_provider_id=#1	name=Portal fictício	description=Só para a gravação	active=0	method=sushi	aggregator=NULL	service_type=sushi	service_url=https://sushi.example	report_release=5.1	customer_id=cliente	requestor_id=pedinte	api_key=chave-inventada	requestor_name=NULL	requestor_email=NULL	report_types=TR_J1;	service_platform=NULL
+row	usage corrected	erm_usage_mus	monthly_usage_summary_id=#1	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=1	usage_count=10	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_usage_mus	monthly_usage_summary_id=#2	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=1	usage_count=15	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_usage_mus	monthly_usage_summary_id=#3	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=2	usage_count=4	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_usage_mus	monthly_usage_summary_id=#4	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=2	usage_count=6	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_usage_mus	monthly_usage_summary_id=#5	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	month=1	usage_count=12	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_usage_titles	title_id=#1	title=Revista Igual	usage_data_provider_id=#1	title_doi=	proprietary_id=P:1	platform=Portal	print_issn=1234-5679	online_issn=2345-6789	title_uri=	publisher=Editora	publisher_id=	isbn=NULL
+row	usage corrected	erm_usage_titles	title_id=#2	title=Revista Mudada	usage_data_provider_id=#1	title_doi=	proprietary_id=P:2	platform=Portal	print_issn=1234-5679	online_issn=2345-6789	title_uri=	publisher=Editora	publisher_id=	isbn=NULL
+row	usage corrected	erm_usage_yus	yearly_usage_summary_id=#1	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=10	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_usage_yus	yearly_usage_summary_id=#2	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=15	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_usage_yus	yearly_usage_summary_id=#3	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=14	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_usage_yus	yearly_usage_summary_id=#4	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=21	metric_type=Total_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+row	usage corrected	erm_usage_yus	yearly_usage_summary_id=#5	title_id=#1	platform_id=NULL	database_id=NULL	item_id=NULL	usage_data_provider_id=#1	year=2025	totalcount=12	metric_type=Unique_Item_Requests	access_type=NULL	yop=NULL	report_type=TR_J1
+# usage	metric	month	sum
+usage	Total_Item_Requests	2025-01	15
+usage	Total_Item_Requests	2025-02	6
+usage	Unique_Item_Requests	2025-01	22
+usage	Unique_Item_Requests	2025-02	4

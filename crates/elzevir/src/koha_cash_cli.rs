@@ -31,23 +31,30 @@ pub(crate) fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, S
 
 /// Turns a module of Koha on, when it is not (item 45).
 pub(crate) fn turn_on(store: &ElzevirStore, module: Module) -> Result<(), String> {
+    turn(store, module, true).map(|_| ())
+}
+
+/// Leaves `module` on or off, and says whether it was the other way.
+pub(crate) fn turn(store: &ElzevirStore, module: Module, on: bool) -> Result<bool, String> {
     let modules = store.modules().map_err(|e| e.to_string())?;
-    let Some(off) = modules
+    let Some(other) = modules
         .into_iter()
-        .find(|state| state.module == module && !state.on)
+        .find(|state| state.module == module && state.on != on)
     else {
-        return Ok(());
+        return Ok(false);
     };
     store
         .submit(WriteCommand::Modules(ModuleCommand::Switch {
             module,
-            on: true,
-            row_version: off.row_version,
+            on,
+            row_version: other.row_version,
         }))
         .map_err(|e| e.to_string())?
         .wait()
         .map_err(|e| e.to_string())?;
-    Ok(())
+    // The commands that follow ask these switches and not the database.
+    store.module_switches().set(module, on);
+    Ok(true)
 }
 
 fn report(plan: &KohaPlan, done: &KohaCashMigrated) -> String {

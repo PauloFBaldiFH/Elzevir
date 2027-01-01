@@ -487,6 +487,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::BringReportGroups(_)
         | WriteCommand::BringKohaCash(_)
         | WriteCommand::BringKohaInterlibrary(_)
+        | WriteCommand::BringKohaOnline(_)
         | WriteCommand::BringKohaCourse(_)
         | WriteCommand::MigrateKohaCardBatches(_)
         // The report of the switch names preferences and Koha's rules, which its own page

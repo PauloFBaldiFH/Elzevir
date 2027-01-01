@@ -26,8 +26,9 @@ const MAX_COVER_IMAGES_BYTES: usize = 512 * 1024 * 1024;
 /// Most bytes of one file of an invoice, `misc_files.file_content`: more than the packet
 /// of Koha's database takes by default (purchase-documents.md, item 12).
 const MAX_INVOICE_FILE_BYTES: usize = 64 * 1024 * 1024;
-/// Most bytes of the files of invoices read from one dump, all together. The bytes past it
-/// are left out and counted, and the switch goes on.
+/// Most bytes of the files of invoices, of the documents of agreements, and of the reports
+/// of usage read from one dump, all together. The bytes past it are left out and counted,
+/// and the switch goes on.
 const MAX_INVOICE_FILES_BYTES: usize = 512 * 1024 * 1024;
 
 /// The columns kept of `uploaded_files` (deposit.md, item 28).
@@ -408,6 +409,32 @@ pub(super) enum Table {
     RequestBatches,
     /// `illbatch_statuses`, the names of where a batch is.
     RequestBatchStatuses,
+    /// `erm_agreements` (electronic-resources.md, section 11).
+    OnlineAgreements,
+    /// `erm_agreement_periods`.
+    OnlinePeriods,
+    /// `erm_agreement_licenses`, which licence each agreement is under.
+    OnlineAgreementLicenses,
+    /// `erm_licenses`.
+    OnlineLicenses,
+    /// `erm_user_roles`, who looks after an agreement or a licence.
+    OnlinePeople,
+    /// `erm_agreement_relationships`.
+    OnlineRelations,
+    /// `erm_documents`.
+    OnlineDocuments,
+    /// `erm_eholdings_packages`.
+    OnlinePackages,
+    /// `erm_eholdings_packages_agreements`.
+    OnlinePackageAgreements,
+    /// `erm_eholdings_titles`.
+    OnlineTitles,
+    /// `erm_eholdings_resources`, the packages each title is in.
+    OnlineTitlePackages,
+    /// `erm_usage_data_providers`; neither its keys nor who asks are read.
+    OnlineUsageProviders,
+    /// `erm_counter_files`, the reports of usage as they were sent.
+    OnlineCounterFiles,
     /// `courses` (course-reserves.md, item 28).
     Courses,
     /// `course_instructors`, who teaches each one.
@@ -958,6 +985,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "UseCourseReserves",
     "UseRecalls",
     "RecallsMaxPickUpDelay",
+    "ERMModule",
     "ILLModule",
     "ILLPartnerCode",
     "ILLHiddenRequestStatuses",
@@ -1081,6 +1109,108 @@ impl Table {
             Self::Requests => REQUESTS,
             Self::RequestAttributes => &["illrequest_id", "type", "value"],
             Self::RequestComments => &["illrequest_id", "borrowernumber", "comment", "timestamp"],
+            Self::OnlineAgreements => &[
+                "agreement_id",
+                "vendor_id",
+                "name",
+                "description",
+                "status",
+                "closure_reason",
+                "is_perpetual",
+                "renewal_priority",
+                "license_info",
+            ],
+            Self::OnlinePeriods => &[
+                "agreement_id",
+                "started_on",
+                "ended_on",
+                "cancellation_deadline",
+                "notes",
+            ],
+            Self::OnlineAgreementLicenses => &[
+                "agreement_id",
+                "license_id",
+                "status",
+                "physical_location",
+                "notes",
+                "uri",
+            ],
+            Self::OnlineLicenses => &[
+                "license_id",
+                "name",
+                "description",
+                "type",
+                "status",
+                "started_on",
+                "ended_on",
+            ],
+            Self::OnlinePeople => &["agreement_id", "license_id", "user_id", "role"],
+            Self::OnlineRelations => &[
+                "agreement_id",
+                "related_agreement_id",
+                "relationship",
+                "notes",
+            ],
+            Self::OnlineDocuments => &[
+                "document_id",
+                "agreement_id",
+                "license_id",
+                "file_name",
+                "file_description",
+                "file_content",
+                "uploaded_on",
+                "physical_location",
+                "uri",
+                "notes",
+            ],
+            Self::OnlinePackages => &[
+                "package_id",
+                "vendor_id",
+                "name",
+                "external_id",
+                "provider",
+                "package_type",
+                "content_type",
+                "notes",
+            ],
+            Self::OnlinePackageAgreements => &["package_id", "agreement_id"],
+            Self::OnlineTitles => &[
+                "title_id",
+                "biblio_id",
+                "publication_title",
+                "external_id",
+                "print_identifier",
+                "online_identifier",
+                "date_first_issue_online",
+                "num_first_vol_online",
+                "num_first_issue_online",
+                "date_last_issue_online",
+                "num_last_vol_online",
+                "num_last_issue_online",
+                "title_url",
+                "first_author",
+                "embargo_info",
+                "coverage_depth",
+                "notes",
+                "publisher_name",
+                "publication_type",
+                "monograph_edition",
+                "access_type",
+            ],
+            Self::OnlineTitlePackages => &["title_id", "package_id", "started_on", "ended_on"],
+            Self::OnlineUsageProviders => &[
+                "erm_usage_data_provider_id",
+                "name",
+                "description",
+                "service_url",
+            ],
+            Self::OnlineCounterFiles => &[
+                "erm_counter_files_id",
+                "usage_data_provider_id",
+                "filename",
+                "file_content",
+                "date_uploaded",
+            ],
             Self::RequestBatches => &[
                 "ill_batch_id",
                 "name",
@@ -1374,10 +1504,22 @@ impl Table {
                 | Self::ClassSources
                 | Self::ClassSplitRules
                 | Self::LibraryImages
+                | Self::OnlineAgreements
+                | Self::OnlinePeriods
+                | Self::OnlineAgreementLicenses
+                | Self::OnlineLicenses
+                | Self::OnlinePeople
+                | Self::OnlineRelations
+                | Self::OnlineDocuments
+                | Self::OnlinePackages
+                | Self::OnlinePackageAgreements
+                | Self::OnlineUsageProviders
+                | Self::OnlineCounterFiles
         )
     }
 
     /// The column a row cannot do without.
+    #[expect(clippy::too_many_lines, reason = "one arm for each Koha table read")]
     const fn key(self) -> &'static str {
         match self {
             Self::Branches => "branchcode",
@@ -1441,6 +1583,17 @@ impl Table {
             Self::Lists | Self::ListEntries => "shelfnumber",
             Self::Requests | Self::RequestAttributes | Self::RequestComments => "illrequest_id",
             Self::RequestBatches => "ill_batch_id",
+            Self::OnlineAgreements | Self::OnlinePeriods | Self::OnlineAgreementLicenses => {
+                "agreement_id"
+            }
+            Self::OnlineLicenses => "license_id",
+            Self::OnlinePeople => "user_id",
+            Self::OnlineRelations => "related_agreement_id",
+            Self::OnlineDocuments => "document_id",
+            Self::OnlinePackages | Self::OnlinePackageAgreements => "package_id",
+            Self::OnlineTitles | Self::OnlineTitlePackages => "title_id",
+            Self::OnlineUsageProviders => "erm_usage_data_provider_id",
+            Self::OnlineCounterFiles => "erm_counter_files_id",
             Self::Courses | Self::CourseInstructors => "course_id",
             Self::CourseItems | Self::CourseReserves => "ci_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
@@ -1570,7 +1723,7 @@ pub(super) struct KohaTables {
     contents_html: usize,
     /// Bytes of cover images kept so far.
     cover_images: usize,
-    /// Bytes of files of invoices kept so far.
+    /// Bytes of files of invoices, documents of agreements, and reports of usage kept so far.
     invoice_files: usize,
 }
 
@@ -1592,7 +1745,7 @@ impl KohaTables {
         Ok(())
     }
 
-    /// Drops the bytes of an invoice's file once all of them pass the most one dump
+    /// Drops the bytes of a file once all of them pass the most one dump
     /// brings; the row stays, to be counted.
     fn spare(&mut self, cells: &mut Row) {
         for (_, value) in cells
@@ -1645,6 +1798,26 @@ fn acquisitions_table(name: &str) -> Option<Table> {
     })
 }
 
+/// The tables of Koha's electronic resources: those whose name starts with `erm_`.
+fn online_table(name: &str) -> Option<Table> {
+    Some(match name {
+        "erm_agreements" => Table::OnlineAgreements,
+        "erm_agreement_periods" => Table::OnlinePeriods,
+        "erm_agreement_licenses" => Table::OnlineAgreementLicenses,
+        "erm_licenses" => Table::OnlineLicenses,
+        "erm_user_roles" => Table::OnlinePeople,
+        "erm_agreement_relationships" => Table::OnlineRelations,
+        "erm_documents" => Table::OnlineDocuments,
+        "erm_eholdings_packages" => Table::OnlinePackages,
+        "erm_eholdings_packages_agreements" => Table::OnlinePackageAgreements,
+        "erm_eholdings_titles" => Table::OnlineTitles,
+        "erm_eholdings_resources" => Table::OnlineTitlePackages,
+        "erm_usage_data_providers" => Table::OnlineUsageProviders,
+        "erm_counter_files" => Table::OnlineCounterFiles,
+        _ => return None,
+    })
+}
+
 /// The tables of the modules that are off in a new library.
 fn module_table(name: &str) -> Option<Table> {
     match name {
@@ -1658,7 +1831,7 @@ fn module_table(name: &str) -> Option<Table> {
         "course_instructors" => Some(Table::CourseInstructors),
         "course_items" => Some(Table::CourseItems),
         "course_reserves" => Some(Table::CourseReserves),
-        _ => None,
+        _ => online_table(name),
     }
 }
 
@@ -1865,7 +2038,10 @@ impl Target for KohaTables {
         if matches!(table, Table::CoverImages | Table::LibraryImages) {
             self.count_image(offset, &cells)?;
         }
-        if table == Table::InvoiceFiles {
+        if matches!(
+            table,
+            Table::InvoiceFiles | Table::OnlineDocuments | Table::OnlineCounterFiles
+        ) {
             self.spare(&mut cells);
         }
         let rows = self.rows.entry(table).or_default();
