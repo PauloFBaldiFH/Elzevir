@@ -1478,3 +1478,16 @@ date: 2027-01-01
 ```
 
 Koha counts the wrong passwords of a patron on the OPAC and at the terminals together and, when the library sets `FailedLoginAttempts`, locks the card everywhere until the staff unlock it, so that anyone who knows a card number can lock its owner out. The preference comes empty, and then nothing ever locks. In Elzevir they are also counted together, but always, with the same limit as the OPAC: the card waits 15 minutes at the address the wrong passwords came from, or everywhere after four times as many, and the wait ends by itself. What the terminal is told is the same as in Koha, `CQN`, also for the right password while the card waits. Two counts of Koha are not copied: a `25` with a wrong password counts twice there, because it checks the password twice, and an empty password in a `63` counts as a wrong one, although some terminals always send it. Here the first counts once and the second does not count ([SIP2](specs/circulation/sip2.md), item 21b).
+
+## DEV-0110: A lone accent says that a record is Latin-1
+
+```deviation
+id: DEV-0110
+area: marc
+koha: C4::Charset::MarcToUTF8Record, C4::Charset::_default_marc21_charconv_to_utf8
+scenarios: crates/elzevir-marc/tests/charset.rs, crates/elzevir-app/tests/import_damaged.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+In Koha, a record that is not in UTF-8 is read as MARC-8 whenever each byte has a place in its tables, and an accent with no letter after it is dropped: `Paraná` in Latin-1 becomes `Paran`. A record of ASCII bytes alone counts as UTF-8, so the escape sequences of MARC-8 stay in the text. In Elzevir, an accent at the end of a value, or before a space or a punctuation sign, says that the record is Latin-1, and the whole record is read so; and a record of ASCII bytes with a MARC-8 escape sequence is converted ([character conversion](specs/marc/character-conversion.md), items 1 and 2a). Records that are right in MARC-8 or in UTF-8 are read as before.

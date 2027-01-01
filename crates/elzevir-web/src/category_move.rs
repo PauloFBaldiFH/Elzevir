@@ -77,35 +77,33 @@ pub(crate) async fn settle(
     let answered = (answer.category == fields.category.0).then_some(answer);
     let erase_left = answered.and_then(|answer| answer.erase_left);
     let t = &state.inner.i18n;
-    let asked = left
-        .names(t)
-        .map(|names| (names, erase_left == Some(true)));
-    Ok(match choices.decide(own_expiry, answered.map(|answer| answer.taken)) {
-        Decision::Save(_) if asked.is_some() && erase_left.is_none() => {
-            Settled::Ask(CategoryMoveView {
-                category: category.id.0,
-                name: category.name,
-                expiry: None,
-                notices: None,
-                left: asked,
-            })
-        }
-        Decision::Save(taken) => {
-            let gone = if erase_left == Some(true) {
-                left.erase_from(fields)
-            } else {
-                Vec::new()
-            };
-            if taken.expiry {
-                fields.expires = ends;
+    let asked = left.names(t).map(|names| (names, erase_left == Some(true)));
+    Ok(
+        match choices.decide(own_expiry, answered.map(|answer| answer.taken)) {
+            Decision::Save(_) if asked.is_some() && erase_left.is_none() => {
+                Settled::Ask(CategoryMoveView {
+                    category: category.id.0,
+                    name: category.name,
+                    expiry: None,
+                    notices: None,
+                    left: asked,
+                })
             }
-            Settled::Save {
-                notices: taken.notices,
-                erase: gone,
+            Decision::Save(taken) => {
+                let gone = if erase_left == Some(true) {
+                    left.erase_from(fields)
+                } else {
+                    Vec::new()
+                };
+                if taken.expiry {
+                    fields.expires = ends;
+                }
+                Settled::Save {
+                    notices: taken.notices,
+                    erase: gone,
+                }
             }
-        }
-        Decision::Ask(questions) => {
-            Settled::Ask(CategoryMoveView {
+            Decision::Ask(questions) => Settled::Ask(CategoryMoveView {
                 category: category.id.0,
                 name: category.name,
                 expiry: questions.expiry.zip(ends).map(|(proposed, day)| {
@@ -114,9 +112,9 @@ pub(crate) async fn settle(
                 }),
                 notices: questions.notices,
                 left: asked,
-            })
-        }
-    })
+            }),
+        },
+    )
 }
 
 /// The fields that hold something, that the form of the category before has and that of the

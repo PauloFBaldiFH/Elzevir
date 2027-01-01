@@ -63,7 +63,7 @@ use elzevir_domain::rule_branch::{
 use elzevir_domain::search_order::Sort;
 use elzevir_domain::serial::history::IssueCount;
 use elzevir_domain::service_idle::ServiceIdle;
-use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
+use elzevir_domain::staff_policy::{FirstWeekday, SecondFactorUse, StaffPolicy, StaffRow};
 use elzevir_domain::subscription_copy::LeftEmpty;
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -372,7 +372,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     part_order, organization_code,
                     branches_kept_apart,
                     notice_texts_at_session_branch, browse_results, last_patrons,
-                    staff_by_institution_only
+                    staff_by_institution_only, second_factor,
+                    second_factor_after_institution
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -409,6 +410,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     browse_results: flag(row, 24)?,
                     last_patrons: row.get(25)?,
                     staff_by_institution_only: flag(row, 26)?,
+                    second_factor: named(row, 27, SecondFactorUse::from_name)?,
+                    second_factor_after_institution: flag(row, 28)?,
                 })
             },
         )

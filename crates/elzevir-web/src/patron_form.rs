@@ -110,55 +110,55 @@ impl PatronForm {
 
     /// Reads one pair.
     fn take(&mut self, name: &str, value: String) {
-            let form = self;
-            let number = || value.trim().parse().unwrap_or_default();
-            if let Some(field) = FormField::ALL
-                .into_iter()
-                .find(|field| field.name() == name)
-            {
-                form.sent.push(field);
-            }
-            match name {
-                "drawn_for" => form.drawn_for = number(),
-                "left_out" => form.moved.erase_left = Some(value == "erase"),
-                "csrf" => form.csrf = value,
-                "row_version" => form.row_version = number(),
-                "cardnumber" => form.cardnumber = value,
-                "surname" => form.surname = value,
-                "first_name" => form.first_name = value,
-                "preferred_name" => form.preferred_name = value,
-                "cpf" => form.cpf = value,
-                "external_id" => form.external_id = value,
-                "date_of_birth" => form.date_of_birth = value,
-                "email" => form.email = value,
-                "second_email" => form.second_email = value,
-                "phone" => form.phone = value,
-                "mobile_number" => form.mobile_number = value,
-                "address" => form.address = value,
-                "branch" => form.branch = number(),
-                "category" => form.category = number(),
-                "expires" => form.expires = value,
-                "staff_note" => form.staff_note = value,
-                "history_kept" => form.history_kept = Some(value),
-                "op" => form.op = value,
-                "category_name" => form.category_name = value,
-                "category_months" => form.category_months = value,
-                "guarantor" => form.guarantor = number(),
-                "relationship" => form.relationship = value,
-                "moved_to" => form.moved.category = number(),
-                "take_expiry" => form.moved.taken.expiry = true,
-                "take_notices" => form.moved.taken.notices = true,
-                "erase_extra" => form.erase.push(number()),
-                other => {
-                    if let Some(field) = other
-                        .strip_prefix("extra.")
-                        .and_then(|rest| rest.split('.').next())
-                        .and_then(|field| field.parse().ok())
-                    {
-                        form.extra.push((field, value));
-                    }
+        let form = self;
+        let number = || value.trim().parse().unwrap_or_default();
+        if let Some(field) = FormField::ALL
+            .into_iter()
+            .find(|field| field.name() == name)
+        {
+            form.sent.push(field);
+        }
+        match name {
+            "drawn_for" => form.drawn_for = number(),
+            "left_out" => form.moved.erase_left = Some(value == "erase"),
+            "csrf" => form.csrf = value,
+            "row_version" => form.row_version = number(),
+            "cardnumber" => form.cardnumber = value,
+            "surname" => form.surname = value,
+            "first_name" => form.first_name = value,
+            "preferred_name" => form.preferred_name = value,
+            "cpf" => form.cpf = value,
+            "external_id" => form.external_id = value,
+            "date_of_birth" => form.date_of_birth = value,
+            "email" => form.email = value,
+            "second_email" => form.second_email = value,
+            "phone" => form.phone = value,
+            "mobile_number" => form.mobile_number = value,
+            "address" => form.address = value,
+            "branch" => form.branch = number(),
+            "category" => form.category = number(),
+            "expires" => form.expires = value,
+            "staff_note" => form.staff_note = value,
+            "history_kept" => form.history_kept = Some(value),
+            "op" => form.op = value,
+            "category_name" => form.category_name = value,
+            "category_months" => form.category_months = value,
+            "guarantor" => form.guarantor = number(),
+            "relationship" => form.relationship = value,
+            "moved_to" => form.moved.category = number(),
+            "take_expiry" => form.moved.taken.expiry = true,
+            "take_notices" => form.moved.taken.notices = true,
+            "erase_extra" => form.erase.push(number()),
+            other => {
+                if let Some(field) = other
+                    .strip_prefix("extra.")
+                    .and_then(|rest| rest.split('.').next())
+                    .and_then(|field| field.parse().ok())
+                {
+                    form.extra.push((field, value));
                 }
             }
+        }
     }
 }
 
@@ -550,7 +550,10 @@ pub(crate) async fn form_page_with(
         extra_fields.retain(|extra| {
             applying.contains(&PatronFieldId(extra.id)) || extra.erasing != Erasing::NotOffered
         });
-        let ids: Vec<_> = extra_fields.iter().map(|extra| PatronFieldId(extra.id)).collect();
+        let ids: Vec<_> = extra_fields
+            .iter()
+            .map(|extra| PatronFieldId(extra.id))
+            .collect();
         template = template.completed(&ids);
     }
     let dependent = match (extras.dependent, known) {
@@ -1080,7 +1083,13 @@ pub(crate) async fn update_patron(
         row_version: form.row_version,
         category_notices,
         checked_on: Some(today(&state)),
-        erase: form.erase.iter().copied().map(PatronFieldId).chain(gone).collect(),
+        erase: form
+            .erase
+            .iter()
+            .copied()
+            .map(PatronFieldId)
+            .chain(gone)
+            .collect(),
         fields,
     };
     let actor = session.identity.id;

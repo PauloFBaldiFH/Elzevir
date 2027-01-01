@@ -17,7 +17,9 @@ use elzevir_app::circulation_settings::{
 };
 use elzevir_app::patron_fields::{FieldKind, PatronFieldLine};
 use elzevir_app::patron_template::{KeptPatronTemplate, PatronTemplateChange, extras, may_start};
-use elzevir_app::patrons::{PatronCategory, PatronCommand, PatronDesk, PatronDeskError, PatronRefusal};
+use elzevir_app::patrons::{
+    PatronCategory, PatronCommand, PatronDesk, PatronDeskError, PatronRefusal,
+};
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_domain::patron_form::{FieldDemand, FormField, FormFields, PatronForm};
@@ -25,8 +27,8 @@ use elzevir_domain::patron_template::{
     PatronStart, PatronTemplate, PatronTemplateProblem, TemplateEntry, TemplateRow,
 };
 use elzevir_web_templates::{
-    CategoryTemplateRow, I18n, PatronRowStart, PatronTemplatePage, PatronTemplateRow, PatronTemplateSection,
-    TemplateChoice,
+    CategoryTemplateRow, I18n, PatronRowStart, PatronTemplatePage, PatronTemplateRow,
+    PatronTemplateSection, TemplateChoice,
 };
 use serde::Deserialize;
 
@@ -202,13 +204,9 @@ fn page(state: &AppState, session: &ActiveSession, now: &Now, answer: Answer) ->
     let t = &state.inner.i18n;
     let chooses = chooses(state, session);
     let refused = answer.notice.as_ref().is_some_and(|(_, refused)| *refused);
-    let draft = answer.draft.unwrap_or_else(|| {
-        Draft::of(
-            now.template(),
-            now.kept.row_version,
-            now.choices_version,
-        )
-    });
+    let draft = answer
+        .draft
+        .unwrap_or_else(|| Draft::of(now.template(), now.kept.row_version, now.choices_version));
     let extras = now.extras();
     let template = draft.template.clone().completed(&extras);
     let of_category = now.category.is_some();
@@ -277,8 +275,7 @@ fn page(state: &AppState, session: &ActiveSession, now: &Now, answer: Answer) ->
         } else {
             now.kept.template != PatronTemplate::original(&extras)
         },
-        unsaved: template != now.template()
-            || (!of_category && draft.asked(now.form) != now.form),
+        unsaved: template != now.template() || (!of_category && draft.asked(now.form) != now.form),
         notice: answer.notice,
         focus: answer.focus,
     });
@@ -449,9 +446,10 @@ async fn save(
     let wanted = draft.template.clone().completed(&read.extras());
     let demand = |row: &TemplateRow| row.demand;
     // How much the category asks is for who changes the library's choices (item 26).
-    if TemplateEntry::PROGRAM.iter().any(|entry| {
-        wanted.row(*entry).and_then(demand) != before.row(*entry).and_then(demand)
-    }) && !chooses(state, session)
+    if TemplateEntry::PROGRAM
+        .iter()
+        .any(|entry| wanted.row(*entry).and_then(demand) != before.row(*entry).and_then(demand))
+        && !chooses(state, session)
     {
         return Err(crate::refusal::lacks(&[Permission::CirculationPolicy]));
     }

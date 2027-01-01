@@ -57,6 +57,7 @@ fn save_profile(
         name: ProfileName::new(name).unwrap(),
         permissions: permissions.iter().copied().collect(),
         read: None,
+        second_factor: None,
     };
     settle(store, actor, saved).map(|output| output.created.unwrap())
 }
@@ -116,6 +117,7 @@ fn who_does_not_administer_the_system_does_not_change_who_does() {
         name: ProfileName::new("Outro nome").unwrap(),
         permissions: permissions.iter().copied().collect(),
         read: None,
+        second_factor: None,
     };
     let opened = |login: &str, profile: ProfileId| ProfileCommand::Open {
         login: login.to_owned(),
@@ -212,6 +214,7 @@ fn a_sign_in_that_works_is_recorded_only_when_the_library_chose_so() {
         staff: ger,
         origin: Some("192.0.2.7".parse().unwrap()),
         provider: None,
+        with_code: false,
     };
     store.accepted(signed_in.clone()).unwrap();
     choose(&store, adm, ChoiceKey::RecordSignIns, true).unwrap();

@@ -11,8 +11,8 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_fields::{FieldChange, FieldKind, PatronFieldSpec};
 use elzevir_app::patron_template::PatronTemplateChange;
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronDesk, PatronField, PatronFields, PatronOutput, PatronRefusal,
-    ReadingHistory,
+    CategoryChange, PatronCommand, PatronDesk, PatronField, PatronFields, PatronOutput,
+    PatronRefusal, ReadingHistory,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronFieldId};
@@ -221,7 +221,7 @@ fn the_category_of_each_field_survives_the_migration() {
          INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required, opac_shown,
              searchable, category_id)
          VALUES (1, 'Course', 1, 0, 0, 0, 0, 0, 7), (2, 'Shift', 1, 0, 0, 0, 0, 0, NULL);
-         PRAGMA user_version = 519;",
+         PRAGMA user_version = 520;",
     );
     let fields = library.store().fields().unwrap();
     let categories: Vec<_> = fields.iter().map(|line| &line.spec.categories).collect();
@@ -294,10 +294,13 @@ fn a_category_has_its_own_template() {
     };
     // Only a category says how much is asked here, and only one that exists.
     let problem = PatronTemplateProblem::Demand(PHONE);
-    assert!(matches!(
-        library.change(save(None, 1)),
-        Err(PatronRefusal::Template(PatronTemplateProblem::Demand(_)))
-    ), "{problem}");
+    assert!(
+        matches!(
+            library.change(save(None, 1)),
+            Err(PatronRefusal::Template(PatronTemplateProblem::Demand(_)))
+        ),
+        "{problem}"
+    );
     let nobody = Some(PatronCategoryId(99));
     assert_eq!(
         library.change(save(nobody, 0)),
@@ -305,14 +308,16 @@ fn a_category_has_its_own_template() {
     );
     library.change(save(Some(school), 0)).unwrap();
     let kept = of(&library, school);
-    assert_eq!((kept.own, kept.row_version, &kept.template), (true, 1, &own));
+    assert_eq!(
+        (kept.own, kept.row_version, &kept.template),
+        (true, 1, &own)
+    );
     assert!(!of(&library, adult).own);
     let with_own = |library: &Library| library.store().categories_with_template().unwrap();
     assert_eq!(with_own(&library), [school]);
 
-    let add = |card: &str, category| {
-        library.submit(PatronCommand::Add(Box::new(person(card, category))))
-    };
+    let add =
+        |card: &str, category| library.submit(PatronCommand::Add(Box::new(person(card, category))));
     assert_eq!(
         add("1", school),
         Err(PatronRefusal::RequiredField(PatronField::Phone))

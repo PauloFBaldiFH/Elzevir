@@ -20,6 +20,7 @@ use elzevir_app::koha_types::{self, TypeTranslationSource};
 use elzevir_app::matching::{self, Matching, OnMatch, OnNoMatch};
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf_catalog};
 use elzevir_app::search::{IndexOptions, index_alongside};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::MatchRule;
 use elzevir_marc::Limits;
 use elzevir_store::ElzevirStore;
@@ -56,6 +57,9 @@ pub(crate) struct ImportArgs {
     /// Inspect a MARC file using a read-only view of the catalog.
     #[arg(long)]
     preview: bool,
+    /// The account of the person who imports, recorded with the import.
+    #[arg(long, conflicts_with = "preview")]
+    operator: Option<u64>,
     /// The MARC21 file (ISO 2709, or XML and mnemonic text in preview).
     file: PathBuf,
 }
@@ -167,6 +171,17 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
         );
     }
     require_iso2709(&mut input)?;
+    if let Some(operator) = args.operator {
+        crate::import_service::require_catalog_writer(&args.data_dir, operator)
+            .map_err(|error| error.to_string())?;
+    } else {
+        println!("elzevir: no --operator given; the import is recorded without its author");
+    }
+    let operator = args
+        .operator
+        .map(|operator| i64::try_from(operator).map(StaffId))
+        .transpose()
+        .map_err(|_| "invalid operator")?;
     let data = open_store(&args.data_dir)?;
     if args.create_codes {
         create_codes(&data.store, &args.file)?;
@@ -194,7 +209,7 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
     let source = ImportSource::new(ImportWay::File, name, args.origin.as_deref());
     let numbered = data
         .store
-        .open_import(None, source, jiff::Timestamp::now())?;
+        .open_import(operator, source, jiff::Timestamp::now())?;
     let number = numbered.batch();
     let (report, indexed) = std::thread::scope(|scope| {
         let (writing, done) = mpsc::channel::<()>();
@@ -278,6 +293,12 @@ pub(crate) fn print_preview(report: &elzevir_app::import::preview::PreviewReport
             "record {}: possible match with instance {}",
             index + 1,
             instance.0
+        );
+    }
+    if report.uncompared > 0 {
+        println!(
+            "{} records were not compared by control number: they lack field 001 or 003",
+            report.uncompared
         );
     }
     print_left(&report.left);

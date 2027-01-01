@@ -21,7 +21,7 @@ use elzevir_domain::opac_policy::{OpacPolicy, SignInWith};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::registration_mail::RegistrationMail;
 use elzevir_domain::renewal::OverduesBlockRenewing;
-use elzevir_domain::staff_policy::StaffPolicy;
+use elzevir_domain::staff_policy::{SecondFactorUse, StaffPolicy};
 use elzevir_domain::suggestion::SuggestionMail;
 use elzevir_domain::symbology::CardCode;
 use elzevir_domain::technical_policy::TechnicalPolicy;
@@ -267,6 +267,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
         ChoiceKey::StaffByInstitutionOnly => "staff_by_institution_only",
+        ChoiceKey::SecondFactor => "second_factor",
+        ChoiceKey::SecondFactorAfterInstitution => "second_factor_after_institution",
         ChoiceKey::PatronsByInstitutionOnly => "patrons_by_institution_only",
         ChoiceKey::SessionMinutes => "session_minutes",
         ChoiceKey::AskBranch => "ask_branch",
@@ -934,6 +936,10 @@ impl ElzevirStore {
             }
             (ChoiceKey::PatronsByInstitutionOnly, ChoiceValue::Boolean(true)) => {
                 crate::patron_links::passwords_that_end(connection).map(Some)
+            }
+            (ChoiceKey::SecondFactor, ChoiceValue::Option(name)) => {
+                let chosen = SecondFactorUse::from_name(name.0).unwrap_or_default();
+                crate::second_factor::impact(connection, chosen).map(Some)
             }
             (ChoiceKey::SignInWith, ChoiceValue::Option(name)) => {
                 let with = SignInWith::from_name(name.0).unwrap_or_default();

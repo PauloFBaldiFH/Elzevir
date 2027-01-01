@@ -271,6 +271,8 @@
     "staff.accounts.protect_system_accounts": true,
     "staff.accounts.record_sign_ins": false,
     "staff.accounts.requests_of_own_branches": false,
+    "staff.accounts.second_factor": "disabled",
+    "staff.accounts.second_factor_after_institution": true,
     "staff.accounts.session_minutes": "1d",
     "staff.accounts.staff_by_institution_only": false,
     "staff.accounts.transfers_need_every_branch": false,

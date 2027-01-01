@@ -826,6 +826,13 @@ fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) 
 /// for the others.
 fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What> {
     use crate::commands::StaffCommand;
+    let plain = |kind: &str| What::Done {
+        kind: kind.to_owned(),
+        barcode: None,
+        patron: None,
+        exception: None,
+        chosen_due: None,
+    };
     Some(match staff {
         StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetActive {
             active, ..
@@ -864,10 +871,20 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
             kind: kind.to_owned(),
             name: command.provider()?.name.clone(),
         },
-        StaffCommand::SignedIn(signed_in) => What::Named {
-            kind: "staff.signed_in_by".to_owned(),
-            name: signed_in.provider.clone()?,
+        StaffCommand::SignedIn(signed_in) => match (&signed_in.provider, signed_in.with_code) {
+            (Some(name), with_code) => What::Named {
+                kind: if with_code {
+                    "staff.signed_in_by_with_code"
+                } else {
+                    "staff.signed_in_by"
+                }
+                .to_owned(),
+                name: name.clone(),
+            },
+            (None, true) => plain("staff.signed_in_with_code"),
+            (None, false) => return None,
         },
+        StaffCommand::SignInRefused(refused) if refused.after_proof => plain("staff.code_refused"),
         _ => return None,
     })
 }

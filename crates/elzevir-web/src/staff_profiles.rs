@@ -146,6 +146,7 @@ async fn page(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
+    let by_profile = state.second_factor.goes_by_profile();
     let mut response = render(&StaffProfilesPage {
         t,
         csrf: &session.csrf,
@@ -168,6 +169,11 @@ async fn page(
                     "staff-profiles-followers",
                     "count",
                     &profile.accounts.to_string(),
+                ),
+                second_factor: by_profile.then_some(
+                    typed
+                        .and_then(|typed| typed.second_factor)
+                        .unwrap_or(profile.requires_second_factor),
                 ),
             })
             .collect(),
@@ -223,6 +229,7 @@ struct Typed {
     permissions: BTreeSet<Permission>,
     /// What its sender had read, so that a second click on "Save" is refused as well.
     read: Option<ReadMark>,
+    second_factor: Option<bool>,
 }
 
 impl Typed {
@@ -234,6 +241,7 @@ impl Typed {
                     name,
                     permissions,
                     read,
+                    second_factor,
                 },
                 _,
             ) => Some(Self {
@@ -241,6 +249,7 @@ impl Typed {
                 name: name.as_str().to_owned(),
                 permissions: permissions.clone(),
                 read: read.clone(),
+                second_factor: *second_factor,
             }),
             _ => None,
         }
@@ -282,6 +291,7 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
     let (mut csrf, mut action, mut name) = (String::new(), None, None);
     let (mut login, mut password) = (None, None);
     let (mut profile, mut staff, mut read) = (None, None, None);
+    let (mut asks_code, mut requires_code) = (false, false);
     let mut permissions = BTreeSet::new();
     for (field, value) in fields {
         match field.as_str() {
@@ -297,6 +307,9 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
             "permission" => {
                 permissions.insert(Permission::from_name(value)?);
             }
+            // An unticked box sends nothing, so the form says that it had one.
+            "second-factor-shown" => asks_code = true,
+            "second-factor" => requires_code = true,
             _ => return None,
         }
     }
@@ -308,6 +321,7 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
                     name,
                     permissions,
                     read,
+                    second_factor: asks_code.then_some(requires_code),
                 },
                 "salvo",
             ),
@@ -504,6 +518,7 @@ mod tests {
                     name: ProfileName::new("Balcão").unwrap(),
                     permissions: [Permission::StaffInterface, Permission::OperateDesk].into(),
                     read: ReadMark::sent("seen"),
+                    second_factor: None,
                 },
                 "salvo"
             )

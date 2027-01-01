@@ -651,6 +651,14 @@ import-refused-size = A receita é grande demais para salvar.
 import-refused-format = Escolha um formato da lista.
 import-refused-columns = Escolha o destino de cada coluna em Colunas da planilha e gere a prévia de novo.
 import-refused-cell = Uma linha da planilha foi recusada. Corrija e gere a prévia de novo.
+import-refused-already-in = Este lote já entrou no acervo. Nada entra duas vezes.
+import-refused-partly-in = Parte deste lote está no acervo. Desfaça essa importação antes de revisar o lote de novo.
+import-refused-number = É a importação { $number }, na lista das importações já feitas.
+import-refused-namespace = O arquivo parece MARCXML, mas não diz que é: falta xmlns="http://www.loc.gov/MARC21/slim" no primeiro elemento. Exporte de novo do sistema de origem com essa opção, ou acrescente isso ao começo do arquivo.
+import-stopped-partly = A importação parou no meio: entraram { $entered } de { $of } registros. Desfaça o que entrou e volte aqui para revisar e confirmar de novo. Assim nada se repete.
+import-stopped-empty = A importação parou antes de entrar alguma coisa: 0 de { $of } registros estão no acervo. Pode revisar e confirmar de novo.
+import-stopped-undo = Abrir a importação { $number } para desfazer
+import-stopped-review = Revisar de novo
 import-refused-operator = Sua conta da equipe não pode gravar o que este lote confirma: ela está desativada ou não tem a permissão Catalogação. Peça a quem cuida das contas da equipe que a confira em Perfis da equipe e confirme de novo. Nada foi gravado.
 import-cell-place = Linha { $row }, coluna { $column }:
 import-cell-out-of-order = as linhas não estão na ordem do arquivo.
@@ -966,6 +974,40 @@ import-problem-missing-barcode = Código de barras ausente.
 import-problem-repeated-barcode = Este código de barras aparece mais de uma vez no lote.
 import-problem-used-barcode = Este código de barras já está no catálogo.
 import-problem-match = Possível casamento com o registro { $record } deste lote.
+import-defect-length = O registro está com defeito no arquivo: o tamanho anotado nele não é o que ele tem. Se faltou a marca do fim, o registro seguinte vai junto.
+import-defect-cut = O arquivo termina no meio deste registro.
+import-defect-size = O registro, ou um campo dele, é maior do que a importação aceita.
+import-defect-characters = O texto do registro não está em UTF-8.
+import-defect-charset = O registro não está nos acentos escolhidos para o arquivo.
+import-defect-authority = É um registro de autoridade, não de um livro.
+import-defect-structure = O registro está com defeito no arquivo: falta o líder, ou um campo está malformado.
+import-unreadable = Registros com defeito no arquivo
+import-unreadable-found = { $records ->
+    [one] 1 registro não pôde ser lido.
+   *[other] { $records } registros não puderam ser lidos.
+  } Os problemas abaixo dizem quais são. Os outros podem entrar sem eles.
+import-unreadable-left-out = { $records ->
+    [0] Nenhum registro com defeito. Se houver, fica de fora.
+    [one] 1 registro não pôde ser lido e fica de fora da importação.
+   *[other] { $records } registros não puderam ser lidos e ficam de fora da importação.
+  }
+import-unreadable-more = Há outros. O relatório do fim da importação traz todos.
+import-unreadable-leave-out = Deixar de fora e continuar
+import-unreadable-require = Não deixar de fora
+import-uncompared = { $records ->
+    [one] 1 registro não foi comparado com o acervo: falta o número de controle (001) ou a sigla da biblioteca que o deu (003). Ele entra como novo, mesmo que já exista.
+   *[other] { $records } registros não foram comparados com o acervo: falta o número de controle (001) ou a sigla da biblioteca que o deu (003). Eles entram como novos, mesmo que já existam.
+  }
+import-not-compared = Registros não comparados por número de controle
+import-accents = Acentos do arquivo
+import-accents-found = Registros lidos em UTF-8 ou sem acento: { $utf8 } · em MARC-8: { $marc8 } · em Latin-1: { $latin1 }.
+import-accents-warning = Alguns textos ficaram com letras que não existem em português, como “{ $word }”, no registro { $record } (registros assim: { $records }). O arquivo pode estar em Latin-1. Escolha os acentos abaixo e confira de novo.
+import-accents-label = Como o arquivo foi gravado
+import-accents-auto = Descobrir sozinho
+import-accents-latin1 = Latin-1 (Windows)
+import-accents-help = Se os acentos aparecem trocados na prévia, escolha outra opção. Sistemas brasileiros antigos costumam gravar em Latin-1.
+import-accents-save = Usar e conferir de novo
+import-charset-invalid = Escolha uma das opções de acentos.
 import-replace-items-note = A ação de casamento selecionada pode substituir exemplares do catálogo com o mesmo código de barras.
 import-table = Importar CSV ou TSV
 import-table-limit = CSV ou TSV em UTF-8 ou Latin-1, até 512 MiB.
@@ -2967,6 +3009,14 @@ choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a
 choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
 choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
 choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
+choice-second-factor = A equipe digita um código do celular, além da senha, para entrar?
+choice-second-factor-search = segundo fator, dois fatores, duas etapas, código, celular, autenticador, aplicativo, entrada, senha, segurança, equipe, TwoFactorAuthentication
+choice-second-factor-disabled = Não
+choice-second-factor-enabled = Quem quiser, e os perfis que exigem
+choice-second-factor-enforced = Todos
+choice-second-factor-after-institution = O código é pedido também depois do login da instituição?
+choice-second-factor-after-institution-search = segundo fator, dois fatores, código, celular, instituição, google, microsoft, universidade, entrada, equipe
+choice-second-factor-after-institution-no-origin = O Koha sempre pede o código também depois do login da instituição.
 choice-staff-by-institution-only = A equipe ligada ao login da instituição entra só por ele?
 choice-staff-by-institution-only-search = senha, login, entrada, entrar, instituição, google, microsoft, universidade, só, emergência, equipe, staffShibOnly
 choice-ask-branch = Cada pessoa precisa escolher, ao entrar, a unidade em que vai trabalhar?
@@ -3534,6 +3584,15 @@ choice-preview-patron-passwords-end = { $passwords ->
     [0] Nenhum leitor com senha está ligado ao login da instituição ainda, então todas as senhas continuam valendo. Quem for ligado depois entra só por aquele login.
     [one] A senha de um leitor, ligado ao login da instituição, deixa de abrir no site público. Quem não está ligado continua com a sua.
    *[other] As senhas de { $passwords } leitores, ligados ao login da instituição, deixam de abrir no site público. Quem não está ligado continua com a sua.
+}
+choice-preview-second-factor = { $accounts ->
+    [0] Ninguém precisa de código na próxima entrada.
+    [one] Uma conta precisa de código na próxima entrada.
+   *[other] { $accounts } contas precisam de código na próxima entrada.
+} { $without ->
+    [0] {""}
+    [one] Uma delas precisa ativar o segundo fator nessa hora, com o celular na mão.
+   *[other] { $without } delas precisam ativar o segundo fator nessa hora, com o celular na mão.
 }
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
@@ -16915,6 +16974,70 @@ trail-staff-take-invitation-back = Convite cancelado
 trail-staff-link-sign-in = Conta ligada ao login { $name }
 trail-staff-unlink-sign-in = Ligação com o login { $name } desfeita
 trail-staff-signed-in-by = Entrou pelo login { $name }
+
+# O segundo fator da equipe (docs/specs/operations/second-factor.md)
+second-factor-title = Segundo fator
+second-factor-hint = Além da senha, a entrada pede um código que um aplicativo do seu celular mostra. Quem descobrir a sua senha não entra sem o celular.
+second-factor-required-hint = Ele é obrigatório para esta conta: dá para trocar de celular, mas não para desativar.
+second-factor-off = Está desativado.
+second-factor-owed = Está desativado. A conta ativa na próxima entrada.
+second-factor-since = Ativado desde { $when }.
+second-factor-codes-left = { $codes ->
+    [0] Não resta nenhum código de recuperação.
+    [one] Resta um código de recuperação.
+   *[other] Restam { $codes } códigos de recuperação.
+}
+second-factor-few = Crie novos agora, para não ficar de fora se perder o celular.
+second-factor-begin = Ativar
+second-factor-new-codes = Criar novos códigos de recuperação
+second-factor-change-phone = Trocar de celular
+second-factor-turn-off = Desativar
+second-factor-code = Código do celular, ou um código de recuperação
+second-factor-app-code = Código que o aplicativo mostra
+second-factor-new-key = Ativar o segundo fator
+second-factor-new-key-hint = Só passa a valer depois de um código certo. Esta página vale por 10 minutos.
+second-factor-step-app = No celular, abra um aplicativo autenticador (qualquer um serve) e escolha adicionar uma conta.
+second-factor-step-read = Aponte a câmera para o quadrado abaixo, ou digite as letras que estão embaixo dele.
+second-factor-step-code = Digite aqui os 6 números que o aplicativo mostrar.
+second-factor-square = Quadrado para o aplicativo do celular ler
+second-factor-letters = Sem câmera, digite esta chave no aplicativo:
+second-factor-turn-on = Ativar
+second-factor-turn-on-enter = Ativar e entrar
+second-factor-ask = Conta { $login }: digite o código que o aplicativo do celular mostra agora.
+second-factor-required = A biblioteca exige o segundo fator da conta { $login }. Ative agora para entrar.
+second-factor-enter = Entrar
+second-factor-no-phone = Sem o celular? Digite um dos seus códigos de recuperação. Sem eles também, peça a quem cuida das contas da equipe para retirar o segundo fator da sua conta.
+second-factor-again = Começar de novo
+second-factor-codes = Códigos de recuperação
+second-factor-codes-hint = Imprima ou anote estes códigos e guarde em lugar seguro, longe do celular. Cada um abre a sua conta uma vez, se você perder o celular. Eles não aparecem de novo.
+second-factor-kept-enter = Já guardei os códigos: entrar
+second-factor-turned-on = O segundo fator está ativado.
+second-factor-turned-off = O segundo fator está desativado.
+second-factor-codes-made = Há novos códigos de recuperação. Os anteriores não valem mais.
+second-factor-key-lost = Nada foi ativado: passou de 10 minutos. Tente de novo.
+second-factor-lost = A entrada passou de 10 minutos, já foi usada, ou a conta mudou. Digite a senha de novo.
+second-factor-wrong = O código não foi aceito. Digite o que o aplicativo mostra agora e veja se o relógio do celular está certo.
+second-factor-used = Este código já foi usado. Espere o aplicativo mostrar o próximo.
+second-factor-waiting = Houve códigos errados demais nesta conta.
+second-factor-keys-gone = Este servidor não consegue conferir os códigos do aplicativo, porque o arquivo com a chave dele falta ou está danificado. Entre com um código de recuperação, ou peça a quem cuida das contas da equipe para retirar o segundo fator da sua conta.
+second-factor-no-account = Nada mudou: a conta está desativada ou não existe mais.
+second-factor-not-on = Nada mudou: a conta não tem segundo fator.
+second-factor-not-used = Nada mudou: a biblioteca não usa o segundo fator. Isso se escolhe na Administração, em Escolhas de política.
+second-factor-is-required = Nada mudou: a biblioteca exige o segundo fator desta conta.
+second-factor-own = O seu próprio segundo fator se desativa na página da sua entrada.
+second-factor-emergency = Esta é uma conta de emergência: guarde os códigos de recuperação dela impressos em um lugar seguro da biblioteca.
+second-factor-remove = Retirar o segundo fator
+second-factor-remove-hint = Para quem perdeu o celular e os códigos de recuperação. Quem estiver dentro com esta conta precisa entrar de novo. Se o celular foi roubado, dê também uma senha nova à conta.
+second-factor-removed = O segundo fator foi retirado da conta.
+staff-profiles-second-factor = Exige o segundo fator (código do celular) para entrar
+trail-staff-second-factor-on = Segundo fator ativado
+trail-staff-second-factor-codes = Novos códigos de recuperação criados
+trail-staff-second-factor-recovered = Código de recuperação usado
+trail-staff-second-factor-off = Segundo fator desativado
+trail-staff-second-factor-removed = Segundo fator retirado por quem cuida das contas
+trail-staff-code-refused = Entrada recusada: código do segundo fator errado, depois da senha certa ou do login da instituição
+trail-staff-signed-in-with-code = Entrou, com o código do segundo fator
+trail-staff-signed-in-by-with-code = Entrou pelo login { $name }, com o código do segundo fator
 
 # Os servidores de onde se copiam registros (docs/specs/catalog/copy-cataloging.md, itens 6b a 6h)
 sources-title = Servidores de outros catálogos

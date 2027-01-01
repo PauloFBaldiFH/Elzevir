@@ -397,9 +397,10 @@ pub(crate) async fn started(
     let chosen = PatronCategoryId(values.category);
     let read = tokio::task::spawn_blocking(move || {
         let category = if chosen.0 == 0 && !desk.categories_with_template()?.is_empty() {
-            let first = desk.categories()?.into_iter().find(|category| {
-                !dependent || category.guarantee != GuaranteeRule::Never
-            });
+            let first = desk
+                .categories()?
+                .into_iter()
+                .find(|category| !dependent || category.guarantee != GuaranteeRule::Never);
             first.map_or(chosen, |first| first.id)
         } else {
             chosen
@@ -427,7 +428,10 @@ pub(crate) async fn chosen_again(
     let desk = Arc::clone(desk);
     let now = PatronCategoryId(values.category);
     let read = tokio::task::spawn_blocking(move || {
-        let (from, to) = (desk.form_template(Some(before))?, desk.form_template(Some(now))?);
+        let (from, to) = (
+            desk.form_template(Some(before))?,
+            desk.form_template(Some(now))?,
+        );
         Ok::<_, PatronDeskError>((from.template, to.template, desk.fields()?))
     });
     if let Ok(Ok((from, to, fields))) = read.await {

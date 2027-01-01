@@ -6224,6 +6224,49 @@ const REQUESTS_OF_OWN_BRANCHES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.second_factor`.
+const SECOND_FACTOR: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.second_factor",
+    domain: ChoiceDomain::Staff,
+    column: "second_factor",
+    value: ChoiceType::Options {
+        values: &["disabled", "enabled", "enforced"],
+        koha_default: "disabled",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["TwoFactorAuthentication"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-second-factor",
+    search_words: "choice-second-factor-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.second_factor_after_institution`.
+const SECOND_FACTOR_AFTER_INSTITUTION: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.second_factor_after_institution",
+    domain: ChoiceDomain::Staff,
+    column: "second_factor_after_institution",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-second-factor-after-institution-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-second-factor-after-institution",
+    search_words: "choice-second-factor-after-institution-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.session_minutes`.
 const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.session_minutes",
@@ -7876,6 +7919,10 @@ pub enum ChoiceKey {
     RecordSignIns,
     /// `staff.accounts.requests_of_own_branches`.
     RequestsOfOwnBranches,
+    /// `staff.accounts.second_factor`.
+    SecondFactor,
+    /// `staff.accounts.second_factor_after_institution`.
+    SecondFactorAfterInstitution,
     /// `staff.accounts.session_minutes`.
     SessionMinutes,
     /// `staff.accounts.staff_by_institution_only`.
@@ -7972,7 +8019,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 306] = [
+    pub const ALL: [Self; 308] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8233,6 +8280,8 @@ impl ChoiceKey {
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
         Self::RequestsOfOwnBranches,
+        Self::SecondFactor,
+        Self::SecondFactorAfterInstitution,
         Self::SessionMinutes,
         Self::StaffByInstitutionOnly,
         Self::TransfersNeedEveryBranch,
@@ -8548,6 +8597,8 @@ impl ChoiceKey {
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
             Self::RequestsOfOwnBranches => &REQUESTS_OF_OWN_BRANCHES,
+            Self::SecondFactor => &SECOND_FACTOR,
+            Self::SecondFactorAfterInstitution => &SECOND_FACTOR_AFTER_INSTITUTION,
             Self::SessionMinutes => &SESSION_MINUTES,
             Self::StaffByInstitutionOnly => &STAFF_BY_INSTITUTION_ONLY,
             Self::TransfersNeedEveryBranch => &TRANSFERS_NEED_EVERY_BRANCH,

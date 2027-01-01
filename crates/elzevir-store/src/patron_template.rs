@@ -76,7 +76,9 @@ pub(crate) fn form_of(
            AND field IS NOT NULL AND demand IS NOT NULL",
     )?;
     let asked = statement
-        .query_map([category.0], |row| Ok((row.get(0)?, demand_of(row.get(1)?))))?
+        .query_map([category.0], |row| {
+            Ok((row.get(0)?, demand_of(row.get(1)?)))
+        })?
         .collect::<rusqlite::Result<Vec<(String, Option<FieldDemand>)>>>()?;
     let of = |field: FormField| {
         let (_, demand) = asked.iter().find(|(name, _)| name == field.name())?;

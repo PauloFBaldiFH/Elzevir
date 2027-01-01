@@ -1081,13 +1081,19 @@ fn the_desk_form_follows_the_template_of_the_category() {
     };
     let get = |path: &str| request(address, "GET", path, &staff, "");
     let new = "/equipe/leitores/novo";
-    assert!(!get(new).contains("drawn_for"), "no category has a form yet");
+    assert!(
+        !get(new).contains("drawn_for"),
+        "no category has a form yet"
+    );
 
     let own = format!("{TEMPLATE}?categoria={school}");
     assert!(template.page().contains(&format!("href=\"{own}\"")));
     assert!(get("/equipe/leitores/categorias").contains(&format!("href=\"{own}\"")));
     let page = get(&own);
-    assert!(page.contains("uses the Standard form, copied below"), "{page}");
+    assert!(
+        page.contains("uses the Standard form, copied below"),
+        "{page}"
+    );
     assert!(page.contains("value=\"standard\" selected>As in the Standard (Optional)"));
     let rows = format!(
         "categoria={school}&secao=Escola&campo=date_of_birth&exigencia=required\
@@ -1120,9 +1126,16 @@ fn the_desk_form_follows_the_template_of_the_category() {
         let chosen = post(new, &fields);
         assert!(chosen.starts_with("HTTP/1.0 200 "), "{chosen}");
         assert_eq!(chosen.contains("Nothing was saved yet"), warned);
-        in_order(&chosen, &["category", "date_of_birth", "staff_note", "cardnumber"]);
+        in_order(
+            &chosen,
+            &["category", "date_of_birth", "staff_note", "cardnumber"],
+        );
         assert!(required(&chosen, "date_of_birth"));
-        assert!(field(&chosen, "date_of_birth").unwrap().contains(" autofocus"));
+        assert!(
+            field(&chosen, "date_of_birth")
+                .unwrap()
+                .contains(" autofocus")
+        );
         assert!(field(&chosen, "phone").is_none());
         assert!(chosen.contains("name=\"carried.phone\" value=\"9999-0000\""));
         assert!(chosen.contains(">Turma</textarea>"));
@@ -1134,7 +1147,11 @@ fn the_desk_form_follows_the_template_of_the_category() {
              &surname=Lima&carried.phone=9999-0000&staff_note=Turma"
         ),
     );
-    assert!(field(&back, "phone").unwrap().contains("value=\"9999-0000\""));
+    assert!(
+        field(&back, "phone")
+            .unwrap()
+            .contains("value=\"9999-0000\"")
+    );
     assert!(!back.contains("Turma") && !back.contains("carried."));
 
     // What the form does not show is not written, and comes back with a refusal.

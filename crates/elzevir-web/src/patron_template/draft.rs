@@ -185,11 +185,16 @@ impl Draft {
     /// Writes in the template of a category how much it asks for each field: what was
     /// posted, and where the page does not let it be chosen what is `kept`.
     pub(super) fn settle_demands(&mut self, kept: &PatronTemplate) {
-        for row in self.template.sections.iter_mut().flat_map(|section| &mut section.rows) {
+        for row in self
+            .template
+            .sections
+            .iter_mut()
+            .flat_map(|section| &mut section.rows)
+        {
             if let TemplateEntry::Own(field) = row.entry {
                 let posted = self.demands.get(field.name()).copied();
-                row.demand = posted
-                    .unwrap_or_else(|| kept.row(row.entry).and_then(|kept| kept.demand));
+                row.demand =
+                    posted.unwrap_or_else(|| kept.row(row.entry).and_then(|kept| kept.demand));
             }
         }
     }
@@ -384,8 +389,14 @@ mod tests {
             [vec!["phone", "extra:4"], vec!["cardnumber", "surname"]]
         );
         let all = vec!["cardnumber", "surname", "phone", "extra:4"];
-        assert_eq!(after(&[("acao", "secao-tira/0")]), std::slice::from_ref(&all));
-        assert_eq!(after(&[("acao", "secao-tira/1")]), std::slice::from_ref(&all));
+        assert_eq!(
+            after(&[("acao", "secao-tira/0")]),
+            std::slice::from_ref(&all)
+        );
+        assert_eq!(
+            after(&[("acao", "secao-tira/1")]),
+            std::slice::from_ref(&all)
+        );
         let marked = [("marcado", "phone"), ("levar_para", "0"), ("acao", "levar")];
         assert_eq!(
             after(&marked),
@@ -416,7 +427,10 @@ mod tests {
         let phone = TemplateEntry::Own(FormField::Phone);
         let mut kept = PatronTemplate::original(&[]);
         for row in &mut kept.sections[0].rows {
-            if matches!(row.entry, TemplateEntry::Own(FormField::Phone | FormField::Cpf)) {
+            if matches!(
+                row.entry,
+                TemplateEntry::Own(FormField::Phone | FormField::Cpf)
+            ) {
                 row.demand = Some(FieldDemand::LeftOut);
             }
         }
@@ -433,6 +447,9 @@ mod tests {
         };
         assert_eq!(demand(&[]), Some(FieldDemand::LeftOut));
         assert_eq!(demand(&[("exigencia", STANDARD)]), None);
-        assert_eq!(demand(&[("exigencia", "required")]), Some(FieldDemand::Required));
+        assert_eq!(
+            demand(&[("exigencia", "required")]),
+            Some(FieldDemand::Required)
+        );
     }
 }

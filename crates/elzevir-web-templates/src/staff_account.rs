@@ -30,6 +30,9 @@ pub struct StaffAccountPage<'a> {
     /// Its links to the institution's sign-in; `None` where none is offered
     /// (docs/specs/operations/institutional-login.md, items 18 and 19).
     pub sign_in: Option<AccountSignIn>,
+    /// Its second factor; `None` where nobody uses one
+    /// (docs/specs/operations/second-factor.md, item 16).
+    pub code: Option<crate::AccountCode>,
     /// Where the account's permissions hold; `None` in an institution with one branch or
     /// none, where there is nothing to choose (item 42a).
     pub reach: Option<ReachView>,

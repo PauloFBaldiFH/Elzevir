@@ -9,7 +9,6 @@ use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::sign_in_providers::LinkRefusal;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileRefusal, Reach, ReportBranch, StaffMember, StaffProfiles,
@@ -65,6 +64,7 @@ pub(crate) async fn page(
         }
         (None, None) => match params.feito.as_deref() {
             Some("desligada") => vec![ok(t.get("staff-link-undone"))],
+            Some("codigo") => vec![ok(t.get("second-factor-removed"))],
             Some("convite-cancelado") => vec![ok(t.get("staff-invitation-taken-back"))],
             _ => Vec::new(),
         },
@@ -85,12 +85,12 @@ pub(crate) async fn page(
     show(&state, &session, profiles, StaffId(id), shown).await
 }
 
-/// The page of `staff`, saying why nothing changed in its links to the institution's sign-in.
-pub(crate) async fn refused_link(
+/// The page of `staff`, saying in `why` the reason nothing changed in how it enters.
+pub(crate) async fn refused_change(
     state: &AppState,
     session: &ActiveSession,
     staff: StaffId,
-    refusal: LinkRefusal,
+    why: String,
 ) -> Response {
     let Some(profiles) = state.staff_profiles.clone() else {
         return StatusCode::NOT_FOUND.into_response();
@@ -98,10 +98,7 @@ pub(crate) async fn refused_link(
     let shown = Shown {
         ticked: None,
         revoking: Vec::new(),
-        notices: vec![refused(crate::institutional_login::why(
-            &state.inner.i18n,
-            refusal,
-        ))],
+        notices: vec![refused(why)],
         invitation: None,
         status: StatusCode::CONFLICT,
     };
@@ -166,6 +163,7 @@ async fn show(
         emergency: member.emergency,
         way_in: member.is_way_in(),
         sign_in: crate::institutional_login::part_of(state, staff, shown.invitation).await,
+        code: crate::second_factor::part_of(state, session, staff).await,
         reach: reach_view(t, &reach, &branches, session.identity.id == member.id),
         scope: t.get_with("staff-report-branches-scope", "count", &granted.to_string()),
         without_circulation: (!member.permissions.contains(&Permission::OperateDesk))

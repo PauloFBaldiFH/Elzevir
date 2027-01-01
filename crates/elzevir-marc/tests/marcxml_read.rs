@@ -334,3 +334,93 @@ fn truncation_second_roots_and_too_many_records_are_terminal() {
     ));
     assert!(reader.next().is_none());
 }
+
+/// Finding I-1: one record with a defect kept the others of the file from being read.
+#[test]
+fn the_records_after_a_broken_one_can_be_read() {
+    const NS: &str = "http://www.loc.gov/MARC21/slim";
+    let record = |number: u32, fields: &str| {
+        format!(
+            "<record><leader>00000nam a2200000 a 4500</leader><controlfield tag='001'>{number}</controlfield>{fields}</record>"
+        )
+    };
+    let numbers = |xml: &str| {
+        let mut reader = MarcXmlReader::new(xml.as_bytes(), XmlLimits::default());
+        let (mut read, mut skipped) = (Vec::new(), Vec::new());
+        while let Some(next) = reader.next() {
+            match next {
+                Ok(record) => {
+                    let start = usize::try_from(reader.record_offset()).unwrap();
+                    let bytes = reader.take_record_bytes();
+                    assert_eq!(xml.as_bytes()[start..start + bytes.len()], bytes);
+                    match &record.fields[0] {
+                        Field::Control { value, .. } => {
+                            read.push(String::from_utf8(value.clone()).unwrap());
+                        }
+                        Field::Data { .. } => panic!("no number"),
+                    }
+                }
+                Err(error) => {
+                    assert!(
+                        xml.get(usize::try_from(reader.record_offset()).unwrap()..)
+                            .unwrap()
+                            .starts_with("<record")
+                    );
+                    skipped.push(error.index);
+                    if !reader.skip_record(error) {
+                        return (read, skipped, false);
+                    }
+                }
+            }
+        }
+        (read, skipped, true)
+    };
+    let data = "<datafield tag='245' ind1='1' ind2='0'><subfield code='a'>";
+    for broken in [
+        record(2, &format!("{data}One & another</subfield></datafield>")),
+        record(
+            2,
+            &format!("{data}One &amp; &other;</subfield></datafield>"),
+        ),
+        record(
+            2,
+            "<datafield tag='245'><subfield code='a'>T</subfield></datafield>",
+        ),
+        record(2, &format!("{data}T</datafield>")),
+        record(2, &format!("{data}T</b></subfield></datafield>")),
+        record(2, "<unknown><deeper>T</deeper></unknown>"),
+        record(2, "").replace("<leader>00000nam a2200000 a 4500</leader>", ""),
+        record(2, "").replace("nam a", "nzm a"),
+        record(2, "").replace("<record>", "<record type='Authority'>"),
+        "<record></record>".to_owned(),
+    ] {
+        let xml = format!(
+            "<collection xmlns='{NS}'>{}\n{broken}\n{}{}</collection>",
+            record(1, ""),
+            record(3, ""),
+            record(4, "")
+        );
+        assert_eq!(
+            numbers(&xml),
+            (["1", "3", "4"].map(str::to_owned).to_vec(), vec![1], true),
+            "{broken}"
+        );
+    }
+    // A file cut inside its last record.
+    let whole = format!(
+        "<collection xmlns='{NS}'>{}{}",
+        record(1, ""),
+        record(2, "")
+    );
+    assert_eq!(
+        numbers(whole.get(..whole.len() - 20).unwrap()),
+        (vec!["1".to_owned()], vec![1], true)
+    );
+    // What is wrong with the document itself still ends the reading.
+    let other = format!("<collection xmlns='{NS}'>{}<other/>", record(1, ""));
+    let mut reader = MarcXmlReader::new(other.as_bytes(), XmlLimits::default());
+    assert!(reader.next().unwrap().is_ok());
+    let error = reader.next().unwrap().unwrap_err();
+    assert!(!reader.skip_record(error));
+    assert!(reader.next().is_none());
+}

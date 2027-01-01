@@ -6,6 +6,8 @@
 )]
 
 mod after_post;
+#[path = "staff_import/damaged.rs"]
+mod damaged;
 #[path = "staff_import/dump_tables.rs"]
 mod dump_tables;
 #[path = "staff_import/left_in_source.rs"]
@@ -673,10 +675,9 @@ fn staff_import_reviews_private_revisions_and_commits_with_the_session_actor() {
     assert_eq!(report["import"], 1);
     assert!(!download.contains("Revised title"));
     assert!(!original.exists());
-    assert_status(
-        &form(address, &format!("{url}/confirmar"), &ana, &current),
-        404,
-    );
+    let again = form(address, &format!("{url}/confirmar"), &ana, &current);
+    assert_status(&again, 409);
+    assert!(again.contains("It is import 1,"), "{again}");
     drop(server);
     assert_eq!(records(data.path()), vec![Some(operator.0); 4]);
 }

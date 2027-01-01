@@ -3569,9 +3569,8 @@
       "nota": "On, as in Koha by default: an item on order (a negative \"not for loan\" status) fills a hold when it is checked in (holds.md, item 13). Otherwise the patron who waited for the purchase would be passed over when the book arrives."
     },
     "TwoFactorAuthentication": {
-      "destino": "planejada",
-      "item": "U-02",
-      "nota": "Staff sign in with a password only, with a growing wait after wrong ones (staff-profiles.md, item 22). The card brings the second factor, required by profile if the institution wants."
+      "destino": "escolha",
+      "nota": "`staff.accounts.second_factor` of data/elzevir/policy-choices.json (docs/specs/operations/second-factor.md, item 1), set under Administration > Policy choices, with the same three answers; the switch saves the value Koha had. The keys of the phones do not come, because Koha closes them with a key of its server: each person turns it on again."
     },
     "UNIMARCAuthorityField100": {
       "destino": "plataforma",

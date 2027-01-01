@@ -15,6 +15,19 @@ enum Node {
     Subfield(u8),
 }
 
+impl Node {
+    const fn name(&self) -> &'static [u8] {
+        match self {
+            Self::Collection => b"collection",
+            Self::Record => b"record",
+            Self::Leader => b"leader",
+            Self::Control(_) => b"controlfield",
+            Self::Data(..) => b"datafield",
+            Self::Subfield(_) => b"subfield",
+        }
+    }
+}
+
 /// The open grammar path and one record under construction.
 #[derive(Default)]
 pub(super) struct State {
@@ -96,6 +109,18 @@ impl State {
         Ok(())
     }
 
+    /// Forgets the record under construction, back in the collection it is in.
+    pub(super) fn abandon(&mut self) {
+        let inside = matches!(self.path.first(), Some(Node::Collection));
+        self.path.truncate(usize::from(inside));
+        self.closed = self.closed || self.path.is_empty();
+        self.record = None;
+        self.value.clear();
+        self.subfields.clear();
+        self.leader = false;
+        self.elements = 0;
+    }
+
     pub(super) fn append(&mut self, text: &str, limits: &XmlLimits) -> Result<(), XmlProblem> {
         if !legal_text(text) {
             return Err(XmlProblem::Invalid("XML character"));
@@ -117,10 +142,15 @@ impl State {
         Ok(())
     }
 
-    pub(super) fn end(&mut self, limits: &XmlLimits) -> Result<Option<Record>, XmlProblem> {
+    pub(super) fn end(
+        &mut self,
+        name: &[u8],
+        limits: &XmlLimits,
+    ) -> Result<Option<Record>, XmlProblem> {
         let node = self
             .path
             .pop()
+            .filter(|node| node.name() == name)
             .ok_or(XmlProblem::Invalid("closing element"))?;
         match node {
             Node::Leader => {

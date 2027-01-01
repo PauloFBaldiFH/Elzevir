@@ -43,9 +43,11 @@ pub(crate) async fn policy(state: &AppState) -> Option<CirculationPolicy> {
 /// (docs/specs/circulation/guarantors.md, item 17); Koha's default when the policy cannot
 /// be read.
 pub(crate) async fn of_dependents(state: &AppState) -> SharedFields {
-    policy(state).await.map_or(SharedFields::KOHA_DEFAULT, |policy| {
-        policy.dependent_prefill_fields().value
-    })
+    policy(state)
+        .await
+        .map_or(SharedFields::KOHA_DEFAULT, |policy| {
+            policy.dependent_prefill_fields().value
+        })
 }
 
 /// What a change of category gives the patron (docs/specs/circulation/patrons.md, item 58);

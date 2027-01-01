@@ -5,7 +5,8 @@
 use std::borrow::Cow;
 
 use elzevir_marc::{
-    DetectedEncoding, Field, Record, Subfield, Tag, iso5426_to_utf8, marc8_to_utf8,
+    DetectedEncoding, Field, Record, SourceCharset, Subfield, Tag, iso5426_to_utf8, marc8_to_utf8,
+    unusual_word,
 };
 
 const ESC: &str = "\x1b";
@@ -212,4 +213,113 @@ fn records_are_detected_as_utf8_then_marc8_then_latin1() {
             value: vec![0xe9]
         }
     );
+}
+
+/// Findings I-5 and I-11: a word that ends in an accented letter of Latin-1 lost it, read as
+/// a MARC-8 accent waiting for its letter.
+#[test]
+fn an_accent_without_a_letter_says_that_the_record_is_not_in_marc8() {
+    for (latin1, text) in [
+        (b"Caf\xe9".as_slice(), "Café"),
+        (b"Sof\xe1", "Sofá"),
+        (b"Irm\xe3", "Irmã"),
+        (b"Mar\xe9, Jos\xe9", "Maré, José"),
+        (b"Sof\xe1 azul", "Sofá azul"),
+        (b"N\xba 1\xe7", "Nº 1ç"),
+    ] {
+        let mut read = record(b"1", &[latin1]);
+        assert_eq!(read.marc21_to_utf8(), DetectedEncoding::Latin1, "{text}");
+        assert_eq!(values(&read), vec![text.as_bytes().to_vec()]);
+    }
+    // One such word settles the whole record: "praça" alone would pass for MARC-8.
+    let mut read = record(b"1", &[b"A pra\xe7a", b"Jos\xe9"]);
+    assert_eq!(read.marc21_to_utf8(), DetectedEncoding::Latin1);
+    assert_eq!(
+        values(&read),
+        vec!["A praça".as_bytes().to_vec(), "José".as_bytes().to_vec()]
+    );
+    // In MARC-8 each accent comes right before its letter.
+    let mut read = record(b"1", &[b"Mar\xe2e, Jos\xe2e"]);
+    assert_eq!(read.marc21_to_utf8(), DetectedEncoding::Marc8);
+}
+
+/// OP-04: a record with no byte above ASCII can still be in MARC-8.
+#[test]
+fn the_escapes_of_a_record_in_plain_ascii_are_converted() {
+    let mut read = record(b"1", &[b"H\x1bb2\x1bsO", b"\x1bgabc\x1bs"]);
+    assert_eq!(read.marc21_to_utf8(), DetectedEncoding::Marc8);
+    assert_eq!(
+        values(&read),
+        vec![
+            "H\u{2082}O".as_bytes().to_vec(),
+            "\u{3b1}\u{3b2}\u{3b3}".as_bytes().to_vec()
+        ]
+    );
+    // An ESC that designates nothing stays, and so does one beside accents in UTF-8.
+    for kept in [b"a\x1bz".as_slice(), "é\x1bb2".as_bytes()] {
+        let mut read = record(b"1", &[kept]);
+        assert_eq!(read.marc21_to_utf8(), DetectedEncoding::Utf8);
+        assert_eq!(values(&read), vec![kept.to_vec()]);
+    }
+}
+
+#[test]
+fn a_chosen_character_set_is_followed() {
+    let mut read = record(b"1", &[b"Educa\xe7\xe3o na pra\xe7a", b"\x93aspas\x94"]);
+    assert_eq!(read.clone().marc21_to_utf8(), DetectedEncoding::Latin1);
+    assert_eq!(
+        read.to_utf8_from(SourceCharset::Latin1),
+        Some(DetectedEncoding::Latin1)
+    );
+    assert_eq!(
+        values(&read),
+        vec![
+            "Educação na praça".as_bytes().to_vec(),
+            "“aspas”".as_bytes().to_vec()
+        ]
+    );
+    assert_eq!(read.leader[9], b'a');
+
+    // What is in UTF-8 stays as it is.
+    for charset in [
+        SourceCharset::Utf8,
+        SourceCharset::Marc8,
+        SourceCharset::Latin1,
+    ] {
+        let mut read = record(b"1", &["praça".as_bytes()]);
+        assert_eq!(read.to_utf8_from(charset), Some(DetectedEncoding::Utf8));
+        assert_eq!(values(&read), vec!["praça".as_bytes().to_vec()]);
+    }
+
+    // A record that is not in the chosen set is refused, not mangled.
+    let latin1 = record(b"1", &[b"Ol\xe1 \xbf"]);
+    for charset in [SourceCharset::Utf8, SourceCharset::Marc8] {
+        let mut read = latin1.clone();
+        assert_eq!(read.to_utf8_from(charset), None);
+        assert_eq!(read, latin1);
+    }
+    let mut read = record(b"1", &[b"Cora\xf0c\xe4ao"]);
+    assert_eq!(
+        read.to_utf8_from(SourceCharset::Marc8),
+        Some(DetectedEncoding::Marc8)
+    );
+}
+
+#[test]
+fn a_letter_no_portuguese_word_has_is_found() {
+    let mut read = record(b"1", &[b"Educa\xe7\xe3o ambiental na pra\xe7a"]);
+    assert_eq!(read.marc21_to_utf8(), DetectedEncoding::Marc8);
+    let text = String::from_utf8(values(&read)[0].clone()).unwrap();
+    assert!(unusual_word(&text).is_some_and(|word| word.starts_with("Educa")));
+    for usual in [
+        "Educação ambiental na praça de São João",
+        "Educac\u{327}a\u{303}o",
+        "Škoda, Łódź, Ñandú, Gödel, naïve",
+        "\u{3b1}\u{301}, שָׁלוֹם",
+        "plain",
+    ] {
+        assert_eq!(unusual_word(usual), None, "{usual}");
+    }
+    assert_eq!(unusual_word("na prac\u{307}a, sim"), None);
+    assert_eq!(unusual_word("na pra\u{227}, sim"), Some("pra\u{227}"));
 }

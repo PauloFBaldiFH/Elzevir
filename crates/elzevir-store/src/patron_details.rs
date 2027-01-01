@@ -77,8 +77,11 @@ fn ask(
     let today = at.to_zoned(TimeZone::UTC).date();
     crate::category_ages::check_change(connection, patron, &asked, today)
         .map_err(crate::category_ages::on_portal)?;
-    check_required(changes, crate::patron_template::form_of(connection, category)?)
-        .map_err(refused)?;
+    check_required(
+        changes,
+        crate::patron_template::form_of(connection, category)?,
+    )
+    .map_err(refused)?;
     forget(connection, patron)?;
     if approve {
         apply_changes(tx, patron, changes)?;

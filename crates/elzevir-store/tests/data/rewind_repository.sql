@@ -1,9 +1,16 @@
--- Undo migration 520 (the categories of an additional field and the template of the patron form).
+-- Undo migration 521 (the categories of an additional field and the template of the patron form).
 DROP TABLE patron_template_fields;
 DROP TABLE patron_template_sections;
 DROP TABLE patron_templates;
 ALTER TABLE patron_fields ADD COLUMN category_id INTEGER REFERENCES patron_categories (id);
 DROP TABLE patron_field_categories;
+-- Undo migration 520 (the second factor of the staff).
+DROP TABLE staff_recovery_codes;
+DROP TABLE staff_second_factors;
+DROP TABLE profiles_with_second_factor;
+ALTER TABLE staff_settings DROP COLUMN second_factor;
+ALTER TABLE staff_settings DROP COLUMN second_factor_after_institution;
+-- Undo migration 518 (the Items kept in a kit).
 -- Undo migration 519 (the Items kept in a kit).
 DROP TRIGGER kit_item_added;
 DROP TRIGGER kit_item_removed;
