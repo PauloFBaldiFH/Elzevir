@@ -66,6 +66,7 @@ pub(crate) fn make(
         OrderItems::Unchecked => return Ok(()),
         OrderItems::Checked { library, copies } => (*library, copies.is_some()),
         OrderItems::File { library, copies } => (*library, !copies.copies.is_empty()),
+        OrderItems::Each { library, copies } => (*library, !copies.is_empty()),
     };
     let connection = tx.connection();
     let existing = count(connection, line)?;
@@ -106,6 +107,11 @@ pub(crate) fn make(
         OrderItems::File { copies, .. } => {
             file_copies::make(connection, line, instance, copies, needed)?;
         }
+        OrderItems::Each { copies, .. } => {
+            let each = copies.get(..usize::from(needed));
+            let each = each.ok_or_else(|| refused(ItemsRefusal::Missing))?;
+            make_each(connection, line, instance, (each, ON_ORDER))?;
+        }
         OrderItems::Unchecked | OrderItems::Checked { copies: None, .. } => {
             return Err(refused(ItemsRefusal::Missing));
         }
@@ -129,6 +135,23 @@ pub(crate) fn make_received(
 ) -> Checked<()> {
     let items = make_shared(connection, instance, copies, shares, (needed, 0))?;
     link_all(connection, &items, line)
+}
+
+/// Makes one Item of line `line` for each of `each`, with its own fields and the
+/// not-for-loan number `status` (edifact.md, items 63 and 74).
+///
+/// Koha: `Koha::EDI::_create_item_from_quote`
+pub(crate) fn make_each(
+    connection: &Connection,
+    line: LineId,
+    instance: InstanceId,
+    (each, status): (&[LineCopies], i64),
+) -> Checked<()> {
+    for copies in each {
+        let item = make_copies(connection, instance, copies, (1, status))?;
+        link_all(connection, &item, line)?;
+    }
+    Ok(())
 }
 
 /// Makes `needed` copies as [`make_copies`], each in the branch `shares` gives it and the
@@ -458,7 +481,7 @@ fn count(connection: &Connection, line: LineId) -> Checked<u16> {
 }
 
 /// Whether an Item has `barcode`, regardless of case, as Koha's database finds it.
-fn taken(connection: &Connection, barcode: &str) -> rusqlite::Result<bool> {
+pub(crate) fn taken(connection: &Connection, barcode: &str) -> rusqlite::Result<bool> {
     Ok(connection
         .query_row(
             "SELECT 1 FROM items WHERE barcode = ?1 COLLATE NOCASE LIMIT 1",

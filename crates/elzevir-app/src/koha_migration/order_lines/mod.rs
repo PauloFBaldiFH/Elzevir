@@ -63,6 +63,8 @@ pub struct KohaOrderLineRow {
     pub note: Option<String>,
     /// `order_vendornote`.
     pub vendor_note: Option<String>,
+    /// `suppliers_report`.
+    pub vendor_said: Option<String>,
     /// `estimated_delivery_date`.
     pub delivery_on: Option<Date>,
     /// `datecancellationprinted`.
@@ -165,6 +167,8 @@ pub struct KohaOrderLine {
     pub note: String,
     /// The note for the vendor.
     pub vendor_note: String,
+    /// What the vendor said of it by EDIFACT.
+    pub vendor_said: String,
     /// The expected delivery day.
     pub delivery_on: Option<Date>,
     /// For a cancelled line: the day (its creation day when Koha has none) and reason.
@@ -283,6 +287,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             uncertain: text(row, "uncertainprice").is_some_and(|value| value != "0"),
             note: text(row, "order_internalnote"),
             vendor_note: text(row, "order_vendornote"),
+            vendor_said: text(row, "suppliers_report"),
             delivery_on: date(text(row, "estimated_delivery_date").as_deref()),
             cancelled_on: date(text(row, "datecancellationprinted").as_deref()),
             cancel_reason: text(row, "cancellationreason"),
@@ -431,6 +436,7 @@ fn line(row: &KohaOrderLineRow, read: &mut OrderLinesRead) -> Result<KohaOrderLi
         uncertain: row.uncertain,
         note: note(row.note.as_deref(), MAX_LINE_NOTE),
         vendor_note: note(row.vendor_note.as_deref(), MAX_LINE_NOTE),
+        vendor_said: note(row.vendor_said.as_deref(), crate::edi::MAX_SAID),
         delivery_on: row.delivery_on,
         cancelled,
         subscription: row.subscription,

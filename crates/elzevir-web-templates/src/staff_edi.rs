@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The connections with vendors and the messages that came from them
-//! (docs/specs/acquisitions/edifact.md, items 25 to 36).
+//! (docs/specs/acquisitions/edifact.md, items 25 to 48).
 
 use askama::Template;
 
-use crate::{BarBranch, I18n, Notice};
+use crate::{BarBranch, FundGroup, I18n, Notice};
 
 /// A link to the messages that stand in one way.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +81,56 @@ pub struct EdiLineRow {
     pub price: String,
     /// What the vendor says of it.
     pub said: Vec<String>,
+    /// What applying the message does with it.
+    pub fates: Vec<String>,
+    /// The way to what it is about.
+    pub link: Option<EdiLink>,
+    /// The box that picks it; none when there is nothing to pick.
+    pub pick: Option<EdiPick>,
+}
+
+/// A way to another page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EdiLink {
+    /// The page.
+    pub href: String,
+    /// What it is.
+    pub name: String,
+}
+
+/// The box that picks a line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EdiPick {
+    /// The place of the line in the message, from 0.
+    pub at: usize,
+    /// Whether it is picked.
+    pub on: bool,
+}
+
+/// The form that applies a message (items 50, 58 and 69).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EdiApply {
+    /// What it asks the server for.
+    pub act: &'static str,
+    /// Its button.
+    pub button: String,
+    /// The funds to choose from, for the copies that have none; empty when none is asked.
+    pub funds: Vec<FundGroup>,
+    /// The branches, likewise.
+    pub branches: Vec<BarBranch>,
+    /// The circulation policies, likewise.
+    pub policies: Vec<BarBranch>,
+    /// The day the copies came, for an invoice.
+    pub day: Option<String>,
+    /// Today, the last day that can be said.
+    pub today: String,
+}
+
+impl EdiApply {
+    /// Whether something is asked for the copies that do not say it.
+    const fn asks(&self) -> bool {
+        !self.funds.is_empty() || !self.branches.is_empty() || !self.policies.is_empty()
+    }
 }
 
 /// A message (items 33 to 36).
@@ -105,6 +155,12 @@ pub struct EdiMessagePage<'a> {
     pub row_version: i64,
     /// Whether the account says what was done with it.
     pub acts: bool,
+    /// What can be done with it, or was.
+    pub hint: String,
+    /// The form that applies it; none when it cannot be.
+    pub apply: Option<EdiApply>,
+    /// The way to what applying it made.
+    pub made: Option<EdiLink>,
     /// Whether nobody did yet.
     pub waits: bool,
     /// The reason typed and refused.
@@ -115,6 +171,13 @@ pub struct EdiMessagePage<'a> {
     pub total: String,
     /// Its lines.
     pub lines: Vec<EdiLineRow>,
+}
+
+impl EdiMessagePage<'_> {
+    /// Whether its lines have boxes.
+    fn picks(&self) -> bool {
+        self.lines.iter().any(|line| line.pick.is_some())
+    }
 }
 
 /// A connection on the list.
@@ -172,6 +235,23 @@ pub struct EdiKept {
     pub removable: bool,
 }
 
+/// What a connection does with nobody at the page (items 78 to 89).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EdiAlone {
+    /// The name of its folder, as typed.
+    pub folder: String,
+    /// The server has nowhere for folders.
+    pub nowhere: bool,
+    /// The kinds of message it applies.
+    pub applies: Vec<EdiChoice>,
+    /// The order of the basket of a quote is made too.
+    pub orders: bool,
+    /// In whose name; empty when it applies none.
+    pub in_name_of: String,
+    /// What could not be done at the last round.
+    pub faults: Vec<String>,
+}
+
 /// A connection, or the form that adds one (items 25 to 27).
 #[derive(Template)]
 #[template(path = "staff_edi_connection.html")]
@@ -200,8 +280,57 @@ pub struct EdiConnectionPage<'a> {
     pub kinds: Vec<EdiChoice>,
     /// Whether it is on.
     pub on: bool,
+    /// Whether the library's orders go by it.
+    pub orders: Vec<EdiChoice>,
+    /// What the number of an order is.
+    pub numbers: Vec<EdiChoice>,
+    /// What goes as the sequence of a copy.
+    pub sequences: Vec<EdiChoice>,
+    /// What goes as its sublocation.
+    pub sublocations: Vec<EdiChoice>,
+    /// Whether an order that answers a quote says so.
+    pub marks_answers: bool,
+    /// The funds that may pay the delivery of its invoices.
+    pub funds: Vec<FundGroup>,
+    /// What it does with nobody at the page.
+    pub alone: EdiAlone,
     /// What was typed comes back.
     pub warns: bool,
+}
+
+/// An order made of a basket.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EdiOrderRow {
+    /// Where its file is.
+    pub href: String,
+    /// Its number, and when it was made.
+    pub name: String,
+    /// It is a test.
+    pub test: bool,
+    /// Whether it waits to go or when it went; empty when it goes by hand.
+    pub goes: String,
+}
+
+/// The orders by EDIFACT on the page of a basket (items 39 to 47).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EdiOrdersPart {
+    /// Where one is made; none when it cannot be now.
+    pub action: Option<String>,
+    /// The orders made would go as a test.
+    pub test: bool,
+    /// The basket is open.
+    pub open: bool,
+    /// The basket, or the connection, changed since the last one.
+    pub changed: bool,
+    /// The ones made, the newest first.
+    pub made: Vec<EdiOrderRow>,
+}
+
+impl EdiOrdersPart {
+    /// Whether the last one is for somebody to download and send.
+    pub(crate) fn by_hand(&self) -> bool {
+        (self.made.first()).is_some_and(|order| order.goes.is_empty())
+    }
 }
 
 /// The code of a branch, or of the whole library.

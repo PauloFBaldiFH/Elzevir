@@ -365,6 +365,11 @@ pub const FILE_KEYS: &[FileKey] = &[
         unset: Unset::Said("unchanged"),
     },
     FileKey {
+        path: "acquisitions.edi_folder",
+        kept: Kept::Server(Why::Start),
+        unset: Unset::Nothing,
+    },
+    FileKey {
         path: "acquisitions.marc_order",
         kept: Kept::Server(Why::Exchange),
         unset: Unset::Nothing,

@@ -40,6 +40,8 @@ mod diagnostics;
 mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
+mod edi_folder;
+mod edi_run;
 mod embargo_run;
 mod export_output;
 mod failure_log;
@@ -1144,6 +1146,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         },
         auto_barcode: loaded.auto_barcode,
         file_says: loaded.file_says.clone(),
+        edi_folder: loaded.edi_folder.is_some(),
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
         list_sharing: loaded.list_sharing.clone(),
@@ -1640,6 +1643,8 @@ struct Background {
     covers: covers_config::CoverSettings,
     /// How long a staged import batch stays.
     import_retention: import_config::ImportRetention,
+    /// Where the folders of vendors are (docs/specs/acquisitions/edifact.md, item 78).
+    edi_folder: Option<PathBuf>,
 }
 
 impl From<&config::Loaded> for Background {
@@ -1661,6 +1666,7 @@ impl From<&config::Loaded> for Background {
             registration: loaded.self_registration.clone(),
             covers: loaded.covers.clone(),
             import_retention: loaded.import_retention,
+            edi_folder: loaded.edi_folder.clone(),
         }
     }
 }
@@ -1688,6 +1694,7 @@ impl Background {
             data_dir: data_dir.to_owned(),
             import_retention: self.import_retention,
             covers: self.covers.clone(),
+            edi_folder: self.edi_folder.clone(),
         };
         // Before this start leaves anything recorded with a date that may be wrong.
         let clock = clock_watch::Clock::open(Arc::clone(store), instance.to_owned());

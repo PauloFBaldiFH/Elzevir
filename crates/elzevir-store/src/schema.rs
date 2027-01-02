@@ -1967,6 +1967,14 @@ const MIGRATIONS: &[&str] = &[
     include_str!("edi.sql"),
     // 539: who gets books at home, who helps, and the visits (home-delivery.md, items 3 to 12).
     include_str!("home_delivery.sql"),
+    // 540: the orders by EDIFACT (edifact.md, items 37 to 48), with `edi::orders::add_columns`.
+    include_str!("edi_orders.sql"),
+    // 541: what was made of quotes and invoices by EDIFACT (edifact.md, items 58 to 77), with
+    // `edi::orders::add_quote_columns`.
+    include_str!("edi_quotes.sql"),
+    // 542: the files that come and go by themselves, and the messages applied so (edifact.md,
+    // items 78 to 90), with `edi::exchange::add_columns`.
+    include_str!("edi_files.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2339,10 +2347,6 @@ const KIT_ITEMS_VERSION: i64 = 519;
 const SELF_SERVICE_VERSION: i64 = 524;
 /// The migration of the sales, which makes the patron of an account line optional.
 const SALES_VERSION: i64 = 528;
-/// The migration of the rotations, and of the choice of limiting the Items of each branch.
-const ROTATIONS_VERSION: i64 = 533;
-/// The migration of the books taken home, and of how long the library keeps what it knows.
-const HOME_DELIVERY_VERSION: i64 = 539;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.

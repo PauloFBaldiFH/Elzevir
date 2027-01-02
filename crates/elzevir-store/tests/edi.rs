@@ -13,8 +13,9 @@ use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::edi::{
-    ConnectionDetails, Edi, EdiCommand, EdiConnectionId, EdiError, EdiKind, EdiMessageId,
-    EdiOutput, EdiRefusal, GivenBy, OwnCode, ReceivedFile, Standing, WhyLeftOut, own_codes_mark,
+    Alone, ConnectionDetails, Edi, EdiCommand, EdiConnectionId, EdiError, EdiKind, EdiMessageId,
+    EdiOutput, EdiRefusal, GivenBy, OrdersBy, OwnCode, ReceivedFile, Standing, WhyLeftOut,
+    own_codes_mark,
 };
 use elzevir_app::modules::{ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings};
 use elzevir_app::staff::StaffId;
@@ -87,6 +88,9 @@ fn details(vendor: VendorId, code: &str) -> ConnectionDetails {
         given_by: GivenBy::Ean,
         kinds: vec![EdiKind::Response],
         on: true,
+        orders: OrdersBy::default(),
+        delivery_fund: None,
+        alone: Alone::default(),
     }
 }
 

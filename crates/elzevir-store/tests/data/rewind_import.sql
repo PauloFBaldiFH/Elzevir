@@ -1,3 +1,27 @@
+-- Undo migration 542 (the files that come and go by themselves).
+DROP TABLE edi_faults;
+DROP INDEX edi_connections_by_folder;
+ALTER TABLE edi_connections DROP COLUMN folder;
+ALTER TABLE edi_connections DROP COLUMN applies_quotes;
+ALTER TABLE edi_connections DROP COLUMN applies_responses;
+ALTER TABLE edi_connections DROP COLUMN applies_invoices;
+ALTER TABLE edi_connections DROP COLUMN orders_quotes;
+ALTER TABLE edi_connections DROP COLUMN in_name_of;
+ALTER TABLE edi_orders DROP COLUMN by_itself;
+ALTER TABLE edi_orders DROP COLUMN sent_at;
+-- Undo migration 541 (what was made of quotes and invoices).
+DROP TABLE edi_outcomes;
+DROP TABLE order_line_vendor_refs;
+ALTER TABLE edi_connections DROP COLUMN marks_answers;
+ALTER TABLE edi_connections DROP COLUMN delivery_fund_id;
+-- Undo migration 540 (the orders by EDIFACT).
+DROP TABLE order_line_vendor_says;
+DROP TABLE edi_orders;
+ALTER TABLE edi_messages DROP COLUMN applied;
+ALTER TABLE edi_connections DROP COLUMN orders;
+ALTER TABLE edi_connections DROP COLUMN order_number;
+ALTER TABLE edi_connections DROP COLUMN copy_sequence;
+ALTER TABLE edi_connections DROP COLUMN copy_sublocation;
 -- Undo migration 539 (the books taken home).
 DROP TABLE home_delivery_visit_helpers;
 DROP TABLE home_delivery_visits;

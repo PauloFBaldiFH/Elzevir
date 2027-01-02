@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Reading the connections, the codes of the library and the messages.
 
+use elzevir_app::baskets::BasketId;
 use elzevir_app::edi::{
     ConnectionDetails, EdiConnection, EdiConnectionId, EdiKind, EdiMessage, EdiMessageId,
-    EdiMessagePage, GivenBy, MESSAGE_PAGE_SIZE, OwnCode, Standing,
+    EdiMessagePage, GivenBy, MESSAGE_PAGE_SIZE, Made, OwnCode, Standing,
 };
+use elzevir_app::invoices::InvoiceId;
 use elzevir_app::vendors::VendorId;
+use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
-fn unknown(column: usize, text: &str) -> rusqlite::Error {
+pub(super) fn unknown(column: usize, text: &str) -> rusqlite::Error {
     let error = format!("unknown value `{text}`");
     rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
 }
@@ -34,7 +37,12 @@ pub(super) fn connections(db: &Connection) -> rusqlite::Result<Vec<EdiConnection
         "SELECT c.id, c.row_version, c.description, c.vendor_id, c.code, c.given_by, c.quotes,
                 c.responses, c.invoices, c.is_on, v.name,
                 (SELECT count(*) FROM edi_messages m WHERE m.connection_id = c.id)
+                    + (SELECT count(*) FROM edi_orders o WHERE o.connection_id = c.id),
+                c.orders, c.order_number, c.copy_sequence, c.copy_sublocation, c.marks_answers,
+                c.delivery_fund_id, c.folder, c.applies_quotes, c.applies_responses,
+                c.applies_invoices, c.orders_quotes, s.login
          FROM edi_connections c JOIN vendors v ON v.id = c.vendor_id
+         LEFT JOIN staff_accounts s ON s.id = c.in_name_of
          ORDER BY v.name COLLATE NAMES, c.description COLLATE NAMES, c.id",
     )?
     .query_map([], |row| {
@@ -54,9 +62,14 @@ pub(super) fn connections(db: &Connection) -> rusqlite::Result<Vec<EdiConnection
                 given_by: given_by(row, 5)?,
                 kinds,
                 on: row.get(9)?,
+                orders: super::orders::orders_by(row, 12)?,
+                delivery_fund: row.get::<_, Option<i64>>(17)?.map(FundId),
+                alone: super::exchange::alone_of(row, 18)?,
             },
             vendor_name: row.get(10)?,
             messages: u64::try_from(row.get::<_, i64>(11)?).unwrap_or_default(),
+            in_name_of: row.get(23)?,
+            faults: super::exchange::faults(db, EdiConnectionId(row.get(0)?))?,
         })
     })?
     .collect()
@@ -102,11 +115,12 @@ pub(crate) fn connections_of_vendor(db: &Connection, vendor: VendorId) -> rusqli
 /// A message `m`, as [`of`] reads it.
 const MESSAGE: &str = "SELECT m.id, m.row_version, m.connection_id, v.id, v.name, m.kind,
         m.number, m.order_number, m.lines, m.warnings, m.is_test, f.name, f.received_at,
-        m.standing, m.reason
+        m.standing, m.reason, m.applied, o.basket_id, o.invoice_id
      FROM edi_messages m
      JOIN edi_connections c ON c.id = m.connection_id
      JOIN vendors v ON v.id = c.vendor_id
-     JOIN edi_files f ON f.id = m.file_id";
+     JOIN edi_files f ON f.id = m.file_id
+     LEFT JOIN edi_outcomes o ON o.message_id = m.id";
 
 fn standing(row: &Row<'_>, column: usize) -> rusqlite::Result<Standing> {
     let (stored, reason): (String, Option<String>) = (row.get(column)?, row.get(column + 1)?);
@@ -138,6 +152,12 @@ fn of(row: &Row<'_>) -> rusqlite::Result<EdiMessage> {
         file_name: row.get(11)?,
         received_on: day(row, 12)?,
         standing: standing(row, 13)?,
+        applied: row.get(15)?,
+        made: match (row.get(16)?, row.get(17)?) {
+            (Some(basket), _) => Some(Made::Basket(BasketId(basket))),
+            (None, Some(invoice)) => Some(Made::Invoice(InvoiceId(invoice))),
+            (None, None) => None,
+        },
     })
 }
 

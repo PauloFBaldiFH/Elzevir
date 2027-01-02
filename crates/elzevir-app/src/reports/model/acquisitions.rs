@@ -338,6 +338,10 @@ pub(in crate::reports) static ORDER_LINE: Entity = Entity {
                 "CAST((SELECT c.reason FROM order_line_cancellations c WHERE c.line_id = order_lines.id) AS TEXT)",
             ),
             (
+                "vendor_said",
+                "CAST((SELECT nullif(s.said, '') FROM order_line_vendor_says s WHERE s.line_id = order_lines.id) AS TEXT)",
+            ),
+            (
                 "claims",
                 "CAST((SELECT count(*) FROM order_line_claims c WHERE c.line_id = order_lines.id) AS INTEGER)",
             ),

@@ -265,7 +265,9 @@ fn lines_come_with_what_they_name_and_leave_out_what_did_not_come() {
 
 #[test]
 fn a_cancelled_line_keeps_its_day_and_reason_and_the_line_it_became() {
-    let plan = the_plan();
+    let mut plan = the_plan();
+    let row = plan.order_lines.iter_mut().find(|row| row.id == 11);
+    row.unwrap().vendor_said = Some("Out of print Available: 20270301".to_owned());
     let (_dir, store, db) = institution(&plan);
     switch(&store, &plan);
     let cancelled: (String, String, String, Option<i64>) = db
@@ -287,6 +289,16 @@ fn a_cancelled_line_keeps_its_day_and_reason_and_the_line_it_became() {
             None
         )
     );
+    // What the vendor had said stays in the words of Koha.
+    let said: (String, String) = db
+        .query_row(
+            "SELECT action, said FROM order_line_vendor_says WHERE line_id = ?1",
+            [line(&db, 11)],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(said.0, "");
+    assert_eq!(said.1, "Out of print Available: 20270301");
     let moved: (i64, String) = db
         .query_row(
             "SELECT to_line_id, transferred_on FROM order_line_transfers WHERE from_line_id = ?1",

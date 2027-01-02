@@ -18,6 +18,7 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
+use super::apply::{self, LineSaid, Plan, Typed};
 use super::{MESSAGES, PATH, Port, connects, failed, opened, with, words};
 use crate::AppState;
 use crate::after_post::Kept;
@@ -216,9 +217,34 @@ pub(super) async fn receive(
     }
 }
 
-/// The message `number`.
-async fn found(port: &Port, number: i64) -> Result<(EdiMessage, MessageSeen), Response> {
-    match with(port, move |port| port.message(EdiMessageId(number))).await {
+/// A message, and what applying it does.
+struct Found {
+    message: EdiMessage,
+    seen: MessageSeen,
+    plan: Plan,
+}
+
+/// The message `number`, with what the operator `typed` to apply it.
+async fn found(
+    state: &AppState,
+    (session, port): (&ActiveSession, &Port),
+    number: i64,
+    typed: &Typed,
+) -> Result<Found, Response> {
+    let terms = apply::terms(state).await.map_err(|response| *response)?;
+    let (id, session, typed) = (EdiMessageId(number), session.clone(), typed.clone());
+    let found = with(port, move |port| {
+        let Some((message, seen)) = port.message(id)? else {
+            return Ok(None);
+        };
+        let plan = apply::plan(port, &message, &session, (&typed, &terms))?;
+        Ok(Some(Found {
+            message,
+            seen,
+            plan,
+        }))
+    });
+    match found.await {
         Ok(Some(found)) => Ok(found),
         Ok(None) => Err(StatusCode::NOT_FOUND.into_response()),
         Err(error) => Err(failed(&error, NEEDED)),
@@ -235,23 +261,31 @@ pub(super) async fn show(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    match found(&port, number).await {
-        Ok(message) => {
-            let said = notice(&state, &headers, &session, &address(message.0.id));
-            one(&state, &session, &message, (said, None))
+    let typed = Typed::default();
+    match found(&state, (&session, &port), number, &typed).await {
+        Ok(found) => {
+            let said = notice(&state, &headers, &session, &address(found.message.id));
+            one((&state, &session), &found, (said, None), &typed).await
         }
         Err(response) => response,
     }
 }
 
-/// The page of a message, with the reason that was typed and refused.
-fn one(
-    state: &AppState,
-    session: &ActiveSession,
-    (message, seen): &(EdiMessage, MessageSeen),
-    (notice, typed): (Option<Notice>, Option<String>),
+/// The page of a message, with the reason that was typed and refused, and what was `typed`
+/// to apply it.
+async fn one(
+    (state, session): (&AppState, &ActiveSession),
+    found: &Found,
+    (notice, reason): (Option<Notice>, Option<String>),
+    typed: &Typed,
 ) -> Response {
     let t = &state.inner.i18n;
+    let (message, seen, plan) = (&found.message, &found.seen, &found.plan);
+    let today = crate::patrons::today(state);
+    let form = match apply::form((state, session), (plan, typed), today).await {
+        Ok(form) => form,
+        Err(response) => return *response,
+    };
     let mut troubles = Vec::new();
     if message.test {
         troubles.push(t.get("edi-is-test-long"));
@@ -260,7 +294,10 @@ fn one(
         troubles.push(t.get_with("edi-for-another", "code", &seen.recipient));
     }
     troubles.extend(seen.troubles.iter().map(|one| words::trouble(t, one)));
-    let warns = typed.is_some();
+    troubles.extend(apply::troubles(t, plan));
+    let warns = reason.is_some();
+    let wrong = notice.as_ref().is_some_and(|notice| notice.refused);
+    let may = apply::may(session, message.kind);
     let page = EdiMessagePage {
         t,
         csrf: &session.csrf,
@@ -270,16 +307,22 @@ fn one(
         troubles,
         facts: facts(t, message, seen),
         row_version: message.row_version,
-        acts: true,
+        acts: !message.applied,
+        hint: apply::hint(t, message, (may, form.is_some())),
+        made: apply::made(t, message.made),
+        apply: form,
         waits: message.standing == Standing::Waiting,
-        reason: typed.unwrap_or_default(),
+        reason: reason.unwrap_or_default(),
         warns,
         total: counted(t, "edi-line-count", seen.lines.len()),
-        lines: (seen.lines.iter())
-            .map(|line| line_row(t, line, &seen.currency))
+        lines: (seen.lines.iter().enumerate())
+            .map(|(at, line)| {
+                let does = apply::line(t, state, (plan, typed), at);
+                line_row(t, (line, does), &seen.currency)
+            })
             .collect(),
     };
-    answered(&page, warns)
+    answered(&page, wrong)
 }
 
 fn facts(t: &I18n, message: &EdiMessage, seen: &MessageSeen) -> Vec<(String, String)> {
@@ -310,7 +353,7 @@ fn facts(t: &I18n, message: &EdiMessage, seen: &MessageSeen) -> Vec<(String, Str
         .collect()
 }
 
-fn line_row(t: &I18n, line: &LineSeen, currency: &str) -> EdiLineRow {
+fn line_row(t: &I18n, (line, does): (&LineSeen, LineSaid), currency: &str) -> EdiLineRow {
     let amount = |millionths: i64| {
         let amount = Amount::from_millionths(millionths).ok()?;
         let amount = crate::budgets::amount_text(t, amount);
@@ -319,10 +362,9 @@ fn line_row(t: &I18n, line: &LineSeen, currency: &str) -> EdiLineRow {
     let price = (line.price.as_ref())
         .and_then(|(code, millionths)| Some(words::price(t, code, &amount(*millionths)?)));
     let mut said: Vec<String> = words::action(t, &line.action).into_iter().collect();
-    said.extend(line.answers.iter().map(|answer| words::answer(t, answer)));
+    said.extend(words::of_line(t, line));
     let day = line.available_on.map(|day| shown(t, day));
     said.extend(day.map(|day| t.get_with("edi-available-on", "day", &day)));
-    said.extend(line.notes.iter().cloned());
     EdiLineRow {
         number: line.number.clone(),
         title: if line.title.is_empty() {
@@ -339,54 +381,95 @@ fn line_row(t: &I18n, line: &LineSeen, currency: &str) -> EdiLineRow {
             .collect(),
         price: price.unwrap_or_default(),
         said,
+        fates: does.fates,
+        link: does.link,
+        pick: does.pick,
     }
 }
 
-/// What the form of a message sends.
-#[derive(Debug, Deserialize)]
-pub(super) struct StandForm {
+/// What the forms of a message send.
+#[derive(Debug, Default)]
+struct Sent {
     csrf: String,
-    versao: i64,
-    acao: String,
-    #[serde(default)]
-    motivo: String,
+    row_version: i64,
+    act: String,
+    reason: String,
+    applies: Typed,
 }
 
-/// `POST /equipe/aquisicao/edi/mensagens/{message}`: says what was done with it.
-pub(super) async fn stand(
+impl Sent {
+    /// The form; `None` when it is none of this page.
+    fn read(fields: Vec<(String, String)>) -> Option<Self> {
+        let mut sent = Self::default();
+        for (name, value) in fields {
+            match name.as_str() {
+                "csrf" => sent.csrf = value,
+                "versao" => sent.row_version = value.parse().ok()?,
+                "acao" => sent.act = value,
+                "motivo" => sent.reason = value,
+                other => sent.applies.read(other, &value)?,
+            }
+        }
+        Some(sent)
+    }
+}
+
+/// `POST /equipe/aquisicao/edi/mensagens/{message}`: applies it, or says what was done with
+/// it.
+pub(super) async fn act(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(number): Path<i64>,
-    Form(form): Form<StandForm>,
+    Form(fields): Form<Vec<(String, String)>>,
 ) -> Response {
     let (session, port) = match opened(&state, &headers, NEEDED) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    if !tokens_match(&session.csrf, &form.csrf) {
+    let Some(sent) = Sent::read(fields) else {
+        return (StatusCode::BAD_REQUEST, "unknown field").into_response();
+    };
+    if !tokens_match(&session.csrf, &sent.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let (standing, done) = match form.acao.as_str() {
+    let asker = (&headers, &session, &port);
+    match sent.act.as_str() {
+        "aplicar" => respond(&state, asker, (number, sent.row_version)).await,
+        "cesta" | "receber" => buy(&state, asker, number, sent).await,
+        _ => stand(&state, asker, number, sent).await,
+    }
+}
+
+/// Who asks, and the port.
+type Asker<'a> = (&'a HeaderMap, &'a ActiveSession, &'a Port);
+
+/// Says what was done with the message (item 34).
+async fn stand(
+    state: &AppState,
+    (headers, session, port): Asker<'_>,
+    number: i64,
+    sent: Sent,
+) -> Response {
+    let (standing, done) = match sent.act.as_str() {
         "feito" => (Standing::Done, "edi-dealt-with"),
         "voltar" => (Standing::Waiting, "edi-taken-back"),
         "separar" => (
-            Standing::SetAside(form.motivo.clone()),
+            Standing::SetAside(sent.reason.clone()),
             "edi-set-aside-done",
         ),
         _ => return (StatusCode::BAD_REQUEST, "unknown action").into_response(),
     };
-    let typed = standing.reason().map(str::to_owned);
     let t = &state.inner.i18n;
     let (actor, message) = (session.identity.id, EdiMessageId(number));
     let command = EdiCommand::Stand {
         message,
-        row_version: form.versao,
+        row_version: sent.row_version,
         standing,
     };
-    let refusal = match with(&port, move |port| port.change_edi(actor, command)).await {
+    let refusal = match with(port, move |port| port.change_edi(actor, command)).await {
         Ok(_) => {
             let to = address(message);
-            return go(&state, (&headers, &session), &to, ok(t.get(done)));
+            return go(state, (headers, session), &to, ok(t.get(done)));
         }
         Err(EdiError::Refused(EdiRefusal::UnknownMessage)) => {
             return StatusCode::NOT_FOUND.into_response();
@@ -394,13 +477,125 @@ pub(super) async fn stand(
         Err(EdiError::Refused(refusal)) => refused(words::said(t, &refusal)),
         Err(error) => return failed(&error, NEEDED),
     };
-    match found(&port, number).await {
-        Ok(message) => {
-            let typed = Some(typed.unwrap_or_default());
-            one(&state, &session, &message, (Some(refusal), typed))
-        }
+    again(
+        state,
+        (session, port),
+        number,
+        (refusal, Some(sent.reason)),
+        &Typed::default(),
+    )
+    .await
+}
+
+/// The page again, with why nothing was done and what was typed.
+async fn again(
+    state: &AppState,
+    (session, port): (&ActiveSession, &Port),
+    number: i64,
+    (refusal, reason): (Notice, Option<String>),
+    typed: &Typed,
+) -> Response {
+    match found(state, (session, port), number, typed).await {
+        Ok(found) => one((state, session), &found, (Some(refusal), reason), typed).await,
         Err(response) => response,
     }
+}
+
+/// Makes the basket of a quote, or receives by an invoice (items 58 and 69).
+async fn buy(
+    state: &AppState,
+    (headers, session, port): Asker<'_>,
+    number: i64,
+    sent: Sent,
+) -> Response {
+    let t = &state.inner.i18n;
+    let (act, typed) = (sent.act, sent.applies);
+    let terms = match apply::terms(state).await {
+        Ok(terms) => terms,
+        Err(response) => return *response,
+    };
+    let (message, actor) = (EdiMessageId(number), session.identity.id);
+    let command = apply::command(&act, (message, sent.row_version), &typed, terms);
+    let needed = if act == "cesta" {
+        Permission::Orders
+    } else {
+        Permission::ReceiveOrders
+    };
+    let refusal = match command {
+        None => t.get("receipt-error-day"),
+        Some(command) => match with(port, move |port| port.change_edi(actor, command)).await {
+            Ok(output) => {
+                let Some(done) = apply::done(t, &output) else {
+                    return StatusCode::SERVICE_UNAVAILABLE.into_response();
+                };
+                return go(state, (headers, session), &address(message), ok(done));
+            }
+            Err(EdiError::Refused(EdiRefusal::UnknownMessage)) => {
+                return StatusCode::NOT_FOUND.into_response();
+            }
+            Err(EdiError::Refused(refusal)) => words::said(t, &refusal),
+            Err(error) => return failed(&error, needed),
+        },
+    };
+    again(
+        state,
+        (session, port),
+        number,
+        (refused(refusal), None),
+        &typed,
+    )
+    .await
+}
+
+/// Does to the orders what the response says (item 51).
+async fn respond(
+    state: &AppState,
+    (headers, session, port): Asker<'_>,
+    (number, row_version): (i64, i64),
+) -> Response {
+    let (t, typed) = (&state.inner.i18n, Typed::default());
+    let before = match found(state, (session, port), number, &typed).await {
+        Ok(found) => found,
+        Err(response) => return response,
+    };
+    let message = EdiMessageId(number);
+    let command = EdiCommand::Respond {
+        message,
+        row_version,
+        said: words::said_of_lines(t, &before.seen),
+    };
+    let actor = session.identity.id;
+    let refusal = match with(port, move |port| port.change_edi(actor, command)).await {
+        Ok(EdiOutput::Responded {
+            cancelled,
+            noted,
+            nothing,
+            copies_kept,
+            ..
+        }) => {
+            let mut said = vec![t.get("edi-applied")];
+            for (key, count) in [
+                ("edi-applied-cancelled", cancelled),
+                ("edi-applied-noted", noted),
+                ("edi-applied-nothing", nothing),
+                ("edi-applied-copies-kept", copies_kept),
+            ] {
+                if count > 0 {
+                    said.push(counted(t, key, count));
+                }
+            }
+            return go(
+                state,
+                (headers, session),
+                &address(message),
+                ok(said.join(" ")),
+            );
+        }
+        Ok(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(EdiError::Refused(refusal)) => refused(words::said(t, &refusal)),
+        Err(error) => return failed(&error, NEEDED),
+    };
+    again(state, (session, port), number, (refusal, None), &typed).await
 }
 
 /// `GET /equipe/aquisicao/edi/mensagens/{message}/arquivo`: the file as it came.

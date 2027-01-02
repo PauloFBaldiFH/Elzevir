@@ -465,6 +465,9 @@ impl Site {
         if route.starts_with("/equipe/aquisicao/edi") {
             return route.replace("{message}", "1").replace("{connection}", "1");
         }
+        if route.contains("/{id}/edifact") {
+            return route.replace("{id}", "1").replace("{order}", "1");
+        }
         if route.starts_with("/equipe/admin/rodizios") {
             return route.replace("{rotation}", "1");
         }

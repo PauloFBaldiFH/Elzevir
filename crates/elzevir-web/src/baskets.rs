@@ -498,6 +498,7 @@ struct Page {
     closing: Option<BasketClosing>,
     deleting: Option<BasketDeleting>,
     send_order: Option<String>,
+    edi: Option<elzevir_web_templates::EdiOrdersPart>,
     history: Option<String>,
     documents: Option<PurchaseFilesLink>,
     fields: Option<PurchaseFilesLink>,
@@ -524,6 +525,7 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         closing: page.closing,
         deleting: page.deleting,
         send_order: page.send_order,
+        edi: page.edi,
         history: page.history,
         documents: page.documents,
         fields: page.fields,
@@ -601,6 +603,7 @@ async fn new_page(
         closing: None,
         deleting: None,
         send_order: None,
+        edi: None,
         history: None,
         documents: None,
         fields: None,
@@ -772,6 +775,7 @@ struct Beside {
     sheet: Option<OrderSheetChoice>,
     documents: Option<PurchaseFilesLink>,
     own: crate::purchase_fields::OnPage,
+    edi: Option<elzevir_web_templates::EdiOrdersPart>,
 }
 
 /// What basket page `page` offers beside the lines: the spreadsheet, which `comes_back`
@@ -789,6 +793,7 @@ async fn beside(
         sheet,
         documents: crate::purchase_files::link(state, owner.into()).await?,
         own: crate::purchase_fields::on_page(state, owner, manage).await?,
+        edi: crate::edi::orders::part(state, stored, manage).await?,
     })
 }
 
@@ -895,6 +900,7 @@ pub(crate) async fn basket_page_of(
         closing,
         deleting: deleting_of(t, &opened.session, &stored, (manage, received)),
         send_order,
+        edi: beside.edi,
         history: Some(format!(
             "/equipe/aquisicao/cestas/{}/historico",
             stored.id.0
@@ -953,7 +959,11 @@ async fn basket_lines(
     let Some(lines) = state.order_lines.clone() else {
         return Ok(None);
     };
-    let stored = blocking(move || lines.lines(id)).await?;
+    let (stored, said) = blocking(move || {
+        let stored = lines.lines(id)?;
+        lines.vendor_said(id).map(|said| (stored, said))
+    })
+    .await?;
     let currency = match state.currencies.clone() {
         Some(currencies) => blocking(move || currencies.currencies())
             .await?
@@ -969,7 +979,7 @@ async fn basket_lines(
         .filter(|line| line.status == LineStatus::Complete)
         .count();
     Ok(Some((
-        line_rows(t, &stored, rounding),
+        line_rows(t, &stored, &said, rounding),
         totals_view(t, &stored, rounding, currency),
         u64::try_from(received).unwrap_or(u64::MAX),
     )))
@@ -1006,6 +1016,13 @@ pub(crate) async fn show(
     };
     let t = &state.inner.i18n;
     let mut notices = Vec::new();
+    let page = basket_page(stored.id);
+    notices.extend(crate::cash::notice(
+        &state,
+        &headers,
+        &opened.session,
+        &page,
+    ));
     if params.salvo.is_some() {
         notices.push(ok(t.get("basket-saved")));
     }

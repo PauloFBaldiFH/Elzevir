@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The messages of vendors, the connections with them and the codes of the library, on their
-//! pages (docs/specs/acquisitions/edifact.md, items 23 to 36). Every file is invented.
+//! pages (docs/specs/acquisitions/edifact.md, items 23 to 48). Every file is invented.
 
 use std::net::SocketAddr;
 
@@ -12,6 +12,9 @@ use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 use super::{Server, assert_status, csrf, library, request, sign_in, start, submit};
+
+mod files;
+mod purchases;
 
 const MESSAGES: &str = "/equipe/aquisicao/edi";
 const CONNECTIONS: &str = "/equipe/aquisicao/edi/conexoes";
@@ -259,4 +262,161 @@ fn with_the_module_off_there_is_no_page() {
         assert_status(&all.get(path), 404);
     }
     assert!(!all.get("/equipe/modulo/aquisicoes").contains(MESSAGES));
+}
+
+/// A basket of the vendor with one title, still open.
+const BASKET: &str = "
+    INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+        VALUES (1, 'Verba', '2026-01-01', '2099-12-31', 1, 0);
+    INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
+        VALUES (1, 1, 'F1', 'f1', 'Fundo', 100000, 'anyone');
+    INSERT INTO baskets (id, vendor_id, name, creator_id, created_on, items_made)
+        VALUES (1, 1, 'Livros <1>', 1, '2026-01-05', 'receiving');
+    INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, rate,
+            list_includes_tax, list_price, discount, tax_rate, retail, replacement, estimated,
+            unit, retail_tax_included, retail_tax_excluded, estimated_tax_included,
+            estimated_tax_excluded, unit_tax_included, unit_tax_excluded, tax_value, status,
+            creator_id, created_on)
+        SELECT 1, 1, min(id), 1, 2, 100000000, 1, 1000, 0, 0, 1000, 1000, 1000, 0, 1000, 1000,
+            1000, 1000, 0, 0, 0, 'new', 1, '2026-01-05' FROM instances;";
+
+#[test]
+fn a_closed_basket_makes_its_order_once_until_it_changes() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, all, desk) = buying(data.path(), true);
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(BASKET).unwrap();
+    let basket = "/equipe/aquisicao/cestas/1";
+    let make = format!("{basket}/edifact");
+    assert!(!all.get(basket).contains("Order by EDIFACT"));
+    let refused = all.post(&make, "");
+    assert_status(&refused, 422);
+    says(&refused, &["No connection that is on takes the orders"]);
+
+    // A connection where nothing comes and only orders go.
+    let new = format!("{CONNECTIONS}/nova");
+    let typed = "acao=salvar&descricao=Ficticia&fornecedor=1&codigo=LIV&dado_por=91&ligada=1";
+    let orders = "numero=name&sequencia=&sublocal=collection";
+    let refused = all.post(&new, &format!("{typed}&pedidos=no&{orders}"));
+    assert_status(&refused, 422);
+    says(&refused, &["<option value=\"name\" selected>"]);
+    all.done(&new, &format!("{typed}&pedidos=test&{orders}"));
+    says(
+        &all.get(&format!("{CONNECTIONS}/1")),
+        &[
+            "<option value=\"test\" selected>",
+            "<option value=\"collection\" selected>",
+        ],
+    );
+    says(
+        &all.get(basket),
+        &["Order by EDIFACT", "To make the order, close the basket"],
+    );
+    assert_status(&all.post(&make, ""), 422);
+
+    db.execute_batch(
+        "UPDATE baskets SET closed_on = '2026-01-06', row_version = row_version + 1;
+         UPDATE order_lines SET status = 'ordered';",
+    )
+    .unwrap();
+    let refused = all.post(&make, "");
+    assert_status(&refused, 422);
+    says(&refused, &["Fill one in on the codes of the library."]);
+    all.done(CODES, &codes(&all.get(CODES), "BIB"));
+    assert_status(&desk.post(&make, ""), 403);
+
+    let page = all.done(&make, "");
+    says(
+        &page,
+        &["Order made.", "Order Livros &#60;1&#62;, made on", "A test"],
+    );
+    let file = all.get(&format!("{make}/1"));
+    assert_status(&file, 200);
+    says(
+        &file,
+        &[
+            "ordr1-1.CEP",
+            "attachment",
+            "UNB+UNOC:3+BIB:14+LIV:91+",
+            "++ORDERS++++1'",
+            "BGM+220+Livros <1>+9'",
+            "QTY+21:2'",
+        ],
+    );
+    assert_status(&desk.get(&format!("{make}/1")), 403);
+    assert_status(&all.get(&format!("{make}/2")), 404);
+    says(&all.done(&make, ""), &["The order was made before"]);
+
+    db.execute_batch("UPDATE order_lines SET quantity = 3;")
+        .unwrap();
+    says(&all.get(basket), &["Make another order anyway"]);
+    let refused = all.post(&make, "");
+    assert_status(&refused, 422);
+    says(&refused, &["Confirm that you want another one."]);
+    says(&all.done(&make, "outro=1"), &["Order made."]);
+    says(&all.get(&format!("{make}/2")), &["QTY+21:3'"]);
+    says(
+        &all.get(&format!("{basket}/historico")),
+        &["Order by EDIFACT made"],
+    );
+}
+
+/// A response to the basket: its line was cancelled, and another is of no order.
+const ANSWER: &str = "UNB+UNOC:3+LIV:91+BIB:92+270105:1849+R2'\
+    UNH+M1+ORDRSP:D:96A:UN:EAN005'BGM+231+R2+29'\
+    LIN+1+2'QTY+21:2'FTX+LIN++OP:8B:28'RFF+LI:1'\
+    LIN+2+5'QTY+21:1'RFF+LI:99'\
+    UNS+S'CNT+2:2'UNT+12+M1'UNZ+1+R2'";
+
+#[test]
+fn a_response_is_looked_over_and_applied_to_the_order() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, all, _) = buying(data.path(), true);
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(BASKET).unwrap();
+    db.execute_batch(
+        "UPDATE baskets SET closed_on = '2026-01-06'; UPDATE order_lines SET status = 'ordered';",
+    )
+    .unwrap();
+    let typed = "acao=salvar&descricao=Ficticia&codigo=LIV&dado_por=91&vem=response&ligada=1";
+    all.done(
+        &format!("{CONNECTIONS}/nova"),
+        &format!("{typed}&fornecedor=1"),
+    );
+    all.follow(&all.sends("resposta.edi", ANSWER));
+    let one = format!("{MESSAGES}/mensagens/1");
+    let page = all.get(&one);
+    says(
+        &page,
+        &[
+            "Cancels the order line.",
+            "href=\"/equipe/aquisicao/cestas/1\"",
+            "Changes nothing: it names no order line",
+            "Apply to the orders",
+        ],
+    );
+    let apply = |page: &str| format!("acao=aplicar&versao={}", version(page));
+    let page = all.done(&one, &apply(&page));
+    says(
+        &page,
+        &[
+            "Response applied to the orders. One order line cancelled.",
+            "One line of the response changed nothing.",
+            "The response was applied to the orders, and is not applied again.",
+        ],
+    );
+    assert!(!page.contains("value=\"voltar\"") && !page.contains("value=\"aplicar\""));
+    let again = all.post(&one, "acao=aplicar&versao=2");
+    assert_status(&again, 422);
+    says(&again, &["was already applied"]);
+    says(
+        &all.get("/equipe/aquisicao/cestas/1"),
+        &["The vendor said: Cancelled · Out of print"],
+    );
+    for history in [
+        format!("{one}/historico"),
+        "/equipe/aquisicao/cestas/1/historico".to_owned(),
+    ] {
+        says(&all.get(&history), &["Response applied to the orders"]);
+    }
 }

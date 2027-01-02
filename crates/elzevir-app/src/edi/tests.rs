@@ -76,6 +76,9 @@ fn details() -> ConnectionDetails {
         given_by: GivenBy::Ean,
         kinds: vec![EdiKind::Invoice, EdiKind::Quote, EdiKind::Invoice],
         on: true,
+        orders: OrdersBy::default(),
+        delivery_fund: None,
+        alone: Alone::default(),
     }
 }
 

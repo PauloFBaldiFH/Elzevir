@@ -94,6 +94,8 @@ pub enum Task {
     OnlineAccess,
     /// The database read whole, in search of damage (item 24a).
     DatabaseCheck,
+    /// The files of vendors by EDIFACT, and the messages applied by themselves.
+    EdiFiles,
 }
 
 impl Task {
@@ -122,6 +124,7 @@ impl Task {
         Self::Harvests,
         Self::UnusedImages,
         Self::OnlineAccess,
+        Self::EdiFiles,
         Self::Covers,
         Self::DatabaseCheck,
         Self::Backup,
@@ -164,6 +167,7 @@ impl Task {
             Self::Harvests => "harvests",
             Self::OnlineAccess => "online_access",
             Self::DatabaseCheck => "database_check",
+            Self::EdiFiles => "edi_files",
         }
     }
 
@@ -206,6 +210,7 @@ impl Task {
             Self::Bookings => 27,
             Self::DatabaseCheck => 28,
             Self::Embargoes => 29,
+            Self::EdiFiles => 30,
         }
     }
 
@@ -236,6 +241,7 @@ impl Task {
             | Self::Embargoes
             | Self::SubscriptionBatches
             | Self::OnlineAccess
+            | Self::EdiFiles
             | Self::Covers => Cadence::Hourly,
             Self::AutoRenewals
             | Self::OverdueNotices
@@ -825,8 +831,8 @@ mod tests {
     fn every_task_is_listed_once_with_a_name_of_its_own() {
         let names: BTreeSet<&str> = Task::ALL.iter().map(|task| task.as_str()).collect();
         assert_eq!(names.len(), Task::ALL.len());
-        // `DatabaseCheck` is the last variant: a task added after it has to be listed.
-        assert_eq!(Task::ALL.len(), Task::DatabaseCheck as usize + 1);
+        // `EdiFiles` is the last variant: a task added after it has to be listed.
+        assert_eq!(Task::ALL.len(), Task::EdiFiles as usize + 1);
     }
 
     #[test]

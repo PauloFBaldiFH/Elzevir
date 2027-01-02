@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `/equipe/aquisicao/edi`: the messages of vendors by EDIFACT, the connections with them, and
-//! the codes they know the library by (docs/specs/acquisitions/edifact.md, items 23 to 36).
+//! the codes they know the library by (docs/specs/acquisitions/edifact.md, items 23 to 48).
 //!
 //! Koha: `acqui/edifactmsgs.pl`, `admin/edi_accounts.pl`, `admin/edi_ean_accounts.pl`.
 
@@ -10,7 +10,7 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use elzevir_app::edi::{Edi, EdiError, GivenBy, MAX_FILE};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{EdiChoice, I18n};
@@ -19,12 +19,16 @@ use crate::AppState;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 
+mod alone;
+mod apply;
 mod codes;
 mod connections;
 mod messages;
+pub(crate) mod orders;
 mod words;
 
-pub(crate) use words::logged;
+pub use alone::{Applied, apply_messages};
+pub(crate) use words::{logged, vendor_said};
 
 /// The messages.
 pub(crate) const PATH: &str = "/equipe/aquisicao/edi";
@@ -49,7 +53,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route(
             "/equipe/aquisicao/edi/mensagens/{message}",
-            get(messages::show).post(messages::stand),
+            get(messages::show).post(messages::act),
         )
         .route(
             "/equipe/aquisicao/edi/mensagens/{message}/arquivo",
@@ -71,6 +75,11 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/edi/conexoes/{connection}/historico",
             get(connections::history),
+        )
+        .route("/equipe/aquisicao/cestas/{id}/edifact", post(orders::make))
+        .route(
+            "/equipe/aquisicao/cestas/{id}/edifact/{order}",
+            get(orders::file),
         )
         .route(CODES, get(codes::show).post(codes::save))
         .route(

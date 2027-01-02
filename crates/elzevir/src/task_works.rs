@@ -34,7 +34,7 @@ use crate::import_config::ImportRetention;
 use crate::task_copies::Copies;
 use crate::task_runs::{Tasks, Tried};
 use crate::{
-    age_run, cover_run, database_check, embargo_run, harvest_run, import_expiry_run,
+    age_run, cover_run, database_check, edi_run, embargo_run, harvest_run, import_expiry_run,
     late_issues_run, online_access_run, overdue_run, report_schedule_run, restore_rehearsal,
     subscription_batch_run,
 };
@@ -81,12 +81,13 @@ const ROUND: [Task; 18] = [
 
 /// The tasks that wait [`FIRST`] after the start, each in a loop of its own: a slow outside
 /// source of covers holds no other task.
-const LATER: [Task; 8] = [
+const LATER: [Task; 9] = [
     Task::LateIssues,
     Task::SubscriptionBatches,
     Task::BinPurge,
     Task::ImportBatches,
     Task::Harvests,
+    Task::EdiFiles,
     Task::Covers,
     Task::DatabaseCheck,
     Task::RestoreRehearsal,
@@ -115,6 +116,8 @@ pub(crate) struct WorkSettings {
     pub import_retention: ImportRetention,
     /// The outside sources of covers; without one the task is off.
     pub covers: CoverSettings,
+    /// Where the folders of vendors are; without it none of their files comes or goes.
+    pub edi_folder: Option<PathBuf>,
 }
 
 /// Every task of this server.
@@ -317,6 +320,13 @@ impl Works {
             Task::UnusedImages => overdue_run::forget_images(store, instance).await,
             Task::OnlineAccess => online_access_run::follow(store, at.date()).await,
             Task::Embargoes => embargo_run::run(store, &settings.data_dir, at).await,
+            Task::EdiFiles => match self.reports() {
+                Some(state) => {
+                    let root = settings.edi_folder.clone();
+                    Box::pin(edi_run::round(store, root, state)).await
+                }
+                None => TaskEnd::FAILED,
+            },
             Task::BinPurge => {
                 let closing = self.closing.clone();
                 bin_purge_run::purge_day(store, at.timestamp(), closing, instance).await
@@ -398,6 +408,7 @@ fn switch(store: &ElzevirStore, set: Set, task: Task, now: Timestamp) -> TaskSwi
         Task::Covers => on(set.covers),
         Task::RestoreRehearsal => on(set.backup),
         Task::OnlineAccess => online_access_run::asked(store),
+        Task::EdiFiles => edi_run::asked(store),
         Task::BinPurge => match bin_purge_run::asked(store, now) {
             Asked::Until(_) => TaskSwitch::On,
             Asked::No => TaskSwitch::Off,

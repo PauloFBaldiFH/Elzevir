@@ -10,9 +10,10 @@
 //! stored them; the rate is the currency's now, which Koha does not keep on the line.
 
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::edi::VendorSaid;
 use elzevir_app::koha_migration::KohaOrderLine;
 use elzevir_app::koha_verify::FoundLine;
-use elzevir_app::order_lines::{LineMissing, LineOutput, LinesSwitched};
+use elzevir_app::order_lines::{LineId, LineMissing, LineOutput, LinesSwitched};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::currency::ExchangeRate;
 use elzevir_domain::acquisitions::order_line::LineStatus;
@@ -196,6 +197,15 @@ fn write(
                 params![id, day, reason],
             )
             .map_err(storage)?;
+    }
+    if !line.vendor_said.is_empty() {
+        crate::edi::response::note(
+            connection,
+            LineId(id),
+            &VendorSaid::from_words(&line.vendor_said),
+            None,
+        )
+        .map_err(storage)?;
     }
     link_items(connection, id, &line.items, done)?;
     link_subscription(connection, id, line.subscription, done)?;

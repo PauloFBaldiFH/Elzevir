@@ -34,6 +34,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `bin_purge` | The bin past its period ([record bin](../catalog/record-bin.md), item 56) | daily | the library did not choose it |
    | `import_batches` | Staged import batches past their retention ([import recipe](../catalog/import-recipe.md)) | daily | never |
    | `harvests` | Repositories [harvested by OAI-PMH](../catalog/oai-harvesting.md) every day (item 19 there) | daily | no repository in use is marked |
+   | `edi_files` | Files of vendors in their folders, and messages applied by themselves ([EDIFACT](../acquisitions/edifact.md), items 78 to 90) | hourly | the module is off, or no connection has a folder or applies anything |
    | `covers` | Covers looked up in the outside sources ([covers](../catalog/covers.md), item 21) | hourly | the library chose no source |
    | `database_check` | The database read whole, to find damage (item 24a) | daily | never |
    | `backup` | The backup on the server ([scheduling and history](scheduler.md)) | on the chosen days | only when asked, if no day was chosen |

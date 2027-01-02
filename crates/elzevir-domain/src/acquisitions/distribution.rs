@@ -62,6 +62,12 @@ impl Distribution {
         Ok(Self(kept))
     }
 
+    /// One copy, of `branch`.
+    #[must_use]
+    pub fn of_one(branch: BranchId) -> Self {
+        Self(vec![BranchCopies { branch, copies: 1 }])
+    }
+
     /// The branches and their copies, in the order given.
     #[must_use]
     pub fn shares(&self) -> &[BranchCopies] {
