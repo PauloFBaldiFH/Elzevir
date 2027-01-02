@@ -250,6 +250,8 @@ fn built() -> Site {
         Arc::clone(&store) as _,
         Arc::clone(&store) as _,
     ))
+    .with_rotations(Arc::clone(&store) as _)
+    .with_article_copies(Arc::clone(&store) as _)
     .with_course_desk(Arc::clone(&store) as _)
     .with_online_collection(Arc::clone(&store) as _)
     .with_staff_api(
@@ -458,6 +460,9 @@ impl Site {
         if route.starts_with("/equipe/circulacao/pedidos-de-devolucao") {
             return route.replace("{hold}", "1");
         }
+        if route.starts_with("/equipe/admin/rodizios") {
+            return route.replace("{rotation}", "1");
+        }
         if route.starts_with("/equipe/circulacao/vendas")
             || route.starts_with("/equipe/admin/artigos")
         {
@@ -481,6 +486,7 @@ impl Site {
             .fold(route.to_owned(), |route, name| route.replace(name, "1"));
         }
         if route.starts_with("/equipe/circulacao/emprestimo-entre-bibliotecas")
+            || route.starts_with("/equipe/circulacao/copias")
             || route.starts_with("/conta/pedidos-a-outras-bibliotecas")
         {
             return route.replace("{request}", "1");

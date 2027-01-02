@@ -559,6 +559,32 @@ const SALE: Kept = Kept {
     back: "trail-sale-back",
 };
 
+/// A rotation.
+const ROTATION: Kept = Kept {
+    entity: AuditEntity::Rotation,
+    access: crate::rotations::keeps,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::rotations::PLANS),
+    address: |id| format!("{}/{id}/historico", crate::rotations::PLANS),
+    about: "trail-rotation-about",
+    gone: "trail-rotation-gone",
+    list: crate::rotations::PLANS,
+    back: "trail-rotation-back",
+};
+
+/// A copy of an article from our own shelves.
+const ARTICLE_COPY: Kept = Kept {
+    entity: AuditEntity::ArticleCopy,
+    access: crate::copies::handles,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::copies::PATH),
+    address: |id| format!("{}/{id}/historico", crate::copies::PATH),
+    about: "trail-copies-about",
+    gone: "trail-copies-gone",
+    list: crate::copies::PATH,
+    back: "ill-back",
+};
+
 /// A course.
 const COURSE: Kept = Kept {
     entity: AuditEntity::Course,
@@ -1156,6 +1182,28 @@ pub(crate) async fn of_sales(
         crate::sales::Logged::Sale(sale) => (sale.0, SALE),
     };
     history(state, headers, id, query.page(), &kept).await
+}
+
+/// The History of a rotation, one that no longer exists too
+/// (docs/specs/circulation/rotation.md, item 17).
+pub(crate) async fn of_rotation(
+    state: &AppState,
+    headers: &HeaderMap,
+    rotation: elzevir_app::rotations::RotationId,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, rotation.0, query.page(), &ROTATION).await
+}
+
+/// The History of a copy from our own shelves
+/// (docs/specs/circulation/article-copies.md, item 23).
+pub(crate) async fn of_copy(
+    state: &AppState,
+    headers: &HeaderMap,
+    request: i64,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, request, query.page(), &ARTICLE_COPY).await
 }
 
 /// The History of a course, or of one of its periods

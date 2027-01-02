@@ -1190,6 +1190,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.branches.item_limits",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["UseLibraryFloatLimits"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-item-limits",
+      "search_words": "choice-item-limits-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "sip2"]
+    },
+    {
       "key": "circulation.transfers.late_after_days",
       "type": "whole_number",
       "koha_default": "3",
@@ -3516,6 +3531,162 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "opac.copies.copies_wanted",
+      "type": "option_set",
+      "options": [
+        "title",
+        "author",
+        "volume",
+        "issue",
+        "date",
+        "pages",
+        "chapters"
+      ],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [
+        "ArticleRequestsMandatoryFields"
+      ],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-copies-wanted",
+      "search_words": "choice-copies-wanted-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": [
+        "desk",
+        "opac"
+      ]
+    },
+    {
+      "key": "opac.copies.copies_wanted_of_title",
+      "type": "option_set",
+      "options": [
+        "title",
+        "author",
+        "volume",
+        "issue",
+        "date",
+        "pages",
+        "chapters"
+      ],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [
+        "ArticleRequestsMandatoryFieldsRecordOnly"
+      ],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-copies-wanted-of-title",
+      "search_words": "choice-copies-wanted-of-title-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": [
+        "desk",
+        "opac"
+      ]
+    },
+    {
+      "key": "opac.copies.copies_wanted_of_item",
+      "type": "option_set",
+      "options": [
+        "title",
+        "author",
+        "volume",
+        "issue",
+        "date",
+        "pages",
+        "chapters"
+      ],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [
+        "ArticleRequestsMandatoryFieldsItemOnly"
+      ],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-copies-wanted-of-item",
+      "search_words": "choice-copies-wanted-of-item-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": [
+        "desk",
+        "opac"
+      ]
+    },
+    {
+      "key": "opac.copies.copies_formats",
+      "type": "option_set",
+      "options": [
+        "paper",
+        "file"
+      ],
+      "koha_default": "paper",
+      "koha_defaults": {
+        "ArticleRequestsSupportedFormats": "PHOTOCOPY"
+      },
+      "exceptions": [],
+      "koha_origin": [
+        "ArticleRequestsSupportedFormats"
+      ],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-copies-formats",
+      "search_words": "choice-copies-formats-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": [
+        "desk",
+        "opac"
+      ]
+    },
+    {
+      "key": "opac.copies.copies_follow_host",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [
+        "ArticleRequestsOpacHostRedirection"
+      ],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-copies-follow-host",
+      "search_words": "choice-copies-follow-host-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": [
+        "opac"
+      ]
+    },
+    {
+      "key": "opac.copies.copies_link",
+      "type": "options",
+      "options": [
+        "calc",
+        "always"
+      ],
+      "koha_default": "calc",
+      "exceptions": [],
+      "koha_origin": [
+        "ArticleRequestsLinkControl"
+      ],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-copies-link",
+      "search_words": "choice-copies-link-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": [
+        "opac"
+      ]
     },
     {
       "key": "opac.suggestions.purchase_suggestions",

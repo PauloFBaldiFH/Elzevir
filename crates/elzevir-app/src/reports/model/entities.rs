@@ -1611,7 +1611,9 @@ pub(super) static TRANSFER: Entity = Entity {
                 "reason",
                 "CAST(CASE reason WHEN 'Manual' THEN 1 WHEN 'ReturnToHome' THEN 2 \
                  WHEN 'ReturnToHolding' THEN 3 WHEN 'Reserve' THEN 4 WHEN 'CancelReserve' \
-                 THEN 5 END AS INTEGER)",
+                 THEN 5 WHEN 'StockrotationAdvance' THEN 6 \
+                 WHEN 'StockrotationRepatriation' THEN 7 WHEN 'LibraryFloatLimit' THEN 8 \
+                 END AS INTEGER)",
             ),
             (
                 "in_transit",
@@ -1703,8 +1705,9 @@ pub(super) static NOTICE: Entity = Entity {
                  'BOOKING_MODIFICATION' THEN 38 WHEN 'BOOKING_CANCELLATION' THEN 39 WHEN \
                  'WORK_RECEIVED' THEN 40 WHEN 'WORK_TO_CORRECT' THEN 41 WHEN \
                  'WORK_APPROVED' THEN 42 WHEN 'WORK_REFUSED' THEN 43 WHEN \
-                 'WORK_OPENED' THEN 44 END \
-                 AS INTEGER)",
+                 'WORK_OPENED' THEN 44 WHEN \
+                 'AR_REQUESTED' THEN 45 WHEN 'AR_PENDING' THEN 46 WHEN 'AR_PROCESSING' THEN 47 \
+                 WHEN 'AR_COMPLETED' THEN 48 WHEN 'AR_CANCELED' THEN 49 END AS INTEGER)",
             ),
             (
                 "channel",

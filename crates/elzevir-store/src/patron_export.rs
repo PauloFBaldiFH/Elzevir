@@ -170,6 +170,23 @@ const LISTS: &[(&str, &str)] = &[
          FROM interlibrary_requests r JOIN branches b ON b.id = r.branch_id
          LEFT JOIN partner_libraries l ON l.id = r.partner_id
          LEFT JOIN interlibrary_terms k ON k.id = r.terms_id
+         WHERE r.patron_id = ?1 AND r.shelf = 0 ORDER BY r.id",
+    ),
+    // The copies of articles of our own shelves (docs/specs/circulation/article-copies.md,
+    // item 23).
+    (
+        "article_copies",
+        "SELECT r.id, r.state, a.title AS record, r.title, r.author, r.volume, r.issue,
+                r.year AS date, r.pages, a.chapters, a.contents_only, a.format, a.files, r.note,
+                r.patron_note, r.reason, r.asked_on, r.finished_on, b.name AS branch,
+                i.barcode,
+                (SELECT group_concat(c.said_on || ': ' || c.text, char(10))
+                 FROM interlibrary_comments c WHERE c.request_id = r.id) AS comments,
+                (SELECT sum(l.amount) FROM interlibrary_charges c
+                 JOIN account_lines l ON l.id = c.line_id
+                 WHERE c.request_id = r.id) AS charged
+         FROM interlibrary_requests r JOIN article_copies a ON a.request_id = r.id
+         JOIN branches b ON b.id = r.branch_id LEFT JOIN items i ON i.id = a.item_id
          WHERE r.patron_id = ?1 ORDER BY r.id",
     ),
     // The mistakes they reported and signed (docs/specs/opac/record-reports.md, item 17).

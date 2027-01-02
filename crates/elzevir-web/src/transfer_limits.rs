@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `/equipe/circulacao/limites`: between which branches the Items of each policy may
-//! travel (docs/specs/circulation/transfers.md, item 10).
+//! travel (docs/specs/circulation/transfers.md, item 10), and how many of them each branch is
+//! for (docs/specs/circulation/rotation.md, item 20).
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -12,10 +13,13 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError};
 use elzevir_app::read_mark::ReadMark;
+use elzevir_app::rotations::{ItemLimitsChange, MAX_ITEM_LIMIT, item_limits_mark};
 use elzevir_app::staff::Permission;
 use elzevir_app::transfers::{MAX_LIMIT_PAIRS, TransferLimitsChange, limits_mark};
 use elzevir_domain::catalog::{BranchId, PolicyId};
-use elzevir_web_templates::{DeskOption, LimitCell, LimitRow, Notice, StaffTransferLimits};
+use elzevir_web_templates::{
+    DeskOption, ItemLimitField, LimitCell, LimitRow, Notice, StaffTransferLimits,
+};
 use serde::Deserialize;
 
 use crate::circulation::{Opened, ok, open_for, refusal_notices, refused};
@@ -75,10 +79,40 @@ fn rows(codes: &CodeLists, blocked: &BTreeSet<(BranchId, BranchId)>) -> Vec<Limi
         .collect()
 }
 
-/// The pairs left unticked in a form that was refused, and the mark it was read with.
-struct Typed {
-    blocked: Vec<(BranchId, BranchId)>,
-    read: String,
+/// The limit of each branch, as kept or, when they were refused, as typed.
+fn item_limits(
+    codes: &CodeLists,
+    kept: &[(BranchId, u32)],
+    typed: Option<&Limits>,
+) -> Vec<ItemLimitField> {
+    let of = |branch: BranchId| match typed {
+        Some(typed) => typed
+            .iter()
+            .find(|one| one.0 == branch)
+            .map(|one| one.1.clone()),
+        None => kept
+            .iter()
+            .find(|one| one.0 == branch)
+            .map(|one| one.1.to_string()),
+    };
+    (codes.branches.iter())
+        .map(|branch| ItemLimitField {
+            id: branch.id.0,
+            name: branch.name.clone(),
+            most: of(branch.id).unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// The limits of Items by branch, as typed.
+type Limits = Vec<(BranchId, String)>;
+
+/// What a form that was refused had, and the mark it was read with.
+enum Typed {
+    /// The pairs left unticked.
+    Pairs(Vec<(BranchId, BranchId)>, String),
+    /// The limits of Items by branch.
+    Items(Limits, String),
 }
 
 async fn page(
@@ -101,8 +135,11 @@ async fn page(
             policies: Vec::new(),
             policy: 0,
             destinations: Vec::new(),
+            item_limits: Vec::new(),
+            follows_item_limits: false,
             rows: Vec::new(),
             read: String::new(),
+            items_read: String::new(),
             notices: vec![ok(state.inner.i18n.get("transfer-limits-no-policy"))],
         });
     }
@@ -112,16 +149,24 @@ async fn page(
     if !codes.policies.iter().any(|known| known.id == policy) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let Ok(Ok(blocked)) = tokio::task::spawn_blocking(move || loans.transfer_limits(policy)).await
-    else {
+    let read = tokio::task::spawn_blocking(move || {
+        Ok::<_, CirculationDeskError>((loans.transfer_limits(policy)?, loans.item_limits(policy)?))
+    });
+    let Ok(Ok((blocked, kept))) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let (blocked, read) = if let Some(typed) = typed {
-        (typed.blocked, typed.read)
-    } else {
-        let read = limits_mark(&blocked).as_str().to_owned();
-        (blocked, read)
+    let in_force = match crate::policy_in_force::read(state).await {
+        Ok(in_force) => in_force,
+        Err(status) => return status.into_response(),
     };
+    let mut read = limits_mark(&blocked).as_str().to_owned();
+    let mut items_read = item_limits_mark(&kept).as_str().to_owned();
+    let (mut blocked, mut items) = (blocked, None);
+    match typed {
+        Some(Typed::Pairs(pairs, mark)) => (blocked, read) = (pairs, mark),
+        Some(Typed::Items(limits, mark)) => (items, items_read) = (Some(limits), mark),
+        None => {}
+    }
     let blocked: BTreeSet<_> = blocked.into_iter().collect();
     let refusal = notices.iter().any(|notice| notice.refused);
     let mut response = render(&StaffTransferLimits {
@@ -138,8 +183,11 @@ async fn page(
             .collect(),
         policy: policy.0,
         destinations: codes.branches.iter().map(|b| b.name.clone()).collect(),
+        item_limits: item_limits(&codes, &kept, items.as_ref()),
+        follows_item_limits: in_force.item_limits().value,
         rows: rows(&codes, &blocked),
         read,
+        items_read,
         notices,
     });
     if refusal && response.status() == StatusCode::OK {
@@ -199,6 +247,79 @@ fn read_form(fields: &[(String, String)]) -> Option<LimitsForm> {
     Some(form)
 }
 
+/// The form of the limits of Items by branch.
+struct ItemsForm {
+    csrf: String,
+    policy: PolicyId,
+    limits: Limits,
+    /// The mark of the limits as the form showed them; empty when it sent none.
+    read: String,
+}
+
+/// Reads the form of the limits by branch, which has a `most-<branch>` for each; `None` when
+/// it is malformed.
+fn read_items(fields: &[(String, String)]) -> Option<ItemsForm> {
+    let (mut csrf, mut policy, mut limits) = (String::new(), None, Vec::new());
+    let mut read = String::new();
+    for (name, value) in fields {
+        match (name.as_str(), name.strip_prefix("most-")) {
+            ("csrf", _) => csrf.clone_from(value),
+            ("policy", _) => policy = Some(PolicyId(value.parse().ok()?)),
+            ("read", _) => read.clone_from(value),
+            ("op", _) => {}
+            (_, Some(branch)) => {
+                limits.push((BranchId(branch.parse().ok()?), value.trim().to_owned()));
+            }
+            _ => return None,
+        }
+    }
+    Some(ItemsForm {
+        csrf,
+        policy: policy?,
+        limits,
+        read,
+    })
+}
+
+/// Sets how many Items of a policy each branch is for; an empty field is no limit.
+async fn change_items(state: &AppState, opened: Opened, fields: &[(String, String)]) -> Response {
+    let Some(form) = read_items(fields) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if !tokens_match(&opened.0.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let policy = form.policy;
+    let t = &state.inner.i18n;
+    let limits: Option<Vec<(BranchId, u32)>> = (form.limits.iter())
+        .filter(|(_, most)| !most.is_empty())
+        .map(|(branch, most)| most.parse().ok().map(|most| (*branch, most)))
+        .collect();
+    let change = limits.map(|limits| ItemLimitsChange {
+        policy,
+        limits,
+        read: ReadMark::sent(&form.read),
+    });
+    let typed = Some(Typed::Items(form.limits, form.read));
+    let Some(change) = change.filter(ItemLimitsChange::is_sound) else {
+        let most = MAX_ITEM_LIMIT.to_string();
+        let told = refused(t.get_with("item-limits-refused", "most", &most));
+        return page(state, opened, Some(policy), vec![told], typed).await;
+    };
+    let (actor, loans) = (opened.0.identity.id, Arc::clone(&opened.2));
+    let command = CirculationCommand::SetItemLimits(change);
+    let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
+    let (notices, typed) = match done {
+        Ok(Ok(_)) => (vec![ok(t.get("item-limits-saved"))], None),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => (refusal_notices(t, &refusal), typed),
+        Ok(Err(CirculationDeskError::Busy)) => (vec![refused(t.get("circulation-busy"))], typed),
+        Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+    };
+    page(state, opened, Some(policy), notices, typed).await
+}
+
 /// `POST /equipe/circulacao/limites`: every pair left unticked becomes a limit of the
 /// policy, as in Koha's page, where a ticked box lets the Items go.
 pub(crate) async fn change(
@@ -210,6 +331,12 @@ pub(crate) async fn change(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    if fields
+        .iter()
+        .any(|(name, value)| name == "op" && value == "items")
+    {
+        return change_items(&state, opened, &fields).await;
+    }
     let Some(form) = read_form(&fields) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
@@ -241,10 +368,7 @@ pub(crate) async fn change(
     let notices = match done {
         Ok(Ok(_)) => vec![ok(t.get("transfer-limits-saved"))],
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            typed = Some(Typed {
-                blocked,
-                read: form.read,
-            });
+            typed = Some(Typed::Pairs(blocked, form.read));
             refusal_notices(t, &refusal)
         }
         Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],

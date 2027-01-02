@@ -98,7 +98,14 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
             let key = match notice {
                 RequestNotice::Arrived => "notice-mobile-request-arrived",
                 RequestNotice::Unavailable => "notice-mobile-request-unavailable",
-                _ => "notice-mobile-request-news",
+                RequestNotice::CopyAsked => "notice-mobile-copy-asked",
+                RequestNotice::CopyApproved => "notice-mobile-copy-approved",
+                RequestNotice::CopyBeingMade => "notice-mobile-copy-being-made",
+                RequestNotice::CopyReady => "notice-mobile-copy-ready",
+                RequestNotice::CopyNotMade => "notice-mobile-copy-not-made",
+                RequestNotice::News | RequestNotice::GivenUp | RequestNotice::NoteChanged => {
+                    "notice-mobile-request-news"
+                }
             };
             return t.get_texts(
                 key,
@@ -107,6 +114,7 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
                     ("title", "{title}"),
                     ("reason", "{reason}"),
                     ("message", "{message}"),
+                    ("files", "{files}"),
                 ],
             );
         }

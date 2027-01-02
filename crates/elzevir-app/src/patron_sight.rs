@@ -287,6 +287,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::ChangePaymentMethod(_)
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::SetItemLimits(_)
         | CirculationCommand::SetPullOrder(_)
         | CirculationCommand::ChangeBranchGroup(_)
         | CirculationCommand::ChangeBranchDesk(_)

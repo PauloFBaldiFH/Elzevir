@@ -5,8 +5,11 @@ mod arrivals;
 mod asks;
 mod batches;
 pub(crate) mod columns;
+mod copies;
+mod copy_reads;
 mod costs;
 pub(crate) mod koha;
+mod koha_copies;
 mod labels;
 mod messages;
 mod notices;
@@ -42,6 +45,7 @@ pub(crate) fn apply(
         InterlibraryCommand::Request(command) => requests::apply(tx, command)?,
         InterlibraryCommand::Own(command) => own::apply(tx, command)?,
         InterlibraryCommand::Batch(command) => batches::apply(tx, command)?,
+        InterlibraryCommand::Copy(command) => copies::apply(tx, command)?,
     };
     Ok(WriteOutput::Interlibrary(output))
 }
@@ -51,11 +55,17 @@ fn count_at(row: &Row<'_>, column: usize) -> rusqlite::Result<u64> {
     Ok(row.get::<_, i64>(column)?.unsigned_abs())
 }
 
+/// How many copies from our own shelves are open.
+pub(crate) fn open_copies(connection: &Connection) -> rusqlite::Result<u64> {
+    copies::open(connection)
+}
+
 /// What the library keeps in the module (item 30).
 pub(crate) fn in_use(connection: &Connection) -> rusqlite::Result<InterlibraryUse> {
     connection.query_row(
         "SELECT (SELECT count(*) FROM partner_libraries),
-                (SELECT count(*) FROM interlibrary_requests WHERE finished_on IS NULL)",
+                (SELECT count(*) FROM interlibrary_requests
+                 WHERE finished_on IS NULL AND shelf = 0)",
         [],
         |row| {
             Ok(InterlibraryUse {

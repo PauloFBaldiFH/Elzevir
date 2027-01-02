@@ -108,6 +108,7 @@ const LISTS: u32 = 20;
 const INTERLIBRARY: u32 = 22;
 const RECALLS: u32 = 27;
 const ELECTRONIC_RESOURCES: u32 = 28;
+const STOCK_ROTATION: u32 = 24;
 const CASH_MANAGEMENT: u32 = 25;
 const SIP2: u32 = 31;
 
@@ -201,6 +202,7 @@ pub fn koha_permissions(
             // Koha: `offline_circ/process_koc.pl`, for the offline operations.
             Permission::OperateDesk
             | Permission::CirculationBackOffice
+            | Permission::ArticleCopies
             | Permission::OfflineOperations => desk(),
             // Whoever has `edit_catalogue` does the same with cataloguing (desk-record.md,
             // item 11).
@@ -230,6 +232,8 @@ pub fn koha_permissions(
             }
             // Koha: `admin/cash_registers.pl`.
             Permission::CashRegisters => sub(PARAMETERS, "manage_cash_registers"),
+            Permission::RotationPlans => sub(STOCK_ROTATION, "manage_rotas"),
+            Permission::RotationItems => sub(STOCK_ROTATION, "manage_rota_items"),
             // Koha: `admin/debit_types.pl`, where a kind of charge is marked as sold.
             Permission::SaleArticles => sub(PARAMETERS, "manage_accounts"),
             Permission::RefundSales => sub(CASH_MANAGEMENT, "anonymous_refund"),
@@ -396,6 +400,7 @@ mod tests {
                 Permission::StaffInterface,
                 Permission::OperateDesk,
                 Permission::ManageRestrictions,
+                Permission::ArticleCopies,
                 Permission::CirculationBackOffice,
                 Permission::DeskException,
                 Permission::OfflineOperations,
@@ -434,6 +439,7 @@ mod tests {
             [
                 Permission::StaffInterface,
                 Permission::OperateDesk,
+                Permission::ArticleCopies,
                 Permission::CirculationBackOffice,
                 Permission::DeskException,
                 Permission::OfflineOperations,

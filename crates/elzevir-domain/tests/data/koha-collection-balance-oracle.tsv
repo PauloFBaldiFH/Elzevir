@@ -1,0 +1,57 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/collection_balance.pl
+# rota of A 10 days, B 20 days, C 30 days
+# rota	case	said	stage	home	place	transfers
+rota	just added, at A	-	1A new	A	A	-
+rota	the first run	initiation	1A	A	A	-
+rota	the run again	not-ready	1A	A	A	-
+rota	9 days at A	not-ready	1A	A	A	-
+rota	10 days at A	advancement	2B	B	A	A>B StockrotationAdvance asked
+rota	the run, in transit	not-ready	2B	B	A	A>B StockrotationAdvance asked
+rota	read at B	NotIssued TransferArrived=A	2B	B	B	-
+rota	the run, at B	not-ready	2B	B	B	-
+rota	the first run, at D	initiation	1A	A	D	D>A StockrotationAdvance asked
+rota	read at D	NotIssued TransferTo=A TransferTrigger WasTransfered	1A	A	D	D>A StockrotationAdvance asked
+rota	read at A	NotIssued TransferArrived=D	1A	A	A	-
+rota	the last stage, 29 days	not-ready	3C	C	C	-
+rota	the last stage, 30 days	advancement	none	C	C	-
+rota	the last stage of a round, 30 days	advancement	1A	A	C	C>A StockrotationAdvance asked
+rota	kept longer, 5 days at B	not-ready	2B asked	B	B	-
+rota	kept longer, 20 days at B	in-demand	2B	B	B	-
+rota	the run again	not-ready	2B	B	B	-
+rota	then 20 days more	-	3C	C	B	B>C StockrotationAdvance asked
+rota	kept longer while leaving	-	2B	B	B	-
+rota	the run after it	not-ready	2B	B	B	-
+rota	at B, read at D	NeedsTransfer=B NotIssued TransferTrigger	2B	B	D	-
+rota	at B, found at D without a transfer	repatriation	2B	B	D	D>B StockrotationRepatriation asked
+rota	on loan, 10 days at A	advancement	2B	B	A	A>B StockrotationAdvance asked
+rota	the run again, on loan	not-ready	2B	B	A	A>B StockrotationAdvance asked
+rota	on loan, returned at A	TransferTo=B TransferTrigger WasTransfered	2B	B	A	A>B StockrotationAdvance asked
+rota	on loan, returned at B	TransferArrived=A	2B	B	B	-
+rota	on loan, returned at D	TransferTrigger WrongTransfer=B WrongTransferItem	2B	B	D	A>B StockrotationAdvance asked
+rota	a hold at A, 10 days at A	advancement	2B	B	A	A>B StockrotationAdvance asked
+rota	going to D for a hold, 10 days at A	not-ready	1A	A	A	A>D Reserve asked
+rota	withdrawn, 10 days at A	advancement	2B	B	A	A>B StockrotationAdvance asked
+rota	lost, 10 days at A	advancement	2B	B	A	A>B StockrotationAdvance asked
+rota	changed to another rota	initiation	1A	A	B	B>A StockrotationAdvance asked
+# float	case	read at	limits	Items	answer	transfer
+float	the emptiest wins	A	A4 B4	A3 B1	NeedsTransfer=B NotIssued TransferTrigger	-
+float	the share counts, not the number	A	A10 B2	A3 B1	NotIssued	-
+float	a tie with this branch	A	A4 B4	A1 B2	NotIssued	-
+float	the Item itself counts here	A	A4 B4	A1 B1	NeedsTransfer=B NotIssued TransferTrigger	-
+float	the Item came from B	A	A4 B4	A2 B2	NeedsTransfer=B NotIssued TransferTrigger	-
+float	the Item came from B, more	A	A4 B4	A2 B3	NotIssued	-
+float	a tie of two others	A	A4 B4 C4	A4 B1 C1	NeedsTransfer=B NotIssued TransferTrigger	-
+float	a tie of two others	A	A4 B4 C4	A4 B1 C1	NeedsTransfer=C NotIssued TransferTrigger	-
+float	this branch has no limit	A	B4	A4	NotIssued	-
+float	this branch has the limit zero	A	A0 B4	A4	NeedsTransfer=B NotIssued TransferTrigger	-
+float	another has the limit zero	A	A4 B0	A4	NotIssued	-
+float	every one is over its limit	A	A2 B2	A9 B5	NeedsTransfer=B NotIssued TransferTrigger	-
+float	below its own limit	A	A9 B9	A2 B0	NeedsTransfer=B NotIssued TransferTrigger	-
+float	the policy returns it home	B	A9 B1 C9	B5	NeedsTransfer=A NotIssued TransferTrigger	-
+float	the policy returns it home, at home	A	A1 B9	A5	NeedsTransfer=B NotIssued TransferTrigger	-
+float	on loan, read at A	A	A4 B4	A1 B2	-	-
+float	one of A is on loan	A	A4 B4	A1 B2	NotIssued	-
+float	one of A goes to B	A	A4 B4	A2 B1	NeedsTransfer=B NotIssued TransferTrigger	-
+float	a hold at this branch	A	A4 B4	A3 B0	NotIssued ResFound	-
+float	not allowed to go to the emptiest	A	A4 B4 C4	A4 B0 C1	NeedsTransfer=C NotIssued TransferTrigger	-
+rota	not allowed to go to B, 10 days at A	advancement	2B	B	A	A>B StockrotationAdvance asked

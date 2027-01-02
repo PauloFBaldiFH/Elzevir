@@ -473,11 +473,20 @@
       "table": "interlibrary_requests",
       "links": ["patron_id"],
       "personal": ["note", "patron_note"],
-      "other": ["id", "direction", "kind", "state", "partner_id", "branch_id", "title", "author", "publisher", "year", "edition", "number", "container", "volume", "issue", "pages", "searched", "needed_by", "reference", "reason", "asked_on", "finished_on", "row_version", "from_portal", "over_limit", "cancel_asked_on", "terms_id", "terms_answer", "label", "public_label", "batch_id", "terms_on", "cost", "paid"],
-      "export": ["interlibrary_requests"],
+      "other": ["id", "direction", "kind", "state", "partner_id", "branch_id", "title", "author", "publisher", "year", "edition", "number", "container", "volume", "issue", "pages", "searched", "needed_by", "reference", "reason", "asked_on", "finished_on", "row_version", "from_portal", "over_limit", "cancel_asked_on", "terms_id", "terms_answer", "label", "public_label", "batch_id", "terms_on", "cost", "paid", "shelf"],
+      "export": ["interlibrary_requests", "article_copies"],
       "movement": {"patron_id": "requests"},
       "anonymize": "custom",
       "why": "Every request loses the patron and the notes, here and in the audit log (interlibrary-loan.md, item 28)."
+    },
+    {
+      "table": "article_copies",
+      "through": "interlibrary_requests",
+      "personal": ["files"],
+      "other": ["request_id", "instance_id", "title", "item_id", "format", "chapters", "contents_only"],
+      "export": ["article_copies"],
+      "anonymize": "custom",
+      "why": "It says what was copied, and only its request says for whom, so forgetting the person leaves nobody in it; the addresses of the files, which may name them, are emptied (article-copies.md, item 23)."
     },
     {
       "table": "interlibrary_messages",

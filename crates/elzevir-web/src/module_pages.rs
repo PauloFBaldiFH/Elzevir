@@ -68,6 +68,8 @@ const fn name_key(module: Module) -> &'static str {
         Module::Offline => "module-offline",
         Module::Cash => "module-cash",
         Module::Sales => "module-sales",
+        Module::Rotation => "module-rotation",
+        Module::ArticleCopies => "module-article-copies",
         Module::CourseReserves => "module-course-reserves",
         Module::InterlibraryLoan => "module-interlibrary-loan",
         Module::ElectronicResources => "module-electronic-resources",
@@ -86,6 +88,8 @@ const fn about_key(module: Module) -> &'static str {
         Module::Offline => "module-offline-about",
         Module::Cash => "module-cash-about",
         Module::Sales => "module-sales-about",
+        Module::Rotation => "module-rotation-about",
+        Module::ArticleCopies => "module-article-copies-about",
         Module::CourseReserves => "module-course-reserves-about",
         Module::InterlibraryLoan => "module-interlibrary-loan-about",
         Module::ElectronicResources => "module-electronic-resources-about",
@@ -116,6 +120,8 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::StaffApi(kept) => return api_changes(t, kept, on),
         ModuleUse::SelfService(stations) => return station_changes(t, stations, on),
         ModuleUse::Sales(articles) => return sales_changes(t, articles, on),
+        ModuleUse::Rotation(items) => return rotation_changes(t, items, on),
+        ModuleUse::ArticleCopies(open) => return copies_changes(t, open, on),
         ModuleUse::AcademicDeposits(kept) => return sent_changes(t, kept, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
@@ -287,6 +293,30 @@ fn sales_changes(t: &I18n, articles: u64, on: bool) -> Vec<String> {
     vec![t.get_numbers("module-sales-off", &[("articles", articles)])]
 }
 
+/// The same for the copies of articles (docs/specs/circulation/article-copies.md, item 1).
+fn copies_changes(t: &I18n, open: u64, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-article-copies-on")];
+    }
+    if open > 0 {
+        return vec![copies_open(t, open)];
+    }
+    vec![t.get("module-article-copies-off")]
+}
+
+/// That copies are open, and the module stays on.
+fn copies_open(t: &I18n, open: u64) -> String {
+    t.get_numbers("module-article-copies-open", &[("copies", open)])
+}
+
+/// The same for the Items on a rotation (docs/specs/circulation/rotation.md, item 1).
+fn rotation_changes(t: &I18n, items: u64, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-rotation-on")];
+    }
+    vec![t.get_numbers("module-rotation-off", &[("items", items)])]
+}
+
 /// The page where what keeps a module from being switched off is settled.
 fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
     match kept {
@@ -309,10 +339,15 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         ModuleUse::Bookings(open) if *open > 0 => {
             Some((crate::bookings::PATH, t.get("module-bookings-way")))
         }
+        ModuleUse::ArticleCopies(open) if *open > 0 => {
+            Some((crate::copies::PATH, t.get("module-article-copies-way")))
+        }
         ModuleUse::Offline(_)
         | ModuleUse::Bookings(_)
         | ModuleUse::SelfService(_)
         | ModuleUse::Sales(_)
+        | ModuleUse::Rotation(_)
+        | ModuleUse::ArticleCopies(_)
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
         | ModuleUse::Courses(_)
@@ -476,6 +511,7 @@ async fn change(
                 }
                 ModuleRefusal::SalesNeedCash => t.get("modules-error-sales-need-cash"),
                 ModuleRefusal::CashHoldsSales => t.get("modules-error-cash-holds-sales"),
+                ModuleRefusal::OpenCopies(open) => copies_open(t, open),
                 ModuleRefusal::OpenRecalls(open) => open_recalls(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenBookings(open) => open_bookings(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenRequests(open) => open_requests(t, open).unwrap_or_default(),

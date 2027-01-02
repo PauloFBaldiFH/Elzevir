@@ -28,6 +28,10 @@ pub enum Module {
     StaffApi,
     /// `self_service`.
     SelfService,
+    /// `rotation`.
+    Rotation,
+    /// `article_copies`.
+    ArticleCopies,
     /// `sales`.
     Sales,
     /// `academic_deposits`.
@@ -278,6 +282,41 @@ impl Module {
                 choices: &["circulation.self_service."],
                 permissions: &[],
             },
+            Self::Rotation => &ModuleInfo {
+                module: Self::Rotation,
+                key: "rotation",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/rodizio",
+                    "/equipe/admin/rodizios",
+                    "/equipe/admin/rodizios/novo",
+                    "/equipe/admin/rodizios/{rotation}",
+                    "/equipe/admin/rodizios/{rotation}/historico",
+                ],
+                commands: &["rotation."],
+                choices: &[],
+                permissions: &["rotation_plans", "rotation_items"],
+            },
+            Self::ArticleCopies => &ModuleInfo {
+                module: Self::ArticleCopies,
+                key: "article_copies",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/copias",
+                    "/equipe/circulacao/copias/nova",
+                    "/equipe/circulacao/copias/{request}",
+                    "/equipe/circulacao/copias/{request}/alterar",
+                    "/equipe/circulacao/copias/{request}/comprovante",
+                    "/equipe/circulacao/copias/{request}/historico",
+                    "/conta/copias",
+                    "/conta/copias/nova",
+                ],
+                commands: &["article_copies."],
+                choices: &["opac.copies."],
+                permissions: &["article_copies"],
+            },
             Self::Sales => &ModuleInfo {
                 module: Self::Sales,
                 key: "sales",
@@ -335,6 +374,8 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::Bookings.info(),
     *Module::StaffApi.info(),
     *Module::SelfService.info(),
+    *Module::Rotation.info(),
+    *Module::ArticleCopies.info(),
     *Module::Sales.info(),
     *Module::AcademicDeposits.info(),
 ];

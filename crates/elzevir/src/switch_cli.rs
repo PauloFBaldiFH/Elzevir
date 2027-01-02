@@ -186,11 +186,13 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let (circulation, accounts, history) =
         migrate_circulation(store, &read.plan).map_err(|e| format!("circulation: {e}"))?;
     report.push(step("circulation", started.elapsed()));
+    let rotations = crate::koha_rotations_cli::migrate(store, &read.plan, read.today)?;
     let recalls = crate::koha_recalls_cli::run(store, &read.plan, &circulation)?;
     let bookings = crate::koha_bookings_cli::run(store, &read.plan, &circulation)?;
     let kits = crate::koha_kits_cli::report(&read.plan, &circulation);
     report.push(circulation_report(&read.plan, &circulation) + &recalls + &bookings + &kits);
     report.push(crate::koha_self_service_cli::run(store)?);
+    report.push(rotations);
     report.push(accounts_report(&read.plan, &accounts));
     report.push(history_report(&read.plan, &history));
     // Again, now with what the writer left out (item 11c).

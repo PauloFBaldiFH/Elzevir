@@ -430,6 +430,10 @@ pub(crate) fn line(t: &I18n, obstacle: &Obstacle, page: Option<&str>) -> Obstacl
             format!("/equipe/aquisicao/linhas/{id}"),
             "delete-block-open-order",
         )),
+        KeptFor::CopyAsked(id) => Some((
+            format!("{}/{id}", crate::copies::PATH),
+            "delete-block-open-copy",
+        )),
         // With the repository off its page is not there (modules.md, item 12).
         KeptFor::Deposit if !t.repository() => None,
         KeptFor::Deposit => Some((

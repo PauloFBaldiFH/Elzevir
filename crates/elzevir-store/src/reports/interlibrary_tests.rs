@@ -118,7 +118,8 @@ fn every_state_is_the_one_of_the_domain() {
         &["direction", "kind", "state"],
         json!({"where": {"field": "id", "is": {"equal": {"number": 2}}}}),
     );
-    for direction in Direction::ALL {
+    // A copy from our own shelves is a row of another entity, `article_copy`.
+    for direction in [Direction::Ours, Direction::Theirs] {
         for kind in RequestKind::ALL {
             for state in RequestState::ALL {
                 desk.db

@@ -5,6 +5,7 @@
 //! its attributes and comments.
 
 mod batches;
+mod copies;
 mod terms;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,6 +25,7 @@ use crate::interlibrary::partners::{PartnerDetails, PartnerField};
 use crate::interlibrary::requests::{RequestField, WorkAsked};
 
 pub use batches::KohaRequestBatch;
+pub use copies::KohaCopy;
 pub use terms::KohaTerms;
 
 /// The category of the partners when Koha says none (`installer/data/mysql/mandatory/sysprefs.sql`).
@@ -77,6 +79,8 @@ pub enum KohaInterlibraryBatch {
     Batches(Vec<KohaRequestBatch>),
     /// Requests.
     Requests(Vec<KohaRequest>),
+    /// Copies of articles from the library's own shelves, after the accounts.
+    Copies(Vec<KohaCopy>),
 }
 
 impl KohaInterlibraryBatch {
@@ -87,6 +91,7 @@ impl KohaInterlibraryBatch {
             Self::Partners(partners) => partners.len(),
             Self::Batches(batches) => batches.len(),
             Self::Requests(requests) => requests.len(),
+            Self::Copies(copies) => copies.len(),
         }
     }
 
@@ -170,6 +175,10 @@ pub struct KohaRequestsMigrated {
     pub without_patron: usize,
     /// Books of partners that are here, told from ours.
     pub books: usize,
+    /// Copies of articles added.
+    pub copies: usize,
+    /// Copies whose branch, title or patron did not come, left out.
+    pub copies_left: usize,
 }
 
 impl KohaRequestsMigrated {
@@ -182,6 +191,8 @@ impl KohaRequestsMigrated {
         self.without_branch += other.without_branch;
         self.without_patron += other.without_patron;
         self.books += other.books;
+        self.copies += other.copies;
+        self.copies_left += other.copies_left;
     }
 }
 
@@ -208,15 +219,24 @@ pub struct KohaInterlibrary {
     pub records: usize,
     /// What whoever asks has to accept (item 94).
     pub terms: KohaTerms,
+    /// Whether the module of the copies is on after the switch: `ArticleRequests` is.
+    pub copies_used: bool,
+    /// The copies of articles, in Koha's order.
+    pub copies: Vec<KohaCopy>,
+    /// Copies without a patron, a title, a branch or a day.
+    pub copies_left: usize,
     /// Texts longer than here, cut.
     pub cut: usize,
 }
 
 impl KohaInterlibrary {
-    /// Whether there is a partner, a batch or a request to bring.
+    /// Whether there is a partner, a batch, a request or a copy to bring.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.partners.is_empty() && self.requests.is_empty() && self.in_batches.is_empty()
+        self.partners.is_empty()
+            && self.requests.is_empty()
+            && self.in_batches.is_empty()
+            && self.copies.is_empty()
     }
 
     /// The commands that bring them, in order.
@@ -225,10 +245,12 @@ impl KohaInterlibrary {
             .then(|| KohaInterlibraryBatch::Partners(self.partners.clone()));
         let batches = self.in_batches.chunks(REQUESTS_PER_COMMAND);
         let requests = self.requests.chunks(REQUESTS_PER_COMMAND);
+        let copies = self.copies.chunks(REQUESTS_PER_COMMAND);
         partners
             .into_iter()
             .chain(batches.map(|some| KohaInterlibraryBatch::Batches(some.to_vec())))
             .chain(requests.map(|some| KohaInterlibraryBatch::Requests(some.to_vec())))
+            .chain(copies.map(|some| KohaInterlibraryBatch::Copies(some.to_vec())))
     }
 }
 
@@ -237,6 +259,7 @@ impl KohaInterlibrary {
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     let mut read = KohaInterlibrary {
         used: preference(tables, "ILLModule").as_deref() == Some("1"),
+        copies_used: preference(tables, "ArticleRequests").as_deref() == Some("1"),
         terms: terms::read(tables),
         ..KohaInterlibrary::default()
     };
@@ -248,6 +271,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     };
     requests(tables, names, &mut read);
     batches::read(tables, &mut read);
+    copies::read(tables, plan, &mut read);
     plan.interlibrary = read;
 }
 

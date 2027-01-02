@@ -92,11 +92,12 @@ pub struct BranchLetter {
 /// reported as left out.
 const MODULES: [&str; 4] = ["suggestions", "orderacquisition", "claimacquisition", "ill"];
 
-/// Whether the switch reads the letter `code` of `module`. Of the holds, only the letter of
-/// a cancelled hold: the others are among what does not come (`koha_left_behind`).
+/// Whether the switch reads the letter `code` of `module`. Of circulation, those of the copies
+/// of articles; of the holds, only the letter of a cancelled hold: the others are among what does not come (`koha_left_behind`).
 pub(crate) fn is_read(module: &[u8], code: &[u8]) -> bool {
     MODULES.iter().any(|read| read.as_bytes() == module)
         || (module == b"reserves" && code == b"HOLD_CANCELLATION")
+        || (module == b"circulation" && code.starts_with(b"AR_"))
 }
 
 /// Reads the rows of `letter` that [`is_read`] keeps into the plan.
@@ -127,8 +128,9 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 ///
 /// Koha: the `suggestions` letters of `C4::Suggestions::ModSuggestion`, `ACQORDER` of
 /// `C4::Letters::SendAlerts` for `orderacquisition` and `ACQCLAIM` for `claimacquisition`,
-/// `HOLD_CANCELLATION` of `Koha::Hold::cancel` for `reserves`, and those of
-/// `Koha::ILL::Request` for `ill`.
+/// `HOLD_CANCELLATION` of `Koha::Hold::cancel` for `reserves`, those of
+/// `Koha::ILL::Request` for `ill`, and those of `Koha::ArticleRequest::notify` for
+/// `circulation`.
 #[must_use]
 pub fn notice_of(module: &str, code: &str) -> Option<NoticeTextKind> {
     let decision = |decision| Some(NoticeTextKind::Suggestion(decision));
@@ -150,6 +152,11 @@ pub fn notice_of(module: &str, code: &str) -> Option<NoticeTextKind> {
         ("ill", "ILL_REQUEST_UPDATE") => request(RequestNotice::News),
         ("ill", "ILL_REQUEST_CANCEL") => request(RequestNotice::GivenUp),
         ("ill", "ILL_REQUEST_MODIFIED") => request(RequestNotice::NoteChanged),
+        ("circulation", "AR_REQUESTED") => request(RequestNotice::CopyAsked),
+        ("circulation", "AR_PENDING") => request(RequestNotice::CopyApproved),
+        ("circulation", "AR_PROCESSING") => request(RequestNotice::CopyBeingMade),
+        ("circulation", "AR_COMPLETED") => request(RequestNotice::CopyReady),
+        ("circulation", "AR_CANCELED") => request(RequestNotice::CopyNotMade),
         ("ill", "ILL_PARTNER_REQ") => Some(NoticeTextKind::PartnerRequest),
         _ => None,
     }
@@ -395,16 +402,22 @@ fn of_a_request(syntax: Syntax, name: &str) -> Option<&'static str> {
             "email"
         }
         (Syntax::Angles, "branches.branchurl") | (Syntax::Template, "branch.branchurl") => "site",
-        (Syntax::Angles, "illrequests.illrequest_id")
-        | (Syntax::Template, "illrequest.illrequest_id") => "number",
+        (Syntax::Angles, "illrequests.illrequest_id" | "article_requests.id")
+        | (Syntax::Template, "illrequest.illrequest_id" | "article_request.id") => "number",
         (Syntax::Angles, "borrowers.cardnumber") | (Syntax::Template, "borrower.cardnumber") => {
             "card"
         }
         (Syntax::Angles, "illrequests.notesopac") | (Syntax::Template, "illrequest.notesopac") => {
             "note"
         }
-        (_, "ill_bib_title") => "title",
-        (_, "ill_bib_author") => "author",
+        (Syntax::Template, "article_request.urls") => "files",
+        (_, "reason") => "reason",
+        (Syntax::Angles, "article_requests.title")
+        | (Syntax::Template, "article_request.title")
+        | (_, "ill_bib_title") => "title",
+        (Syntax::Angles, "article_requests.author")
+        | (Syntax::Template, "article_request.author")
+        | (_, "ill_bib_author") => "author",
         (_, "additional_text") => "message",
         (_, "ill_full_metadata") => "work",
         _ => return None,

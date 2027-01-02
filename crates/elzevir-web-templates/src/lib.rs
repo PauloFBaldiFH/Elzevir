@@ -115,6 +115,7 @@ pub use self_service::{
     StationCode, StationEnd, StationField, StationHold, StationPage, StationRow, StationStart,
     StationVisit, StationsPage,
 };
+mod article_copies;
 mod found_by;
 mod opac_authors;
 mod opac_cite;
@@ -181,6 +182,7 @@ mod staff_purchase_files;
 mod staff_purchase_overview;
 mod staff_recalls;
 mod staff_refusal;
+mod staff_rotations;
 mod staff_sales;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -295,6 +297,10 @@ pub use ai_settings::{
     StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, FormsGroup, LanguagesGroup, StaffAppearance};
+pub use article_copies::{
+    ArticleCopiesPage, CopyAsks, CopyDeskPage, CopyDoes, CopyFields, CopyFormPage, CopyLine,
+    CopySlip, CopyWay, OpacCopies, OpacCopyForm, OpacCopyRow,
+};
 pub use board::{ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
@@ -726,6 +732,10 @@ pub use staff_reports::{
     ReportHistory, ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation,
     StudioDictionary, StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
+pub use staff_rotations::{
+    DueRow, RotatingRow, RotationDuePage, RotationFields, RotationKept, RotationPage, RotationRow,
+    RotationsPage, StageFields,
+};
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_sales::{
     ArticlePage, ArticleRow, ArticlesPage, RefundTyped, SaleListRow, SalePage, SaleSum,
@@ -773,8 +783,8 @@ pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{
-    BranchChoice, BranchGroupForm, IncomingRow, LimitCell, LimitRow, NetworkRow, PullOrderRow,
-    StaffBranchGroups, StaffPullOrder, StaffTransferLimits, StaffTransfers,
+    BranchChoice, BranchGroupForm, IncomingRow, ItemLimitField, LimitCell, LimitRow, NetworkRow,
+    PullOrderRow, StaffBranchGroups, StaffPullOrder, StaffTransferLimits, StaffTransfers,
 };
 pub use staff_undo::{UndoPage, UndonePage};
 pub use staff_vendors::{
@@ -1824,6 +1834,9 @@ pub struct ResultLine {
     pub saving: bool,
     /// Whether the row has a checkbox, for what the page does with the titles selected.
     pub picking: bool,
+    /// Where the patron asks for a copy of something in it
+    /// (docs/specs/circulation/article-copies.md, item 14).
+    pub copy_url: Option<String>,
 }
 
 impl ResultLine {
@@ -2243,6 +2256,9 @@ pub struct OpacRecord<'a> {
     /// Where the patron asks another library for it, while this one has no Item
     /// (docs/specs/circulation/interlibrary-loan.md, item 49).
     pub elsewhere_url: Option<String>,
+    /// Where the patron asks for a copy of something in it
+    /// (docs/specs/circulation/article-copies.md, item 14).
+    pub copy_url: Option<String>,
     /// The form that reports a mistake in the record, while the library takes reports
     /// (docs/specs/opac/record-reports.md, item 2).
     pub report_url: Option<String>,
@@ -2620,6 +2636,36 @@ mod tests {
             include_str!("../templates/staff_sale.html"),
             include_str!("../templates/staff_sales.html"),
             include_str!("../templates/staff_sell.html"),
+        ];
+        let missing = missing_keys(&t, &templates);
+        assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The same for the pages of the rotations.
+    #[test]
+    fn every_key_of_the_rotations_exists() {
+        let t = I18n::english().unwrap();
+        let templates = [
+            include_str!("../templates/staff_rotation.html"),
+            include_str!("../templates/staff_rotation_due.html"),
+            include_str!("../templates/staff_rotations.html"),
+        ];
+        let missing = missing_keys(&t, &templates);
+        assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The same for the pages of the copies of articles.
+    #[test]
+    fn every_key_of_the_copies_exists() {
+        let t = I18n::english().unwrap();
+        let templates = [
+            include_str!("../templates/copy_fields.html"),
+            include_str!("../templates/opac_copies.html"),
+            include_str!("../templates/opac_copy_form.html"),
+            include_str!("../templates/staff_copies.html"),
+            include_str!("../templates/staff_copy.html"),
+            include_str!("../templates/staff_copy_form.html"),
+            include_str!("../templates/staff_copy_slip.html"),
         ];
         let missing = missing_keys(&t, &templates);
         assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");

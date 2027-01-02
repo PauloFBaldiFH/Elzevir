@@ -159,8 +159,9 @@ fn written(text: &str) -> Query {
     Query::read(text).unwrap_or_else(|_| Query::plain(text))
 }
 
-/// The relations this account can read, with the columns it may see.
-fn dictionary(t: &I18n, published: Vec<Published>) -> Vec<SqlRelation> {
+/// The relations this account can read, by name, with the columns it may see.
+fn dictionary(t: &I18n, mut published: Vec<Published>) -> Vec<SqlRelation> {
+    published.sort_unstable_by_key(|published| published.entity.entity().name);
     (published.into_iter())
         .map(|published| {
             let entity = published.entity.entity();

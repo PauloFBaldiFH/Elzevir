@@ -459,6 +459,9 @@ pub enum What {
     /// What was done at a cash register
     /// (docs/specs/circulation/cash-register.md, item 42).
     Cash(crate::cash::CashCommand),
+    /// What was done to a rotation or to the Items on it
+    /// (docs/specs/circulation/rotation.md, item 17).
+    Rotation(crate::rotations::RotationCommand),
     /// What was done to an article the library sells, or to a sale
     /// (docs/specs/circulation/sales.md, item 22).
     Sales(crate::sales::SalesCommand),
@@ -739,13 +742,10 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Staff(staff) => {
             staff_line(&entry.kind, staff, earlier).unwrap_or_else(|| done(None))
         }
-        WriteCommand::Cash(command) => What::Cash(command.clone()),
-        WriteCommand::Sales(command) => What::Sales(command.clone()),
-        WriteCommand::Courses(command) => What::Courses(command.clone()),
-        WriteCommand::Interlibrary(command) => What::Interlibrary(command.clone()),
-        WriteCommand::Online(command) => What::Online(command.clone()),
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
-        command => catalog_choice(command).unwrap_or_else(|| done(None)),
+        command => catalog_choice(command)
+            .or_else(|| of_a_module(command))
+            .unwrap_or_else(|| done(None)),
     }
 }
 
@@ -791,6 +791,19 @@ fn batch_line(entry: &TrailEntry, batch: Option<(i64, bool)>) -> Option<What> {
         number,
         undone,
     })
+}
+
+/// What was done in a module that words its own lines; `None` for any other command.
+fn of_a_module(command: &WriteCommand) -> Option<What> {
+    match command {
+        WriteCommand::Cash(command) => Some(What::Cash(command.clone())),
+        WriteCommand::Rotation(command) => Some(What::Rotation(command.clone())),
+        WriteCommand::Sales(command) => Some(What::Sales(command.clone())),
+        WriteCommand::Courses(command) => Some(What::Courses(command.clone())),
+        WriteCommand::Interlibrary(command) => Some(What::Interlibrary(command.clone())),
+        WriteCommand::Online(command) => Some(What::Online(command.clone())),
+        _ => None,
+    }
 }
 
 /// The line of what the library chose for its catalog; `None` for any other command.

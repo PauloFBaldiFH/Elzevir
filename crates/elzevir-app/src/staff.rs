@@ -246,6 +246,20 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_cash_registers` permission.
     CashRegisters,
+    /// May keep the rotations of Items among branches
+    /// (docs/specs/circulation/rotation.md, item 16).
+    ///
+    /// Koha: the `stockrotation.manage_rotas` permission.
+    RotationPlans,
+    /// May add Items to a rotation, take them out and keep them longer (the same item).
+    ///
+    /// Koha: the `stockrotation.manage_rota_items` permission.
+    RotationItems,
+    /// May handle the copies of articles from our own shelves
+    /// (docs/specs/circulation/article-copies.md, item 22).
+    ///
+    /// Koha: the `circulate.circulate_remaining_permissions` permission.
+    ArticleCopies,
     /// May keep the articles the library sells (docs/specs/circulation/sales.md, item 4).
     ///
     /// Koha: the `parameters.manage_accounts` permission.
@@ -460,7 +474,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 93] = [
+    pub const ALL: [Self; 96] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -522,6 +536,9 @@ impl Permission {
         Self::CashSessions,
         Self::CloseCashOfOthers,
         Self::CashRegisters,
+        Self::RotationPlans,
+        Self::RotationItems,
+        Self::ArticleCopies,
         Self::SaleArticles,
         Self::RefundSales,
         Self::CourseReserves,
@@ -616,6 +633,9 @@ impl Permission {
             Self::CashSessions => "cash_sessions",
             Self::CloseCashOfOthers => "close_cash_of_others",
             Self::CashRegisters => "cash_registers",
+            Self::RotationPlans => "rotation_plans",
+            Self::RotationItems => "rotation_items",
+            Self::ArticleCopies => "article_copies",
             Self::SaleArticles => "sale_articles",
             Self::RefundSales => "refund_sales",
             Self::CourseReserves => "course_reserves",
@@ -716,6 +736,9 @@ impl Permission {
             "cash_sessions" => Some(Self::CashSessions),
             "close_cash_of_others" => Some(Self::CloseCashOfOthers),
             "cash_registers" => Some(Self::CashRegisters),
+            "rotation_plans" => Some(Self::RotationPlans),
+            "rotation_items" => Some(Self::RotationItems),
+            "article_copies" => Some(Self::ArticleCopies),
             "sale_articles" => Some(Self::SaleArticles),
             "refund_sales" => Some(Self::RefundSales),
             "course_reserves" => Some(Self::CourseReserves),
@@ -804,6 +827,7 @@ impl Permission {
                 Self::InterlibraryPartners,
                 Self::InterlibraryView,
                 Self::InterlibraryRequests,
+                Self::ArticleCopies,
             ],
             Self::EditPatrons => &[
                 Self::SeePatrons,
@@ -827,6 +851,8 @@ impl Permission {
                 Self::MoneyPolicy,
                 Self::CloseCashOfOthers,
                 Self::CashRegisters,
+                Self::RotationPlans,
+                Self::RotationItems,
                 Self::SaleArticles,
                 Self::RefundSales,
                 Self::PrivacyPolicy,

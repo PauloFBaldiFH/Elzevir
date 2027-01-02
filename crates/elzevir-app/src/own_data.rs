@@ -51,6 +51,7 @@ pub const SECTIONS: &[&str] = &[
     "sent_works",
     "suggestions",
     "interlibrary_requests",
+    "article_copies",
     "record_reports",
     "page_problems",
     "messages",

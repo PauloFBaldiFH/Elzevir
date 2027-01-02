@@ -94,6 +94,8 @@ pub enum KeptFor {
     Deposit,
     /// This order line buys the Instance.
     Order(i64),
+    /// This request waits for a copy of an article in it.
+    CopyAsked(i64),
     /// This block names it.
     Linked(Neighbor),
 }
@@ -108,6 +110,7 @@ impl KeptFor {
             Self::HostOrPart(_) => KeepRecord::HostOrPart.name(),
             Self::Deposit => KeepRecord::Deposit.name(),
             Self::Order(_) => KeepRecord::Order.name(),
+            Self::CopyAsked(_) => KeepRecord::CopyAsked.name(),
             Self::Linked(_) => KeepRecord::Linked.name(),
         }
     }

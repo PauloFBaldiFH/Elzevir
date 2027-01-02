@@ -133,8 +133,6 @@ topics! {
     NotInVersion {
         /// Interlibrary loan requests.
         InterlibraryLoans,
-        /// Requests for a copy of an article.
-        ArticleRequests,
         /// Patron clubs.
         Clubs,
         /// Curbside pickup appointments.
@@ -145,8 +143,6 @@ topics! {
         ElectronicResources,
         /// Trains and treatments of the preservation module.
         Preservation,
-        /// Stock rotation plans.
-        StockRotation,
         /// Collections that travel between branches.
         RotatingCollections,
         /// Kinds of charge and of credit the library made.
@@ -351,7 +347,11 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "borrower_relationships"
         | "borrowers"
         | "branch_transfer_limits"
+        | "library_float_limits"
         | "library_groups"
+        | "stockrotationitems"
+        | "stockrotationrotas"
+        | "stockrotationstages"
         | "circulation_rules"
         | "class_sources"
         | "class_split_rules"
@@ -375,6 +375,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "illcomments"
         | "illrequestattributes"
         | "illrequests"
+        | "article_requests"
         | "recalls"
         | "bookings"
         | "item_bundles"
@@ -549,8 +550,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "sip_account_system_preference_overrides"
         | "sip_institutions"
         | "sip_system_preference_overrides"
-        | "stockrotationitems"
-        | "stockrotationstages"
         | "tags"
         | "tags_approval"
         | "tags_index" => Place::Detail,
@@ -562,13 +561,11 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "sip_accounts" => counted(Topic::SipAccounts),
 
         "iso18626_requests" => counted(Topic::InterlibraryLoans),
-        "article_requests" => counted(Topic::ArticleRequests),
         "clubs" => counted(Topic::Clubs),
         "curbside_pickups" => counted(Topic::CurbsidePickups),
         "housebound_profile" => counted(Topic::Housebound),
         "erm_default_usage_reports" => counted(Topic::ElectronicResources),
         "preservation_processings" | "preservation_trains" => counted(Topic::Preservation),
-        "stockrotationrotas" => counted(Topic::StockRotation),
         "collections" => counted(Topic::RotatingCollections),
         "patron_lists" => counted(Topic::PatronLists),
         "messages" => counted(Topic::PatronMessages),
@@ -588,7 +585,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "authorised_values_branches" | "categories_branches" | "itemtypes_branches" => {
             counted(Topic::BranchLimits)
         }
-        "library_float_limits" | "transport_cost" => counted(Topic::TransferCosts),
+        "transport_cost" => counted(Topic::TransferCosts),
         "item_circulation_alert_preferences" => counted(Topic::SilencedMessages),
         "cities" => counted(Topic::Cities),
         "quotes" => counted(Topic::Quotes),

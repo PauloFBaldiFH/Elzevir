@@ -29,6 +29,9 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
     if read.used {
         crate::koha_cash_cli::turn_on(store, Module::InterlibraryLoan)?;
     }
+    if read.copies_used {
+        crate::koha_cash_cli::turn_on(store, Module::ArticleCopies)?;
+    }
     let terms = &read.terms;
     if !terms.choices.is_empty() {
         let values = terms.choices.clone();
@@ -43,11 +46,20 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
     let mut text = format!(
         "requests to other libraries: {} brought; partner libraries: {}; batches of requests: \
          {}\n\
-         the module of the interlibrary loans is {}\n",
+         the module of the interlibrary loans is {}\n\
+         copies of articles: {} brought, {} left out\n\
+         the module of the copies of articles is {}\n",
         done.requests,
         done.partners,
         done.batches,
-        if read.used { "on" } else { "off, as in Koha" }
+        if read.used { "on" } else { "off, as in Koha" },
+        done.copies,
+        done.copies_left + read.copies_left,
+        if read.copies_used {
+            "on"
+        } else {
+            "off, as in Koha"
+        }
     );
     let counts = [
         (

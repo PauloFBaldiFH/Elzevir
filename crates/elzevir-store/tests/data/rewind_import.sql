@@ -1,3 +1,19 @@
+-- Undo migration 534 (the copies of articles from our own shelves).
+DROP TABLE koha_article_copy_keys;
+DROP TABLE article_copies;
+ALTER TABLE interlibrary_requests DROP COLUMN shelf;
+ALTER TABLE opac_account_settings DROP COLUMN copies_link;
+ALTER TABLE opac_account_settings DROP COLUMN copies_follow_host;
+ALTER TABLE opac_account_settings DROP COLUMN copies_formats;
+ALTER TABLE opac_account_settings DROP COLUMN copies_wanted_of_item;
+ALTER TABLE opac_account_settings DROP COLUMN copies_wanted_of_title;
+ALTER TABLE opac_account_settings DROP COLUMN copies_wanted;
+-- Undo migration 533 (the rotations, and the limits of Items by branch).
+DROP TABLE rotation_items;
+DROP TABLE rotation_stages;
+DROP TABLE rotations;
+DROP TABLE item_limits;
+ALTER TABLE circulation_settings DROP COLUMN item_limits;
 -- Undo migration 532 (the contributors of one edition).
 DROP TRIGGER authority_index_edition_moved;
 DROP TRIGGER authority_index_edition_contribution_removed;

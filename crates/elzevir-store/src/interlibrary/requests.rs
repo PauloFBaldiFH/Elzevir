@@ -183,6 +183,17 @@ pub(super) struct Kept {
 }
 
 impl Kept {
+    /// Whether it is for a copy from our own shelves, whose steps are those of
+    /// [`super::copies`].
+    pub(super) const fn is_from_shelf(&self) -> bool {
+        matches!(self.direction, Direction::Shelf)
+    }
+
+    /// The patron it is for, while they are there.
+    pub(super) const fn patron(&self) -> Option<PatronId> {
+        self.patron
+    }
+
     /// The state an answer of a partner leads to by `step`; `None` when it does not fit any
     /// more, or there is nobody left to receive what was asked for.
     pub(super) fn answered(&self, step: Step) -> Option<RequestState> {
@@ -196,7 +207,8 @@ pub(super) fn there(tx: &WriteTx<'_>, request: RequestId) -> Result<Kept, Failed
     let found = tx
         .connection()
         .query_row_cached(
-            "SELECT direction, kind, state, patron_id, row_version, branch_id
+            "SELECT CASE shelf WHEN 1 THEN 'shelf' ELSE direction END, kind, state, patron_id,
+                    row_version, branch_id
              FROM interlibrary_requests WHERE id = ?1",
             params![request.0],
             |row| {
@@ -396,7 +408,7 @@ fn known_patron(tx: &WriteTx<'_>, patron: Option<PatronId>) -> Result<i64, Faile
     Ok(patron.0)
 }
 
-fn change(
+pub(super) fn change(
     tx: &WriteTx<'_>,
     read: (RequestId, i64),
     details: &RequestDetails,
@@ -488,7 +500,7 @@ fn want_back(
 }
 
 /// The request as the person read it, and the state `step` leads it to.
-fn at_step(
+pub(super) fn at_step(
     tx: &WriteTx<'_>,
     read: (RequestId, i64),
     step: Step,
@@ -538,6 +550,10 @@ fn take(
     let connection = tx.connection();
     let step = act.step();
     let (kept, mut next) = at_step(tx, read, step)?;
+    if kept.is_from_shelf() {
+        let state = kept.state;
+        return Err(refused(RequestRefusal::NotNow { step, state }));
+    }
     if kept.direction == Direction::Ours && kept.patron.is_none() && !alone(step) {
         return Err(refused(RequestRefusal::NoPatron));
     }
@@ -616,7 +632,7 @@ fn refer(connection: &Connection, request: RequestId, reference: &str) -> Result
     Ok(())
 }
 
-fn comment(
+pub(super) fn comment(
     tx: &WriteTx<'_>,
     request: RequestId,
     (text, told): (&str, bool),

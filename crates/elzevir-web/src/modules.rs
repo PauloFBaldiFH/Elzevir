@@ -11,6 +11,7 @@ use axum::response::{IntoResponse as _, Response};
 use elzevir_app::cash::CashDesk;
 use elzevir_app::courses::CourseDesk;
 use elzevir_app::interlibrary::batches::Batches;
+use elzevir_app::interlibrary::copies::ArticleCopies;
 use elzevir_app::interlibrary::own::OwnRequests;
 use elzevir_app::interlibrary::partner_answers::AnswerDoor;
 use elzevir_app::interlibrary::partner_system::PartnerSystems;
@@ -22,6 +23,7 @@ use elzevir_app::online_collection::OnlineCollection;
 use elzevir_app::online_collection::title_search::LooseTitleIndex;
 use elzevir_app::reading_lists::ReadingLists;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
+use elzevir_app::rotations::Rotations;
 use elzevir_app::sales::SalesDesk;
 use elzevir_app::staff_api_reads::StaffApiReads;
 use elzevir_app::submissions::SubmissionDesk;
@@ -41,6 +43,8 @@ pub(crate) struct Modules {
     offline: Option<crate::offline::Desks>,
     cash: Option<crate::cash::Drawers>,
     sales: Option<Arc<dyn SalesDesk>>,
+    rotations: Option<Arc<dyn Rotations>>,
+    copies: Option<Arc<dyn ArticleCopies>>,
     courses: Option<Arc<dyn CourseDesk>>,
     reading_lists: Option<Arc<dyn ReadingLists>>,
     partners: Option<Arc<dyn Partners>>,
@@ -87,6 +91,18 @@ impl Modules {
     pub(crate) fn sales(&self) -> Option<&Arc<dyn SalesDesk>> {
         let on = self.switches.is_on(Module::Sales);
         self.sales.as_ref().filter(|_| on)
+    }
+
+    /// The rotations of Items among branches.
+    pub(crate) fn rotations(&self) -> Option<&Arc<dyn Rotations>> {
+        let on = self.switches.is_on(Module::Rotation);
+        self.rotations.as_ref().filter(|_| on)
+    }
+
+    /// The copies of articles from our own shelves.
+    pub(crate) fn article_copies(&self) -> Option<&Arc<dyn ArticleCopies>> {
+        let on = self.switches.is_on(Module::ArticleCopies);
+        self.copies.as_ref().filter(|_| on)
     }
 
     /// The courses and what is aside for them.
@@ -266,6 +282,22 @@ impl AppState {
     #[must_use]
     pub fn with_sales_desk(mut self, port: Arc<dyn SalesDesk>) -> Self {
         self.modules.sales = Some(port);
+        self
+    }
+
+    /// Lets the staff take Items from branch to branch on a plan
+    /// (docs/specs/circulation/rotation.md, item 1).
+    #[must_use]
+    pub fn with_rotations(mut self, port: Arc<dyn Rotations>) -> Self {
+        self.modules.rotations = Some(port);
+        self
+    }
+
+    /// Lets patrons ask for copies of articles
+    /// (docs/specs/circulation/article-copies.md, item 1).
+    #[must_use]
+    pub fn with_article_copies(mut self, port: Arc<dyn ArticleCopies>) -> Self {
+        self.modules.copies = Some(port);
         self
     }
 

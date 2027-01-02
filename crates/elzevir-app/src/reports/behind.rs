@@ -456,6 +456,17 @@ const INTERLIBRARY_ASK: &[&str] = &[
     "accepted",
 ];
 
+/// What a copy of an article is known by.
+const ARTICLE_COPY: &[&str] = &[
+    "id",
+    "record",
+    "title",
+    "state",
+    "format",
+    "asked_on",
+    "branch.name",
+];
+
 /// What a person knows a row by, in the order it is shown.
 const fn known_by(entity: EntityId) -> &'static [&'static str] {
     match entity {
@@ -550,6 +561,7 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
         EntityId::InterlibraryRequest => INTERLIBRARY_REQUEST,
         EntityId::InterlibraryAsk => INTERLIBRARY_ASK,
         EntityId::PartnerLibrary => &["name", "code", "in_use"],
+        EntityId::ArticleCopy => ARTICLE_COPY,
         EntityId::Movement => MOVEMENT,
         EntityId::DeskException => DESK_EXCEPTION,
         EntityId::OpacSignIns => &["day", "branch.name", "category", "sign_ins"],

@@ -68,8 +68,8 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         fate(lines, "PreservationModule"),
         PreferenceFate::LaterModule
     );
-    // A choice a roadmap card creates, and a field still to be written.
-    assert_eq!(fate(lines, "ArticleRequests"), PreferenceFate::NoFieldYet);
+    // A module the switch turns on.
+    assert_eq!(fate(lines, "ArticleRequests"), PreferenceFate::Interface);
     assert_eq!(fate(lines, "useDaysMode"), PreferenceFate::BecomesRule);
     // A policy choice since W1-8d: the switch saves it under Administration.
     assert!(matches!(
@@ -109,7 +109,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         fate(&switch.preferences, "dateformat"),
         PreferenceFate::Step(SwitchStep::Languages)
     );
-    assert_eq!(switch.counts(), [5, 2, 7]);
+    assert_eq!(switch.counts(), [6, 1, 7]);
 }
 
 #[test]

@@ -6,6 +6,13 @@ use crate::catalog::BranchId;
 use crate::rule_branch::{HoldRules, LoanRules, Places, RenewalCounted, ReturnAt, ReturnRules};
 
 impl CirculationPolicy {
+    /// Whether a returned Item that would stay at the desk goes to the branch with the fewest for
+    /// its limit (Koha: `UseLibraryFloatLimits`, off; docs/specs/circulation/rotation.md, item 19).
+    #[must_use]
+    pub const fn item_limits(&self) -> Resolved<bool> {
+        self.item_limits
+    }
+
     /// Whose rules decide a loan (Koha: `CircControl`, the Item's branch).
     #[must_use]
     pub const fn loan_rules_of(&self) -> Resolved<LoanRules> {

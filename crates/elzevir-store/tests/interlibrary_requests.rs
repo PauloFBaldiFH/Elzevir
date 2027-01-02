@@ -40,6 +40,8 @@ mod answers;
 mod arrivals;
 #[path = "interlibrary_requests/batches.rs"]
 mod batches;
+#[path = "interlibrary_requests/copies.rs"]
+mod copies;
 #[path = "interlibrary_requests/costs.rs"]
 mod costs;
 #[path = "interlibrary_requests/koha_item.rs"]
@@ -196,12 +198,14 @@ fn library() -> Library {
 }
 
 fn switch(store: &ElzevirStore, on: bool) -> Result<(), ModuleError> {
+    switch_module(store, Module::InterlibraryLoan, on)
+}
+
+fn switch_module(store: &ElzevirStore, module: Module, on: bool) -> Result<(), ModuleError> {
     let kept = store.modules().unwrap();
-    let kept = kept
-        .iter()
-        .find(|state| state.module == Module::InterlibraryLoan);
+    let kept = kept.iter().find(|state| state.module == module);
     let command = ModuleCommand::Switch {
-        module: Module::InterlibraryLoan,
+        module,
         on,
         row_version: kept.unwrap().row_version,
     };

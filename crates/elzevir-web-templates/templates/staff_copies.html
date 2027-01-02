@@ -1,0 +1,33 @@
+{# The copies asked for of our own shelves (docs/specs/circulation/article-copies.md, item 21). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("copies-title") }}{% endblock %}
+{% block content %}
+<div class="registries record-batch">
+<h1>{{ t.get("copies-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="form-hint">{{ t.get("copies-hint") }}</p>
+<p><a href="/equipe/circulacao/copias/nova">{{ t.get("copies-new") }}</a></p>
+<nav class="worklist-tabs" aria-label="{{ t.get("ill-tabs") }}">
+{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }} <span class="worklist-count">{{ tab.count }}</span></a>{% endfor %}
+</nav>
+<form class="worklist-filter" method="get" action="/equipe/circulacao/copias" role="search">
+  <input type="hidden" name="passo" value="{{ step }}">
+  <label class="worklist-search">{{ t.get("copies-search") }}
+    <input type="search" name="q" value="{{ asked }}" maxlength="200" autocomplete="off" aria-describedby="copies-search-hint" autofocus></label>
+  <p class="form-hint worklist-search-hint" id="copies-search-hint">{{ t.get("copies-search-hint") }}</p>
+  {% if branches.len() > 1 %}<label>{{ t.get("ill-branch") }}
+    <select name="unidade"><option value="">{{ t.get("ill-branch-all") }}</option>{% for one in branches %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>{% endif %}
+  <button type="submit">{{ t.get("ill-search-button") }}</button>
+</form>
+<p class="muted" role="status"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-article-copies") }}</span></p>
+{% if rows.is_empty() %}<p>{% if filtered %}{{ t.get("copies-none-found") }}{% else %}{{ t.get("copies-none") }}{% endif %}</p>
+{% else %}
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("copies-what") }}</th><th scope="col">{{ t.get("copies-record") }}</th><th scope="col">{{ t.get("ill-asker") }}</th><th scope="col">{{ t.get("ill-branch") }}</th><th scope="col">{{ t.get("ill-asked-on") }}</th><th scope="col">{{ t.get("ill-state") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.title }}</a>{% if !row.author.is_empty() %}<div class="muted">{{ row.author }}</div>{% endif %}<div class="muted">{{ row.about }}</div></th><td>{{ row.record }}{% if !row.shelf.is_empty() %}<div class="muted">{{ row.shelf }}</div>{% endif %}</td><td>{{ row.asker }}</td><td>{{ row.branch }}</td><td>{{ row.asked_on }}</td><td>{{ row.state }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("ill-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

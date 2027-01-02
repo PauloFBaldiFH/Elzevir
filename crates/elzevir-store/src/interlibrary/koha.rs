@@ -47,6 +47,14 @@ pub(crate) fn bring(
                 request(tx, koha, &mut done)?;
             }
         }
+        KohaInterlibraryBatch::Copies(copies) => {
+            for koha in copies {
+                match super::koha_copies::bring(tx.connection(), koha)? {
+                    Some(added) => done.copies += usize::from(added),
+                    None => done.copies_left += 1,
+                }
+            }
+        }
     }
     Ok(WriteOutput::KohaInterlibraryBrought(done))
 }

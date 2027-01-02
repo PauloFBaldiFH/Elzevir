@@ -1,0 +1,72 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/article_copies.pl
+# may	record	Items	the record answers	may ask for the record	may ask for each Item
+may	-	none	-	no	-
+may	-	-	-	no	no
+may	yes	-	yes	yes	no
+may	no	-	no	no	no
+may	no	none	no	no	-
+may	-	no	no	no	no
+may	yes	no	no	no	no
+may	no	no	no	no	no
+may	yes	none	yes	yes	-
+may	-	yes	yes	yes	yes
+may	yes	yes	yes	yes	yes
+may	no	yes	yes	yes	yes
+may	bib_only	none	bib_only	yes	-
+may	-	bib_only	bib_only	yes	no
+may	yes	bib_only	bib_only	yes	no
+may	no	bib_only	bib_only	yes	no
+may	item_only	none	item_only	no	-
+may	-	item_only	item_only	yes	yes
+may	yes	item_only	item_only	yes	yes
+may	no	item_only	item_only	yes	yes
+may	-	yes no	yes	yes	yes no
+may	-	- yes	yes	yes	no yes
+may	-	- no	no	no	no no
+may	-	item_only yes	item_only	yes	yes yes
+may	-	bib_only item_only	bib_only	yes	no yes
+may	-	item_only bib_only	bib_only	yes	yes no
+may	-	no item_only	item_only	yes	no yes
+may	-	no bib_only	bib_only	yes	no no
+may	-	yes yes	yes	yes	yes yes
+# limit	case	limit	may ask
+limit	no rule, three open	-	yes
+limit	an empty rule		no
+limit	the limit zero	0	no
+limit	one, none asked	1	yes
+limit	one, one REQUESTED	1	no
+limit	one, one PENDING	1	no
+limit	one, one PROCESSING	1	no
+limit	one, one COMPLETED	1	no
+limit	one, one COMPLETED 1	1	yes
+limit	one, one CANCELED	1	yes
+limit	one, one REQUESTED 40	1	no
+limit	two, one open and one completed today	2	no
+limit	two, one open and one completed yesterday	2	yes
+limit	two, one open and one canceled	2	yes
+# branch	rule of A	of B	of C	of all	may ask at B	the fee at B	may ask with no desk	the fee with no desk
+branch	0	9	9	9	yes	2	yes	4
+branch	9	0	9	9	no	2	yes	4
+branch	9	9	0	9	yes	2	yes	4
+branch	9	-	9	0	no	4	no	4
+branch	-	-	-	0	no	4	no	4
+# step	case	state	account	balance	letters
+step	asked, fee without a rule	REQUESTED	-	0.00	AR_REQUESTED/email
+step	asked, fee 	REQUESTED	-	0.00	AR_REQUESTED/email
+step	asked, fee 0	REQUESTED	-	0.00	AR_REQUESTED/email
+step	asked, fee 2.50	REQUESTED	ARTICLE_REQUEST 2.50 left 2.50 at B	2.50	AR_REQUESTED/email
+step	pending	PENDING	ARTICLE_REQUEST 2.50 left 2.50 at B	2.50	AR_REQUESTED/email AR_PENDING/email
+step	processing	PROCESSING	ARTICLE_REQUEST 2.50 left 2.50 at B	2.50	AR_REQUESTED/email AR_PENDING/email AR_PROCESSING/email
+step	completed	COMPLETED	ARTICLE_REQUEST 2.50 left 2.50 at B	2.50	AR_REQUESTED/email AR_PENDING/email AR_PROCESSING/email AR_COMPLETED/email
+step	canceled after completed	CANCELED	ARTICLE_REQUEST 2.50 left 0.00 REFUNDED at B, REFUND -2.50 left 0.00 APPLIED	0.00	AR_REQUESTED/email AR_PENDING/email AR_PROCESSING/email AR_COMPLETED/email AR_CANCELED/email
+step	canceled, nothing paid	CANCELED	ARTICLE_REQUEST 2.50 left 0.00 REFUNDED at B, REFUND -2.50 left 0.00 APPLIED	0.00	AR_REQUESTED/email AR_CANCELED/email
+step	canceled, paid whole, died: Koha::Exceptions::Account::AmountNotPositive	CANCELED	ARTICLE_REQUEST 2.50 left 0.00 at B, PAYMENT -2.50 left 0.00 at A, REFUND -2.50 left -2.50	-2.50	AR_REQUESTED/email AR_CANCELED/email
+step	canceled, paid in part	CANCELED	ARTICLE_REQUEST 2.50 left 0.00 REFUNDED at B, PAYMENT -1.00 left 0.00 at A, REFUND -1.00 left -1.00, REFUND -1.50 left 0.00 APPLIED	-1.00	AR_REQUESTED/email AR_CANCELED/email
+step	canceled, forgiven, died: Koha::Exceptions::Account::AmountNotPositive	CANCELED	ARTICLE_REQUEST 2.50 left 0.00 at B, WRITEOFF -2.50 left 0.00 at A	0.00	AR_REQUESTED/email AR_CANCELED/email
+step	canceled, the payment voided	CANCELED	ARTICLE_REQUEST 2.50 left 0.00 REFUNDED at B, PAYMENT -2.50 left 0.00 VOID at A, VOID 2.50 left 0.00 at A, REFUND -2.50 left 0.00 APPLIED	0.00	AR_REQUESTED/email AR_CANCELED/email
+step	canceled twice, died: Koha::Exceptions::Account::AmountNotPositive	CANCELED	ARTICLE_REQUEST 2.50 left 0.00 REFUNDED at B, REFUND -2.50 left 0.00 APPLIED, REFUND -2.50 left -2.50	-2.50	AR_REQUESTED/email AR_CANCELED/email AR_CANCELED/email
+step	processing after completed	PROCESSING	ARTICLE_REQUEST 2.50 left 2.50 at B	2.50	AR_REQUESTED/email AR_COMPLETED/email AR_PROCESSING/email
+step	over the limit	refused: Koha::Exceptions::ArticleRequest::LimitReached	-	0.00	-
+step	a format not offered	refused: Koha::Exceptions::ArticleRequest::WrongFormat	-	0.00	-
+step	the Item is gone	REQUESTED	ARTICLE_REQUEST 2.50 left 2.50 at B	2.50	AR_REQUESTED/email
+step	the record is gone	gone	ARTICLE_REQUEST 2.50 left 2.50 at B	2.50	AR_REQUESTED/email

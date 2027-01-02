@@ -768,6 +768,7 @@ pub(crate) async fn catalog(
             && session.identity.can(Permission::CreateSubscriptions),
         title_holding,
         booking: adding(crate::bookings::manages(&state, &session)),
+        copying: adding(crate::copies::handles(&state, &session)),
         list_adding: adding(crate::library_lists::keeps_library_lists(&state, &session)),
         reading_lists: adding(crate::courses::keeps(&state, &session)),
         photo_subjects: if crate::capture_station::suggests_subjects(&state, &session) {

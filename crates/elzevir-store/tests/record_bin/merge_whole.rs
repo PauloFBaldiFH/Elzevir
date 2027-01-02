@@ -42,6 +42,7 @@ const FATES: &[(&str, Merging)] = &[
     ("record_reports", Moves),
     ("gift_titles", Moves),
     ("online_titles", Moves),
+    ("article_copies", Moves),
     ("record_list_entries", Moves),
     ("course_entries", Moves),
     ("covers", Moves),
@@ -205,6 +206,13 @@ pub(crate) fn surrounded() -> Library {
          INSERT INTO bookings (id, patron_id, instance_id, item_id, pickup_id, starts, ends, made_at)
              SELECT 601, 51, {instance}, id, home_branch, '2027-01-04', '2027-01-08', '2026-12-01'
              FROM items WHERE id = {item};
+         INSERT INTO interlibrary_requests
+             (id, direction, kind, state, patron_id, branch_id, title, searched, asked_on, shelf)
+             SELECT 701, 'ours', 'copy', 'asked', 51, home_branch, 'Artigo fictício',
+                    'artigo ficticio', '2026-12-01', 1
+             FROM items WHERE id = {item};
+         INSERT INTO article_copies (request_id, instance_id, title, format)
+             VALUES (701, {instance}, 'Periódico fictício', 'paper');
          UPDATE subscriptions SET instance_id = {instance};
          UPDATE order_lines SET status = 'ordered';
          INSERT INTO record_reports (id, instance_id, note, patron_id, reported_at)
@@ -250,6 +258,7 @@ pub(crate) fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
         "record_reports",
         "gift_titles",
         "online_titles",
+        "article_copies",
         "item_sources",
         "repo_deposits",
         "record_list_entries",
@@ -340,6 +349,7 @@ fn a_merge_leaves_no_reference_and_its_undoing_leaves_everything_as_it_was() {
             ("record_reports", 1),
             ("gift_titles", 1),
             ("online_titles", 1),
+            ("article_copies", 1),
             ("record_list_entries", 2),
             // Twice in the same list, until the staff takes one out.
             ("course_entries", 2),

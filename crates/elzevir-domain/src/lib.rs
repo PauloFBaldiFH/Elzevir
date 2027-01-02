@@ -6,6 +6,7 @@
 pub mod account;
 pub mod acquisitions;
 pub mod any_edition;
+pub mod article_copies;
 pub mod audience;
 pub mod author_facts;
 pub mod authority_relation;
@@ -107,6 +108,7 @@ pub mod renewal;
 pub mod rental_fee;
 pub mod repeated_reading;
 pub mod return_claim;
+pub mod rotation;
 pub mod rule_branch;
 pub mod search_order;
 pub mod self_renewal;

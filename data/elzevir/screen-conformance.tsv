@@ -52,6 +52,12 @@
 /equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}/pedir	yes	yes	yes	n/a	n/a	yes	yes	yes	yes:crates/elzevir/tests/requests_pages/batches.rs	yes
 /equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/copias	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/copias/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/circulacao/copias/{request}	yes	yes	yes	n/a	n/a	yes	yes	yes:crates/elzevir/tests/requests_pages/copies.rs	yes	yes
+/equipe/circulacao/copias/{request}/alterar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/circulacao/copias/{request}/comprovante	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/copias/{request}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/parceiras	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/parceiras/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/circulacao/parceiras/{partner}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
@@ -255,6 +261,7 @@
 /equipe/circulacao/remessas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/remessas/{id}	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/transferencias	yes	yes	yes	yes	yes	yes	yes	yes	yes	yes
+/equipe/circulacao/rodizio	yes	yes	yes	n/a	yes:crates/elzevir/tests/rotation_pages/mod.rs	yes:crates/elzevir/tests/rotation_pages/mod.rs	yes	yes	yes	yes
 /equipe/admin/grupos-de-unidades	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/admin/balcoes	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/ordem-de-separacao	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
@@ -289,7 +296,7 @@
 /equipe/relatorios/estudio/assistente	yes	yes	yes	n/a	n/a	yes	yes	yes	n/a:fills in the editor and saves nothing	yes
 /equipe/relatorios/estudio/montar	yes	yes	yes:crates/elzevir/tests/report_questions/editor.rs	n/a	n/a	yes:crates/elzevir/tests/report_questions/editor.rs	yes	yes:crates/elzevir/tests/report_questions/editor.rs	yes:crates/elzevir/tests/report_questions/editor.rs	yes
 /equipe/relatorios/estudio/{id}/montar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
-/equipe/relatorios/estudio/sql	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/relatorios/estudio/sql	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/sql	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/rodar	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/relatorios/estudio/{id}/guardados/{result}	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
@@ -402,6 +409,10 @@
 /equipe/admin/valores-padrao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/visibilidade	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/caixas	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/admin/rodizios	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/admin/rodizios/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/admin/rodizios/{rotation}	yes	yes	yes	n/a	yes:crates/elzevir/tests/rotation_pages/mod.rs	yes	yes	yes	yes	yes
+/equipe/admin/rodizios/{rotation}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/admin/artigos	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/admin/artigos/novo	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/admin/artigos/{article}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes

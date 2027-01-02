@@ -122,6 +122,9 @@ pub enum CirculationCommand {
     /// Replaces the branch transfer limits of a policy (docs/specs/circulation/transfers.md,
     /// item 10).
     SetTransferLimits(crate::transfers::TransferLimitsChange),
+    /// Replaces a policy's limits of Items by branch
+    /// (docs/specs/circulation/rotation.md, item 20).
+    SetItemLimits(crate::rotations::ItemLimitsChange),
     /// Replaces what a policy says of its lost Items (docs/specs/circulation/lost-items.md,
     /// item 4a).
     SetLossCharge(crate::loss_charges::LossChargeChange),
@@ -466,6 +469,7 @@ impl CirculationCommand {
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
             Self::SetTransferLimits(_) => "circ.set_transfer_limits",
+            Self::SetItemLimits(_) => "circ.set_item_limits",
             Self::SetLossCharge(_) => "circ.set_loss_charge",
             Self::ChangeDeskStatus(_) => "circ.change_desk_status",
             Self::ChangeShelfRule(_) => "circ.change_shelf_rule",
@@ -849,6 +853,8 @@ pub enum CirculationOutput {
     },
     /// A policy's branch transfer limits were replaced.
     TransferLimitsSet,
+    /// A policy's limits of Items by branch were replaced.
+    ItemLimitsSet,
     /// What a policy says of its lost Items was replaced.
     LossChargeSet,
     /// A rule of the status an Item gets at the desk was changed.

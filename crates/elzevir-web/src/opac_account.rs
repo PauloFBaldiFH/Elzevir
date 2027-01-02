@@ -319,6 +319,7 @@ pub(crate) async fn account(
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
         interlibrary: crate::interlibrary::portal::link(&state, patron).await,
+        copies: crate::copies::link(&state, patron).await,
         bookings: crate::bookings::own::link(&state),
         own_device: crate::self_service::own_device::link(&state, &policy),
         works: crate::academic_deposits::link(&state, patron).await,

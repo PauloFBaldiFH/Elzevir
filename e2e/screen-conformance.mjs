@@ -59,6 +59,11 @@ const ADDRESSES = {
   "/equipe/relatorios/estudio/{id}/agendas/{schedule}": "/equipe/relatorios/estudio/2/agendas/1",
   "/equipe/relatorios/estudio/{id}/guardados/{result}": "/equipe/relatorios/estudio/2/guardados/1",
   "/equipe/relatorios/estudio/recebido/{id}/{revision}": "/equipe/relatorios/estudio/recebido/3/1",
+  "/equipe/circulacao/copias/nova": "/equipe/circulacao/copias/nova?registro=1&cartao=900303",
+  "/equipe/circulacao/copias/{request}": "/equipe/circulacao/copias/101",
+  "/equipe/circulacao/copias/{request}/alterar": "/equipe/circulacao/copias/102/alterar",
+  "/equipe/circulacao/copias/{request}/comprovante": "/equipe/circulacao/copias/101/comprovante",
+  "/equipe/circulacao/copias/{request}/historico": "/equipe/circulacao/copias/101/historico",
   "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}": "/equipe/aquisicao/notas-fiscais/1/receber/2",
 };
 
