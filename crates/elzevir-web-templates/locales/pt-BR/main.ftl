@@ -5393,6 +5393,7 @@ loans-title = { $count ->
 }
 loans-none = Nenhum empréstimo.
 loans-due = Dev. { $date }
+loans-due-unread = (data ilegível)
 loans-overdue = atrasado
 loans-renewals = { $count ->
     [one] renovado uma vez

@@ -7392,6 +7392,7 @@ loans-title = { $count ->
 }
 loans-none = No loans.
 loans-due = Due { $date }
+loans-due-unread = (unreadable date)
 loans-overdue = overdue
 loans-renewals = { $count ->
     [one] renewed once

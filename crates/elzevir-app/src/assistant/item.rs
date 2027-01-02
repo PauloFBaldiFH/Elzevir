@@ -10,7 +10,7 @@ use super::record::{RecordShown, grouped, line};
 use super::search::cut;
 use super::tools::{Outcome, Refused, Stopped, Toolbox};
 use super::{References, Shown};
-use crate::catalog::ItemView;
+use crate::catalog::{ItemView, LoanedUntil};
 use crate::listing::{MAX_CODE_CHARS, ScanCode};
 use crate::loans::LoanDesk;
 
@@ -95,7 +95,7 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &mut References, asked: &Aske
         "date": view.date.as_deref().map(|date| cut(date, MAX_DATE)),
         "can_be_lent": item.state().is_available(),
         "statuses": item.statuses(),
-        "due": item.due,
+        "due": item.due.and_then(LoanedUntil::day),
         "home_branch": codes.branch(item.home_branch),
         "branch_where_it_is": at.map(|id| codes.branch(id)),
         "location": item.location.map(|id| codes.location(id)),

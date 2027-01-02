@@ -31,6 +31,8 @@
 
    A local-use Item on the hold shelf or in transit says where it is, rather than "not for loan." A record-level hold not yet set aside does not change any Item. Koha: `C4::Reserves::GetReserveStatus` (`Waiting`) and `Koha::Item::get_transfer` decide the same states for the staff detail page.
 
+6a. **A due date that cannot be read.** The row, the record and the OPAC open all the same. The Item is **on loan**, and where the day would be the staff reads "Due (unreadable date)"; the OPAC and the API say that it is on loan, with no day. Nothing is guessed. A record with such a loan used to answer "catalog unavailable", with every other record of the page.
+
 ### Order and pages
 
 7. Families are sorted by the **sort key** of the Hub or Work title: lowercase, without accents or punctuation, and with single spaces. This keeps "Ética," "ética," and "[Ética]" together. The initial article does not count ([title-order.md](title-order.md)): "O cortiço" stands under C.

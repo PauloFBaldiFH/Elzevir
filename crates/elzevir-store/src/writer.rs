@@ -518,55 +518,78 @@ fn write_refusals(connection: &Connection, watch: &QueueWatch) {
     }
 }
 
+/// Applies the commands of `batch` in one transaction and answers each. When a full disk or
+/// another failure of storage made SQLite undo the whole transaction, each of the commands
+/// it undid, and of those still to come, gets a transaction of its own.
 fn commit_batch<H: CommandHandler>(
     connection: &mut Connection,
     handler: &mut H,
     batch: Vec<Request<H>>,
     library: &Library,
 ) {
+    for request in commit_together(connection, handler, batch, library) {
+        let none = commit_together(connection, handler, vec![request], library);
+        debug_assert!(none.is_empty(), "a command alone is always answered");
+    }
+}
+
+/// Applies the commands of `batch` in one transaction. Answers each, except those it returns:
+/// SQLite undid the transaction because of another command, so nothing of them is kept.
+fn commit_together<H: CommandHandler>(
+    connection: &mut Connection,
+    handler: &mut H,
+    batch: Vec<Request<H>>,
+    library: &Library,
+) -> Vec<Request<H>> {
     let tx = match connection.transaction() {
         Ok(tx) => tx,
         Err(error) => {
             library.note(BATCH, &error);
-            return fail_all(batch, &StoreError::from(error));
+            fail_all(batch, &StoreError::from(error));
+            return Vec::new();
         }
     };
     let single = batch.len() == 1;
-    let mut outcomes = Vec::with_capacity(batch.len());
-    for request in batch {
+    let mut done = Vec::with_capacity(batch.len());
+    let mut batch = batch.into_iter();
+    while let Some(request) = batch.next() {
         let origin = (request.actor, library);
-        if !single {
-            let outcome = apply_one(&tx, handler, origin, &request.command)
-                .inspect_err(|error| library.note(H::kind(&request.command), error));
-            outcomes.push((request.reply, outcome));
-            continue;
-        }
         // Alone in its transaction, the command needs no savepoint: what undoes it undoes
         // the transaction.
-        match apply_in(&tx, handler, origin, &request.command) {
-            Ok(output) => outcomes.push((request.reply, Ok(output))),
-            Err(refused) => {
-                library.note(H::kind(&request.command), &refused);
-                // Dropping a transaction rolls it back.
-                drop(tx);
-                return send(request.reply, Err(refused));
-            }
+        let outcome = if single {
+            apply_in(&tx, handler, origin, &request.command)
+        } else {
+            apply_one(&tx, handler, origin, &request.command)
+        };
+        let outcome = outcome.inspect_err(|error| library.note(H::kind(&request.command), error));
+        // The connection is out of a transaction only when SQLite undid it by itself. To go
+        // on would write each of the next commands for good, and then fail them all with
+        // the commit.
+        if outcome.is_err() && (single || tx.is_autocommit()) {
+            // Dropping a transaction rolls it back.
+            drop(tx);
+            send(request.reply, outcome);
+            return done
+                .into_iter()
+                .map(|(request, _)| request)
+                .chain(batch)
+                .collect();
         }
+        done.push((request, outcome));
     }
     match tx.commit() {
         Ok(()) => {
-            for (reply, outcome) in outcomes {
-                send(reply, outcome);
+            for (request, outcome) in done {
+                send(request.reply, outcome);
             }
         }
         Err(error) => {
             library.note(BATCH, &error);
-            let error = StoreError::from(error);
-            for (reply, _) in outcomes {
-                send(reply, Err(CommandFailed::Storage(error.clone())));
-            }
+            let undone = done.into_iter().map(|(request, _)| request).collect();
+            fail_all(undone, &StoreError::from(error));
         }
     }
+    Vec::new()
 }
 
 /// Applies one command of several in the same transaction: on failure only what it wrote is

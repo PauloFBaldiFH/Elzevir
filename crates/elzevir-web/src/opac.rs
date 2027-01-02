@@ -11,7 +11,7 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::browse::{BrowseField, BrowseFrom};
 use elzevir_app::catalog::{
-    CatalogReader, CodeLists, InstanceView, ItemStatus, ItemView, Movement,
+    CatalogReader, CodeLists, InstanceView, ItemStatus, ItemView, LoanedUntil, Movement,
 };
 use elzevir_app::covers::ShownCover;
 use elzevir_app::description::{ElectronicLocation, LocationKind};
@@ -1727,7 +1727,10 @@ fn status_text(t: &I18n, item: &ItemView) -> String {
         return t.get(status_key(item.status));
     }
     match (item.due, item.movement) {
-        (Some(due), _) => t.get_with("item-status-on-loan", "date", &shown(t, due)),
+        (Some(LoanedUntil::Day(due)), _) => {
+            t.get_with("item-status-on-loan", "date", &shown(t, due))
+        }
+        (Some(LoanedUntil::Unread), _) => t.get("shelf-signal-on-loan"),
         (None, Movement::InTransit) => t.get("item-status-in-transit"),
         (None, Movement::OnHoldShelf) => t.get("item-status-on-hold"),
         (None, Movement::Shelved | Movement::InKit) => t.get(status_key(item.status_shown())),

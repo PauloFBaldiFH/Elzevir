@@ -1985,7 +1985,7 @@ mod tests {
             courses: Vec::new(),
         };
         let on_loan = ItemView {
-            due: jiff::civil::Date::new(2026, 12, 20).ok(),
+            due: Some(crate::catalog::LoanedUntil::Unread),
             ..shelved.clone()
         };
         let in_transit = ItemView {

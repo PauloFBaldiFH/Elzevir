@@ -16,8 +16,9 @@ use elzevir_app::carousel::CoverOrigin;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
     CodeLists, Contributor, CopyNow, HubLink, InstanceView, ItemData, ItemNotes, ItemState,
-    ItemStatus, ItemView, Movement, NamePart, NewContribution, NewIdentifier, NewInstance,
-    NewInstanceOfWork, NewNote, NewRecord, NewSubject, NewWorkRelation, RecentInstance,
+    ItemStatus, ItemView, LoanedUntil, Movement, NamePart, NewContribution, NewIdentifier,
+    NewInstance, NewInstanceOfWork, NewNote, NewRecord, NewSubject, NewWorkRelation,
+    RecentInstance,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::listing::{filing_key, hub_nonsort, sort_key};
@@ -1732,7 +1733,7 @@ impl CatalogReader for ElzevirStore {
                             location: row.get::<_, Option<i64>>(6)?.map(SublocationId),
                             collection: row.get::<_, Option<i64>>(14)?.map(CollectionId),
                             status: status_at(row, 7)?,
-                            due: due_day(row, 12)?,
+                            due: loaned_until(row, 12)?,
                             movement: movement_at(row, 13)?,
                             acquired_on: row.get(15)?,
                             source: crate::gifts::source_at(row, 17)?,
@@ -2087,24 +2088,16 @@ pub(crate) fn status_at(
     })
 }
 
-/// The day a loan is due, from its due time in column `at`, which is NULL without a loan.
-pub(crate) fn due_day(
+/// Until when an Item is on loan, from the due time in column `at`, which is NULL without a
+/// loan. A time that cannot be read does not keep the page from opening (listing.md, item 6a).
+pub(crate) fn loaned_until(
     row: &rusqlite::Row<'_>,
     at: usize,
-) -> Result<Option<jiff::civil::Date>, rusqlite::Error> {
-    row.get::<_, Option<String>>(at)?
-        .map(|due| {
-            elzevir_domain::moment::stored(&due)
-                .map(|due| due.date())
-                .map_err(|error| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        at,
-                        rusqlite::types::Type::Text,
-                        error.into(),
-                    )
-                })
-        })
-        .transpose()
+) -> Result<Option<LoanedUntil>, rusqlite::Error> {
+    Ok(row.get::<_, Option<String>>(at)?.map(|due| {
+        elzevir_domain::moment::stored(&due)
+            .map_or(LoanedUntil::Unread, |due| LoanedUntil::Day(due.date()))
+    }))
 }
 
 /// Why reading an Instance failed.
