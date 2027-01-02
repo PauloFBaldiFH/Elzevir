@@ -68,6 +68,8 @@ pub struct ItemFields {
     pub copy_number: Option<String>,
     /// Date acquired, as stored.
     pub acquired_on: Option<String>,
+    /// Who it came from (docs/specs/catalog/items.md, item 49).
+    pub came_from: Option<String>,
     /// CSS class of its signal.
     pub signal_class: &'static str,
     /// Message key of its signal.

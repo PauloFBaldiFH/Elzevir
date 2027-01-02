@@ -192,12 +192,16 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
     }
     let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
     let switch = std::env::var("ELZEVIR_SERIAL").ok();
+    // `import` reads `elzevir.toml` here only for the library's day.
+    let zone = crate::config::load(&args.data_dir)?.time_zone;
+    let today = jiff::Timestamp::now().to_zoned(zone).date();
     let options = ImportOptions {
         parallelism: Parallelism::from_serial_switch(switch.as_deref(), "import", cores),
         origin: args.origin.clone(),
         matching: args.matching(),
         translations: data.store.type_translations().map_err(|e| e.to_string())?,
         warning_field: data.store.warning_field().map_err(|e| e.to_string())?,
+        koha_prices: data.store.koha_prices(today).map_err(|e| e.to_string())?,
         ..ImportOptions::default()
     };
     // The index is built while the records go in, as the server's indexer would do, so the

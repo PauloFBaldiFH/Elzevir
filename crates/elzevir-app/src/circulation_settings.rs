@@ -1366,6 +1366,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AuthorityHierarchy => boolean(policies.technical.authority_hierarchy()),
         ChoiceKey::RelatedTermsInSearch => boolean(policies.technical.related_terms_in_search()),
         ChoiceKey::ContentWarningField => written(policies.technical.content_warning_field()),
+        ChoiceKey::KohaItemPrices => boolean(policies.technical.koha_item_prices()),
         ChoiceKey::FieldHelpAddress => written(policies.technical.field_help_address()),
         ChoiceKey::PlayerSites => sites(policies.technical.player_sites()),
         ChoiceKey::ImportProtected

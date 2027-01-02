@@ -91,11 +91,13 @@ New local notes have staff access by default. The recipe can preserve the existi
 | copy number | `$t` | `copynumber` |
 | issue designation, transcribed | `$h` | `enumchron` |
 | status | `$7`, `$4`, `$1`, `$0`, `$5` (number, 0 = normal) | `notforloan`, `damaged`, `itemlost`, `withdrawn`, `restricted` |
-| price, replacement price | `$g`, `$v` (cents; nonnumeric values are ignored) | `price`, `replacementprice` |
+| price, replacement price | `$g`, `$v` (cents; how each way of writing is read: [items](items.md), item 54) | `price`, `replacementprice` |
 | acquisition date | `$d` | `dateaccessioned` |
+| who it came from, day of the replacement price | `$e`, `$w` ([items](items.md), items 49 to 52) | `booksellerid`, `replacementpricedate` |
+| own address | `$u`, when it is of the web (a `bf:electronicLocator` of the Item) | `uri` |
 | public note, staff note | `$z`, `$x` (each a `bf:note` statement of the Item, the staff one with the note type "internal"; [item batches](item-batches.md), items 19 and 20) | `itemnotes`, `itemnotes_nonpublic` |
 
-An unambiguous link between the barcode in `876$p` and an `863` via `$8` provides enumeration (`863$a–h`) and chronology (`863$i–m`) in dedicated fields. With a known installation, `952$9` identifies the item at that source. The other `952` subfields include data Koha calculates or maintains itself (`$6` call number sort key, `$l`, `$m`, `$s`, `$r`, `$w`, `$q` for circulation and control). They do not become columns and remain in the original record.
+An unambiguous link between the barcode in `876$p` and an `863` via `$8` provides enumeration (`863$a–h`) and chronology (`863$i–m`) in dedicated fields. With a known installation, `952$9` identifies the item at that source. The other `952` subfields include data Koha calculates or maintains itself (`$6` call number sort key, `$l`, `$m`, `$s`, `$r`, `$q` for circulation and control). They do not become columns and remain in the original record.
 
 ### 1.5 Export (`bibframe_to_marc`)
 
@@ -112,7 +114,7 @@ An unambiguous link between the barcode in `876$p` and an `863` via `$8` provide
      - **Languages.** The indicators and the other subfields of each `041` stay, among them "is or includes a translation" and the original language (item 6).
      - **Place, publisher and date.** When there are as many places as before, each new one is written where the old one was, and the same for publishers, so each publisher stays beside its place (`São Paulo : Farol ; Lisboa : Cais`). One taken away leaves alone; a place added goes after the publishers of the last one, and a publisher added after the last place or publisher. What did not change keeps its punctuation.
      - **Identifier.** The same number with another qualifier keeps its field, with the price (`$c`). Another number gets a field of its own: the price was of the other one.
-     - **Item.** A `952` belongs to the Item with its barcode. When the barcode is another, and no other Item has the old one, it belongs to the Item with the same inventory number, or with everything else the same. Its source (`$e`), `$9` and the other subfields the model does not hold stay.
+     - **Item.** A `952` belongs to the Item with its barcode. When the barcode is another, and no other Item has the old one, it belongs to the Item with the same inventory number, or with everything else the same. Its `$9` and the other subfields the model does not hold stay.
    - Changed item with the same barcode: retains the original `952` and changes only the mapped subfields (`$9`, `$6`, `$l`, `$r`… stay).
    - New item: new `952` after the others.
 5. Category: leader positions 06 and 07 through the reverse §1.1 table (book `am`, serial `as`, map `em`, score `cm`, sound recording `jm`, video `gm`, digital `mm`, visual `km`, mixed `pc`). A digital Instance without `007` gains `007` = `cr`.

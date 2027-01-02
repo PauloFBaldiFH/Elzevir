@@ -179,6 +179,7 @@ fn item(inventory: &str, status: ItemStatus) -> ItemData {
         status,
         acquired_on: None,
         notes: ItemNotes::default(),
+        origin: elzevir_app::catalog::ItemOrigin::default(),
     }
 }
 

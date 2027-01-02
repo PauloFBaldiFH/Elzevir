@@ -762,7 +762,10 @@ fn receive_items(
     connection
         .execute(
             "UPDATE items SET price_cents = ?2, replacement_price_cents = ?3, acquired_on = ?4,
-                 last_seen = ?4, row_version = row_version + 1
+                 last_seen = ?4, replacement_price_on = ?4, came_from = coalesce((
+                     SELECT v.name FROM order_lines l JOIN baskets b ON b.id = l.basket_id
+                     JOIN vendors v ON v.id = b.vendor_id WHERE l.id = ?1), came_from),
+                 row_version = row_version + 1
              WHERE id IN (SELECT item_id FROM order_line_items WHERE line_id = ?1)",
             params![
                 received.0,

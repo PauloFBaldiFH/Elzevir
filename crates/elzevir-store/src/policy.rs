@@ -7,7 +7,7 @@
 
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::circulation_rules::CirculationDeskError;
-use elzevir_app::marc_mapping::WarningField;
+use elzevir_app::marc_mapping::{KohaPrices, WarningField};
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::totals::PriceRounding;
@@ -75,6 +75,7 @@ use elzevir_domain::technical_policy::{
 };
 use elzevir_domain::uncounted_debts::UncountedDebts;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::borrow::Cow;
 
@@ -298,7 +299,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     authority_hierarchy, related_terms_in_search,
                     consider_heading_use, show_heading_use,
                     import_protected, import_fills, import_joins, import_keeps_missing,
-                    online_notice_days, player_sites, staff_api_call_days
+                    online_notice_days, player_sites, staff_api_call_days,
+                    koha_item_prices
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -337,6 +339,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     // The writer keeps only what is read; another text is no site.
                     player_sites: text(row, 31)?.as_deref().and_then(PlayerSites::parse),
                     staff_api_call_days: row.get(32)?,
+                    koha_item_prices: flag(row, 33)?,
                 })
             },
         )
@@ -358,7 +361,28 @@ pub(crate) fn warning_field(connection: &Connection) -> rusqlite::Result<Option<
     Ok(tag.as_deref().and_then(WarningField::read))
 }
 
+/// How an import keeps an Item's prices, when the library chose Koha's way; `today` is the
+/// day an Item that brings none gets (docs/specs/catalog/items.md, item 54a).
+pub(crate) fn koha_prices(
+    connection: &Connection,
+    today: Option<Date>,
+) -> rusqlite::Result<Option<KohaPrices>> {
+    let chosen = technical_row(connection)?.koha_item_prices == Some(true);
+    Ok(chosen.then_some(KohaPrices { today }))
+}
+
 impl ElzevirStore {
+    /// How an import of this library keeps an Item's prices, when it chose Koha's way.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    pub fn koha_prices(&self, today: Date) -> Result<Option<KohaPrices>, CatalogReadError> {
+        self.readers()
+            .read(|connection| koha_prices(connection, Some(today)))
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
     /// The field where the files of this library keep content warnings, for an import.
     ///
     /// # Errors

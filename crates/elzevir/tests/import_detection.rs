@@ -158,7 +158,7 @@ fn the_command_says_what_stays_only_in_the_original_record() {
                     (b'a', "MAIN"),
                     (b'y', "BOOK"),
                     (b'p', "1"),
-                    (b'g', "R$ 45,90"),
+                    (b'g', "45,90 (gift)"),
                 ],
             ),
         ],

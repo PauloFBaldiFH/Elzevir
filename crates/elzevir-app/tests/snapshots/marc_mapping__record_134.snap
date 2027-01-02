@@ -265,4 +265,6 @@ items:
       withdrawn: 0
       restricted: 0
     acquired_on: 2025-03-24
+    origin:
+      replacement_price_on: 2025-03-24
 source: ~

@@ -2028,7 +2028,7 @@ pub static MARC_COVERAGE: [FieldCoverage; 254] = [
     FieldCoverage {
         tag: "952",
         coverage: Coverage::Read,
-        left: "efju",
+        left: "fj",
         quiet: "lmnqrs",
         occurrences: Occurrences::All,
         place: None,

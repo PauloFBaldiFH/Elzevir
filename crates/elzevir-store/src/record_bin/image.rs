@@ -571,7 +571,8 @@ pub(super) fn item(connection: &Connection, id: ItemId) -> Result<ItemImage, Sto
                 i.call_number, i.copy_number, i.sublocation_id, s.name, i.collection_id, c.name,
                 i.not_for_loan, i.damaged, i.lost, i.withdrawn, i.restricted,
                 i.lost_on, i.damaged_on, i.withdrawn_on, i.price_cents,
-                i.replacement_price_cents, i.acquired_on, i.last_seen
+                i.replacement_price_cents, i.acquired_on, i.last_seen,
+                i.came_from, i.replacement_price_on
          FROM items i
          JOIN branches h ON h.id = i.home_branch
          JOIN branches a ON a.id = i.holding_branch
@@ -618,6 +619,8 @@ pub(super) fn item(connection: &Connection, id: ItemId) -> Result<ItemImage, Sto
                 replacement_price: row.get::<_, Option<i64>>(25)?.map(Money),
                 acquired_on: row.get(26)?,
                 last_seen: row.get(27)?,
+                came_from: row.get(28)?,
+                replacement_price_on: row.get(29)?,
                 numbering: None,
                 description: elzevir_domain::statement::Description::default(),
                 identities: Vec::new(),

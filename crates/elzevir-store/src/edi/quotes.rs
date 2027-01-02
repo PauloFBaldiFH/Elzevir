@@ -342,6 +342,7 @@ fn open(
         translations: crate::koha_types::read(db)
             .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?,
         warning_field: crate::policy::warning_field(db)?,
+        koha_prices: crate::policy::koha_prices(db, None)?,
         ..ImportOptions::default()
     };
     let Some(MarcQuote { read, first }) = MarcQuote::of(&file.bytes, &terms.marc, &options) else {

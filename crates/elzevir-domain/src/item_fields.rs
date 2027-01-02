@@ -8,8 +8,8 @@
 pub struct ItemFields(u32);
 
 impl ItemFields {
-    /// Every field the batch form changes, in its order.
-    pub const NAMES: [&'static str; 18] = [
+    /// Every field the batch form changes, in its order; the latest ones last.
+    pub const NAMES: [&'static str; 20] = [
         "home_branch",
         "holding_branch",
         "policy",
@@ -28,6 +28,8 @@ impl ItemFields {
         "restricted",
         "public_note",
         "staff_note",
+        "came_from",
+        "replacement_price_on",
     ];
 
     /// No field chosen, which limits nothing.

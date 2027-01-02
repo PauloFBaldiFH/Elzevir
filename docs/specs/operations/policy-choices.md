@@ -1942,6 +1942,12 @@
     an agreement is worth and a past visit is kept. Koha has neither, and keeps
     both with no end. None has a key in the file. Their effect is in
     [home delivery](../circulation/home-delivery.md), items 5 to 12.
+166. **The prices of Items in an import, in the group "Cataloging"**. Migration 548
+    adds `technical.cataloging.koha_item_prices` to `technical_settings`, off,
+    empty at first, changed with the permission `catalog_policy`. It has no Koha
+    preference: Koha always does as with it on (DEV-0115). It has no key in the
+    file, and the switch from Koha neither saves it nor follows it. Its effect is
+    in [items](../catalog/items.md), item 54a.
 
 ## 2. Koha origins
 

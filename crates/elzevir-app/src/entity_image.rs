@@ -588,6 +588,12 @@ pub struct ItemImage {
     pub replacement_price: Option<Money>,
     /// When it was acquired.
     pub acquired_on: Option<String>,
+    /// Who it came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub came_from: Option<String>,
+    /// When its replacement price was set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replacement_price_on: Option<String>,
     /// When it was last seen.
     pub last_seen: Option<String>,
     /// Its serial numbering.

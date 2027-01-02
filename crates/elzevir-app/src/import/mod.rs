@@ -92,6 +92,9 @@ pub struct ImportOptions {
     /// The field where the library's files keep content warnings (docs/specs/catalog/
     /// marc21-mapping.md, "Content warnings").
     pub warning_field: Option<crate::marc_mapping::WarningField>,
+    /// Koha's way with the prices of an Item, when the library chose it
+    /// (docs/specs/catalog/items.md, item 54a).
+    pub koha_prices: Option<crate::marc_mapping::KohaPrices>,
 }
 
 impl Default for ImportOptions {
@@ -109,6 +112,7 @@ impl Default for ImportOptions {
             translations: TypeTranslations::default(),
             koha_headings: None,
             warning_field: None,
+            koha_prices: None,
         }
     }
 }
@@ -654,7 +658,7 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFai
     let already_utf8 = parsed.leader().get(9) == Some(&b'a');
     let mut record = Record::from_ref(&parsed);
     if unimarc::recognizes(&record) {
-        let model = unimarc::map(record, bytes, options.warning_field)?;
+        let model = unimarc::map(record, bytes, options)?;
         return Ok((model, SourceLeft::of(None)));
     }
     let detected = record.marc21_to_utf8();
@@ -681,7 +685,8 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFai
     // The source keeps `$9` as Koha had it; only the mapping follows it (item 39 of
     // authority-merge.md), and it keeps the content warnings in the library's field.
     let headings = options.koha_headings.as_deref();
-    let follows = headings.is_some() || options.warning_field.is_some();
+    let prices = options.koha_prices;
+    let follows = headings.is_some() || options.warning_field.is_some() || prices.is_some();
     let followed = follows.then(|| {
         let mut followed = record.clone();
         if let Some(headings) = headings {
@@ -689,6 +694,9 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFai
         }
         if let Some(field) = options.warning_field {
             field.follow(&record, &mut followed);
+        }
+        if let Some(prices) = prices {
+            prices.follow(&mut followed);
         }
         followed
     });
@@ -702,7 +710,7 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFai
             &mut model.instance.description,
         );
     }
-    Ok((model, SourceLeft::of(Some(&record))))
+    Ok((model, SourceLeft::of(Some((&record, prices)))))
 }
 
 fn collect<P: PendingRecord>(waiting: &mut Waiting<P>, report: &mut ImportReport) {

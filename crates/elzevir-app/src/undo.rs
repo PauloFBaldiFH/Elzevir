@@ -643,6 +643,8 @@ mod tests {
             price: None,
             replacement_price: None,
             acquired_on: None,
+            came_from: None,
+            replacement_price_on: None,
             last_seen: None,
             numbering: None,
             description: Description::default(),

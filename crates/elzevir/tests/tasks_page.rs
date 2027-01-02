@@ -191,6 +191,7 @@ fn book(store: &ElzevirStore, barcode: &str) {
                 status: ItemStatus::default(),
                 acquired_on: None,
                 notes: ItemNotes::default(),
+                origin: elzevir_app::catalog::ItemOrigin::default(),
             },
         }))),
     );

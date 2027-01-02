@@ -822,6 +822,7 @@ async fn submit(
             Ok(
                 VendorOutput::Deleted(_)
                 | VendorOutput::Switched { .. }
+                | VendorOutput::ItemSourcesNamed(_)
                 | VendorOutput::PaymentMethodChanged
                 | VendorOutput::ContractSaved(_)
                 | VendorOutput::ContractDeleted(_),
@@ -967,6 +968,7 @@ pub(crate) async fn delete(
             Ok(
                 VendorOutput::Saved { .. }
                 | VendorOutput::Switched { .. }
+                | VendorOutput::ItemSourcesNamed(_)
                 | VendorOutput::PaymentMethodChanged
                 | VendorOutput::ContractSaved(_)
                 | VendorOutput::ContractDeleted(_),

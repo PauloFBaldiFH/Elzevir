@@ -1580,10 +1580,12 @@ pub(crate) fn insert_item(
         "INSERT INTO items (id, instance_id, barcode, inventory_number, home_branch,
                             holding_branch, policy_id, call_number, sublocation_id,
                             collection_id, price_cents, replacement_price_cents, copy_number,
-                            not_for_loan, damaged, lost, withdrawn, restricted, acquired_on)
+                            not_for_loan, damaged, lost, withdrawn, restricted, acquired_on,
+                            came_from, replacement_price_on)
          VALUES (max(coalesce((SELECT max(id) FROM items), 0),
                      coalesce((SELECT max(id) FROM deleted_items), 0)) + 1,
-                 ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+                 ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+                 ?19, ?20)",
         params![
             instance.0,
             item.barcode,
@@ -1602,7 +1604,9 @@ pub(crate) fn insert_item(
             item.status.lost,
             item.status.withdrawn,
             item.status.restricted,
-            item.acquired_on
+            item.acquired_on,
+            item.origin.came_from,
+            item.origin.replacement_price_on
         ],
     );
     match inserted {
@@ -1610,6 +1614,7 @@ pub(crate) fn insert_item(
             let id = ItemId(connection.last_insert_rowid());
             store_issue(connection, id, item)?;
             store_notes(connection, id, &item.notes)?;
+            crate::item_origin::store_address(connection, id, item.origin.address.as_deref())?;
             Ok(id)
         }
         Err(e) if is_constraint(&e) => Err(refused(CatalogRefusal::BarcodeTaken(
@@ -1765,6 +1770,15 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<BTreeMap<ItemId, ItemNotes>, CatalogReadError> {
         self.readers()
             .read(|c| item_notes(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn item_addresses(
+        &self,
+        instance: InstanceId,
+    ) -> Result<BTreeMap<ItemId, String>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::item_origin::addresses(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

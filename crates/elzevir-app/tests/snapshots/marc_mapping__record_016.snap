@@ -181,6 +181,8 @@ items:
       withdrawn: 2
       restricted: 0
     acquired_on: 2025-03-24
+    origin:
+      replacement_price_on: 2025-03-24
   - barcode: "8888"
     inventory_number: ~
     home_branch: MAIN
@@ -199,6 +201,8 @@ items:
       withdrawn: 0
       restricted: 0
     acquired_on: 2025-03-24
+    origin:
+      replacement_price_on: 2025-03-24
   - barcode: "8900"
     inventory_number: ~
     home_branch: MAIN
@@ -217,4 +221,6 @@ items:
       withdrawn: 2
       restricted: 0
     acquired_on: 2025-03-24
+    origin:
+      replacement_price_on: 2025-03-24
 source: ~

@@ -2143,6 +2143,8 @@ pub struct ItemLine {
     /// Its public note (`952$z`); the staff note never reaches the public pages
     /// (item-batches.md, item 19).
     pub note: Option<String>,
+    /// Its own address, when it may become a link (items.md, item 53).
+    pub address: Option<String>,
 }
 
 /// The fields of a record page, in two blocks: `work` for its Work's canvas block and

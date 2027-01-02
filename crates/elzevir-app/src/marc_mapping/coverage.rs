@@ -6,6 +6,7 @@
 use elzevir_data::marc_coverage::{self, Coverage, FieldCoverage, Occurrences};
 use elzevir_marc::{Field, Record};
 
+use super::locators::is_web;
 use super::{DataField, books, instance, items};
 
 /// Which part of a field stayed in the source.
@@ -175,6 +176,10 @@ fn data_left(
         {
             codes.insert(subfield.code);
         }
+    }
+    // An Item's address is kept when it is one of the web.
+    if tag == *b"952" && field.raw(b'u').is_some_and(|address| !is_web(&address)) {
+        codes.insert(b'u');
     }
     (!codes.is_empty()).then_some((LeftPart::Subfields, codes))
 }

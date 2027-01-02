@@ -277,6 +277,7 @@ fn add_item(store: &ElzevirStore, instance: InstanceId, barcode: &str, branch: &
                     status: ItemStatus::default(),
                     acquired_on: None,
                     notes: ItemNotes::default(),
+                    origin: elzevir_app::catalog::ItemOrigin::default(),
                 },
             },
         ))),

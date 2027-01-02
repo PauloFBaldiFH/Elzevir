@@ -1,3 +1,9 @@
+-- Undo migration 548 (where an Item came from).
+ALTER TABLE technical_settings DROP COLUMN koha_item_prices;
+ALTER TABLE items DROP COLUMN came_from;
+ALTER TABLE items DROP COLUMN replacement_price_on;
+ALTER TABLE deleted_items DROP COLUMN came_from;
+ALTER TABLE deleted_items DROP COLUMN replacement_price_on;
 -- Undo migration 547 (names for the numbers of "restricted").
 CREATE TABLE item_status_names_before (
     kind   TEXT NOT NULL CHECK (kind IN ('lost', 'damaged', 'withdrawn', 'not_for_loan')),

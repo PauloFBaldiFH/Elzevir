@@ -16,7 +16,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, ItemData,
-    ItemNotes, ItemStatus, NewIdentifier, NewInstance, NewItem, NewRecord, RecordItems,
+    ItemNotes, ItemOrigin, ItemStatus, NewIdentifier, NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::export::{RecordFormat, export_record};
@@ -160,6 +160,7 @@ fn search_then_record_then_a_new_item_shows_up() {
                     },
                     acquired_on: None,
                     notes: ItemNotes::default(),
+                    origin: ItemOrigin::default(),
                 },
             },
         ))))
@@ -1024,6 +1025,11 @@ fn an_items_public_note_is_public_and_its_staff_note_is_not() {
             staff: Some("Conferir lombada solta".to_owned()),
             parts: None,
         },
+        origin: ItemOrigin {
+            came_from: Some("Doadora fictícia".to_owned()),
+            replacement_price_on: None,
+            address: Some("https://example.org/copia".to_owned()),
+        },
         ..ItemData::new(
             &code_of(elzevir_app::codes::CodeTable::Branch),
             &code_of(elzevir_app::codes::CodeTable::ItemType),
@@ -1042,10 +1048,13 @@ fn an_items_public_note_is_public_and_its_staff_note_is_not() {
     assert_eq!(record.matches(" has-note\"").count(), 1, "{record}");
     assert!(record.contains("<span class=\"item-pill-note\">Exemplar com dedicatória</span>"));
     assert!(!record.contains("Conferir lombada"));
+    // Its own address opens it; who it came from is the staff's (items.md, items 49 and 53).
+    assert!(record.contains("class=\"item-pill-online\" href=\"https://example.org/copia\""));
+    assert!(!record.contains("Doadora fictícia"));
 
     let (status, json) = get(&app, &format!("/api/v1/instances/{}", instance.0));
     assert_eq!(status, StatusCode::OK);
     assert_eq!(json.matches("\"note\":").count(), 1, "{json}");
     assert!(json.contains("\"note\":\"Exemplar com dedicatória\""));
-    assert!(!json.contains("Conferir lombada"));
+    assert!(!json.contains("Conferir lombada") && !json.contains("Doadora"));
 }

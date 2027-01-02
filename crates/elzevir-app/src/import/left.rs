@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use elzevir_data::marc_coverage::Coverage;
 use elzevir_marc::Record;
 
-use crate::marc_mapping::{Codes, LeftPart, RecordLeft, left_in_source};
+use crate::marc_mapping::{Codes, KohaPrices, LeftPart, RecordLeft, left_in_source};
 
 /// How many Items with a price that was not read are named; the count has them all.
 pub const PRICES_NAMED: usize = 100;
@@ -23,10 +23,15 @@ pub(super) enum SourceLeft {
 }
 
 impl SourceLeft {
-    /// What `record` leaves; `None` counts it as not measured.
-    pub(super) fn of(record: Option<&Record>) -> Self {
-        record.map_or(Self::Unmeasured, |record| {
-            Self::Marc(left_in_source(record))
+    /// What a record leaves, with Koha's way of keeping prices when the library chose it;
+    /// `None` counts the record as not measured.
+    pub(super) fn of(read: Option<(&Record, Option<KohaPrices>)>) -> Self {
+        read.map_or(Self::Unmeasured, |(record, prices)| {
+            let mut left = left_in_source(record);
+            if prices.is_some() {
+                left.prices = KohaPrices::dropped(record);
+            }
+            Self::Marc(left)
         })
     }
 }

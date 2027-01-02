@@ -29,6 +29,8 @@ pub(crate) struct VendorsDone {
     pub(crate) methods_added: usize,
     /// Contracts brought (item 25.6).
     pub(crate) contracts: usize,
+    /// Items whose source, a vendor's Koha number, became its name.
+    pub(crate) sources_named: usize,
 }
 
 /// The vendors, one command each, before the serial subscriptions that name them.
@@ -62,6 +64,14 @@ pub(crate) fn migrate(
             done.contacts += contacts;
         }
     }
+    let answer = store
+        .submit(WriteCommand::Vendors(VendorCommand::NameItemSources))
+        .map_err(|e| e.to_string())?
+        .wait()
+        .map_err(|e| e.to_string())?;
+    if let WriteOutput::Vendors(VendorOutput::ItemSourcesNamed(named)) = answer {
+        done.sources_named = named;
+    }
     Ok((done, read))
 }
 
@@ -91,6 +101,10 @@ fn acquisitions_counts(done: &VendorsDone, read: &VendorsRead) -> Vec<(usize, &'
         ),
         (done.methods_added, "payment methods added to the list"),
         (done.contracts, "contracts brought"),
+        (
+            done.sources_named,
+            "items whose source was a vendor's number in Koha, given its name",
+        ),
         (
             read.contracts.names_cut,
             "contract names cut to 50 characters",

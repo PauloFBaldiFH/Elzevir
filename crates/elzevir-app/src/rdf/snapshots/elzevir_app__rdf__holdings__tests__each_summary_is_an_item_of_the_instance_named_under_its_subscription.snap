@@ -163,7 +163,11 @@ expression: write_turtle(&graph)
     bf:immediateAcquisition [
         a bf:ImmediateAcquisition ;
         rdfs:label "gift" ;
-        bf:date "2020-03-01"
+        bf:date "2020-03-01" ;
+        bf:note [
+            a bf:Note ;
+            rdfs:label "Livraria Fictícia"
+        ]
     ] ;
     bf:usageAndAccessPolicy [
         a bf:UsePolicy ;

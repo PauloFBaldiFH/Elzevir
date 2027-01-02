@@ -14,7 +14,8 @@ use elzevir_marc::{Field, Record, Subfield, Tag};
 use std::borrow::Cow;
 
 use super::instance::{IDENTIFIER_TAGS, NOTE_TAGS, OCLC_PREFIX, identifier_of, note_of, tidy};
-use super::items::{defaults, item_of};
+use super::items::{cents, defaults, item_of};
+use super::locators::is_web;
 use super::work::{
     ALL_SUBJECT_TAGS, CONTRIBUTION_TAGS, LOCAL_SOURCE, contribution_of, name_part_code,
     subjects_in, uncontrolled_indicator,
@@ -614,7 +615,7 @@ fn write_lists(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>) 
             |item| item_field(item, None),
             |was, item, field| {
                 // A changed Item keeps the subfields its `952` has and the model does not
-                // (`$9`, `$6`, the source in `$e`...).
+                // (`$9`, `$6`...).
                 renamed::is_the_item(was, item, items).then(|| item_field(item, Some(field)))
             },
         );
@@ -946,13 +947,37 @@ fn note_field(note: &NewNote) -> Field {
     data_field(tag, indicators, &[(b'a', note.text.as_str())])
 }
 
+/// The subfields of a `952` whose value is not one the model holds: a price that is no
+/// number and an address that is not of the web.
+fn unread_in(field: &Field) -> Vec<u8> {
+    let Field::Data {
+        indicators,
+        subfields,
+        ..
+    } = field
+    else {
+        return Vec::new();
+    };
+    let field = DataField {
+        indicators: *indicators,
+        subfields,
+    };
+    let price = |code| field.raw(code).is_some_and(|price| cents(&price).is_none());
+    let address = field.raw(b'u').is_some_and(|address| !is_web(&address));
+    [(b'g', price(b'g')), (b'v', price(b'v')), (b'u', address)]
+        .into_iter()
+        .filter_map(|(code, unread)| unread.then_some(code))
+        .collect()
+}
+
 /// A `952` for `item`: the mapped subfields set on `base` (or on a new field).
 fn item_field(item: &ItemData, base: Option<&Field>) -> Field {
     let money = |m: Option<elzevir_domain::catalog::Money>| {
         m.map(|m| format!("{}.{:02}", m.0 / 100, m.0 % 100))
     };
     let number = |n: i64| (n != 0).then(|| n.to_string());
-    let values: [(u8, Option<String>); 21] = [
+    let origin = &item.origin;
+    let values: [(u8, Option<String>); 24] = [
         (b'0', number(item.status.withdrawn)),
         (b'1', number(item.status.lost)),
         (b'3', item.notes.parts.clone()),
@@ -964,13 +989,16 @@ fn item_field(item: &ItemData, base: Option<&Field>) -> Field {
         (b'b', Some(item.holding_branch.clone())),
         (b'c', item.location.clone()),
         (b'd', item.acquired_on.clone()),
+        (b'e', origin.came_from.clone()),
         (b'g', money(item.price)),
         (b'i', item.inventory_number.clone()),
         (b'o', item.call_number.clone()),
         (b'p', item.barcode.clone()),
         (b't', item.copy_number.clone()),
         (b'h', item.issue_statement.clone()),
+        (b'u', origin.address.clone()),
         (b'v', money(item.replacement_price)),
+        (b'w', origin.replacement_price_on.clone()),
         (b'x', item.notes.staff.clone()),
         (b'y', Some(item.item_type.clone())),
         (b'z', item.notes.public.clone()),
@@ -982,7 +1010,12 @@ fn item_field(item: &ItemData, base: Option<&Field>) -> Field {
                 .unwrap_or_else(|| data_field(*b"952", *b"  ", &[])),
         ],
     };
+    let unread = base.map_or_else(Vec::new, unread_in);
     for (code, value) in &values {
+        // What the field says in a way the model cannot hold is not taken off.
+        if value.is_none() && unread.contains(code) {
+            continue;
+        }
         let keep_zero = base.is_some() && matches!(code, b'0' | b'1' | b'4' | b'5' | b'7');
         let value = match value {
             None if keep_zero => Some("0".to_owned()),

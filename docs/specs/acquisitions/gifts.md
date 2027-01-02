@@ -84,7 +84,7 @@ It is delivered in three parts:
 
 ## 2. Origin in Koha
 
-Koha 26.05.06 has no entity for a gift. `aqbasket` with a vendor named "gift" and `aqorders` at price zero is what its community does; the item's `booksellerid` (`952$e`) is free text that some libraries fill with "Doação". The switch keeps bringing baskets, vendors and that text as they are. **A gift is not deduced from any of them**: "Doação" in a free field may be the vendor, a note or a mistake, and a source written by guess would enter the library's inventory reports as a fact.
+Koha 26.05.06 has no entity for a gift. `aqbasket` with a vendor named "gift" and `aqorders` at price zero is what its community does; the item's `booksellerid` (`952$e`) is free text that some libraries fill with "Doação". The switch keeps bringing baskets, vendors and that text as they are (the text is who the Item came from: [items](../catalog/items.md), items 49 to 51). **A gift is not deduced from any of them**: "Doação" in a free field may be the vendor, a note or a mistake, and a source written by guess would enter the library's inventory reports as a fact.
 
 ## 3. Parity
 

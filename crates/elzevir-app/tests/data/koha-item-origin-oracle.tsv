@@ -1,0 +1,15 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/item_origin.pl
+# step	what was written	price	replacement price	its date	booksellerid	uri
+prices imported	45,90	-	-	TODAY	-	-
+prices imported	45.90	45.90	45.90	TODAY	-	-
+prices imported	R$ 45,90	-	-	TODAY	-	-
+prices imported	1.234,56	-	-	TODAY	-	-
+prices imported	1,234.56	-	-	TODAY	-	-
+prices imported	1234,56	-	-	TODAY	-	-
+prices imported	45,9	-	-	TODAY	-	-
+prices imported	doacao	-	-	TODAY	-	-
+the three imported	$e $u $v $w	-	45.90	2020-03-04	Doacao de Fulana Ficticia	https://example.org/ficticio
+the call number edited	-	-	45.90	2020-03-04	Doacao de Fulana Ficticia	https://example.org/ficticio
+exported	$e=Doacao de Fulana Ficticia $u=https://example.org/ficticio $v=45.90 $w=2020-03-04 $o=869 F2
+the replacement price edited	50.00	-	50.00	2020-03-04	Doacao de Fulana Ficticia	https://example.org/ficticio
+imported with no date	10.00	-	10.00	TODAY	-	-

@@ -167,6 +167,7 @@ pub(super) static ITEM: Entity = Entity {
             .column("collection_id")
             .optional(),
         Field::new("acquired_on", "item-batches-field-acquired_on", Kind::Date).optional(),
+        Field::new("came_from", "item-batches-field-came_from", Kind::Text).optional(),
         Field::new("last_seen", "studio-field-last-seen", Kind::Date).optional(),
         Field::new("price", "item-batches-field-price", Kind::Money)
             .column("price_cents")
@@ -177,6 +178,12 @@ pub(super) static ITEM: Entity = Entity {
             Kind::Money,
         )
         .column("replacement_price_cents")
+        .optional(),
+        Field::new(
+            "replacement_price_on",
+            "item-batches-field-replacement_price_on",
+            Kind::Date,
+        )
         .optional(),
         Field::new("lost", "item-batches-field-lost", Kind::YesNo),
         Field::new("lost_status", "studio-field-lost-status", status("lost"))

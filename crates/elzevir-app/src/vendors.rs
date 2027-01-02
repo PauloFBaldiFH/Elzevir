@@ -40,6 +40,9 @@ pub enum VendorCommand {
     /// Adds a Koha vendor with its contacts, fitted by the switch (item 13). A vendor an
     /// earlier switch brought, still there, is left as it is.
     MigrateKoha(Box<crate::koha_migration::KohaVendor>),
+    /// Writes the vendors' names in the Items Koha gave their numbers, once the switch
+    /// brought both (docs/specs/catalog/items.md, item 51).
+    NameItemSources,
     /// Adds, renames or removes a payment method of the library's list (item 18).
     ChangePaymentMethod(PaymentMethodChange),
     /// Adds a contract to a vendor (item 22).
@@ -69,6 +72,7 @@ impl VendorCommand {
             Self::Edit { .. } => "acquisitions.edit_vendor",
             Self::Delete { .. } => "acquisitions.delete_vendor",
             Self::MigrateKoha(_) => "acquisitions.migrate_koha_vendor",
+            Self::NameItemSources => "acquisitions.name_item_sources",
             Self::ChangePaymentMethod(_) => "acquisitions.change_payment_method",
             Self::AddContract { .. } => "acquisitions.add_contract",
             Self::EditContract { .. } => "acquisitions.edit_contract",
@@ -109,6 +113,8 @@ pub enum VendorOutput {
         /// What the writer fitted.
         fitted: VendorSwitched,
     },
+    /// How many Items have a vendor's name in the place of its Koha number.
+    ItemSourcesNamed(usize),
     /// The list of payment methods changed (item 18).
     PaymentMethodChanged,
     /// The contract is saved (item 22).

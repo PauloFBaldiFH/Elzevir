@@ -251,6 +251,8 @@ items:
       withdrawn: 0
       restricted: 0
     acquired_on: 2025-03-24
+    origin:
+      replacement_price_on: 2025-03-24
   - barcode: "21819"
     inventory_number: ~
     home_branch: MAIN
@@ -269,6 +271,8 @@ items:
       withdrawn: 0
       restricted: 0
     acquired_on: 2025-03-24
+    origin:
+      replacement_price_on: 2025-03-24
   - barcode: "24490"
     inventory_number: ~
     home_branch: MAIN
@@ -287,4 +291,7 @@ items:
       withdrawn: 0
       restricted: 0
     acquired_on: 2025-07-22
+    origin:
+      came_from: Doação
+      replacement_price_on: 2025-07-22
 source: ~

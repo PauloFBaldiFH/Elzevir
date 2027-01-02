@@ -253,7 +253,7 @@
     {"tag": "886", "status": "not_converted"},
     {"tag": "887", "status": "not_converted"},
     {"tag": "942", "status": "read", "quiet": "acehikms"},
-    {"tag": "952", "status": "read", "left": "efju", "quiet": "lmnqrs"},
+    {"tag": "952", "status": "read", "left": "fj", "quiet": "lmnqrs"},
     {"tag": "999", "status": "system"}
   ]
 }

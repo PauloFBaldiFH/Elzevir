@@ -41,6 +41,8 @@ pub struct HeldItem {
     pub chronology: Option<String>,
     /// Date of acquisition, ISO 8601 as written.
     pub acquired_on: Option<String>,
+    /// Who it came from, in the library's words; only the staff's copies have it.
+    pub came_from: Option<String>,
     /// How the library came to have it, when that is known.
     pub source: Option<ItemSource>,
     /// Circulation status numbers.
@@ -101,13 +103,16 @@ pub(super) fn item_node(item: &HeldItem, instance: &str, base: &IriBase) -> Node
             node.node("enumerationAndChronology", Node::labelled(class, value));
         }
     }
-    if item.acquired_on.is_some() || item.source.is_some() {
+    if item.acquired_on.is_some() || item.source.is_some() || item.came_from.is_some() {
         let mut acquisition = match item.source {
             Some(source) => Node::labelled("ImmediateAcquisition", source.as_str()),
             None => Node::blank("ImmediateAcquisition"),
         };
         if let Some(date) = &item.acquired_on {
             acquisition.text("date", date);
+        }
+        if let Some(from) = &item.came_from {
+            acquisition.node("note", Node::labelled("Note", from));
         }
         node.node("immediateAcquisition", acquisition);
     }

@@ -1100,9 +1100,10 @@ fn restore_item(
                                 call_number, copy_number, not_for_loan, damaged, lost, withdrawn,
                                 restricted, price_cents, replacement_price_cents, acquired_on,
                                 row_version, inventory_number, sublocation_id, collection_id,
-                                last_seen, lost_on, damaged_on, withdrawn_on)
+                                last_seen, lost_on, damaged_on, withdrawn_on,
+                                came_from, replacement_price_on)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                     ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
+                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)",
             params![
                 item.id.0,
                 item.instance.0,
@@ -1127,7 +1128,9 @@ fn restore_item(
                 item.last_seen,
                 item.lost_on,
                 item.damaged_on,
-                item.withdrawn_on
+                item.withdrawn_on,
+                item.came_from,
+                item.replacement_price_on
             ],
         )
         .map_err(storage)?;

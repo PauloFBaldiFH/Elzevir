@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A bibliographic UNIMARC projection. The unmodified ISO record remains available
 //! even for fields without a MARC21 equivalent.
-use super::RecordFailure;
+use super::{ImportOptions, RecordFailure};
 use crate::catalog::{NewRecord, OriginalRecord};
-use crate::marc_mapping::{WarningField, marc_to_bibframe};
+use crate::marc_mapping::marc_to_bibframe;
 use elzevir_marc::{NoteBlock, Record};
 
 pub(super) fn recognizes(record: &Record) -> bool {
@@ -13,11 +13,11 @@ pub(super) fn recognizes(record: &Record) -> bool {
 pub(super) fn map(
     mut record: Record,
     bytes: Vec<u8>,
-    warning_field: Option<WarningField>,
+    options: &ImportOptions,
 ) -> Result<NewRecord, RecordFailure> {
     let (declared, decoded) = decode(&mut record)?;
     let mut mapped = crate::unimarc::to_marc21(&record);
-    if let Some(field) = warning_field {
+    if let Some(field) = options.warning_field {
         field.follow(&record, &mut mapped);
     }
     mapped.split_long_notes(NoteBlock::Marc21);
@@ -25,6 +25,10 @@ pub(super) fn map(
     mapped
         .write_iso2709(&mut normalized)
         .map_err(RecordFailure::Source)?;
+    // Only the mapping follows it; the normalized record keeps the prices as written.
+    if let Some(prices) = options.koha_prices {
+        prices.follow(&mut mapped);
+    }
     let mut model = marc_to_bibframe(&mapped, Some(normalized)).map_err(RecordFailure::Mapping)?;
     model.instance.original = Some(OriginalRecord {
         serialization: "ISO 2709".into(),

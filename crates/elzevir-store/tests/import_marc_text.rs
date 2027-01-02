@@ -23,7 +23,7 @@ use elzevir_marc::{Field, Limits, MarcReader, Record};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 const SOURCE: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-staff-bibs-1-200.mrc");
-const I1_DIGEST: &str = "a240da9e5a1f7092";
+const I1_DIGEST: &str = "b5fcc09da136a3cb";
 const LEADER: &str = "=LDR  00000nam a2200000 a 4500\n";
 
 fn records(iso: &[u8]) -> Vec<Record> {
