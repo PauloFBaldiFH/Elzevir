@@ -8,12 +8,13 @@ use elzevir_ai::{
     capture::{CaptureError, PhotoReading, read_catalog_photos},
     provider::{
         Usage,
-        transport::{HttpsProvider, TransportError},
+        transport::{HttpsProvider, PhotoError, TransportError},
         valid_model,
     },
     subjects::{SubjectReading, SubjectTerms, read_subject_photos},
     suggestions::{GapError, GapOutcome, suggest_catalog_gaps},
 };
+use elzevir_app::ai_control::AiCause;
 use elzevir_app::{
     ai_center::AiCenterStore as _,
     capture_usage::{
@@ -232,6 +233,7 @@ impl Audit {
         let reply = send().await;
         let store = Arc::clone(&self.store);
         spawn_blocking(move || {
+            let mut why = None;
             let (outcome, usage) = match reply {
                 Reply::Validated(Some(values), usage) => {
                     let receipt = (actor, scope, authorization);
@@ -242,8 +244,14 @@ impl Audit {
                 }
                 Reply::Validated(None, usage) => (Outcome::Empty, usage),
                 Reply::Rejected(usage) => (Outcome::Rejected, usage),
-                Reply::Failed => (Outcome::Failed, None),
-                Reply::NotSent => (Outcome::NotSent, None),
+                Reply::Failed(cause) => {
+                    why = cause;
+                    (Outcome::Failed, None)
+                }
+                Reply::NotSent(cause) => {
+                    why = cause;
+                    (Outcome::NotSent, None)
+                }
             };
             store
                 .audit_capture(
@@ -259,7 +267,7 @@ impl Audit {
             if outcome == Outcome::Empty {
                 Ok(None)
             } else {
-                Err(Error::Unavailable)
+                Err(why.map_or(Error::Unavailable, Error::Provider))
             }
         })
         .await
@@ -342,8 +350,22 @@ fn counters(usage: Usage) -> ReportedUsage {
 enum Reply<T> {
     Validated(Option<T>, Option<Usage>),
     Rejected(Option<Usage>),
-    Failed,
-    NotSent,
+    Failed(Option<AiCause>),
+    NotSent(Option<AiCause>),
+}
+
+/// [`told`], for a reading of photographs.
+fn photo_trouble(error: PhotoError) -> Option<AiCause> {
+    match error {
+        PhotoError::Exchange(error) => told(error),
+        _ => None,
+    }
+}
+
+/// The cause of a failed exchange that somebody can act on; the others say nothing of use.
+fn told(error: TransportError) -> Option<AiCause> {
+    let cause = crate::ai_center::failure(error).cause;
+    (!matches!(cause, AiCause::Provider | AiCause::Server)).then_some(cause)
 }
 
 impl<T> Reply<T> {
@@ -351,8 +373,10 @@ impl<T> Reply<T> {
         match reply {
             Ok((values, usage)) => Self::Validated(values, usage),
             Err(CaptureError::InvalidProposal { usage, .. }) => Self::Rejected(usage),
-            Err(CaptureError::Photo(error)) if error.nothing_sent() => Self::NotSent,
-            Err(CaptureError::Photo(_)) => Self::Failed,
+            Err(CaptureError::Photo(error)) if error.nothing_sent() => {
+                Self::NotSent(photo_trouble(error))
+            }
+            Err(CaptureError::Photo(error)) => Self::Failed(photo_trouble(error)),
         }
     }
 }
@@ -376,9 +400,9 @@ impl From<Result<GapOutcome, GapError>> for Reply<Proposal> {
             Err(GapError::InvalidProposal { usage, .. } | GapError::OutsideRequest { usage }) => {
                 Self::Rejected(usage)
             }
-            Err(GapError::Exchange(error)) if error.nothing_sent() => Self::NotSent,
-            Ok(GapOutcome::NotRequested) => Self::NotSent,
-            Err(GapError::Exchange(_)) => Self::Failed,
+            Err(GapError::Exchange(error)) if error.nothing_sent() => Self::NotSent(told(error)),
+            Ok(GapOutcome::NotRequested) => Self::NotSent(None),
+            Err(GapError::Exchange(error)) => Self::Failed(told(error)),
         }
     }
 }

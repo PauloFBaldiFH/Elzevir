@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, reason = "synthetic institution fixtures")]
 
 use super::*;
+use elzevir_ai::provider::ProviderError;
 use elzevir_ai::validate_proposal;
 use elzevir_app::{
     capture_usage::{DailyLimit, LimitOf},
@@ -322,11 +323,31 @@ async fn what_never_left_gives_its_place_back_and_a_doubt_does_not() {
         TransportError::Unreachable,
     ] {
         let result = run(exchange(error)).await;
-        assert!(matches!(result, Err(Error::Unavailable)), "{error}");
+        let said = match result {
+            Err(Error::Provider(AiCause::Network)) => error == TransportError::Unreachable,
+            Err(Error::Unavailable) => error == TransportError::Busy,
+            _ => false,
+        };
+        assert!(said, "{error}");
     }
     // The deadline proves nothing about what left, so this one takes the only place.
     let result = run(exchange(TransportError::Timeout)).await;
-    assert!(matches!(result, Err(Error::Unavailable)));
+    assert!(matches!(result, Err(Error::Provider(AiCause::Network))));
     let result = run(exchange(TransportError::Timeout)).await;
     assert!(matches!(result, Err(Error::DailyLimit(_))));
+}
+
+/// The operator is told a refused key from an account with no credit.
+#[test]
+fn a_reading_that_failed_says_what_somebody_can_act_on() {
+    let cause = |error| match Reply::<Proposal>::of_photos(Err(CaptureError::Photo(
+        PhotoError::Exchange(TransportError::Protocol(error)),
+    ))) {
+        Reply::Failed(cause) => cause,
+        _ => panic!("the exchange failed"),
+    };
+    assert_eq!(cause(ProviderError::Unauthorized), Some(AiCause::Key));
+    assert_eq!(cause(ProviderError::Http(402)), Some(AiCause::Limit));
+    assert_eq!(cause(ProviderError::Unavailable), Some(AiCause::Network));
+    assert_eq!(cause(ProviderError::Http(418)), None);
 }

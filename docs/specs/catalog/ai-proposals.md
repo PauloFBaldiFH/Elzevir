@@ -119,6 +119,9 @@ a record of any age, so it stays apart from the station, which only creates reco
    reads the rest of a refused form, up to 64 MiB and for 30 seconds, and throws it away:
    a browser that is still sending when the connection closes shows an error of its own
    in the place of the refusal.
+   When the provider refused the key, has no credit left, or could not be reached, this
+   screen and the capture station say which of them it was. Any other failure of the
+   provider keeps the general text.
 
 Out: creating subjects, choosing by the model, classification numbers, and names of
 persons as contributors.

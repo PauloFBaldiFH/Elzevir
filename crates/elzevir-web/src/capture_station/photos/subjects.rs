@@ -12,6 +12,7 @@ use axum::extract::{DefaultBodyLimit, Form, Multipart, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use elzevir_app::ai_control::AiCause;
 use elzevir_app::assistant::{EditSide, MoreSubjects, WorkSubjects, more_subjects, work_subjects};
 use elzevir_app::editing::EditFailed;
 use elzevir_app::staff::Permission;
@@ -271,6 +272,13 @@ fn why(t: &I18n, error: &CaptureApprovalError) -> Told {
         | CaptureApprovalError::Unavailable => {
             (StatusCode::SERVICE_UNAVAILABLE, "photo-subjects-failed")
         }
+        CaptureApprovalError::Provider(AiCause::Network) => {
+            (StatusCode::SERVICE_UNAVAILABLE, "photo-subjects-network")
+        }
+        CaptureApprovalError::Provider(cause) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            super::super::provider_trouble(*cause).unwrap_or("photo-subjects-failed"),
+        ),
     };
     Told::refused(t, status, key)
 }

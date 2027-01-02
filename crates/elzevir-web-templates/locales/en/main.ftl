@@ -23819,6 +23819,7 @@ capture-photos-wait = Opening the transcription…
 capture-photos-result = Transcription from photographs
 capture-photos-invalid = Check that the images are legible JPEGs within the size limits.
 capture-photos-failed = Could not retrieve the transcription. Reopen this panel to check for a result before sending again.
+capture-photos-network = The AI provider did not answer. Wait a few minutes and reopen this panel to check for a result before sending again.
 capture-limit-institution = The library reached its daily limit of AI requests ({ $limit }), set in the AI settings under Administration. New requests resume at midnight. You can continue cataloging manually.
 capture-limit-operator = You reached your daily limit of AI requests ({ $limit }), set for each person in the AI settings under Administration. New requests resume at midnight. You can continue cataloging manually.
 capture-photos-busy = Another reading is in progress. Try again in a moment.
@@ -23907,6 +23908,7 @@ photo-subjects-changed = The record changed at the same moment, so nothing was a
 photo-subjects-invalid = Choose from 1 to 3 legible JPEG photographs, up to 2 MiB each and 4 MiB in all. Nothing was sent to the provider.
 photo-subjects-denied = Your account no longer has the cataloging permission. Nothing was sent to the provider.
 photo-subjects-failed = No suggestion came back. You can try again, or choose the subjects in the form of the record.
+photo-subjects-network = The AI provider did not answer. Wait a few minutes and try again, or choose the subjects in the form of the record.
 photo-subjects-unsure = It did not end as expected. See the subjects below before trying again.
 
 inspect-title = Inspect author tables

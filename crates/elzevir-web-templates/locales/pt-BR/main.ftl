@@ -23880,6 +23880,7 @@ capture-photos-wait = Abrindo a transcrição…
 capture-photos-result = Transcrição das fotografias
 capture-photos-invalid = Confira se as imagens estão legíveis, em JPEG e dentro dos limites de tamanho.
 capture-photos-failed = Não foi possível obter a transcrição. Reabra o painel para conferir se há um resultado antes de enviar novamente.
+capture-photos-network = O provedor de IA não respondeu. Espere alguns minutos e reabra o painel para conferir se há um resultado antes de enviar novamente.
 capture-limit-institution = A biblioteca atingiu o limite diário de pedidos à IA ({ $limit }), definido nas configurações de IA, em Administração. Novos pedidos voltam à meia-noite. Você pode continuar a catalogação manualmente.
 capture-limit-operator = Você atingiu o seu limite diário de pedidos à IA ({ $limit }), definido para cada pessoa nas configurações de IA, em Administração. Novos pedidos voltam à meia-noite. Você pode continuar a catalogação manualmente.
 capture-photos-busy = Há outra leitura em andamento. Tente novamente em instantes.
@@ -23968,6 +23969,7 @@ photo-subjects-changed = A ficha mudou no mesmo momento, então nada foi acresce
 photo-subjects-invalid = Escolha de 1 a 3 fotografias JPEG legíveis, de até 2 MiB cada e 4 MiB no total. Nada foi enviado ao provedor.
 photo-subjects-denied = A sua conta não tem mais a permissão de catalogar. Nada foi enviado ao provedor.
 photo-subjects-failed = Nenhuma sugestão voltou. Você pode tentar de novo, ou escolher os assuntos no formulário da ficha.
+photo-subjects-network = O provedor de IA não respondeu. Espere alguns minutos e tente de novo, ou escolha os assuntos no formulário da ficha.
 photo-subjects-unsure = Não terminou como esperado. Confira os assuntos abaixo antes de tentar de novo.
 
 inspect-title = Consultar tabelas de autor
