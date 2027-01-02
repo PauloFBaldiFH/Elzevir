@@ -307,7 +307,8 @@ fn listed(connection: &Connection, item: ItemId) -> Result<Option<Listed>, rusql
             "SELECT instance_id, barcode, inventory_number, home_branch, holding_branch,
                     policy_id, sublocation_id, collection_id, call_number, copy_number,
                     price_cents, replacement_price_cents, acquired_on,
-                    not_for_loan, damaged, lost, withdrawn, restricted
+                    not_for_loan, damaged, lost, withdrawn, restricted, came_from,
+                    replacement_price_on
              FROM items WHERE id = ?1",
         )?
         .query_row(params![item.0], |row| {
@@ -330,6 +331,8 @@ fn listed(connection: &Connection, item: ItemId) -> Result<Option<Listed>, rusql
                     price: row.get::<_, Option<i64>>(10)?.map(Money),
                     replacement_price: row.get::<_, Option<i64>>(11)?.map(Money),
                     acquired_on: row.get(12)?,
+                    came_from: row.get(18)?,
+                    replacement_price_on: row.get(19)?,
                     status: ItemStatus {
                         not_for_loan: row.get(13)?,
                         damaged: row.get(14)?,
@@ -361,6 +364,7 @@ fn write(
                               sublocation_id = ?5, collection_id = ?6, call_number = ?7,
                               copy_number = ?8, inventory_number = ?9, price_cents = ?10,
                               replacement_price_cents = ?11, acquired_on = ?12,
+                              came_from = ?13, replacement_price_on = ?14,
                               row_version = row_version + 1
              WHERE id = ?1",
         )?
@@ -377,6 +381,8 @@ fn write(
             fields.price.map(|money| money.0),
             fields.replacement_price.map(|money| money.0),
             fields.acquired_on,
+            fields.came_from,
+            fields.replacement_price_on,
         ])?;
     if before.status != fields.status {
         write_status(connection, item, fields.status, at)?;

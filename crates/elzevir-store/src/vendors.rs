@@ -45,6 +45,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &VendorCommand) -> Applied {
             vendor,
         } => edit(connection, *id, *row_version, vendor)?,
         VendorCommand::Delete { id, row_version } => delete(connection, *id, *row_version)?,
+        VendorCommand::NameItemSources => VendorOutput::ItemSourcesNamed(
+            crate::item_origin::name_vendors(connection).map_err(storage)?,
+        ),
         VendorCommand::MigrateKoha(koha) => crate::koha_vendors::migrate(connection, koha)?,
         VendorCommand::ChangePaymentMethod(change) => {
             change_payment_method(connection, change)?;

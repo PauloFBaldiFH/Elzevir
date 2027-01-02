@@ -95,6 +95,11 @@ pub(super) fn order(
             .store
             .warning_field()
             .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+        let today = jiff::Timestamp::now().to_zoned(imports.zone.clone());
+        options.koha_prices = imports
+            .store
+            .koha_prices(today.date())
+            .map_err(|error| BatchError::Unavailable(error.to_string()))?;
     }
     let mut found = BTreeMap::new();
     for (index, instance) in preview.report.matches {

@@ -12,6 +12,7 @@ use elzevir_app::catalog::{
 use elzevir_app::export::{
     ExportedDeposit, ExportedFile, HoldingsSummary, InstanceLinks, RecordSource, StoredRecord,
 };
+use elzevir_app::item_origin::{ItemOrigin, address_of};
 use elzevir_app::rdf::HeldItem;
 use elzevir_app::repository::{DepositId, DigitalCollectionId, FileId, Licence};
 use elzevir_app::subscriptions::SubscriptionId;
@@ -317,7 +318,7 @@ fn held_items(c: &Connection, instance: i64) -> Result<Vec<HeldItem>, ReadFailur
         "SELECT items.id, barcode, inventory_number, home.id, home.name, policy.name,
                 call_number, location.name, collection.name, copy_number, acquired_on,
                 not_for_loan, damaged, lost, withdrawn, restricted, issue.enumeration, issue.chronology, issue.statement,
-                origin.source
+                origin.source, items.came_from
          FROM items LEFT JOIN item_issues AS issue ON issue.item_id=items.id
          LEFT JOIN item_sources AS origin ON origin.item_id = items.id
          JOIN branches AS home ON home.id = items.home_branch
@@ -343,6 +344,7 @@ fn held_items(c: &Connection, instance: i64) -> Result<Vec<HeldItem>, ReadFailur
                 enumeration: row.get(16)?,
                 chronology: row.get(17)?,
                 acquired_on: row.get(10)?,
+                came_from: row.get(20)?,
                 source: crate::gifts::source_at(row, 19)?,
                 status: status_at(row, 11)?,
                 description: Description::default(),
@@ -792,7 +794,7 @@ fn items(c: &Connection, instance: i64) -> Result<Vec<ItemData>, ReadFailure> {
                 COALESCE(collection_code.code, collection.name), price_cents,
                 replacement_price_cents, copy_number, acquired_on,
                 not_for_loan, damaged, lost, withdrawn, restricted, issue.enumeration, issue.chronology, issue.statement,
-                items.id
+                items.id, came_from, replacement_price_on
          FROM items LEFT JOIN item_issues issue ON issue.item_id=items.id
          JOIN branches AS home ON home.id = items.home_branch
          JOIN branches AS holding ON holding.id = items.holding_branch
@@ -831,6 +833,11 @@ fn items(c: &Connection, instance: i64) -> Result<Vec<ItemData>, ReadFailure> {
                 acquired_on: row.get(11)?,
                 status: status_at(row, 12)?,
                 notes: ItemNotes::default(),
+                origin: ItemOrigin {
+                    came_from: row.get(21)?,
+                    replacement_price_on: row.get(22)?,
+                    address: None,
+                },
             };
             Ok((row.get::<_, i64>(20)?, item))
         })?
@@ -841,6 +848,7 @@ fn items(c: &Connection, instance: i64) -> Result<Vec<ItemData>, ReadFailure> {
         .map(|(id, mut item)| {
             let statements = read_statements(c, subject(EntityKind::Item, id))?;
             item.notes = ItemNotes::of(&statements);
+            item.origin.address = address_of(&statements).map(str::to_owned);
             // A kit without a note tells its pieces there (docs/specs/circulation/kits.md,
             // item 4).
             if item.notes.parts.is_none() {

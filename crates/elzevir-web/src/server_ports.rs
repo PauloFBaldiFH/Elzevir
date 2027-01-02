@@ -10,7 +10,6 @@ use elzevir_app::failures::FailureWatch;
 use elzevir_app::reports::delivery::ReportMail;
 use elzevir_app::system_health::HealthReader;
 use elzevir_app::tasks::{TaskHistory, TaskRunner};
-use elzevir_app::unread_loans::UnreadLoanDesk;
 use elzevir_app::what_changed::ReleaseHistory;
 
 use crate::{AppState, tasks};
@@ -40,13 +39,8 @@ impl AppState {
         mut self,
         history: Arc<dyn TaskHistory>,
         runner: Arc<dyn TaskRunner>,
-        loans: Arc<dyn UnreadLoanDesk>,
     ) -> Self {
-        self.server.tasks = Some(tasks::Ports {
-            history,
-            runner,
-            loans,
-        });
+        self.server.tasks = Some(tasks::Ports { history, runner });
         self
     }
 

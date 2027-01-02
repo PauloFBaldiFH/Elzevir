@@ -92,6 +92,7 @@ INSERT INTO collections (id, branch_id, name)
 UPDATE items SET inventory_number = 'T-77', call_number = '869.3 F443r', copy_number = '2',
                  not_for_loan = 1, damaged = 1, lost = 1, withdrawn = 1, restricted = 1,
                  price_cents = 4990, replacement_price_cents = 5990, acquired_on = '2026-05-02',
+                 came_from = 'Livraria Fictícia', replacement_price_on = '2026-05-04',
                  last_seen = '2026-06-03', lost_on = '2026-07-04', damaged_on = '2026-07-05',
                  withdrawn_on = '2026-07-06', sublocation_id = 3, collection_id = 4
     WHERE id = {item};

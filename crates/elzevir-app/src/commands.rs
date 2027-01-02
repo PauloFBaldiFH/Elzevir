@@ -2512,7 +2512,6 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::Pay(_) | CirculationCommand::UseCredits(_) => {
             Permission::ReceivePayments
         }
-        CirculationCommand::GiveDueDate(_) => Permission::ChooseDueDate,
         // Koha: `parameters.manage_circ_rules`.
         CirculationCommand::SetRules(change) => change
             .needs()

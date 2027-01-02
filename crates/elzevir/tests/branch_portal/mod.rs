@@ -47,6 +47,7 @@ fn item_at(store: &ElzevirStore, instance: InstanceId, barcode: &str, home: &str
         status: ItemStatus::default(),
         acquired_on: None,
         notes: ItemNotes::default(),
+        origin: elzevir_app::catalog::ItemOrigin::default(),
     };
     submit(
         store,

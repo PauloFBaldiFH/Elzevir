@@ -1545,3 +1545,16 @@ date: 2027-01-01
 ```
 
 In Koha, the place and the publisher of `264` are text alone: no authority is linked to them, and a place in `751` is kept but neither linked nor shown on the record page (recorded case `O11`). In Elzevir the library may link the publisher, the printer, the distributor and the places of an edition to authorities, beside the text. In MARC 21 the text leaves in `264` as it is, and the links leave in added entries: `710`, `700` or `711` with `$4 pbl`, `prt` or `dst`, and `751` with `$4 pup`, each with its `$0` ([authorities](specs/catalog/authorities.md), item 102). Koha reads the record with no loss; it shows the `710` among the contributors, with its relator. A record without links leaves as before.
+
+## DEV-0115: A price written as people write it is read, and no day is invented for it
+
+```deviation
+id: DEV-0115
+area: marc
+koha: C4::Items::AddItemFromMarc, Koha::Item::store
+scenarios: crates/elzevir-app/tests/data/koha-item-origin-oracle.tsv, crates/elzevir-app/tests/item_origin.rs
+decided_by: Paulo
+date: 2027-01-02
+```
+
+An import of Koha keeps the price of an Item (`952 $g` and `$v`) only when it is written `45.90`. Of `45,90`, `R$ 45,90`, `1.234,56` and `1,234.56` it stores nothing, with no word about it, and it writes the day of the import as the day of the replacement price when the record has none (recorded by `tools/koha-parity/item_origin.pl`). Elzevir reads those prices, counts the ones it cannot read, keeps their text in the `952` that goes out, and leaves the day empty ([items](specs/catalog/items.md), items 52, 54 and 55). What Koha keeps, Elzevir keeps the same. The library may have Koha's way instead, with `technical.cataloging.koha_item_prices` (item 54a).

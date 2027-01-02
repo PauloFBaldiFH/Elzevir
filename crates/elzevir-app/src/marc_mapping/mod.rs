@@ -7,6 +7,7 @@
 mod admin;
 pub use admin::{entered, number, sign};
 pub use content_warning::WarningField;
+pub use koha_prices::KohaPrices;
 mod author_facts;
 mod authority;
 pub(crate) mod authority_import;
@@ -17,6 +18,7 @@ pub(crate) mod classification;
 mod content;
 mod content_warning;
 mod coverage;
+mod koha_prices;
 pub use coverage::{Codes, Left, LeftPart, RecordLeft, left_in_source};
 mod description;
 pub(crate) use description::bibliographic_evidence;

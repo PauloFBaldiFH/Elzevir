@@ -28,8 +28,8 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 7. **The change form.** Under the report, each field starts at "No change":
    - home branch, current branch, circulation policy, location and collection (as in [batch](batch.md), item 9);
    - call number, copy number, accession number;
-   - price, replacement price (`12,50`, `12.50` or `12`, as in [items](items.md), item 10);
-   - acquisition date;
+   - price, replacement price (`12,50`, `12.50`, `12` or `R$ 1.234,56`, as in [items](items.md), item 54);
+   - the day of the replacement price, the acquisition date and who the Item came from ([items](items.md), items 49 to 52);
    - the statuses (part a2) and the notes (part a3).
 
    A text field offers "No change", a value, or "Clear", which empties it (Koha: `disable_input`). The barcode is not in the form, as in Koha (`kohafields_to_ignore`): one barcode cannot go to several Items.

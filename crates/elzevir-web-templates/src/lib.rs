@@ -803,9 +803,7 @@ pub use staff_taken_items::{
     NotTaken, TakeBranch, TakeForm, TakenBackPage, TakenConfirm, TakenGroup, TakenItemsPage,
     TakenList, TakenRow,
 };
-pub use staff_tasks::{
-    RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow, UnreadLoanList, UnreadLoanRow,
-};
+pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow};
 pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
@@ -2143,6 +2141,8 @@ pub struct ItemLine {
     /// Its public note (`952$z`); the staff note never reaches the public pages
     /// (item-batches.md, item 19).
     pub note: Option<String>,
+    /// Its own address, when it may become a link (items.md, item 53).
+    pub address: Option<String>,
 }
 
 /// The fields of a record page, in two blocks: `work` for its Work's canvas block and

@@ -222,6 +222,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AuthorityHierarchy => "authority_hierarchy",
         ChoiceKey::RelatedTermsInSearch => "related_terms_in_search",
         ChoiceKey::ContentWarningField => "content_warning_field",
+        ChoiceKey::KohaItemPrices => "koha_item_prices",
         ChoiceKey::FieldHelpAddress => "field_help_address",
         ChoiceKey::PlayerSites => "player_sites",
         ChoiceKey::ImportProtected => "import_protected",

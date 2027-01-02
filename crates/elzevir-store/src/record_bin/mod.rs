@@ -278,14 +278,16 @@ pub(crate) fn keep_item(tx: &WriteTx<'_>, item: ItemId) -> Result<(), StoreError
              holding_branch, policy_id, call_number, copy_number, sublocation_id,
              collection_id, not_for_loan, damaged, lost, withdrawn, restricted,
              price_cents, replacement_price_cents, acquired_on, last_seen, lost_on,
-             damaged_on, withdrawn_on, statements, deleted_at, deleted_by, image, audit_seq)
+             damaged_on, withdrawn_on, statements, deleted_at, deleted_by, image, audit_seq,
+             came_from, replacement_price_on)
          SELECT i.id, i.instance_id, n.title, i.barcode, i.inventory_number,
                 i.home_branch, i.holding_branch, i.policy_id, i.call_number,
                 i.copy_number, i.sublocation_id, i.collection_id, i.not_for_loan,
                 i.damaged, i.lost, i.withdrawn, i.restricted, i.price_cents,
                 i.replacement_price_cents, i.acquired_on, i.last_seen, i.lost_on,
                 i.damaged_on, i.withdrawn_on, ?2,
-                strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?3, ?4, ?5
+                strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?3, ?4, ?5,
+                i.came_from, i.replacement_price_on
          FROM items i JOIN instances n ON n.id = i.instance_id
          WHERE i.id = ?1",
         params![item.0, statements, tx.actor(), image, tx.audit_seq()],

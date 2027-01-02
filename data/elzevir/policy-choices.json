@@ -4591,7 +4591,7 @@
     {
       "key": "staff.accounts.limited_item_fields",
       "type": "option_set",
-      "options": ["home_branch", "holding_branch", "policy", "location", "collection", "call_number", "copy_number", "inventory_number", "price", "replacement_price", "acquired_on", "lost", "damaged", "withdrawn", "not_for_loan", "restricted", "public_note", "staff_note"],
+      "options": ["home_branch", "holding_branch", "policy", "location", "collection", "call_number", "copy_number", "inventory_number", "price", "replacement_price", "acquired_on", "lost", "damaged", "withdrawn", "not_for_loan", "restricted", "public_note", "staff_note", "came_from", "replacement_price_on"],
       "koha_default": "",
       "exceptions": [],
       "koha_origin": ["SubfieldsToAllowForRestrictedBatchmod", "SubfieldsToAllowForRestrictedEditing"],
@@ -5240,6 +5240,22 @@
       "group": "choice-group-cataloging",
       "question": "choice-existing-headings-only",
       "search_words": "choice-existing-headings-only-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
+      "key": "technical.cataloging.koha_item_prices",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-koha-item-prices-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-koha-item-prices",
+      "search_words": "choice-koha-item-prices-search",
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
       "consumers": ["catalog"]

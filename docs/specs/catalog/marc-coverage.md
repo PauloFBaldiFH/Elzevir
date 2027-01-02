@@ -21,7 +21,7 @@ An import keeps every record whole in `source_records`, and maps to the model wh
 6. Control fields: `006` counts when it has a code after its first position. `007` counts when it has one after the kind and form of the carrier. `008` counts when positions 18 to 34 have one and the record is not a book, whose positions are read. A blank, `#`, `|` and `0` are not codes.
 7. A `024` whose number is of a kind the model does not know (any but DOI, ISMN and EAN) counts as a whole field. The term of a `337` or `338` (`$a`) counts only without the code (`$b`) that says the same, which is the one that is read.
 8. A field with no line (local, or of an old version of the format) counts under its tag, without a name.
-9. **Prices.** An Item whose `952 $g` or `$v` is written in a way that is not read, such as `R$ 45,90` or `1.234,56`, is counted, and named by the position of the record in the file and of the Item in the record. The first 100 are named. The Item is stored without that price, as before.
+9. **Prices.** An Item whose `952 $g` or `$v` is written in a way that is not read, such as `45,90 (gift)` or `1.234` ([items](items.md), item 54), is counted, and named by the position of the record in the file and of the Item in the record. The first 100 are named. The Item is stored without that price, as before.
 10. The report has counts, tags and positions. It never has a title, a name, a barcode or a value.
 11. A UNIMARC record is projected to MARC21 before it is read, and the register does not have the UNIMARC fields: such records are counted as not covered. A spreadsheet or another native source has no source record in MARC, and has no report.
 

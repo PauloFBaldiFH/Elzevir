@@ -171,6 +171,8 @@ impl ReadPool {
             options.translations = koha_types::read(&transaction)?;
             options.warning_field =
                 crate::policy::warning_field(&transaction).map_err(read_error)?;
+            options.koha_prices =
+                crate::policy::koha_prices(&transaction, None).map_err(read_error)?;
             preview_page(input, Some(&Snapshot(&transaction)), &options, from)
         })
     }

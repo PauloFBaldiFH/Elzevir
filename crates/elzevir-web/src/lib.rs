@@ -445,7 +445,6 @@ mod transfer_limits;
 mod transfers;
 mod undo_checkout;
 mod undoing;
-mod unread_loans;
 mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;

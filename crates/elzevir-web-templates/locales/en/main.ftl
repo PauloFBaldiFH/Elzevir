@@ -1808,6 +1808,7 @@ staff-fields-collection = Collection
 staff-fields-policy = Circulation policy
 staff-fields-copy = Copy
 staff-fields-acquired = Acquired
+staff-fields-came-from = From: { $who }
 staff-agent-person = person
 staff-agent-organization = organization
 staff-agent-meeting = meeting
@@ -4977,6 +4978,9 @@ choice-related-terms-in-search = Does a search also find a title by the broader,
 choice-related-terms-in-search-search = search, find, see also, broader, narrower, related, thesaurus, subject, authority, index, IncludeSeeAlsoFromInSearches
 choice-content-warning-field = In which MARC field do your files keep content warnings, besides 520 with first indicator 4?
 choice-content-warning-field-search = content warning, trigger, sensitive, advice, violence, note, import, MARC, 520, 584, 590, ContentWarningField
+choice-koha-item-prices = Does an import keep an item's prices only the way Koha does? With "Yes", only a price written 45.90 is kept, and an item that brings no date for its replacement price gets the day of the import. With "No", prices such as R$ 45,90 and 1.234,56 are read too, and a date that did not come stays empty.
+choice-koha-item-prices-search = price, replacement price, cost, date, item, import, MARC, 952, comma, thousands, Koha
+choice-koha-item-prices-no-origin = Koha has no preference for it. It always works as with "Yes".
 choice-field-help-address = Which page explains a field of the forms of the catalog? Empty opens the page of the BIBFRAME ontology.
 choice-field-help-address-search = help, field, form, documentation, manual, address, link, ontology, BIBFRAME, F1, MarcFieldDocURL
 choice-player-sites = Which sites of the library have recordings that play on the record? Empty leaves every address as a link.
@@ -5204,6 +5208,8 @@ choice-limited-item-fields-not_for_loan = Not for loan
 choice-limited-item-fields-restricted = Restricted
 choice-limited-item-fields-public_note = Public note
 choice-limited-item-fields-staff_note = Staff note
+choice-limited-item-fields-came_from = Who it came from
+choice-limited-item-fields-replacement_price_on = Replacement price set on
 choice-own-branch-items = Does the catalog show only the items of the branch where the person is, for the accounts that chose nothing about it?
 choice-own-branch-items-search = catalog, search, results, items, branch, local, own, FilterSearchResultsByLoggedInBranch
 choice-browse-results = Does an open record of the catalog have buttons for the previous and the next result?
@@ -6694,28 +6700,6 @@ tasks-behind = { $count ->
     [one] 1 needs attention.
    *[other] { $count } need attention.
 }
-unread-loans-title = Loans whose due date cannot be read
-unread-loans-about = { $count ->
-    [one] One loan has a stored due date that the system cannot read. Until it gets another, this item can be neither returned nor renewed, and the record of its patron does not open.
-   *[other] { $count } loans have a stored due date that the system cannot read. Until they get another, these items can be neither returned nor renewed, and the records of their patrons do not open.
-}
-unread-loans-how = Give each one the date the patron was told. It is on the receipt and in the notices sent to the patron; if neither is at hand, agree on a date with the patron. The loan is due at the end of that day, no renewal is spent and nothing is charged now.
-unread-loans-closed = Your account does not choose due dates. Next step: ask someone whose account has the permission “{ $permission }” to open this page.
-unread-loans-cut = The first { $count } are shown. The others appear as these get a date.
-unread-loans-item = Item
-unread-loans-lent = Lent on
-unread-loans-lent-unknown = Cannot be read either
-unread-loans-due = New due date
-unread-loans-due-of = New due date of { $title }
-unread-loans-give = Give this date
-unread-loans-give-anyway = Yes, give this date
-unread-loans-given = { $title } is now due on { $date }. It can be returned and renewed again.
-unread-loans-error-nothing = Nothing was changed: this loan already has a due date that can be read, or the item is no longer on loan.
-unread-loans-error-past = Nothing was changed yet: { $date } has passed. With it the loan is late at once, and the fine counts since then, where the library charges one. Next step: if that is the right date, confirm it below.
-unread-loans-error-far = Nothing was changed yet: { $date } is more than a year from now. Next step: if that is the right date, confirm it below.
-unread-loans-error-day = Nothing was changed: this date cannot be a due date. Next step: choose another one.
-unread-loans-error-typed = Nothing was changed: the due date is missing or is not a date. Next step: choose the day and try again.
-unread-loans-tasks = Tasks
 tasks-task = Task
 tasks-last = Last time
 tasks-next = Next time
@@ -6765,8 +6749,8 @@ task-behind-failed-restore-rehearsal = The last backup did not open in the rehea
 task-behind-failed-database-check = The check of the database did not get to its end, so it is not known yet whether it is whole. The server tries again every hour. Next step: if this is still here tomorrow, show it to whoever looks after the server.
 task-behind-damaged = The database has damaged parts, and some records may not open. Delete no backup. Next step: show this today to whoever looks after the server, who checks the disk and restores the last good backup.
 task-behind-unread = { $count ->
-    [one] The last run left 1 record out, because it could not read what is stored in it. The others were handled. Next step: if Automatic tasks lists a loan whose due date cannot be read, give it a new one; otherwise show this to whoever looks after the server, who finds its number in the server log.
-   *[other] The last run left { $count } records out, because it could not read what is stored in them. The others were handled. Next step: if Automatic tasks lists loans whose due date cannot be read, give them a new one; for the rest, show this to whoever looks after the server, who finds the number of each in the server log.
+    [one] The last run left 1 record out, because it could not read what is stored in it. The others were handled. Next step: show this to whoever looks after the server, who finds its number in the server log.
+   *[other] The last run left { $count } records out, because it could not read what is stored in them. The others were handled. Next step: show this to whoever looks after the server, who finds the number of each in the server log.
 }
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-behind-never = It was first tried on { $date } and never came to its end. Next step: use “Run now”; if that does not work, show this to whoever looks after the server.
@@ -10800,7 +10784,6 @@ trail-catalog-change-registry-no-hold-pickup = Branch no longer takes holds for 
 trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
-trail-circ-give-due-date = Got a new due date, { $date }, because the one it had could not be read
 trail-circ-postpone-dues = Due dates on closed days postponed
 trail-circ-shipment = A shipment between branches was formed, undone or received
 trail-circ-change-branch-group = Group of branches changed
@@ -17002,7 +16985,7 @@ staff-permission-about-manage_restrictions = On the patron's record, restricts a
 staff-permission-about-circulation_back_office = Opens Holds to pull, Transfers, Item status, the patrons’ notes on loans and the reasons for cancelling a hold. It lends nothing.
 staff-permission-about-desk_exception = At checkout and renewal, goes ahead where the rules would refuse. Each exception is logged with its reason. Risk: it goes past the library's limits.
 staff-permission-about-offline_operations = Records the loans, returns and payments of the file on the day they were made. Risk: what already happened is recorded even past the limits of the library, and each limit passed is written on the line.
-staff-permission-about-choose_due_date = At checkout, chooses a due date other than the loan period's. A date after the loan period also needs desk exception. In Automatic tasks, gives a new date to a loan whose date cannot be read. Each choice is logged.
+staff-permission-about-choose_due_date = At checkout, chooses a due date other than the loan period's. A date after the loan period also needs desk exception. Each choice is logged.
 staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
 staff-permission-about-see_other_branch_patrons = Changes nothing for an account that works at every branch. Without it, an account limited to some branches finds and opens only their patrons.
 staff-permission-about-edit_patrons = New patron, the edit form, Patron categories, Additional patron fields, the spreadsheet import, enrolment renewal and the requests waiting for staff. Shows and changes personal data.
@@ -25088,6 +25071,8 @@ item-batches-field-inventory_number = Accession number
 item-batches-field-price = Price
 item-batches-field-replacement_price = Replacement price
 item-batches-field-acquired_on = Acquisition date
+item-batches-field-came_from = Who it came from
+item-batches-field-replacement_price_on = Replacement price set on
 item-batches-field-lost = Lost
 item-batches-field-damaged = Damaged
 item-batches-field-withdrawn = Withdrawn

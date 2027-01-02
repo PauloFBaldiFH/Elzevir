@@ -146,6 +146,7 @@ fn copy(
             staff: (!hidden).then(|| "recado da equipe".to_owned()),
             parts: None,
         },
+        origin: elzevir_app::catalog::ItemOrigin::default(),
     };
     let added = NewItem { instance, item };
     submit(

@@ -211,6 +211,10 @@ pub enum ListColumn {
     ReplacementPrice,
     /// Acquisition date.
     AcquiredOn,
+    /// Who it came from (items.md, item 49).
+    CameFrom,
+    /// The day of the replacement price (items.md, item 52).
+    ReplacementPriceOn,
     /// Lost status (part a2).
     Lost,
     /// Damaged status.
@@ -253,6 +257,10 @@ pub enum ListSet {
     ReplacementPrice(Option<Money>),
     /// The acquisition date, or none.
     AcquiredOn(Option<Date>),
+    /// Who it came from, or nobody.
+    CameFrom(Option<String>),
+    /// The day of the replacement price, or none.
+    ReplacementPriceOn(Option<Date>),
     /// The lost status: 0 or a status number (items 15 and 16).
     Lost(i64),
     /// The damaged status.
@@ -271,7 +279,7 @@ pub enum ListSet {
 
 impl ListColumn {
     /// Every field, in the form's order.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::HomeBranch,
         Self::HoldingBranch,
         Self::Policy,
@@ -282,7 +290,9 @@ impl ListColumn {
         Self::InventoryNumber,
         Self::Price,
         Self::ReplacementPrice,
+        Self::ReplacementPriceOn,
         Self::AcquiredOn,
+        Self::CameFrom,
     ];
 
     /// The statuses, in the form's order (item 15). They change by the circulation rules
@@ -328,6 +338,8 @@ impl ListColumn {
             Self::Price => "price",
             Self::ReplacementPrice => "replacement_price",
             Self::AcquiredOn => "acquired_on",
+            Self::CameFrom => "came_from",
+            Self::ReplacementPriceOn => "replacement_price_on",
             Self::Lost => "lost",
             Self::Damaged => "damaged",
             Self::Withdrawn => "withdrawn",
@@ -374,6 +386,11 @@ impl ListColumn {
                 .map(|value| crate::marc_mapping::items::cents(value).ok_or(self))
                 .transpose()
         };
+        let day = |value: Option<&str>| -> Result<Option<Date>, Self> {
+            value
+                .map(|value| value.parse::<Date>().map_err(|_| self))
+                .transpose()
+        };
         let set = match self {
             Self::HomeBranch => ListSet::HomeBranch(BranchId(id(value)?.ok_or(self)?)),
             Self::HoldingBranch => ListSet::HoldingBranch(BranchId(id(value)?.ok_or(self)?)),
@@ -385,11 +402,9 @@ impl ListColumn {
             Self::InventoryNumber => ListSet::InventoryNumber(text(value)),
             Self::Price => ListSet::Price(money(value)?),
             Self::ReplacementPrice => ListSet::ReplacementPrice(money(value)?),
-            Self::AcquiredOn => ListSet::AcquiredOn(
-                value
-                    .map(|value| value.parse::<Date>().map_err(|_| self))
-                    .transpose()?,
-            ),
+            Self::AcquiredOn => ListSet::AcquiredOn(day(value)?),
+            Self::CameFrom => ListSet::CameFrom(text(value)),
+            Self::ReplacementPriceOn => ListSet::ReplacementPriceOn(day(value)?),
             Self::Lost => ListSet::Lost(id(value)?.ok_or(self)?),
             Self::Damaged => ListSet::Damaged(id(value)?.ok_or(self)?),
             Self::Withdrawn => ListSet::Withdrawn(id(value)?.ok_or(self)?),
@@ -446,6 +461,8 @@ impl ListSet {
             Self::Price(_) => ListColumn::Price,
             Self::ReplacementPrice(_) => ListColumn::ReplacementPrice,
             Self::AcquiredOn(_) => ListColumn::AcquiredOn,
+            Self::CameFrom(_) => ListColumn::CameFrom,
+            Self::ReplacementPriceOn(_) => ListColumn::ReplacementPriceOn,
             Self::Lost(_) => ListColumn::Lost,
             Self::Damaged(_) => ListColumn::Damaged,
             Self::Withdrawn(_) => ListColumn::Withdrawn,
@@ -471,9 +488,10 @@ impl ListSet {
     /// The text this change sets, for the text fields.
     fn text(&self) -> Option<&str> {
         match self {
-            Self::CallNumber(text) | Self::CopyNumber(text) | Self::InventoryNumber(text) => {
-                text.as_deref()
-            }
+            Self::CallNumber(text)
+            | Self::CopyNumber(text)
+            | Self::InventoryNumber(text)
+            | Self::CameFrom(text) => text.as_deref(),
             _ => None,
         }
     }
@@ -501,6 +519,10 @@ impl ListSet {
             Self::Price(price) => fields.price = *price,
             Self::ReplacementPrice(price) => fields.replacement_price = *price,
             Self::AcquiredOn(day) => fields.acquired_on = day.map(|day| day.to_string()),
+            Self::CameFrom(text) => fields.came_from.clone_from(text),
+            Self::ReplacementPriceOn(day) => {
+                fields.replacement_price_on = day.map(|day| day.to_string());
+            }
             Self::Lost(number) => fields.status.lost = *number,
             Self::Damaged(number) => fields.status.damaged = *number,
             Self::Withdrawn(number) => fields.status.withdrawn = *number,
@@ -542,6 +564,10 @@ pub struct ListedFields {
     /// Acquisition date, as stored: `YYYY-MM-DD` when Elzevir wrote it, as the source
     /// had it when a switch brought it.
     pub acquired_on: Option<String>,
+    /// Who it came from, in the library's words.
+    pub came_from: Option<String>,
+    /// The day of the replacement price, as stored.
+    pub replacement_price_on: Option<String>,
     /// The status numbers (part a2).
     pub status: ItemStatus,
     /// The public and the staff note (part a3).
@@ -585,6 +611,11 @@ impl ListedFields {
             (
                 ListColumn::AcquiredOn,
                 self.acquired_on != after.acquired_on,
+            ),
+            (ListColumn::CameFrom, self.came_from != after.came_from),
+            (
+                ListColumn::ReplacementPriceOn,
+                self.replacement_price_on != after.replacement_price_on,
             ),
             (ListColumn::Lost, self.status.lost != after.status.lost),
             (
@@ -1149,6 +1180,8 @@ mod tests {
             price: Some(Money(1250)),
             replacement_price: None,
             acquired_on: None,
+            came_from: None,
+            replacement_price_on: None,
             status: ItemStatus::default(),
             notes: ItemNotes {
                 public: Some("Autografado".to_owned()),
@@ -1194,6 +1227,8 @@ mod tests {
             price: None,
             replacement_price: None,
             acquired_on: None,
+            came_from: None,
+            replacement_price_on: None,
             status: ItemStatus::default(),
             notes: ItemNotes {
                 public: Some("Autografado".to_owned()),

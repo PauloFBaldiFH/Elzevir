@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `/equipe/admin/tarefas`: what the server does by itself, when it last did it, when it
 //! does it again, and "Run now"; and `/equipe/admin/tarefas/{number}`, the runs of one task
-//! (docs/specs/operations/tasks.md, items 14 to 20). Neither names a patron, nor a record but
-//! the Items of item 19a.
+//! (docs/specs/operations/tasks.md, items 14 to 20). Neither names a patron or a record.
 
 use std::sync::Arc;
 
@@ -10,14 +9,13 @@ use axum::Router;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::routing::{get, post};
+use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::tasks::{
     AskedRun, BackupReminder, Behind, Cadence, CopyTrouble, IndexState, RUNS_PER_PAGE, RunsAsk,
     RunsPage, Task, TaskHistory, TaskOutcome, TaskPast, TaskReadError, TaskRun, TaskRunner,
     TaskSchedule, TaskSwitch, backup_reminder, behind, next_run,
 };
-use elzevir_app::unread_loans::{UnreadLoanDesk, UnreadLoans};
 use elzevir_web_templates::{
     I18n, Notice, NoticeTab, PendingChip, RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow,
 };
@@ -30,7 +28,7 @@ use crate::report_studio::schedules;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
-use crate::{AppState, render, unread_loans};
+use crate::{AppState, render};
 
 /// The page's address.
 pub(crate) const PATH: &str = "/equipe/admin/tarefas";
@@ -45,15 +43,12 @@ pub(crate) struct Ports {
     pub history: Arc<dyn TaskHistory>,
     /// Runs the tasks.
     pub runner: Arc<dyn TaskRunner>,
-    /// The loans whose due date cannot be read.
-    pub loans: Arc<dyn UnreadLoanDesk>,
 }
 
 /// The pages.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(PATH, get(list).post(run_now))
-        .route(unread_loans::PATH, post(unread_loans::give))
         .route("/equipe/admin/tarefas/{number}", get(runs))
 }
 
@@ -68,10 +63,7 @@ pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// The signed-in operator and the tasks, or the answer that ends the request.
-pub(crate) fn open(
-    state: &AppState,
-    headers: &HeaderMap,
-) -> Result<(ActiveSession, Ports), Box<Response>> {
+fn open(state: &AppState, headers: &HeaderMap) -> Result<(ActiveSession, Ports), Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -119,10 +111,9 @@ impl Known {
     }
 }
 
-/// Every task, how the search index follows the database, and the loans nobody can read.
+/// Every task, and how the search index follows the database.
 struct All {
     tasks: Vec<Known>,
-    loans: UnreadLoans,
     index: Option<IndexState>,
 }
 
@@ -131,22 +122,14 @@ impl All {
         let tasks = Task::ALL.iter().map(|task| Known::read(ports, *task));
         Ok(Self {
             tasks: tasks.collect::<Result<_, _>>()?,
-            loans: ports
-                .loans
-                .unread_loans()
-                .map_err(|error| TaskReadError(error.to_string()))?,
             index: ports.runner.index(),
         })
     }
 
-    /// How many need attention (items 19, 19a and 22).
+    /// How many need attention (items 19 and 22).
     fn behind(&self, now: &Zoned) -> u64 {
         let tasks = self.tasks.iter().filter(|one| one.behind(now).is_some());
-        number(
-            tasks.count()
-                + usize::from(index_behind(self.index))
-                + usize::from(self.loans.total > 0),
-        )
+        number(tasks.count() + usize::from(index_behind(self.index)))
     }
 }
 
@@ -164,7 +147,7 @@ pub(crate) fn now(state: &AppState) -> Zoned {
 /// Koha: `admin/background_jobs.pl`, for what a person asked; what cron runs has no page.
 pub(crate) async fn list(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match open(&state, &headers) {
-        Ok((session, ports)) => show(&state, &session, ports, Asked::Nothing).await,
+        Ok((session, ports)) => show(&state, &session, ports, None).await,
         Err(response) => *response,
     }
 }
@@ -198,25 +181,15 @@ pub(crate) async fn run_now(
     let Ok(ran) = tokio::task::spawn_blocking(move || runner.run_now(task, staff)).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    show(&state, &session, ports, Asked::Run(task, ran)).await
+    show(&state, &session, ports, Some((task, ran))).await
 }
 
-/// What the list answers.
-pub(crate) enum Asked {
-    /// Nothing: the page was opened.
-    Nothing,
-    /// A run.
-    Run(Task, AskedRun),
-    /// A due date for a loan: what came of it, and the row whose day is in doubt.
-    DueDate(Notice, Option<unread_loans::Typed>),
-}
-
-/// The list, under the result of what was asked for.
-pub(crate) async fn show(
+/// The list, under the result of a run that was asked for.
+async fn show(
     state: &AppState,
     session: &ActiveSession,
     ports: Ports,
-    asked: Asked,
+    asked: Option<(Task, AskedRun)>,
 ) -> Response {
     let now = now(state);
     let (from, at, operator) = (state.clone(), now.clone(), session.identity.id);
@@ -228,19 +201,14 @@ pub(crate) async fn show(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let run = |task, ran| {
+    let notice = asked.map(|(task, ran)| {
         let next = all
             .tasks
             .iter()
             .find(|known| known.task == task)
             .and_then(|known| next_run(task, known.schedule, &known.past, &now));
         answer(t, task, ran, next.as_ref())
-    };
-    let (notice, typed) = match asked {
-        Asked::Nothing => (None, None),
-        Asked::Run(task, ran) => (Some(run(task, ran)), None),
-        Asked::DueDate(notice, typed) => (Some(notice), typed),
-    };
+    });
     let refused = notice.as_ref().is_some_and(|notice| notice.refused);
     let mut response = render(&StaffTasks {
         t,
@@ -251,7 +219,6 @@ pub(crate) async fn show(
         behind: all.behind(&now),
         rows: all.tasks.iter().map(|known| row(t, known, &now)).collect(),
         index: index_row(t, all.index),
-        loans: unread_loans::section(t, session, &all.loans, typed.as_ref()),
         schedules,
     });
     if refused && response.status() == StatusCode::OK {

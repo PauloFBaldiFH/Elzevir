@@ -42,7 +42,7 @@
           <td>{% if let Some(collection) = item.collection %}{{ collection }}{% endif %}</td>
           <td>{{ item.policy }}</td>
           <td>{% if let Some(copy) = item.copy_number %}{{ copy }}{% endif %}</td>
-          <td>{% if let Some(acquired) = item.acquired_on %}{{ acquired }}{% endif %}</td>
+          <td>{% if let Some(acquired) = item.acquired_on %}{{ acquired }}{% endif %}{% if let Some(who) = item.came_from %}<span class="item-came-from">{{ t.get_texts("staff-fields-came-from", [("who", who.as_str())]) }}</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

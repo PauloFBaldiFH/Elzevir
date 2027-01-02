@@ -786,6 +786,25 @@ fn the_items_ticked_move_with_the_copies_received_and_take_the_prices() {
         )
     };
     assert_eq!(library.item(22), came(0));
+    // And who it came from, with the day of the replacement price (items.md, item 50).
+    let origin: (Option<String>, Option<String>) = library
+        .connection()
+        .query_row(
+            "SELECT came_from = (SELECT name FROM vendors WHERE id = ?1), replacement_price_on
+             FROM items WHERE id = 22",
+            [library.alfa.0],
+            |row| {
+                Ok((
+                    row.get::<_, Option<i64>>(0)?.map(|same| same.to_string()),
+                    row.get(1)?,
+                ))
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        origin,
+        (Some("1".to_owned()), Some("2027-01-05".to_owned()))
+    );
     assert_eq!(library.item(24), came(5));
     // The Items still awaited stay on order on the line, untouched.
     let waits = (1, None, None, "2027-01-02".to_owned(), None, -1);

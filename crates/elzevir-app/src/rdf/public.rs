@@ -90,6 +90,7 @@ fn shown(item: HeldItem) -> HeldItem {
         barcode: None,
         inventory_number: None,
         acquired_on: None,
+        came_from: None,
         policy: None,
         status: ItemStatus::default(),
         // One of them may be hidden from the public.
@@ -167,6 +168,7 @@ mod tests {
         };
         let mut acquisition = Node::labelled("ImmediateAcquisition", "Doadora");
         acquisition.text("date", "2024-05-06");
+        acquisition.node("note", Node::labelled("Note", "Outra doadora"));
         let mut item = Node::blank("Item");
         item.node("immediateAcquisition", acquisition);
         item.node("note", typed(words("internal")));

@@ -318,6 +318,7 @@
     "technical.cataloging.import_joins": "",
     "technical.cataloging.import_keeps_missing": "",
     "technical.cataloging.import_protected": "",
+    "technical.cataloging.koha_item_prices": false,
     "technical.cataloging.player_sites": "",
     "technical.cataloging.related_terms_in_search": false,
     "technical.cataloging.show_heading_use": false,

@@ -7,6 +7,7 @@ use elzevir_app::catalog::{ItemData, ItemNotes, ItemStatus};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::item_copies::CopiesFormat;
 use elzevir_app::item_deletion::DeletedResult;
+use elzevir_app::item_origin::ItemOrigin;
 use elzevir_app::order_line_items::{
     ItemsRefusal, LineCopies, ON_ORDER, OrderItems, made_on_ordering,
 };
@@ -433,6 +434,7 @@ fn item_data(copy: OnOrder) -> ItemData {
         // Koha's `AddItem` dates the Item's accession today.
         acquired_on: Some(copy.acquired_on.to_string()),
         notes: ItemNotes::default(),
+        origin: ItemOrigin::default(),
     }
 }
 

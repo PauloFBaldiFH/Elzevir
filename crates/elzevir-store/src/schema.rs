@@ -1985,6 +1985,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("temporary_places.sql"),
     // 547: names for the numbers of "restricted" (lost-items.md, item 2).
     include_str!("item_status_restricted.sql"),
+    // 548: where an Item came from (items.md, items 49 to 55), added in code.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2178,6 +2180,7 @@ const PRIVACY_POLICY_VERSION: i64 = 254;
 const OWN_KEYS_VERSION: i64 = 257;
 /// The migration that adds the patron's external identifier.
 const EXTERNAL_ID_VERSION: i64 = 259;
+const ITEM_ORIGIN_VERSION: i64 = 548;
 /// The migration of the notices of a renewal and of a hold placed, and of the choices about
 /// printed overdue notices (W2-25).
 const EVENT_NOTICES_VERSION: i64 = 260;
@@ -2703,6 +2706,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PATRON_FORM_VERSION => crate::circulation_columns::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_columns::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
+        ITEM_ORIGIN_VERSION => crate::item_origin::migrate(connection)?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_columns::add_event_notice_columns(connection)?;

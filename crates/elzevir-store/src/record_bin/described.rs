@@ -120,7 +120,8 @@ pub(super) fn item(
                         d.not_for_loan, d.damaged, d.lost, d.withdrawn, d.restricted,
                         d.price_cents, d.replacement_price_cents, d.acquired_on, d.last_seen,
                         d.lost_on, d.damaged_on, d.withdrawn_on, d.statements,
-                        unixepoch(d.deleted_at), {SINCE}
+                        unixepoch(d.deleted_at), {SINCE},
+                        d.came_from, d.replacement_price_on
                  FROM deleted_items d
                  LEFT JOIN branches h ON h.id = d.home_branch
                  LEFT JOIN branches a ON a.id = d.holding_branch
@@ -186,6 +187,8 @@ fn image(id: ItemId, row: &Row<'_>) -> rusqlite::Result<ItemImage> {
         price: row.get::<_, Option<i64>>(20)?.map(Money),
         replacement_price: row.get::<_, Option<i64>>(21)?.map(Money),
         acquired_on: row.get(22)?,
+        came_from: row.get(30)?,
+        replacement_price_on: row.get(31)?,
         last_seen: row.get(23)?,
         lost_on: row.get(24)?,
         damaged_on: row.get(25)?,

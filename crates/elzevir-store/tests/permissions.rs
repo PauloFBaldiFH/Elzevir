@@ -9,7 +9,6 @@
 
 use elzevir_app::discharges::{DischargeCommand, DischargeId, IssueDischarge, ReverseDischarge};
 use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
-use elzevir_app::unread_loans::GiveDueDate;
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{
@@ -114,15 +113,6 @@ fn report_command(author: StaffId) -> WriteCommand {
 }
 
 /// A command of the circulation and fines permissions (staff-profiles.md, item 41).
-fn due_date_command(at: jiff::Zoned) -> WriteCommand {
-    WriteCommand::Circulation(CirculationCommand::GiveDueDate(GiveDueDate {
-        item: ItemId(1),
-        day: at.date(),
-        sure: false,
-        at,
-    }))
-}
-
 fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand {
     match permission {
         Permission::OperateDesk => {
@@ -442,7 +432,6 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::FastCataloging => desk_record_command(at.date()),
         Permission::PublicLists => list_command(at.timestamp()),
         Permission::LabelsAndCards => labels_command(),
-        Permission::ChooseDueDate => due_date_command(at),
         Permission::OperateDesk
         | Permission::CirculationBackOffice
         | Permission::ManageRestrictions
@@ -538,7 +527,8 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::RepositoryReview
         | Permission::OnlineCollectionView
         | Permission::OnlineAgreements
-        | Permission::OnlinePackages => {
+        | Permission::OnlinePackages
+        | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }
     }
@@ -789,7 +779,6 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::StaffAccounts,
         Permission::Cataloguing,
         Permission::OperateDesk,
-        Permission::ChooseDueDate,
         Permission::Holds,
         Permission::ReceivePayments,
         Permission::EditPatrons,

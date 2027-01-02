@@ -196,6 +196,7 @@ fn catalog() -> Catalog {
             status: ItemStatus::default(),
             acquired_on: None,
             notes: ItemNotes::default(),
+            origin: elzevir_app::catalog::ItemOrigin::default(),
         },
     };
     let CatalogOutput::Item(item) = run(&store, CatalogCommand::AddItem(Box::new(item))).unwrap()

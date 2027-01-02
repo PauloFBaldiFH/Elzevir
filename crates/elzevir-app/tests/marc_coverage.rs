@@ -516,9 +516,9 @@ fn the_review_counts_records_and_names_the_prices_by_place() {
     let mut file = Vec::new();
     for (at, extra) in [
         vec![
-            item("1", "R$ 45,90"),
+            item("1", "cerca de 45"),
             item("2", "45,90"),
-            item("3", "1.234,56"),
+            item("3", "1.234"),
         ],
         vec![
             field("538", *b"  ", &[('a', "Tese A")]),

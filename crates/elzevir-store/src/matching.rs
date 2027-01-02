@@ -589,6 +589,7 @@ fn replace_item(
                  collection_id = COALESCE(?9, collection_id), price_cents = COALESCE(?10, price_cents), replacement_price_cents = COALESCE(?11, replacement_price_cents),
                  copy_number = COALESCE(?12, copy_number), not_for_loan = COALESCE(?13,not_for_loan), damaged = COALESCE(?14,damaged), lost = COALESCE(?15,lost),
                  withdrawn = COALESCE(?16,withdrawn), restricted = COALESCE(?17,restricted), acquired_on = COALESCE(?18, acquired_on),
+                 came_from = COALESCE(?19, came_from), replacement_price_on = COALESCE(?20, replacement_price_on),
                  row_version = row_version + 1
              WHERE id = ?1",
             params![
@@ -609,12 +610,15 @@ fn replace_item(
                 has(b'1').then_some(item.status.lost),
                 has(b'0').then_some(item.status.withdrawn),
                 has(b'5').then_some(item.status.restricted),
-                item.acquired_on
+                item.acquired_on,
+                item.origin.came_from,
+                item.origin.replacement_price_on
             ],
         )
         .map_err(StoreError::from)?;
     crate::catalog::store_issue(connection, id, item)?;
     crate::catalog::store_notes(connection, id, &item.notes)?;
+    crate::item_origin::store_address(connection, id, item.origin.address.as_deref())?;
     Ok(())
 }
 

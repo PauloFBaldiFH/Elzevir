@@ -1565,8 +1565,6 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                     .map(|item| item.0),
             )
             .or(Untouched::Run),
-        // Nor here (tasks.md, item 19a).
-        CirculationCommand::GiveDueDate(asked) => one(E::Item, asked.item.0),
         CirculationCommand::Checkout(request) | CirculationCommand::CheckoutAtTerminal(request) => {
             lent(request.patron, &request.barcode, output)
         }

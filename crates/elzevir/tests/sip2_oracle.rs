@@ -101,6 +101,7 @@ fn item(branch: &str) -> ItemData {
         status: ItemStatus::default(),
         acquired_on: None,
         notes: ItemNotes::default(),
+        origin: elzevir_app::catalog::ItemOrigin::default(),
     }
 }
 

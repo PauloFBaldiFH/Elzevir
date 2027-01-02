@@ -104,6 +104,7 @@ fn item(code: &str, barcode: &str, location: &str) -> NewItem {
             status: ItemStatus::default(),
             acquired_on: None,
             notes: ItemNotes::default(),
+            origin: elzevir_app::catalog::ItemOrigin::default(),
         },
     }
 }

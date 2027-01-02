@@ -59,7 +59,7 @@ pub(super) fn of_field(tag: [u8; 3], field: DataField<'_>) -> Option<(Owner, Sta
 }
 
 /// Whether the model can keep `address`: it holds web addresses only.
-fn is_web(address: &str) -> bool {
+pub(super) fn is_web(address: &str) -> bool {
     address.starts_with("http://") || address.starts_with("https://")
 }
 

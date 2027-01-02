@@ -161,6 +161,20 @@ fn three_items(store: &ElzevirStore) -> [(ItemId, i64); 3] {
     pairs.try_into().unwrap()
 }
 
+/// A value for each text, price and day of an Item.
+fn every_text_and_price(day: jiff::civil::Date) -> Vec<ListSet> {
+    vec![
+        ListSet::CallNumber(Some(" 869.3 S586 ".to_owned())),
+        ListSet::CopyNumber(Some("ex. 2".to_owned())),
+        ListSet::InventoryNumber(Some("T-0042".to_owned())),
+        ListSet::Price(Some(Money(1250))),
+        ListSet::ReplacementPrice(Some(Money(4990))),
+        ListSet::AcquiredOn(Some(day)),
+        ListSet::CameFrom(Some("Livraria Fictícia".to_owned())),
+        ListSet::ReplacementPriceOn(Some(day)),
+    ]
+}
+
 #[test]
 fn each_item_of_the_list_changes_and_each_instance_moves_once() {
     let dir = tempfile::tempdir().unwrap();
@@ -178,14 +192,7 @@ fn each_item_of_the_list_changes_and_each_instance_moves_once() {
         "SELECT count(*) FROM effect_outbox WHERE kind = 'catalog.reindex_instance'",
     );
     let day = jiff::civil::date(2026, 3, 9);
-    let set = vec![
-        ListSet::CallNumber(Some(" 869.3 S586 ".to_owned())),
-        ListSet::CopyNumber(Some("ex. 2".to_owned())),
-        ListSet::InventoryNumber(Some("T-0042".to_owned())),
-        ListSet::Price(Some(Money(1250))),
-        ListSet::ReplacementPrice(Some(Money(4990))),
-        ListSet::AcquiredOn(Some(day)),
-    ];
+    let set = every_text_and_price(day);
     let outcomes = changed(&store, &[third, first, second], set.clone());
     assert_eq!(
         outcomes.iter().map(|o| o.item).collect::<Vec<_>>(),
@@ -207,7 +214,8 @@ fn each_item_of_the_list_changes_and_each_instance_moves_once() {
                 "SELECT count(*) FROM items WHERE id IN ({}, {}, {})
                  AND call_number = '869.3 S586' AND copy_number = 'ex. 2'
                  AND inventory_number = 'T-0042' AND price_cents = 1250
-                 AND replacement_price_cents = 4990 AND acquired_on = '2026-03-09'",
+                 AND replacement_price_cents = 4990 AND acquired_on = '2026-03-09'
+                 AND came_from = 'Livraria Fictícia' AND replacement_price_on = '2026-03-09'",
                 first.0, second.0, third.0
             )
         ),
@@ -245,6 +253,7 @@ fn each_item_of_the_list_changes_and_each_instance_moves_once() {
             ListSet::CopyNumber(Some("   ".to_owned())),
             ListSet::Price(None),
             ListSet::AcquiredOn(None),
+            ListSet::CameFrom(None),
         ],
     );
     assert_eq!(
@@ -254,7 +263,8 @@ fn each_item_of_the_list_changes_and_each_instance_moves_once() {
                 ListColumn::CallNumber,
                 ListColumn::CopyNumber,
                 ListColumn::Price,
-                ListColumn::AcquiredOn
+                ListColumn::AcquiredOn,
+                ListColumn::CameFrom
             ],
             circulation: ItemStatusChanged::default(),
             returned: false,

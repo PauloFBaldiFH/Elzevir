@@ -404,6 +404,7 @@ impl Reader<'_> {
             enumeration: None,
             chronology: None,
             acquired_on: None,
+            came_from: None,
             source: None,
             status: ItemStatus::default(),
             description: Description {
@@ -458,6 +459,8 @@ impl Reader<'_> {
                         item.acquired_on = bf_values(acquisition, "date")
                             .find_map(plain)
                             .map(str::to_owned);
+                        item.came_from =
+                            bf_values(acquisition, "note").find_map(|note| labelled(note, "Note"));
                         // Another system's words for it are not guessed from.
                         item.source =
                             label(acquisition).and_then(|label| ItemSource::from_name(&label));

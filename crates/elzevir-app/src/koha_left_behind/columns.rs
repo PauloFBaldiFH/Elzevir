@@ -339,6 +339,9 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
             "copynumber",
             "stocknumber",
             "materials",
+            "booksellerid",
+            "replacementpricedate",
+            "uri",
         ],
     ),
     // Counted by Koha from the loans and the holds, or computed from another column.
@@ -360,13 +363,10 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
         "items",
         StaysThere,
         &[
-            "booksellerid",
-            "replacementpricedate",
             "datelastborrowed",
             "datelastseen",
             "stack",
             "coded_location_qualifier",
-            "uri",
             "more_subfields_xml",
             "new_status",
             "exclude_from_local_holds_priority",

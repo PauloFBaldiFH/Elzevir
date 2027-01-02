@@ -596,6 +596,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::AuthorityHierarchy => rows.technical.authority_hierarchy.is_some(),
         ChoiceKey::RelatedTermsInSearch => rows.technical.related_terms_in_search.is_some(),
         ChoiceKey::ContentWarningField => rows.technical.content_warning_field.is_some(),
+        ChoiceKey::KohaItemPrices => rows.technical.koha_item_prices.is_some(),
         ChoiceKey::FieldHelpAddress => rows.technical.field_help_address.is_some(),
         ChoiceKey::PlayerSites => rows.technical.player_sites.is_some(),
         ChoiceKey::ImportProtected => rows.technical.import_protected.is_some(),

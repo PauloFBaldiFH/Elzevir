@@ -105,6 +105,8 @@ pub struct TechnicalRow {
     pub import_keeps_missing: Option<FieldGroups>,
     /// `technical.cataloging.content_warning_field` (Koha: `ContentWarningField`).
     pub content_warning_field: Option<String>,
+    /// `technical.cataloging.koha_item_prices`: what Koha always does.
+    pub koha_item_prices: Option<bool>,
     /// `technical.cataloging.field_help_address` (Koha: `MarcFieldDocURL`).
     pub field_help_address: Option<String>,
     /// `technical.cataloging.player_sites`: the library's own sites whose recordings play.
@@ -151,6 +153,7 @@ impl TechnicalRow {
         import_joins: None,
         import_keeps_missing: None,
         content_warning_field: None,
+        koha_item_prices: None,
         field_help_address: None,
         player_sites: None,
         consider_heading_use: None,
@@ -292,6 +295,7 @@ pub struct TechnicalPolicy {
     /// Protected, filled, joined and never emptied, in this order.
     overlay: [Resolved<FieldGroups>; 4],
     content_warning_field: Resolved<String>,
+    koha_item_prices: Resolved<bool>,
     field_help_address: Resolved<String>,
     player_sites: Resolved<PlayerSites>,
     consider_heading_use: Resolved<bool>,
@@ -401,6 +405,7 @@ impl TechnicalPolicy {
             order_columns: row.saved(row.order_columns).unwrap_or(columns),
             // No key of the file holds these texts.
             content_warning_field: row.text(row.content_warning_field.as_ref(), None, ""),
+            koha_item_prices: row.saved(row.koha_item_prices).unwrap_or(off),
             field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
             player_sites: row.player_sites(),
             order_text: row.text(row.order_text.as_ref(), None, ""),
@@ -576,6 +581,13 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn content_warning_field(&self) -> &Resolved<String> {
         &self.content_warning_field
+    }
+
+    /// Whether an import keeps an Item's prices and their day as Koha does
+    /// (docs/specs/catalog/items.md, item 54a).
+    #[must_use]
+    pub const fn koha_item_prices(&self) -> Resolved<bool> {
+        self.koha_item_prices
     }
 
     /// The address of the help for the fields of the catalog's forms, empty for the

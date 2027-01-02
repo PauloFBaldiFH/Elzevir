@@ -6431,6 +6431,8 @@ const LIMITED_ITEM_FIELDS: ChoiceInfo = ChoiceInfo {
             "restricted",
             "public_note",
             "staff_note",
+            "came_from",
+            "replacement_price_on",
         ],
         koha_default: &[],
     },
@@ -7355,6 +7357,28 @@ const IMPORT_PROTECTED: ChoiceInfo = ChoiceInfo {
     group: "choice-group-cataloging",
     question: "choice-import-protected",
     search_words: "choice-import-protected-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.koha_item_prices`.
+const KOHA_ITEM_PRICES: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.koha_item_prices",
+    domain: ChoiceDomain::Technical,
+    column: "koha_item_prices",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-koha-item-prices-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-koha-item-prices",
+    search_words: "choice-koha-item-prices-search",
     permission: ChoicePermission::CatalogPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Catalog],
@@ -8390,6 +8414,8 @@ pub enum ChoiceKey {
     ImportKeepsMissing,
     /// `technical.cataloging.import_protected`.
     ImportProtected,
+    /// `technical.cataloging.koha_item_prices`.
+    KohaItemPrices,
     /// `technical.cataloging.player_sites`.
     PlayerSites,
     /// `technical.cataloging.related_terms_in_search`.
@@ -8430,7 +8456,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 325] = [
+    pub const ALL: [Self; 326] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8738,6 +8764,7 @@ impl ChoiceKey {
         Self::ImportJoins,
         Self::ImportKeepsMissing,
         Self::ImportProtected,
+        Self::KohaItemPrices,
         Self::PlayerSites,
         Self::RelatedTermsInSearch,
         Self::ShowHeadingUse,
@@ -9072,6 +9099,7 @@ impl ChoiceKey {
             Self::ImportJoins => &IMPORT_JOINS,
             Self::ImportKeepsMissing => &IMPORT_KEEPS_MISSING,
             Self::ImportProtected => &IMPORT_PROTECTED,
+            Self::KohaItemPrices => &KOHA_ITEM_PRICES,
             Self::PlayerSites => &PLAYER_SITES,
             Self::RelatedTermsInSearch => &RELATED_TERMS_IN_SEARCH,
             Self::ShowHeadingUse => &SHOW_HEADING_USE,

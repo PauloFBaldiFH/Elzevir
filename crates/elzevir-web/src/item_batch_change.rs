@@ -392,7 +392,10 @@ pub(crate) fn form_of(
         .map(|column| BatchText {
             name: column.name(),
             label: t.get(&field_key(column.name())),
-            kind: if column == ListColumn::AcquiredOn {
+            kind: if matches!(
+                column,
+                ListColumn::AcquiredOn | ListColumn::ReplacementPriceOn
+            ) {
                 "date"
             } else {
                 "text"

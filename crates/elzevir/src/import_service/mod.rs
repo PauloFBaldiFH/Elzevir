@@ -1169,16 +1169,36 @@ fn require_confirmable(batch: &Batch) -> Result<(), BatchError> {
     Ok(())
 }
 
-/// What the library says of its MARC records: the types of its items and the field of its
-/// content warnings.
-fn read_from_marc(store: &ElzevirStore, options: &mut ImportOptions) -> Result<(), BatchError> {
+/// What the library says of its MARC records: the types of its items, the field of its
+/// content warnings and how the prices of its items are kept.
+fn read_from_marc(
+    store: &ElzevirStore,
+    today: jiff::civil::Date,
+    options: &mut ImportOptions,
+) -> Result<(), BatchError> {
     options.translations = store
         .type_translations()
         .map_err(|error| BatchError::Unavailable(error.to_string()))?;
     options.warning_field = store
         .warning_field()
         .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+    options.koha_prices = store
+        .koha_prices(today)
+        .map_err(|error| BatchError::Unavailable(error.to_string()))?;
     Ok(())
+}
+
+/// The library's day.
+fn library_day(data_dir: &Path, live: LiveStore<'_>) -> Result<jiff::civil::Date, BatchError> {
+    let zone = match live {
+        Some((imports, _)) => imports.zone.clone(),
+        None => {
+            crate::config::load(data_dir)
+                .map_err(BatchError::Unavailable)?
+                .time_zone
+        }
+    };
+    Ok(jiff::Timestamp::now().to_zoned(zone).date())
 }
 
 /// How the records of a reviewed batch are written: with the originals and the scopes that
@@ -1236,7 +1256,7 @@ fn confirm(
         };
         let mut options = reviewed_options(&batch, &mut preview);
         if matches!(input, PreparedInput::Marc(_)) {
-            read_from_marc(store, &mut options)?;
+            read_from_marc(store, library_day(data_dir, live)?, &mut options)?;
         }
         let reserved = input.reserved()?;
         batch.state = State::Confirming;

@@ -14,7 +14,7 @@ use elzevir_app::catalog::{
     CatalogReader, CodeLists, InstanceView, ItemStatus, ItemView, LoanedUntil, Movement,
 };
 use elzevir_app::covers::ShownCover;
-use elzevir_app::description::{ElectronicLocation, LocationKind};
+use elzevir_app::description::{ElectronicLocation, LocationKind, is_link_address};
 use elzevir_app::field_search::FieldQuery;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::opac::{
@@ -1455,6 +1455,7 @@ fn rendered_record(
     let t = &state.inner.i18n;
     // The notes are read with the Items, since they change without the record's version.
     let notes = catalog.item_notes(id).map_err(drop)?;
+    let addresses = catalog.item_addresses(id).map_err(drop)?;
     let walks = crate::next_shelf::offered(state);
     let today = crate::patrons::today(state);
     let lines = |items: &[ItemView]| -> Vec<ItemLine> {
@@ -1465,7 +1466,12 @@ fn rendered_record(
                 let shelf = walks
                     .then(|| crate::next_shelf::address(id, item))
                     .flatten();
-                item_line(t, item, &codes, note, shelf)
+                ItemLine {
+                    address: (addresses.get(&item.id))
+                        .filter(|address| is_link_address(address))
+                        .cloned(),
+                    ..item_line(t, item, &codes, note, shelf)
+                }
             })
             .collect()
     };
@@ -1720,6 +1726,7 @@ fn item_line(
         icon: signal_icon(shelf),
         signal: crate::catalog::signal(shelf).0,
         note,
+        address: None,
     }
 }
 

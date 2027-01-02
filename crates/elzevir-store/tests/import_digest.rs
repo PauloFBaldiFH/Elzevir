@@ -100,6 +100,7 @@ fn the_staff_export_keeps_the_fixed_import_digest() {
         translations: TypeTranslations::default(),
         koha_headings: None,
         warning_field: None,
+        koha_prices: None,
     };
     let report = import_marc21(STAFF_EXPORT, &store, &options).unwrap();
     assert!(report.failures.is_empty(), "{:?}", report.failures);

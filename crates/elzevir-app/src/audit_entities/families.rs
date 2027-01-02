@@ -138,7 +138,9 @@ pub(super) fn vendor(command: &VendorCommand, output: &WriteOutput) -> Touched {
         VendorCommand::EditContract { .. }
         | VendorCommand::DeleteContract(_)
         | VendorCommand::ChangePaymentMethod(_) => Touched::Nothing(Untouched::NoHistory),
-        VendorCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+        VendorCommand::MigrateKoha(_) | VendorCommand::NameItemSources => {
+            Touched::Nothing(Untouched::Bulk)
+        }
     }
 }
 

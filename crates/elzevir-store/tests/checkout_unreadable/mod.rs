@@ -6,8 +6,6 @@ use elzevir_app::tasks::Unread;
 
 use super::*;
 
-mod given;
-
 /// What a run of the fines says when it read every loan.
 pub(super) fn charges(overdue: usize, charged: usize) -> OverduesCharged {
     OverduesCharged {

@@ -6,6 +6,7 @@
 use elzevir_app::catalog::{ItemData, ItemNotes, ItemStatus};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::item_copies::CopiesFormat;
+use elzevir_app::item_origin::ItemOrigin;
 use elzevir_app::serial_issues::{IssueAction, IssueChange, IssueId, IssueRefusal};
 use elzevir_app::serial_items::{
     IssueItems, ItemsFor, ItemsProblem, ItemsReasons, MadeItems, ReceivedItems, TakenBarcode,
@@ -305,6 +306,7 @@ fn make_copy(
         // Koha's `AddItem` dates the Item's accession today.
         acquired_on: Some(block.acquired_on.to_string()),
         notes: ItemNotes::default(),
+        origin: ItemOrigin::default(),
     };
     insert_item(connection, instance, &item, &places)
 }

@@ -170,6 +170,7 @@ fn item_data(barcode: &str) -> ItemData {
         status: ItemStatus::default(),
         acquired_on: None,
         notes: ItemNotes::default(),
+        origin: elzevir_app::catalog::ItemOrigin::default(),
     }
 }
 

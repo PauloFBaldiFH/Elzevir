@@ -138,6 +138,7 @@ fn item(store: &ElzevirStore, instance: InstanceId) {
         status: ItemStatus::default(),
         acquired_on: None,
         notes: ItemNotes::default(),
+        origin: elzevir_app::catalog::ItemOrigin::default(),
     };
     catalog(
         store,

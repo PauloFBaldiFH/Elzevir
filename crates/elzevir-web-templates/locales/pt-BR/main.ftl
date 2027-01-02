@@ -2955,6 +2955,9 @@ choice-related-terms-in-search = A busca também encontra um título pelos termo
 choice-related-terms-in-search-search = busca, encontrar, veja também, amplo, específico, relacionado, tesauro, assunto, autoridade, índice, IncludeSeeAlsoFromInSearches
 choice-content-warning-field = Em que campo MARC os seus arquivos guardam os avisos de conteúdo, além do 520 com primeiro indicador 4?
 choice-content-warning-field-search = aviso de conteúdo, gatilho, sensível, alerta, violência, nota, importação, MARC, 520, 584, 590, ContentWarningField
+choice-koha-item-prices = A importação guarda os preços do exemplar só do jeito do Koha? Com "Sim", só o preço escrito 45.90 é guardado, e o exemplar que não traz a data do preço de reposição recebe o dia da importação. Com "Não", preços como R$ 45,90 e 1.234,56 também são lidos, e a data que não veio fica vazia.
+choice-koha-item-prices-search = preço, preço de reposição, valor, custo, data, exemplar, importação, MARC, 952, vírgula, milhar, Koha
+choice-koha-item-prices-no-origin = O Koha não tem preferência para isto. Ele sempre faz como no "Sim".
 choice-field-help-address = Que página explica um campo dos formulários de catalogação? Vazio abre a página da ontologia BIBFRAME.
 choice-field-help-address-search = ajuda, campo, formulário, documentação, manual, endereço, link, ontologia, BIBFRAME, F1, MarcFieldDocURL
 choice-player-sites = Quais sites da biblioteca têm gravações que tocam na página do registro? Vazio deixa todo endereço como link.
@@ -3182,6 +3185,8 @@ choice-limited-item-fields-not_for_loan = Não circula
 choice-limited-item-fields-restricted = Restrito
 choice-limited-item-fields-public_note = Nota pública
 choice-limited-item-fields-staff_note = Nota interna
+choice-limited-item-fields-came_from = De onde veio
+choice-limited-item-fields-replacement_price_on = Data do preço de reposição
 choice-own-branch-items = O acervo mostra só os exemplares da unidade em que a pessoa está, para as contas que não escolheram nada sobre isso?
 choice-own-branch-items-search = acervo, busca, resultados, exemplares, unidade, filial, local, própria, FilterSearchResultsByLoggedInBranch
 choice-browse-results = O registro aberto no acervo tem botões para o resultado anterior e o próximo?
@@ -4674,28 +4679,6 @@ tasks-behind = { $count ->
     [one] 1 precisa de atenção.
    *[other] { $count } precisam de atenção.
 }
-unread-loans-title = Empréstimos com data de devolução ilegível
-unread-loans-about = { $count ->
-    [one] Um empréstimo tem guardada uma data de devolução que o sistema não consegue ler. Até receber outra, este exemplar não pode ser devolvido nem renovado, e o cadastro do leitor não abre.
-   *[other] { $count } empréstimos têm guardada uma data de devolução que o sistema não consegue ler. Até receberem outra, estes exemplares não podem ser devolvidos nem renovados, e os cadastros dos leitores não abrem.
-}
-unread-loans-how = Dê a cada um a data que foi dita ao leitor. Ela está no recibo e nos avisos enviados ao leitor; sem nenhum dos dois, combine uma data com ele. O empréstimo vence no fim desse dia, nenhuma renovação é gasta e nada é cobrado agora.
-unread-loans-closed = A sua conta não escolhe a data de devolução. Próximo passo: peça a alguém cuja conta tenha a permissão “{ $permission }” que abra esta página.
-unread-loans-cut = Aparecem os primeiros { $count }. Os outros aparecem conforme estes recebem uma data.
-unread-loans-item = Exemplar
-unread-loans-lent = Emprestado em
-unread-loans-lent-unknown = Também não dá para ler
-unread-loans-due = Nova data de devolução
-unread-loans-due-of = Nova data de devolução de { $title }
-unread-loans-give = Dar esta data
-unread-loans-give-anyway = Sim, dar esta data
-unread-loans-given = { $title } agora deve ser devolvido até { $date }. Já pode ser devolvido e renovado de novo.
-unread-loans-error-nothing = Nada mudou: este empréstimo já tem uma data de devolução que dá para ler, ou o exemplar não está mais emprestado.
-unread-loans-error-past = Nada mudou ainda: { $date } já passou. Com essa data o empréstimo fica atrasado na hora, e a multa conta desde então, onde a biblioteca cobra. Próximo passo: se essa é a data certa, confirme abaixo.
-unread-loans-error-far = Nada mudou ainda: { $date } está a mais de um ano de hoje. Próximo passo: se essa é a data certa, confirme abaixo.
-unread-loans-error-day = Nada mudou: esse dia não pode ser uma data de devolução. Próximo passo: escolha outro.
-unread-loans-error-typed = Nada mudou: falta a data de devolução, ou o que foi escrito não é uma data. Próximo passo: escolha o dia e tente de novo.
-unread-loans-tasks = Tarefas
 tasks-task = Tarefa
 tasks-last = Última vez
 tasks-next = Próxima vez
@@ -4745,8 +4728,8 @@ task-behind-failed-restore-rehearsal = A última cópia de segurança não abriu
 task-behind-failed-database-check = A conferência do banco de dados não chegou ao fim, então ainda não se sabe se ele está inteiro. O servidor tenta de novo a cada hora. Próximo passo: se isto continuar aqui amanhã, mostre a quem cuida do servidor.
 task-behind-damaged = O banco de dados tem partes estragadas, e alguns cadastros podem não abrir. Não apague nenhuma cópia de segurança. Próximo passo: mostre isto hoje a quem cuida do servidor, que confere o disco e restaura a última cópia de segurança boa.
 task-behind-unread = { $count ->
-    [one] A última execução deixou 1 registro de fora, porque não conseguiu ler o que está guardado nele. Os outros foram tratados. Próximo passo: se Tarefas automáticas mostra um empréstimo com data de devolução ilegível, dê uma data nova a ele; senão, mostre isto a quem cuida do servidor, que encontra o número dele no registro do servidor.
-   *[other] A última execução deixou { $count } registros de fora, porque não conseguiu ler o que está guardado neles. Os outros foram tratados. Próximo passo: se Tarefas automáticas mostra empréstimos com data de devolução ilegível, dê uma data nova a eles; para os demais, mostre isto a quem cuida do servidor, que encontra o número de cada um no registro do servidor.
+    [one] A última execução deixou 1 registro de fora, porque não conseguiu ler o que está guardado nele. Os outros foram tratados. Próximo passo: mostre isto a quem cuida do servidor, que encontra o número dele no registro do servidor.
+   *[other] A última execução deixou { $count } registros de fora, porque não conseguiu ler o que está guardado neles. Os outros foram tratados. Próximo passo: mostre isto a quem cuida do servidor, que encontra o número de cada um no registro do servidor.
 }
 task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
 task-behind-never = Foi tentada pela primeira vez em { $date } e nunca chegou ao fim. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
@@ -8783,7 +8766,6 @@ trail-catalog-change-registry-no-hold-pickup = Unidade não recebe mais reservas
 trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
-trail-circ-give-due-date = Recebeu nova data de devolução, { $date }, porque a que tinha não podia ser lida
 trail-circ-postpone-dues = Vencimentos em dias fechados adiados
 trail-circ-shipment = Uma remessa entre unidades foi formada, desfeita ou recebida
 trail-circ-change-branch-group = Mudou um grupo de unidades
@@ -15766,6 +15748,7 @@ staff-fields-collection = Coleção
 staff-fields-policy = Política de circulação
 staff-fields-copy = Exemplar
 staff-fields-acquired = Aquisição
+staff-fields-came-from = De: { $who }
 staff-agent-person = pessoa
 staff-agent-organization = organização
 staff-agent-meeting = evento
@@ -16996,7 +16979,7 @@ staff-permission-about-manage_restrictions = No cadastro do leitor, restringe co
 staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar, as notas dos leitores nos empréstimos e os motivos de cancelamento de reserva. Não empresta nada.
 staff-permission-about-desk_exception = No empréstimo e na renovação, segue adiante onde as regras recusariam. Cada exceção fica registrada com o motivo. Risco: passa por cima dos limites da biblioteca.
 staff-permission-about-offline_operations = Lança os empréstimos, devoluções e pagamentos do arquivo no dia em que foram feitos. Risco: o que já aconteceu é lançado mesmo além dos limites da biblioteca, e cada limite ultrapassado fica escrito na linha.
-staff-permission-about-choose_due_date = No empréstimo, escolhe uma data de devolução diferente da do prazo. Uma data depois do prazo pede também a exceção no balcão. Em Tarefas automáticas, dá uma data nova ao empréstimo cuja data não pode ser lida. Cada escolha fica registrada.
+staff-permission-about-choose_due_date = No empréstimo, escolhe uma data de devolução diferente da do prazo. Uma data depois do prazo pede também a exceção no balcão. Cada escolha fica registrada.
 staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
 staff-permission-about-see_other_branch_patrons = Não muda nada para a conta que trabalha em todas as unidades. Sem ela, a conta limitada a algumas unidades só acha e abre os leitores delas.
 staff-permission-about-edit_patrons = Novo leitor, a edição do cadastro, Categorias de leitor, Campos adicionais do leitor, a importação de planilha, a renovação da inscrição e os pedidos à espera da equipe. Mostra e muda dados pessoais.
@@ -25098,6 +25081,8 @@ item-batches-field-inventory_number = Tombo
 item-batches-field-price = Preço
 item-batches-field-replacement_price = Preço de reposição
 item-batches-field-acquired_on = Data de aquisição
+item-batches-field-came_from = De onde veio
+item-batches-field-replacement_price_on = Data do preço de reposição
 item-batches-field-lost = Perdido
 item-batches-field-damaged = Danificado
 item-batches-field-withdrawn = Baixado

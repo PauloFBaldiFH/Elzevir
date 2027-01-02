@@ -29,6 +29,8 @@ use crate::opac_rules::{Hiding, OpacSight};
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
 use crate::repository::DigitalCollectionId;
 pub use elzevir_domain::item_note::ItemNotes;
+
+pub use crate::item_origin::ItemOrigin;
 use elzevir_domain::statement::{Description, EntityRef, Statement, StatementRefusal};
 use elzevir_domain::work_network::WorkNetwork;
 
@@ -1208,6 +1210,9 @@ pub struct ItemData {
     /// The public and the staff note (Koha `952$z` and `952$x`; item-batches.md, item 19).
     #[serde(default, skip_serializing_if = "ItemNotes::is_empty")]
     pub notes: ItemNotes,
+    /// Where it came from, and its own address (items.md, items 49 to 55).
+    #[serde(default, skip_serializing_if = "ItemOrigin::is_empty")]
+    pub origin: ItemOrigin,
 }
 
 impl ItemData {
@@ -1232,6 +1237,7 @@ impl ItemData {
             status: ItemStatus::default(),
             acquired_on: None,
             notes: ItemNotes::default(),
+            origin: ItemOrigin::default(),
         }
     }
 }
@@ -2306,6 +2312,20 @@ pub trait CatalogReader: Send + Sync {
         &self,
         instance: InstanceId,
     ) -> Result<BTreeMap<ItemId, ItemNotes>, CatalogReadError> {
+        let _ = instance;
+        Ok(BTreeMap::new())
+    }
+
+    /// The web address of each Item of an Instance that has one of its own
+    /// (docs/specs/catalog/items.md, item 53). A catalog without them has none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn item_addresses(
+        &self,
+        instance: InstanceId,
+    ) -> Result<BTreeMap<ItemId, String>, CatalogReadError> {
         let _ = instance;
         Ok(BTreeMap::new())
     }

@@ -3,8 +3,10 @@
 
 use elzevir_domain::catalog::Money;
 
+use super::locators::is_web;
 use super::{DataField, MappingError, Marc};
 use crate::catalog::{ItemData, ItemNotes, ItemStatus};
+use crate::item_origin::ItemOrigin;
 
 /// What every `952` of a record falls back on.
 pub(super) struct ItemDefaults {
@@ -84,6 +86,11 @@ pub(super) fn item_of(
             staff: field.raw(b'x'),
             parts: field.raw(b'3'),
         },
+        origin: ItemOrigin {
+            came_from: field.raw(b'e'),
+            replacement_price_on: field.raw(b'w'),
+            address: field.raw(b'u').filter(|address| is_web(address)),
+        },
     })
 }
 
@@ -110,19 +117,47 @@ fn status(field: DataField<'_>) -> ItemStatus {
     }
 }
 
-/// `45.90`, `45,90` or `45` → cents; anything else (`doação`) → `None` (spec §4, case 4).
+/// `45.90`, `45,90`, `R$ 45,90` or `1.234,56` → cents; anything else (`doação`) → `None`
+/// (items.md, item 54). One separator before three digits (`1.234`) is a thousand for some
+/// and a fraction for others, so it is not read.
 pub(crate) fn cents(price: &str) -> Option<Money> {
-    let price = price.replace(',', ".");
-    let (whole, fraction) = price.split_once('.').unwrap_or((&price, ""));
+    let price = price.trim();
+    let price = price.strip_prefix("R$").map_or(price, str::trim_start);
+    let (whole, fraction) = match price.rfind(['.', ',']) {
+        None => (price.to_owned(), ""),
+        Some(at) => {
+            let (before, after) = price.split_at(at);
+            let (separator, last) = after.split_at(1);
+            if before.contains(separator) {
+                // Twice the same separator: both are of thousands.
+                (grouped(price, separator)?, "")
+            } else if last.len() > 2 {
+                return None;
+            } else if before.contains(['.', ',']) {
+                let thousands = if separator == "," { "." } else { "," };
+                (grouped(before, thousands)?, last)
+            } else {
+                (before.to_owned(), last)
+            }
+        }
+    };
     if whole.is_empty() || !whole.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    if fraction.len() > 2 || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+    if !fraction.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     let whole: i64 = whole.parse().ok()?;
     let fraction: i64 = format!("{fraction:0<2}").parse().ok()?;
     whole.checked_mul(100)?.checked_add(fraction).map(Money)
+}
+
+/// `1.234.567` without the separators, when each group after the first has three digits.
+fn grouped(number: &str, separator: &str) -> Option<String> {
+    let mut groups = number.split(separator);
+    let first = groups.next()?;
+    let whole = (1..=3).contains(&first.len()) && groups.all(|group| group.len() == 3);
+    whole.then(|| number.replace(separator, ""))
 }
 
 #[cfg(test)]
@@ -136,6 +171,29 @@ mod tests {
         assert_eq!(cents("30"), Some(Money(3000)));
         assert_eq!(cents("doação"), None);
         assert_eq!(cents("1.234"), None);
+        assert_eq!(cents("1,234"), None);
+        for (written, read) in [
+            ("R$ 45,90", 4590),
+            ("R$45.90", 4590),
+            ("R$\u{a0}45,9", 4590),
+            ("1.234,56", 123_456),
+            ("1,234.56", 123_456),
+            ("R$ 1.234.567,8", 123_456_780),
+            ("1.234.567", 123_456_700),
+        ] {
+            assert_eq!(cents(written), Some(Money(read)), "{written}");
+        }
+        for unclear in [
+            "12.34,56",
+            "1.234,567",
+            "1234.567,00",
+            "US$ 4",
+            "R$",
+            "1.2.3",
+            "-4",
+        ] {
+            assert_eq!(cents(unclear), None, "{unclear}");
+        }
         assert_eq!(cents(""), None);
     }
 }

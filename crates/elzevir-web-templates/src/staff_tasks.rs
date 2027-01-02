@@ -26,38 +26,6 @@ pub struct StaffTasks<'a> {
     pub schedules: Vec<(Option<String>, ScheduleRow)>,
     /// The search index, which follows each change and has no runs.
     pub index: TaskIndex,
-    /// The loans whose due date cannot be read, when there is any.
-    pub loans: Option<UnreadLoanList>,
-}
-
-/// The loans whose due date cannot be read (docs/specs/operations/tasks.md, item 19a).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnreadLoanList {
-    /// "2 loans have…", and what it stops.
-    pub about: String,
-    /// "The first 100 are shown", when there are more.
-    pub cut: Option<String>,
-    /// Who gives them a date, for an account that may not.
-    pub closed: Option<String>,
-    /// Where the form goes.
-    pub action: &'static str,
-    /// The loans.
-    pub rows: Vec<UnreadLoanRow>,
-}
-
-/// One of those loans, in words.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnreadLoanRow {
-    /// The Item's number.
-    pub item: i64,
-    /// The title.
-    pub title: String,
-    /// The barcode, when it has one.
-    pub barcode: Option<String>,
-    /// The day it was lent, when that can be read.
-    pub lent: Option<String>,
-    /// The day typed and in doubt, which the button confirms.
-    pub doubted: Option<String>,
 }
 
 /// How the search index follows the database, in words.

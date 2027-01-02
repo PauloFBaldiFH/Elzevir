@@ -8,7 +8,7 @@ use super::Values;
 use crate::circulation_settings::{ChoiceValue, OptionSet};
 
 /// The field of an Item each subfield of `952` holds, in Koha's own framework.
-const ITEM_SUBFIELDS: [(&str, &str); 18] = [
+const ITEM_SUBFIELDS: [(&str, &str); 20] = [
     ("952$a", "home_branch"),
     ("952$b", "holding_branch"),
     ("952$y", "policy"),
@@ -20,6 +20,8 @@ const ITEM_SUBFIELDS: [(&str, &str); 18] = [
     ("952$g", "price"),
     ("952$v", "replacement_price"),
     ("952$d", "acquired_on"),
+    ("952$e", "came_from"),
+    ("952$w", "replacement_price_on"),
     ("952$1", "lost"),
     ("952$4", "damaged"),
     ("952$0", "withdrawn"),
