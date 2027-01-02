@@ -2,15 +2,18 @@
 //! Making an authority and writing what the library knows of it
 //! (docs/specs/catalog/authorities.md, items 105 to 114).
 
+use elzevir_app::author_facts::{Fact, FactKind};
 use elzevir_app::authority_duplicates::folded;
 use elzevir_app::authority_page::{
     AuthorityDescription, AuthorityPage, AuthorityText, NewAuthority,
 };
+use elzevir_app::authority_public::PublicAuthority;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{
     AgentChange, AgentUpdate, CatalogOutput, CatalogRefusal, SubjectUpdate,
 };
 use elzevir_app::commands::WriteRefusal;
+use elzevir_domain::authority_note::AuthorityNoteKind;
 use elzevir_domain::catalog::{AgentId, AgentKind, SubjectId, SubjectKind, Vocabulary};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -179,6 +182,91 @@ pub(crate) fn page(
             notes: authority_notes::of(connection, authority)?,
         },
         record,
+    }))
+}
+
+/// What a reader may be told of `authority` (items 125 to 128): a term of no list has its
+/// name alone.
+pub(crate) fn public(
+    connection: &Connection,
+    authority: LinkedAuthority,
+) -> rusqlite::Result<Option<PublicAuthority>> {
+    let Some(shown) = page(connection, authority)? else {
+        return term(connection, authority);
+    };
+    let halves = same_authority(connection, authority)?;
+    let agent = halves.iter().find_map(|half| match half {
+        LinkedAuthority::Agent(id) => Some(id.0),
+        LinkedAuthority::Subject(_) => None,
+    });
+    let notes = |kind| {
+        let record = shown.record.iter().flat_map(|record| &record.notes);
+        record
+            .chain(&shown.text.notes)
+            .filter(move |note| note.kind == kind)
+            .map(|note| note.text.clone())
+    };
+    let facts = match agent {
+        Some(agent) => {
+            let node = connection
+                .prepare_cached("SELECT id FROM authority_nodes WHERE agent_id = ?1")?
+                .query_row([agent], |row| row.get(0))
+                .optional()?;
+            crate::author_facts::of_agent(connection, agent, node)?
+        }
+        None => notes(AuthorityNoteKind::Biography)
+            .map(|text| Fact {
+                kind: FactKind::History,
+                text,
+                since: None,
+                until: None,
+                address: None,
+            })
+            .collect(),
+    };
+    let scope = notes(AuthorityNoteKind::Scope).collect();
+    let mut seen = vec![folded(&shown.heading)];
+    let record = shown.record.into_iter().flat_map(|record| record.variants);
+    let variants = record
+        .chain(shown.text.variants)
+        .filter(|variant| {
+            let key = folded(variant);
+            let new = !seen.contains(&key);
+            seen.push(key);
+            new
+        })
+        .collect();
+    Ok(Some(PublicAuthority {
+        authority,
+        kind: shown.kind,
+        heading: shown.heading,
+        variants,
+        scope,
+        facts,
+    }))
+}
+
+/// A term of no list, which has no page of its own for the staff.
+fn term(
+    connection: &Connection,
+    authority: LinkedAuthority,
+) -> rusqlite::Result<Option<PublicAuthority>> {
+    let LinkedAuthority::Subject(SubjectId(id)) = authority else {
+        return Ok(None);
+    };
+    let found: Option<(u8, String)> = connection
+        .prepare_cached("SELECT kind, heading FROM subjects WHERE id = ?1")?
+        .query_row([id], |row| Ok((row.get(0)?, row.get(1)?)))
+        .optional()?;
+    Ok(found.and_then(|(code, heading)| {
+        Some(PublicAuthority {
+            authority,
+            kind: SubjectKind::from_code(code)?,
+            heading,
+            variants: Vec::new(),
+            scope: Vec::new(),
+            facts: Vec::new(),
+        })
     }))
 }
 

@@ -1434,6 +1434,21 @@ lone-works-found = { $count ->
 lone-works-more = Type more words to see the others.
 see-reference = You searched for “{ $typed }”; see
 see-reference-adopted = “{ $typed }” is also a heading of its own:
+opac-authority-more = Open its page
+opac-authority-more-label = Page of “{ $heading }”
+opac-authority-variants = Also found as
+opac-authority-scope = When it is used
+opac-authority-broader = Broader
+opac-authority-narrower = Narrower
+opac-authority-related = Related
+opac-authority-by = Titles with this name among the authors
+opac-authority-about = Titles on this subject
+opac-authority-of-genre = Titles of this genre or form
+opac-authority-titles = { $count ->
+    [one] 1 title
+   *[other] { $count } titles
+}
+opac-authority-all = See all
 see-broader = Broader than “{ $typed }”:
 see-narrower = Narrower than “{ $typed }”:
 see-related = See also, from “{ $typed }”:
@@ -4617,6 +4632,7 @@ choice-hidden-records-networks = Which computers show the records hidden from th
 choice-hidden-records-networks-search = opac, hidden, suppressed, record, library computers, network, address, IP, archive, restricted collection, OpacSuppressionByIPRange
 choice-author-information = What does the record in the OPAC tell of its authors, besides their names?
 choice-author-information-search = opac, record, author, authors, identifier, ORCID, VIAF, occupation, place of birth, address, e-mail, OPACAuthorIdentifiersAndInformation
+choice-author-information-biography = Life or history (the biographical notes)
 choice-author-information-identifiers = Identifiers on the web (ORCID, VIAF, ISNI, Wikidata)
 choice-author-information-activity = Field of activity
 choice-author-information-occupation = Occupation
@@ -4627,6 +4643,7 @@ choice-author-information-address = Address
 choice-author-information-email_address = E-mail
 choice-author-information-uri = Web page
 opac-authors = About the authors
+author-fact-biography = Life or history
 author-fact-identifiers = Identifiers
 author-fact-activity = Field of activity
 author-fact-occupation = Occupation

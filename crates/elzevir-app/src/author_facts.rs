@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/authorities.md, items 85 to 89).
 
 pub use elzevir_domain::author_facts::FactKind;
+use elzevir_domain::catalog::AgentId;
 
 /// Most facts kept of one authority record.
 pub const MAX_FACTS: usize = 100;
@@ -28,6 +29,8 @@ pub struct Fact {
 /// Who contributes to a Work, with what their authority record says of them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorFacts {
+    /// Who they are.
+    pub agent: AgentId,
     /// Their heading.
     pub heading: String,
     /// The facts, by kind and in the order of the record.

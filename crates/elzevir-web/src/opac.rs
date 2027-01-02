@@ -593,6 +593,27 @@ fn own_branch(state: &AppState, patron: Option<PatronId>) -> Option<BranchId> {
     accounts.home_branch(patron?).ok().flatten()
 }
 
+/// What the authorities say above the results: the headings to see for the words typed, and
+/// the page of the one author or subject asked for, when something was found
+/// (authorities.md, item 125). `found` is `None` where the page says neither.
+fn authority_lines(
+    state: &AppState,
+    index: &dyn SearchIndex,
+    params: &SearchParams,
+    found: Option<bool>,
+) -> (Vec<crate::see_references::Seen>, Option<PlaceLine>) {
+    let Some(found) = found else {
+        return (Vec::new(), None);
+    };
+    let seen = (state.authority_lookup.as_deref())
+        .map(|lookup| crate::see_references::above(state, lookup, index, &params.rows))
+        .unwrap_or_default();
+    let about = found
+        .then(|| crate::opac_authority::of_filter(state, &params.filters))
+        .flatten();
+    (seen, about)
+}
+
 /// `GET /search?q=&escopo=&f=&page=`: the whole page, or only the result list for an
 /// HTMX request.
 pub(crate) async fn search(
@@ -606,7 +627,6 @@ pub(crate) async fn search(
     let repository = (state.modules.repository()).map(|access| Arc::clone(&access.port));
     let viewer = crate::opac_rules::viewer(&state, &headers);
     let worker_state = state.clone();
-    let authorities = state.authority_lookup.clone();
     // The library's pages with the words, on the first page of a catalog search that
     // browses no headings (page-builder.md, item 34).
     let pages_asked =
@@ -661,19 +681,15 @@ pub(crate) async fn search(
             .map(LibraryPagesLookup::find)
             .unwrap_or_default();
         // The headings to see for a variant form, where the library's pages also show.
-        let seen = authorities
-            .filter(|_| pages_asked)
-            .map(|lookup| {
-                crate::see_references::above(&worker_state, &*lookup, &*ports.index, &params.rows)
-            })
-            .unwrap_or_default();
+        let above = pages_asked.then_some(results.total > 0);
+        let authorities = authority_lines(&worker_state, &*ports.index, &params, above);
         let asks = asks.filter(|_| params.only_words());
         let loose = crate::opac_online::loose(&worker_state, &params.q, asks);
         let shown = (
             headings,
             (suggestion, fewer),
             library_pages,
-            seen,
+            authorities,
             loose,
             copied,
         );
@@ -686,8 +702,14 @@ pub(crate) async fn search(
         Ok(Ok(Found::Record(record))) => return to_record(record, list_only),
         _ => return unavailable(),
     };
-    let (headings, (suggestion, fewer), library_pages, seen, (loose, depends_on_reader), copied) =
-        shown;
+    let (
+        headings,
+        (suggestion, fewer),
+        library_pages,
+        (seen, about),
+        (loose, depends_on_reader),
+        copied,
+    ) = shown;
     if results.total == 0 {
         params.count_missed(&state);
     }
@@ -701,6 +723,7 @@ pub(crate) async fn search(
     page.library_pages = library_pages;
     page.loose = loose;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
+    page.about = about;
     page.keeping = crate::opac_rules::own_searches::keeping(&state, &headers).await;
     page.place = params.looking_in(&state.inner.i18n, codes);
     // Who signed in has the links of their own category.
@@ -1109,6 +1132,7 @@ fn results_page<'a>(
             no_results(t, results)
         },
         see: Vec::new(),
+        about: None,
         place: None,
         picked,
         keeping: SearchKeeping::InTheTab,

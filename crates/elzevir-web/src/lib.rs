@@ -254,6 +254,7 @@ mod online_collection;
 mod opac;
 mod opac_account;
 mod opac_any_edition;
+mod opac_authority;
 mod opac_authors;
 mod opac_closed;
 mod opac_discharges;
@@ -2723,6 +2724,7 @@ fn content_routes() -> Router<AppState> {
         .merge(title_elsewhere::routes())
         .merge(search_feed::routes())
         .merge(cite_page::routes())
+        .merge(opac_authority::routes())
         .route(
             "/equipe/conteudo",
             get(contents::list).post(contents::create),

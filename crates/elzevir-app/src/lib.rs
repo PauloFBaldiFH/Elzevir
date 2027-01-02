@@ -26,6 +26,7 @@ pub mod authority_linking;
 pub mod authority_merge;
 pub mod authority_own_relations;
 pub mod authority_page;
+pub mod authority_public;
 pub mod authority_relatives;
 pub mod authority_search;
 pub mod authority_sources;

@@ -856,6 +856,15 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }
 
+    fn public_authority(
+        &self,
+        authority: LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_public::PublicAuthority>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_page::public(c, authority))
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
     fn impact(
         &self,
         authority: LinkedAuthority,

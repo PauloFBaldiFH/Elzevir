@@ -2616,6 +2616,7 @@ choice-hidden-records-networks = Quais computadores mostram os registros ocultos
 choice-hidden-records-networks-search = opac, portal, oculto, escondido, registro, computadores da biblioteca, rede, endereço, IP, arquivo, coleção restrita, OpacSuppressionByIPRange
 choice-author-information = O que o registro no OPAC conta de quem escreveu a obra, além do nome?
 choice-author-information-search = opac, portal, registro, autor, autora, identificador, ORCID, VIAF, ocupação, local de nascimento, endereço, e-mail, OPACAuthorIdentifiersAndInformation
+choice-author-information-biography = Vida ou história (as notas biográficas)
 choice-author-information-identifiers = Identificadores na web (ORCID, VIAF, ISNI, Wikidata)
 choice-author-information-activity = Área de atuação
 choice-author-information-occupation = Ocupação
@@ -2626,6 +2627,7 @@ choice-author-information-address = Endereço
 choice-author-information-email_address = E-mail
 choice-author-information-uri = Página na web
 opac-authors = Sobre os autores
+author-fact-biography = Vida ou história
 author-fact-identifiers = Identificadores
 author-fact-activity = Área de atuação
 author-fact-occupation = Ocupação
@@ -14562,6 +14564,21 @@ lone-works-found = { $count ->
 lone-works-more = Digite mais palavras para ver as outras.
 see-reference = Você buscou “{ $typed }”; veja
 see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
+opac-authority-more = Abrir a página
+opac-authority-more-label = Página de “{ $heading }”
+opac-authority-variants = Também aparece como
+opac-authority-scope = Quando é usado
+opac-authority-broader = Mais amplo
+opac-authority-narrower = Mais específico
+opac-authority-related = Relacionado
+opac-authority-by = Títulos com este nome entre os autores
+opac-authority-about = Títulos sobre este assunto
+opac-authority-of-genre = Títulos deste gênero ou forma
+opac-authority-titles = { $count ->
+    [one] 1 título
+   *[other] { $count } títulos
+}
+opac-authority-all = Ver todos
 see-broader = Mais amplo que “{ $typed }”:
 see-narrower = Mais específico que “{ $typed }”:
 see-related = Veja também, a partir de “{ $typed }”:

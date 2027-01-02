@@ -8,6 +8,8 @@
 // brings the same titles and shows no line (docs/specs/catalog/authorities.md, items 56 to 64).
 // Last, from the list of headings without a record, the cataloguer merges two spellings of a
 // name by keyboard (docs/specs/catalog/authority-merge.md, item 52).
+// From the titles of the author, the visitor opens the author's page, a title and the page
+// again (docs/specs/catalog/authorities.md, items 125 to 130).
 //
 // Usage: node see-references.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -144,7 +146,32 @@ async function check(browser, base, javaScriptEnabled) {
   await page.waitForURL((url) => url.searchParams.get("f") === `author:${HEADING}`);
   assert.deepEqual(await found(page), TITLES);
   assert.equal(await page.locator(".see-reference").count(), 0);
+  await authorityPage(page);
   await context.close();
+}
+
+/**
+ * From the results of one author to the author's page, to a title, and back by the record's
+ * authorities, all by keyboard (docs/specs/catalog/authorities.md, items 125 to 130).
+ */
+async function authorityPage(page) {
+  const opened = async (link, address) => {
+    await link.focus();
+    await Promise.all([page.waitForURL(address), page.keyboard.press("Enter")]);
+  };
+  const shown = async () => {
+    assert.equal((await page.locator("h1").innerText()).trim(), HEADING);
+    assert.deepEqual((await page.locator(".opac-authority dd").allInnerTexts()).sort(), FORMS);
+    const titles = await page.locator(".opac-authority-titles a").allInnerTexts();
+    assert.deepEqual(titles.map((title) => title.trim()).sort(), TITLES);
+  };
+  await opened(page.locator(".authority-line a"), "**/author/*");
+  await shown();
+  const width = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(width <= 0, `nothing leaves the page sideways: ${width}`);
+  await opened(page.locator(".opac-authority-titles a").first(), "**/record/*");
+  await opened(page.locator('.card-auth a[href^="/author/"]').first(), "**/author/*");
+  await shown();
 }
 
 /** A page of the staff area with the cataloguer signed in, in a context of its own. */

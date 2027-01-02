@@ -1,0 +1,23 @@
+{# A name or a subject in the OPAC (docs/specs/catalog/authorities.md, items 125 to 131). #}
+{% extends "base.html" %}
+{% block library_style %}{% include "library_style.html" %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<article class="opac-authority">
+<h1>{{ heading }}</h1>
+<p><span class="entity-pill"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ icon }}"></use></svg>{{ t.get(class_key) }}</span></p>
+{% if !variants.is_empty() || !scope.is_empty() || !facts.is_empty() || !around.is_empty() %}<dl class="account-facts">
+  {% if !variants.is_empty() %}<dt>{{ t.get("opac-authority-variants") }}</dt>{% for variant in variants %}<dd>{{ variant }}</dd>{% endfor %}{% endif %}
+  {% if !scope.is_empty() %}<dt>{{ t.get("opac-authority-scope") }}</dt>{% for note in scope %}<dd>{{ note }}</dd>{% endfor %}{% endif %}
+  {% for fact in facts %}<dt>{{ t.get(fact.label_key.as_str()) }}</dt>{% for (text, address) in fact.values %}<dd>{% if let Some(address) = address %}<a href="{{ address }}" rel="noopener noreferrer">{{ text }}</a>{% else %}{{ text }}{% endif %}</dd>{% endfor %}{% endfor %}
+  {% for (said, headings) in around %}<dt>{{ t.get(said) }}</dt>{% for one in headings %}<dd><a href="{{ one.url }}">{{ one.heading }}</a> <span class="muted">{{ one.titles }}</span></dd>{% endfor %}{% endfor %}
+</dl>{% endif %}
+{% for list in titles %}<section aria-labelledby="{{ list.name_key }}">
+  <h2 id="{{ list.name_key }}">{{ t.get(list.name_key) }}</h2>
+  <p class="muted">{{ list.total }}</p>
+  <ul class="opac-authority-titles">{% for row in list.rows %}<li><a href="/record/{{ row.id }}">{{ row.title }}</a>{% if !row.detail.is_empty() %} <span class="muted">{{ row.detail }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% if let Some(all) = list.all %}<p><a href="{{ all }}">{{ t.get("opac-authority-all") }}</a></p>{% endif %}
+</section>{% endfor %}
+</article>
+{% endblock %}

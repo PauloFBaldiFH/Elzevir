@@ -5433,6 +5433,7 @@ const AUTHOR_INFORMATION: ChoiceInfo = ChoiceInfo {
     column: "author_information",
     value: ChoiceType::OptionSet {
         values: &[
+            "biography",
             "identifiers",
             "activity",
             "occupation",

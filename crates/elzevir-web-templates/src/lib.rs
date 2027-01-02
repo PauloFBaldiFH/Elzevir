@@ -117,6 +117,7 @@ pub use self_service::{
 };
 mod article_copies;
 mod found_by;
+mod opac_authority;
 mod opac_authors;
 mod opac_cite;
 mod opac_lists;
@@ -341,6 +342,7 @@ pub use opac_account::{
     OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, PrivacyProof,
     RegistrationStep, RegistrationValues,
 };
+pub use opac_authority::{AuthorityTitle, AuthorityTitles, HeadingAround, OpacAuthority};
 pub use opac_authors::{AuthorBlock, AuthorFactLine};
 pub use opac_cite::{AddressCode, CitedReference, OpacCite};
 pub use opac_lists::{
@@ -1967,6 +1969,9 @@ pub struct OpacResults<'a> {
     /// The headings to see, when the words are a variant form of them
     /// (docs/specs/opac/search-and-record.md, item 27).
     pub see: Vec<SeeLine>,
+    /// The page of the one author or subject the results are filtered by
+    /// (docs/specs/catalog/authorities.md, item 125).
+    pub about: Option<PlaceLine>,
     /// The branch or the group the search is kept to, with the way out of it
     /// (docs/specs/opac/branches.md, item 6).
     pub place: Option<PlaceLine>,

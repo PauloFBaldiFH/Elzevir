@@ -4,7 +4,7 @@
 
 use elzevir_app::author_facts::{AuthorFacts, Fact, FactKind};
 use elzevir_app::authority_unlink::LinkedAuthority;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{AgentId, InstanceId};
 use elzevir_domain::heading_use::HeadingUse;
 use rusqlite::{Connection, params};
 
@@ -35,6 +35,9 @@ pub(crate) fn write<'a>(
 /// The facts of a record.
 const FACTS: &str = "SELECT kind, text, since, until, address FROM authority_facts
                      WHERE node_id = ?1 ORDER BY position";
+/// The life or the history a record tells.
+const LIFE: &str = "SELECT kind, text, NULL, NULL, NULL FROM authority_notes
+                    WHERE node_id = ?1 AND kind = 'biography' ORDER BY position";
 /// The web addresses that name an agent in other datasets: those of its record, and those
 /// the library gave it.
 const IDENTITIES: &str = "SELECT 'identifiers', value, NULL, NULL, value FROM (
@@ -49,7 +52,7 @@ const IDENTITIES: &str = "SELECT 'identifiers', value, NULL, NULL, value FROM (
 const WRITTEN: &str = "SELECT kind, text, NULL, NULL,
         CASE WHEN kind = 'uri' AND (text LIKE 'https://%' OR text LIKE 'http://%') THEN text END
       FROM agent_notes WHERE agent_id = ?1
-        AND kind NOT IN ('source', 'biography', 'scope', 'staff') ORDER BY position";
+        AND kind NOT IN ('source', 'scope', 'staff') ORDER BY position";
 
 fn facts(connection: &Connection, sql: &str, id: i64) -> rusqlite::Result<Vec<Fact>> {
     connection
@@ -68,6 +71,23 @@ fn facts(connection: &Connection, sql: &str, id: i64) -> rusqlite::Result<Vec<Fa
             })
         })?
         .collect()
+}
+
+/// What is known of an agent, whose record is `node`: by kind, and in the order of the record
+/// and then of the library.
+pub(crate) fn of_agent(
+    connection: &Connection,
+    agent: i64,
+    node: Option<i64>,
+) -> rusqlite::Result<Vec<Fact>> {
+    let mut known = facts(connection, IDENTITIES, agent)?;
+    if let Some(node) = node {
+        known.extend(facts(connection, LIFE, node)?);
+        known.extend(facts(connection, FACTS, node)?);
+    }
+    known.extend(facts(connection, WRITTEN, agent)?);
+    known.sort_by_key(|fact| fact.kind);
+    Ok(known)
 }
 
 /// Who contributes to the Work of `instance` and is known by more than a name, in the order
@@ -92,14 +112,10 @@ pub(crate) fn of_instance(
         .collect::<Result<_, _>>()?;
     let mut found = Vec::new();
     for (agent, heading, node) in authors {
-        let mut known = facts(connection, IDENTITIES, agent)?;
-        if let Some(node) = node {
-            known.extend(facts(connection, FACTS, node)?);
-        }
-        known.extend(facts(connection, WRITTEN, agent)?);
-        known.sort_by_key(|fact| fact.kind);
+        let known = of_agent(connection, agent, node)?;
         if !known.is_empty() {
             found.push(AuthorFacts {
+                agent: AgentId(agent),
                 heading,
                 facts: known,
             });

@@ -359,3 +359,44 @@ fn readers_see_the_facts_and_never_the_staff_s_notes() {
         .collect();
     assert_eq!(said, [(FactKind::Occupation, "Ilustradora")]);
 }
+
+#[test]
+fn a_reader_is_told_of_the_other_names_the_use_and_the_life_and_of_no_source() {
+    let library = Library::new();
+    let authority = LinkedAuthority::Agent(AgentId(1));
+    library.book(NAME);
+    let bare = library.store.public_authority(authority).unwrap().unwrap();
+    assert_eq!(
+        (bare.heading.as_str(), bare.variants.len(), bare.facts.len()),
+        (NAME, 0, 0)
+    );
+
+    let mut told = written();
+    told.notes.extend([
+        note(AuthorityNoteKind::Scope, "Para a ilustradora"),
+        note(AuthorityNoteKind::Biography, "Nasceu na serra."),
+    ]);
+    library.describe(authority, None, told).unwrap();
+    let shown = library.store.public_authority(authority).unwrap().unwrap();
+    assert_eq!(shown.kind, SubjectKind::Person);
+    assert_eq!(shown.variants, ["Ramos, A. M.", "Aninha"]);
+    assert_eq!(shown.scope, ["Para a ilustradora"]);
+    let facts: Vec<_> = (shown.facts.iter())
+        .map(|fact| (fact.kind, fact.text.as_str()))
+        .collect();
+    assert_eq!(
+        facts,
+        [
+            (FactKind::History, "Nasceu na serra."),
+            (FactKind::Occupation, "Ilustradora"),
+        ]
+    );
+    let all = format!("{shown:?}");
+    assert!(
+        !all.contains("Capa do livro") && !all.contains("Conferir"),
+        "{all}"
+    );
+
+    let unknown = LinkedAuthority::Agent(AgentId(99));
+    assert_eq!(library.store.public_authority(unknown).unwrap(), None);
+}

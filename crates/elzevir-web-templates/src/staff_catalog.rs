@@ -630,6 +630,18 @@ impl AuthorityLine {
             .map(|path| format!("{path}/fundir"))
     }
 
+    /// Its page in the OPAC (authorities.md, item 125).
+    #[must_use]
+    pub fn public_page(&self) -> Option<String> {
+        let of = |before: &str| {
+            let id = self.fields.as_deref()?.strip_prefix(before)?;
+            id.strip_suffix("/campos").map(ToOwned::to_owned)
+        };
+        of("/equipe/acervo/autoridade/")
+            .map(|id| format!("/author/{id}"))
+            .or_else(|| of("/equipe/acervo/assunto/").map(|id| format!("/subject/{id}")))
+    }
+
     /// Its block's name in the list of cords, such as `autoridade-4` (cord-list.md,
     /// item 1).
     #[must_use]

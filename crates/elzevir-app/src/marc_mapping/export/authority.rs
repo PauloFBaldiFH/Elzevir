@@ -375,7 +375,7 @@ fn note_field(note: &AuthorityNote) -> Option<Field> {
             FactKind::Group => (b"373", b'a'),
             FactKind::Occupation => (b"374", b'a'),
             // The identifiers go in `024` and `035`.
-            FactKind::Identifiers => return None,
+            FactKind::Identifiers | FactKind::History => return None,
         },
     };
     Some(data_field(*tag, *b"  ", &[(code, &note.text)]))
