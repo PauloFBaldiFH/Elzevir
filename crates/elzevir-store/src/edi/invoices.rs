@@ -28,6 +28,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use super::codes::{self, CopyFound, Lacks};
+use super::koha::{Numbered, numbered};
 use super::response::{applied, to_apply};
 use super::{Failed, read, refused, storage};
 use crate::cached::CachedStatements;
@@ -89,6 +90,16 @@ struct Planner<'a> {
     asks: Asks,
 }
 
+/// Why an order line that stands so is not received, whatever the invoice says.
+const fn not_receivable(status: LineStatus, standing: bool) -> Option<LineTrouble> {
+    match status {
+        LineStatus::Cancelled => Some(LineTrouble::Cancelled),
+        LineStatus::Complete => Some(LineTrouble::Received),
+        LineStatus::New if !standing => Some(LineTrouble::NotOrdered),
+        LineStatus::New | LineStatus::Ordered | LineStatus::PartlyReceived => None,
+    }
+}
+
 impl Planner<'_> {
     fn basket(&self, basket: BasketId) -> rusqlite::Result<Basket> {
         self.db.query_row_cached(
@@ -116,9 +127,17 @@ impl Planner<'_> {
             unknown: Vec::new(),
             taken: Vec::new(),
         };
-        let stored = match line.order_line {
-            Some(id) => crate::order_lines::read_line(self.db, id)?,
-            None => None,
+        let named = match line.order_line {
+            Some(number) => numbered(self.db, number, self.vendor)?,
+            None => Numbered::Nowhere,
+        };
+        let stored = match named {
+            Numbered::Line(id) => crate::order_lines::read_line(self.db, id)?,
+            Numbered::Nowhere => None,
+            Numbered::Two => {
+                planned.receipt = Err(LineTrouble::TwoOrderLines);
+                return Ok(planned);
+            }
         };
         let Some(stored) = stored else {
             return Ok(planned);
@@ -146,12 +165,7 @@ impl Planner<'_> {
             basket: stored.basket,
             waiting,
         });
-        let trouble = match stored.status {
-            LineStatus::Cancelled => Some(LineTrouble::Cancelled),
-            LineStatus::Complete => Some(LineTrouble::Received),
-            LineStatus::New if !basket.standing => Some(LineTrouble::NotOrdered),
-            LineStatus::New | LineStatus::Ordered | LineStatus::PartlyReceived => None,
-        };
+        let trouble = not_receivable(stored.status, basket.standing);
         let (copies, price) = match trouble.map_or_else(|| billed(line, waiting), Err) {
             Ok(billed) => billed,
             Err(trouble) => {

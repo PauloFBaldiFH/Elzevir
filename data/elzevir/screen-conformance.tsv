@@ -223,6 +223,7 @@
 /equipe/aquisicao/edi/conexoes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/edi/conexoes/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/aquisicao/edi/conexoes/{connection}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/aquisicao/edi/conexoes/{connection}/servidor	yes	yes	yes	n/a	n/a	yes	yes	yes:crates/elzevir/tests/edi_pages/servers.rs	yes	yes
 /equipe/aquisicao/edi/conexoes/{connection}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/edi/codigos	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/aquisicao/edi/codigos/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes

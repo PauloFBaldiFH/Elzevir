@@ -539,6 +539,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::BringKohaCash(_)
         | WriteCommand::BringKohaRotations(_)
         | WriteCommand::BringKohaHomeDelivery(_)
+        | WriteCommand::BringKohaEdi(_)
+        | WriteCommand::BringKohaEdiFiles(_)
         | WriteCommand::BringKohaSales(_)
         | WriteCommand::BringKohaInterlibrary(_)
         | WriteCommand::BringKohaOnline(_)
@@ -1249,6 +1251,9 @@ fn edi(output: &WriteOutput) -> Touched {
         }) => Touches::default()
             .ids(AuditEntity::EdiMessage, [message.0])
             .ids(AuditEntity::Basket, baskets.iter().map(|basket| basket.0))
+            .or(Untouched::Internal),
+        Some(EdiOutput::GroupOrdered(made)) => Touches::default()
+            .ids(AuditEntity::Basket, made.iter().map(|one| one.basket.0))
             .or(Untouched::Internal),
         Some(EdiOutput::BasketMade {
             message,

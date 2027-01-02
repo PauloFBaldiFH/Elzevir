@@ -15,6 +15,13 @@ use super::{Server, assert_status, csrf, library, request, sign_in, start, submi
 
 mod files;
 mod purchases;
+mod servers;
+#[expect(
+    dead_code,
+    reason = "the unit tests of the program use the rest of these servers"
+)]
+#[path = "../vendor_server/mod.rs"]
+mod vendor_server;
 
 const MESSAGES: &str = "/equipe/aquisicao/edi";
 const CONNECTIONS: &str = "/equipe/aquisicao/edi/conexoes";

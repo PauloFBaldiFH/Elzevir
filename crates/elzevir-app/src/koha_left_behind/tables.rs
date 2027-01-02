@@ -249,7 +249,6 @@ topics! {
         /// Consents of the kinds a plugin added.
         PatronConsents,
         /// Messages exchanged with vendors by EDIFACT.
-        VendorMessages,
         /// Clicks on links of the OPAC.
         LinkClicks,
     }
@@ -348,6 +347,10 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "housebound_profile"
         | "housebound_role"
         | "housebound_visit"
+        | "vendor_edi_accounts"
+        | "edifact_ean"
+        | "file_transports"
+        | "edifact_messages"
         | "stockrotationrotas"
         | "stockrotationstages"
         | "circulation_rules"
@@ -570,9 +573,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "ratings" => counted(Topic::Ratings),
         "ticket_updates" => counted(Topic::CatalogConcerns),
         "problem_reports" => counted(Topic::ProblemReports),
-        "edifact_ean" | "file_transports" | "marc_order_accounts" | "vendor_edi_accounts" => {
-            counted(Topic::VendorExchange)
-        }
+        "marc_order_accounts" => counted(Topic::VendorExchange),
         "aqbookseller_interfaces" => counted(Topic::VendorSites),
         "aqbookseller_issues" => counted(Topic::VendorIssues),
         "aqorder_users" => counted(Topic::OrderWatchers),
@@ -614,7 +615,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "items_last_borrower" => counted(Topic::LastBorrowers),
         "pseudonymized_transactions" => counted(Topic::PseudonymizedCirculation),
         "patron_consent" => Place::Read(Table::Consents),
-        "edifact_messages" => counted(Topic::VendorMessages),
         "linktracker" => counted(Topic::LinkClicks),
         _ => return None,
     })

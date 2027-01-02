@@ -222,6 +222,7 @@
     { "route": "/equipe/aquisicao/edi/conexoes", "hub": "acquisitions", "kind": "register", "access": "edi::connects", "name": "edi-connections", "words": ["edifact", "edi", "vendor", "san", "ean", "conexão", "fornecedor", "código"] },
     { "route": "/equipe/aquisicao/edi/conexoes/nova", "hub": "acquisitions", "kind": "record", "from": "/equipe/aquisicao/edi/conexoes", "access": "edi::connects", "name": "edi-connection-new" },
     { "route": "/equipe/aquisicao/edi/conexoes/{connection}", "hub": "acquisitions", "kind": "record", "from": "/equipe/aquisicao/edi/conexoes", "access": "edi::connects", "name": "edi-connections" },
+    { "route": "/equipe/aquisicao/edi/conexoes/{connection}/servidor", "hub": "acquisitions", "kind": "record", "from": "/equipe/aquisicao/edi/conexoes", "access": "edi::connects", "name": "edi-server" },
     { "route": "/equipe/aquisicao/edi/conexoes/{connection}/historico", "hub": "acquisitions", "kind": "record", "from": "/equipe/aquisicao/edi/conexoes", "access": "edi::connects", "name": "trail-patron-title" },
     { "route": "/equipe/aquisicao/edi/codigos", "hub": "acquisitions", "kind": "record", "from": "/equipe/aquisicao/edi/conexoes", "access": "edi::connects", "name": "edi-own-codes" },
     { "route": "/equipe/aquisicao/edi/codigos/historico", "hub": "acquisitions", "kind": "record", "from": "/equipe/aquisicao/edi/conexoes", "access": "edi::connects", "name": "trail-patron-title" },

@@ -48,6 +48,7 @@ mod differences;
 mod discharges;
 mod due_notices;
 pub(crate) mod dump;
+mod edi;
 mod ended_holds;
 mod guarantors;
 mod harvest_servers;
@@ -148,6 +149,10 @@ pub use cash::{
 pub use circulation::{
     CIRCULATION_PER_COMMAND, CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated,
     KohaHold, KohaHoldGroup, KohaHoldState, KohaItem, KohaLoan,
+};
+pub use edi::{
+    EdiAccountLeft, KohaEdi, KohaEdiBatch, KohaEdiConnection, KohaEdiFile, KohaEdiFilesMigrated,
+    KohaEdiMigrated, KohaMessageStands, KohaOwnCode, MESSAGES_PER_COMMAND,
 };
 pub use home_delivery::{
     AT_HOME_PER_COMMAND, KohaHomeBatch, KohaHomeDelivery, KohaHomeHelper, KohaHomeMigrated,
@@ -715,6 +720,8 @@ pub struct KohaPlan {
     pub rotations: KohaRotations,
     /// Who gets books at home (home-delivery.md, items 18 to 20).
     pub home_delivery: KohaHomeDelivery,
+    /// The accounts of EDIFACT with vendors (edifact.md, items 100 to 106).
+    pub edi: KohaEdi,
     /// What the point of sale sold, and what it has to sell (sales.md, items 23 to 25).
     pub sales: KohaSales,
     /// The interlibrary loans (interlibrary-loan.md, items 85 to 92).
@@ -1182,6 +1189,7 @@ fn items(
     kits::read(tables, today, plan);
     rotations::read(tables, plan);
     home_delivery::read(tables, plan);
+    edi::read(tables, plan);
     place_names::read(tables, plan);
 }
 

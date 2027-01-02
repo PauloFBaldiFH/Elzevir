@@ -10,6 +10,7 @@ mod order;
 mod quote;
 mod response;
 mod seen;
+mod server;
 
 use crate::vendors::VendorId;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -18,6 +19,7 @@ use elzevir_edifact::{MessageKind, read};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::basket_groups::GroupId;
 use crate::baskets::{BasketChangeRefusal, BasketId};
 use crate::holds::HoldId;
 use crate::invoices::{InvoiceChangeRefusal, InvoiceId};
@@ -27,7 +29,7 @@ use crate::staff::{Permission, StaffId};
 
 pub use elzevir_edifact::{EdifactError, MAX_NUMBER as MAX_ORDER_NUMBER};
 pub use exchange::{
-    Alone, Exchange, Fault, FaultKind, MAX_TAKEN, Outgoing, ToApply, all_do, order_file_name,
+    Alone, Exchange, Fault, FaultKind, MAX_TAKEN, Outgoing, ToApply, Way, all_do, order_file_name,
 };
 pub use invoice::{
     CopyPrice, InvoiceLineRead, InvoiceRead, InvoiceSeen, InvoicedLine, InvoicedOrder,
@@ -42,6 +44,10 @@ pub use quote::{
 };
 pub use response::{CANCELLED, LineFate, MAX_SAID, VendorSaid, WhyNothing, kept as kept_words};
 pub use seen::{Answer, LineSeen, MessageSeen, Trouble, seen};
+pub use server::{
+    EdiServer, EdiServers, MAX_DIRECTORY, MAX_HOST, MAX_SECRET, MAX_USER, SecretKind,
+    ServerDetails, ServerKind, ServerSecret, ServerTrouble, is_taken, taken_name,
+};
 
 /// The most connections a library keeps.
 pub const MAX_CONNECTIONS: usize = 200;
@@ -147,7 +153,7 @@ impl EdiKind {
 }
 
 /// A code as stored: no space around, and nothing in it that an interchange has no room for.
-fn code(text: &str) -> Result<String, EdiRefusal> {
+pub(crate) fn stored_code(text: &str) -> Result<String, EdiRefusal> {
     let text = text.trim();
     let fits = (1..=MAX_CODE).contains(&text.chars().count());
     if fits && text.chars().all(|one| one.is_ascii_graphic()) {
@@ -208,7 +214,7 @@ impl ConnectionDetails {
         }
         Ok(Self {
             description: description.to_owned(),
-            code: code(&self.code)?,
+            code: stored_code(&self.code)?,
             alone: self.alone.checked(&kinds, self.orders.go)?,
             kinds,
             ..*self
@@ -337,6 +343,34 @@ pub enum EdiCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Says the server of a connection (item 91).
+    SetServer {
+        /// The connection.
+        connection: EdiConnectionId,
+        /// The version the person read.
+        row_version: i64,
+        /// What is said of it.
+        details: ServerDetails,
+        /// The private file with what was typed as its secret; none to keep the one there is,
+        /// when it is still for that server and user (item 92).
+        secret: Option<String>,
+    },
+    /// Takes the key of the server for the one it has (item 93).
+    ConfirmKey {
+        /// The connection.
+        connection: EdiConnectionId,
+        /// The version the person read.
+        row_version: i64,
+        /// The fingerprint the person saw.
+        key: String,
+    },
+    /// Leaves a connection with no server.
+    RemoveServer {
+        /// The connection.
+        connection: EdiConnectionId,
+        /// The version the person read.
+        row_version: i64,
+    },
     /// Leaves the library with these codes (item 28).
     SetOwnCodes {
         /// Every code it is left with.
@@ -395,9 +429,16 @@ pub enum EdiCommand {
         /// Makes another one when the basket changed since the last (item 46).
         another: bool,
     },
+    /// Makes the order of each basket of a closed group (item 99).
+    OrderGroup {
+        /// The group.
+        group: GroupId,
+        /// Makes another one of each basket that changed since its last.
+        another: bool,
+    },
     /// Does this with nobody at the page, in the name of an account (item 88).
     Alone(Box<Self>),
-    /// Keeps what a round did with the folder of a connection (items 83 and 85). Only the
+    /// Keeps what a round did with the files of a connection (items 83 and 85). Only the
     /// server says it.
     Exchanged {
         /// The connection.
@@ -449,6 +490,9 @@ impl EdiCommand {
             Self::Connect(_) => "edi.connect",
             Self::Change { .. } => "edi.change",
             Self::Remove { .. } => "edi.remove",
+            Self::SetServer { .. } => "edi.set_server",
+            Self::ConfirmKey { .. } => "edi.confirm_key",
+            Self::RemoveServer { .. } => "edi.remove_server",
             Self::SetOwnCodes { .. } => "edi.own_codes",
             Self::Receive(_) => "edi.receive",
             Self::Stand { .. } => "edi.stand",
@@ -456,6 +500,7 @@ impl EdiCommand {
             Self::MakeBasket { .. } => "edi.make_basket",
             Self::ReceiveInvoice { .. } => "edi.receive_invoice",
             Self::Order { .. } => "edi.order",
+            Self::OrderGroup { .. } => "edi.order_group",
             Self::Alone(command) => command.kind(),
             Self::Exchanged { .. } => "edi.exchanged",
         }
@@ -468,12 +513,17 @@ impl EdiCommand {
             Self::Connect(_)
             | Self::Change { .. }
             | Self::Remove { .. }
+            | Self::SetServer { .. }
+            | Self::ConfirmKey { .. }
+            | Self::RemoveServer { .. }
             | Self::SetOwnCodes { .. }
             | Self::Exchanged { .. } => Permission::EdiConnections,
             // The writer checks who manages each basket too.
             Self::Receive(_) | Self::Stand { .. } | Self::Respond { .. } => Permission::EdiMessages,
             // That of all orders does too, and the writer checks the basket itself.
-            Self::MakeBasket { .. } | Self::Order { .. } => Permission::Orders,
+            Self::MakeBasket { .. } | Self::Order { .. } | Self::OrderGroup { .. } => {
+                Permission::Orders
+            }
             Self::ReceiveInvoice { .. } => Permission::ReceiveOrders,
             Self::Alone(command) => command.permission(),
         }
@@ -496,6 +546,17 @@ impl EdiCommand {
                 row_version: *row_version,
                 details: details.checked()?,
             },
+            Self::SetServer {
+                connection,
+                row_version,
+                details,
+                secret,
+            } => Self::SetServer {
+                connection: *connection,
+                row_version: *row_version,
+                details: details.checked()?,
+                secret: secret.clone(),
+            },
             Self::SetOwnCodes { codes, read } => Self::SetOwnCodes {
                 codes: own_codes(codes)?,
                 read: read.clone(),
@@ -516,12 +577,15 @@ impl EdiCommand {
                 }
             }
             Self::Remove { .. }
+            | Self::ConfirmKey { .. }
+            | Self::RemoveServer { .. }
             | Self::Receive(_)
             | Self::Stand { .. }
             | Self::Respond { .. }
             | Self::MakeBasket { .. }
             | Self::ReceiveInvoice { .. }
             | Self::Order { .. }
+            | Self::OrderGroup { .. }
             | Self::Alone(_)
             | Self::Exchanged { .. } => self.clone(),
         })
@@ -534,7 +598,7 @@ fn own_codes(codes: &[OwnCode]) -> Result<Vec<OwnCode>, EdiRefusal> {
     for own in codes {
         let own = OwnCode {
             branch: own.branch,
-            code: code(&own.code)?,
+            code: stored_code(&own.code)?,
             given_by: GivenBy::of(&own.given_by)
                 .ok_or(EdiRefusal::BadCode)?
                 .code()
@@ -645,6 +709,19 @@ pub enum EdiOutput {
         /// How many of its titles have no number (item 42).
         unnumbered: usize,
     },
+    /// The orders of the baskets of a group were made, or are the same as the last ones.
+    GroupOrdered(Vec<GroupOrdered>),
+}
+
+/// The order of a basket of a group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GroupOrdered {
+    /// The basket.
+    pub basket: BasketId,
+    /// Whether it was made before.
+    pub again: bool,
+    /// How many of its titles have no number (item 42).
+    pub unnumbered: usize,
 }
 
 /// Why something was not done.
@@ -674,6 +751,27 @@ pub enum EdiRefusal {
     /// Another connection has the folder.
     #[error("the connection {0} has the folder")]
     FolderTaken(String),
+    /// Files go by a folder or by a server, and not by both (item 91).
+    #[error("files go by a folder or by a server")]
+    FolderAndServer,
+    /// The address is none of a server.
+    #[error("the address of a server has 1 to {MAX_HOST} letters, digits, `-`, `.` or `:`")]
+    BadHost,
+    /// The user is empty, too long, or has more than one line.
+    #[error("the user has 1 to {MAX_USER} characters")]
+    BadUser,
+    /// A directory is too long, or has more than one line.
+    #[error("a directory has at most {MAX_DIRECTORY} characters")]
+    BadDirectory,
+    /// FTP knows no keys.
+    #[error("a private key is for SFTP alone")]
+    KeyWithoutSftp,
+    /// What was typed is not a password, or not a private key.
+    #[error("the password or the key is not one")]
+    BadSecret,
+    /// The connection has no server.
+    #[error("the connection has no server")]
+    NoServer,
     /// A code, or a branch, is there twice among those of the library.
     #[error("the code {0} or its branch is there twice")]
     CodeTwice(String),
@@ -785,6 +883,15 @@ pub enum EdiRefusal {
     /// Another basket of the vendor has the name.
     #[error("the basket {} has the same name", .0.0)]
     NameTaken(BasketId),
+    /// There is no such group of baskets.
+    #[error("there is no such group of baskets")]
+    UnknownGroup,
+    /// The group of baskets is open.
+    #[error("the group of baskets is open")]
+    GroupOpen,
+    /// The order of a basket of the group was refused, and with it those of all.
+    #[error("the basket {number}: {1}", number = .0.0)]
+    OfBasket(BasketId, Box<Self>),
     /// The last order made of the basket says other things.
     #[error("the basket changed since its last order")]
     OrderChanged,
@@ -805,6 +912,8 @@ pub struct EdiConnection {
     pub messages: u64,
     /// In whose name its messages are applied by themselves (item 88).
     pub in_name_of: Option<String>,
+    /// Its files go by a server (item 91).
+    pub by_server: bool,
     /// What could not be done at the last round (item 85).
     pub faults: Vec<Fault>,
 }
@@ -971,7 +1080,7 @@ pub trait Edi: Send + Sync {
         order: EdiOrderId,
     ) -> Result<Option<(String, Vec<u8>)>, EdiError>;
 
-    /// The connections that are on and whose files go by a folder, with what waits to go; none
+    /// The connections that are on and whose files go by a folder or by a server, with what waits to go; none
     /// while the module is off.
     ///
     /// # Errors

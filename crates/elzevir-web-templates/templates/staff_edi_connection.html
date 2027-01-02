@@ -31,6 +31,7 @@
   <fieldset><legend>{{ t.get("edi-alone") }}</legend>
   <label>{{ t.get("edi-folder") }} <input type="text" name="pasta" value="{{ alone.folder }}" maxlength="50" pattern="[A-Za-z0-9_\-]+" aria-describedby="edi-folder-hint"></label>
   <p class="form-hint" id="edi-folder-hint">{{ t.get("edi-folder-hint") }}{% if alone.nowhere %} {{ t.get("edi-folder-nowhere") }}{% endif %}</p>
+  {% if let Some(server) = alone.server %}<p>{% if alone.by_server %}{{ t.get("edi-by-server") }} {% endif %}<a href="{{ server }}">{{ t.get("edi-server") }}</a></p>{% endif %}
   <fieldset><legend>{{ t.get("edi-applies") }}</legend><p class="form-hint" id="edi-applies-hint">{{ t.get("edi-applies-hint") }}{% if !alone.in_name_of.is_empty() %} {{ alone.in_name_of }}{% endif %}</p>
   {% for kind in alone.applies %}<label><input type="checkbox" name="aplica" value="{{ kind.value }}"{% if kind.selected %} checked{% endif %} aria-describedby="edi-applies-hint"> {{ kind.name }}</label>{% endfor %}
   <label><input type="checkbox" name="encomenda" value="1"{% if alone.orders %} checked{% endif %} aria-describedby="edi-orders-quotes-hint"> {{ t.get("edi-orders-quotes") }}</label>

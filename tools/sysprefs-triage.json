@@ -987,9 +987,8 @@
       "nota": "The form has the field \"Contained in\" with the button that finds the host (parts-and-host.md, item 21)."
     },
     "EDIFACT": {
-      "destino": "planejada",
-      "item": "W7-07",
-      "nota": "Messages with vendors are a module of its own, off by default, at the boundary of Acquisitions (ADR 0045)."
+      "destino": "interface",
+      "nota": "The module of EDIFACT is turned on under Administration > Modules (docs/specs/acquisitions/edifact.md, item 23). The switch reads the preference, brings the connections, the codes and the messages, and leaves the module as Koha had it."
     },
     "EdifactInvoiceImport": {
       "destino": "regra",
@@ -999,12 +998,12 @@
     "EdifactLSL": {
       "destino": "regra",
       "item": "W7-07",
-      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045)."
+      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045). The switch gives what Koha had to every connection (docs/specs/acquisitions/edifact.md, item 101)."
     },
     "EdifactLSQ": {
       "destino": "regra",
       "item": "W7-07",
-      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045)."
+      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045). The switch gives what Koha had to every connection (docs/specs/acquisitions/edifact.md, item 101)."
     },
     "ElasticsearchBoostFieldMatch": {
       "destino": "plataforma",

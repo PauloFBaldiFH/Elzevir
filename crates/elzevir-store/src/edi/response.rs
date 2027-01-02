@@ -14,8 +14,9 @@ use elzevir_app::order_lines::LineId;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use jiff::Zoned;
-use rusqlite::{Connection, OptionalExtension as _, params};
+use rusqlite::{Connection, params};
 
+use super::koha::{Numbered, numbered};
 use super::{Failed, read, refused, storage};
 use crate::WriteTx;
 use crate::baskets::Manager;
@@ -37,9 +38,18 @@ struct Named {
 }
 
 /// What a line of a message of `vendor` does, with the order line it names (item 49).
-fn named(db: &Connection, line: &LineSeen, vendor: i64) -> rusqlite::Result<Option<Named>> {
-    let Some(id) = line.order_line.as_deref().and_then(line_of) else {
-        return Ok(None);
+fn named(
+    db: &Connection,
+    line: &LineSeen,
+    vendor: i64,
+) -> rusqlite::Result<Result<Named, WhyNothing>> {
+    let Some(number) = line.order_line.as_deref().and_then(line_of) else {
+        return Ok(Err(WhyNothing::NoSuchLine));
+    };
+    let id = match numbered(db, number, vendor)? {
+        Numbered::Nowhere => return Ok(Err(WhyNothing::NoSuchLine)),
+        Numbered::Two => return Ok(Err(WhyNothing::TwoLines)),
+        Numbered::Line(id) => id,
     };
     db.prepare_cached(
         "SELECT l.row_version, l.status, l.basket_id, b.vendor_id
@@ -50,13 +60,12 @@ fn named(db: &Connection, line: &LineSeen, vendor: i64) -> rusqlite::Result<Opti
         let status = LineStatus::from_name(&status).ok_or_else(|| read::unknown(1, &status))?;
         let basket = BasketId(row.get(2)?);
         let same_vendor = row.get::<_, i64>(3)? == vendor;
-        Ok(Named {
+        Ok(Ok(Named {
             id,
             row_version: row.get(0)?,
             fate: LineFate::of(&line.action, basket, status, same_vendor),
-        })
+        }))
     })
-    .optional()
 }
 
 /// What each line of a response does; empty for another kind of message.
@@ -64,9 +73,11 @@ pub(super) fn fates(db: &Connection, id: EdiMessageId) -> rusqlite::Result<Vec<L
     let Some(message) = read::message(db, id)?.filter(|one| one.kind == EdiKind::Response) else {
         return Ok(Vec::new());
     };
-    let none = LineFate::Nothing(WhyNothing::NoSuchLine);
     (lines(db, id)?.unwrap_or_default().iter())
-        .map(|line| Ok(named(db, line, message.vendor.0)?.map_or(none, |named| named.fate)))
+        .map(|line| {
+            let named = named(db, line, message.vendor.0)?;
+            Ok(named.map_or_else(LineFate::Nothing, |named| named.fate))
+        })
         .collect()
 }
 
@@ -130,7 +141,7 @@ pub(super) fn respond(
     let (mut cancelled, mut noted, mut nothing, mut copies_kept) = (0, 0, 0, 0);
     for (line, words) in lines.iter().zip(said) {
         let found = named(db, line, message.vendor.0).map_err(storage)?;
-        let Some((found, basket)) = found.and_then(|found| {
+        let Some((found, basket)) = found.ok().and_then(|found| {
             let basket = found.fate.basket()?;
             Some((found, basket))
         }) else {

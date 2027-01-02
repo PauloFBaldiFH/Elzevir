@@ -230,6 +230,8 @@ fn dispatch(
         WriteCommand::BringKohaCash(register) => crate::koha_cash::apply(tx, register),
         WriteCommand::BringKohaRotations(batch) => crate::koha_rotations::apply(tx, batch),
         WriteCommand::BringKohaHomeDelivery(batch) => crate::koha_home_delivery::apply(tx, batch),
+        WriteCommand::BringKohaEdi(batch) => crate::edi::koha::apply(tx, batch),
+        WriteCommand::BringKohaEdiFiles(files) => crate::edi::koha::add_files(tx, files),
         WriteCommand::BringKohaSales(batch) => crate::koha_sales::apply(tx, batch),
         WriteCommand::BringKohaInterlibrary(batch) => crate::interlibrary::koha::bring(tx, batch),
         WriteCommand::BringKohaOnline(batch) => crate::online_collection::bring(tx, batch),

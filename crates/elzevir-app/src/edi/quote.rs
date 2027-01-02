@@ -325,6 +325,9 @@ pub enum LineTrouble {
     /// It names no order line, or none there is.
     #[error("the line names no order line")]
     NoOrderLine,
+    /// The number is of a line ordered here and of one ordered from Koha (item 105).
+    #[error("the line names two order lines")]
+    TwoOrderLines,
     /// The order line is of another vendor.
     #[error("the order line is of another vendor")]
     OtherVendor,

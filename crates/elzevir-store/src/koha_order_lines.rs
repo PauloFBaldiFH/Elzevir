@@ -207,6 +207,7 @@ fn write(
         )
         .map_err(storage)?;
     }
+    crate::edi::quotes::keep_ref(connection, LineId(id), &line.vendor_ref).map_err(storage)?;
     link_items(connection, id, &line.items, done)?;
     link_subscription(connection, id, line.subscription, done)?;
     link_transfer(connection, id, line.moved_from, done)?;

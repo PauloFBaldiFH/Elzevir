@@ -91,7 +91,7 @@ The vendor's page (item 10) shows these fields in two groups below the name, "Ad
 
 ## 2. Out of scope
 
-- Koha's vendor issues (`aqbookseller_issues`), vendor interfaces with their logins and passwords (`aqbookseller_interfaces`), extended attributes, and EDIFACT accounts (doc 03, Phase 11).
+- Koha's vendor issues (`aqbookseller_issues`), vendor interfaces with their logins and passwords (`aqbookseller_interfaces`), and extended attributes (doc 03, Phase 11). The EDIFACT accounts are in [EDIFACT with vendors](edifact.md), items 100 to 107.
 - `gstreg` ("tax number registered"), which Koha keeps and no Koha code uses, and `external_id`, which Koha's form does not show; the switch counts them (item 25).
 - The vendor list's counts of baskets and invoices, which arrive with tasks 11.4 and 11.5.
 

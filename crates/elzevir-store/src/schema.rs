@@ -1975,6 +1975,8 @@ const MIGRATIONS: &[&str] = &[
     // 542: the files that come and go by themselves, and the messages applied so (edifact.md,
     // items 78 to 90), with `edi::exchange::add_columns`.
     include_str!("edi_files.sql"),
+    // 543: the servers where the files of vendors come and go (edifact.md, items 91 to 98).
+    include_str!("edi_servers.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -1,0 +1,53 @@
+{# The server of a vendor (docs/specs/acquisitions/edifact.md, items 91 to 95). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("edi-server") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="{{ connection }}">{{ description }}</a></p>
+<h1 tabindex="-1">{{ t.get("edi-server") }}</h1>
+<p class="form-hint">{{ t.get("edi-server-hint") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(key) = new_key %}<section class="codes-alert" aria-labelledby="edi-new-key"><h2 id="edi-new-key">{{ t.get("edi-key-new") }}</h2>
+<p><code>{{ key }}</code></p>
+<p>{% if host_key.is_empty() %}{{ t.get("edi-key-first") }}{% else %}{{ t.get("edi-key-another") }}{% endif %}</p>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <input type="hidden" name="impressao" value="{{ key }}">
+  <button type="submit" name="acao" value="confirmar">{{ t.get("edi-key-confirm") }}</button>
+</form></section>{% endif %}
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <label>{{ t.get("edi-server-kind") }} <select name="tipo" autofocus aria-describedby="edi-server-open">{% for one in kinds %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <p class="form-hint" id="edi-server-open">{{ t.get("edi-server-open") }}</p>
+  <label>{{ t.get("edi-server-host") }} <input type="text" name="endereco" value="{{ host }}" maxlength="253" required spellcheck="false"></label>
+  <label>{{ t.get("edi-server-port") }} <input type="number" name="porta" value="{{ port }}" min="1" max="65535" aria-describedby="edi-server-port-hint"></label>
+  <p class="form-hint" id="edi-server-port-hint">{{ t.get("edi-server-port-hint") }}</p>
+  <label>{{ t.get("edi-server-user") }} <input type="text" name="usuario" value="{{ user }}" maxlength="100" required spellcheck="false"></label>
+  <label>{{ t.get("edi-server-by") }} <select name="por">{% for one in by %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <p class="form-hint" id="edi-server-secret-hint">{{ t.get("edi-server-secret-hint") }}{% if has_secret %} {{ t.get("edi-server-secret-kept") }}{% endif %}</p>
+  <label>{{ t.get("edi-server-password") }} <input type="password" name="senha" maxlength="1000" autocomplete="new-password" aria-describedby="edi-server-secret-hint"></label>
+  <label>{{ t.get("edi-server-key") }} <textarea name="chave" rows="4" maxlength="6144" spellcheck="false" autocomplete="off" aria-describedby="edi-server-key-hint edi-server-secret-hint"></textarea></label>
+  <p class="form-hint" id="edi-server-key-hint">{{ t.get("edi-server-key-hint") }}</p>
+  <label>{{ t.get("edi-server-takes") }} <input type="text" name="busca" value="{{ takes_from }}" maxlength="300" spellcheck="false" aria-describedby="edi-server-directory-hint"></label>
+  <label>{{ t.get("edi-server-puts") }} <input type="text" name="entrega" value="{{ puts_in }}" maxlength="300" spellcheck="false" aria-describedby="edi-server-directory-hint"></label>
+  <p class="form-hint" id="edi-server-directory-hint">{{ t.get("edi-server-directory-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("cash-registers-save") }}</button></div>
+</form>
+{% if kept %}{% if !host_key.is_empty() %}<p class="muted">{{ t.get("edi-key-confirmed") }} <code>{{ host_key }}</code></p>{% endif %}
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <p class="form-hint">{{ t.get("edi-server-try-hint") }}</p>
+  <button type="submit" name="acao" value="tentar">{{ t.get("edi-server-try") }}</button>
+</form>
+<details><summary>{{ t.get("edi-server-remove") }}</summary>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <p>{{ t.get("edi-server-removing") }}</p>
+  <button type="submit" name="acao" value="remover" class="danger">{{ t.get("edi-connection-remove-confirm") }}</button>
+</form></details>{% endif %}
+</div>
+{% endblock %}

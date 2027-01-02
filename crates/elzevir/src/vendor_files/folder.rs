@@ -4,16 +4,15 @@
 //!
 //! Koha: `Koha/File/Transport/Local.pm`.
 
-use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
-/// How long a file has to be left alone before it is taken: it may still be being written.
-const SETTLED: Duration = Duration::from_mins(1);
-/// How a file ends while somebody writes it.
-const UNFINISHED: [&str; 3] = ["tmp", "part", "filepart"];
+use elzevir_app::edi::FaultKind;
+
+use super::{Place, SETTLED, Stop, is_finished};
+
 /// The most names tried for a file that was taken.
 const MAX_NAMES: u32 = 10_000;
 
@@ -36,8 +35,8 @@ impl Folder {
         Ok(Self { at })
     }
 
-    /// The names of the files that wait at `now`, the oldest first, at most `most` (item 81).
-    pub(crate) fn waiting(&self, now: SystemTime, most: usize) -> io::Result<Vec<String>> {
+    /// The names of the files that wait at `now`, the oldest first (item 81).
+    fn files(&self, now: SystemTime) -> io::Result<Vec<String>> {
         let mut found = Vec::new();
         for entry in fs::read_dir(self.at.join("in"))? {
             let entry = entry?;
@@ -56,12 +55,19 @@ impl Folder {
             }
         }
         found.sort();
-        found.truncate(most);
         Ok(found.into_iter().map(|(_, name)| name).collect())
     }
+}
 
-    /// The file `name`; `None` when it has more than `most` bytes.
-    pub(crate) fn read(&self, name: &str, most: usize) -> io::Result<Option<Vec<u8>>> {
+impl Place for Folder {
+    fn waiting(&mut self, now: SystemTime, most: usize) -> Result<Vec<String>, Stop> {
+        let files = self.files(now);
+        let mut files = files.map_err(|_| Stop::All(FaultKind::NoFolder))?;
+        files.truncate(most);
+        Ok(files)
+    }
+
+    fn read(&mut self, name: &str, most: usize) -> Result<Option<Vec<u8>>, Stop> {
         let file = fs::File::open(self.at.join("in").join(name))?;
         let mut bytes = Vec::new();
         file.take(u64::try_from(most).unwrap_or(u64::MAX).saturating_add(1))
@@ -69,33 +75,25 @@ impl Folder {
         Ok((bytes.len() <= most).then_some(bytes))
     }
 
-    /// Takes the file `name` out of the way, under a name that no other has (item 82).
-    pub(crate) fn taken(&self, name: &str) -> io::Result<()> {
+    /// Under a name that no other has (item 82).
+    fn taken(&mut self, name: &str) -> Result<(), Stop> {
         let done = self.at.join("done");
         let free = (0..MAX_NAMES)
             .map(|number| done.join(numbered(name, number)))
             .find(|path| !path.exists())
             .ok_or_else(|| io::Error::from(io::ErrorKind::AlreadyExists))?;
-        fs::rename(self.at.join("in").join(name), free)
+        Ok(fs::rename(self.at.join("in").join(name), free)?)
     }
 
-    /// Puts an order, whole or not at all, in place of one of the same name (items 83 and 84).
-    pub(crate) fn put(&self, name: &str, bytes: &[u8]) -> io::Result<()> {
+    fn put(&mut self, name: &str, bytes: &[u8]) -> Result<(), Stop> {
         let out = self.at.join("out");
         let writing = out.join(format!("{name}.tmp"));
         let mut file = fs::File::create(&writing)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
-        fs::rename(writing, out.join(name))
+        Ok(fs::rename(writing, out.join(name))?)
     }
-}
-
-/// Whether nobody hides the file or says that it is still being written.
-fn is_finished(name: &str) -> bool {
-    let ends = Path::new(name).extension().and_then(OsStr::to_str);
-    !name.starts_with('.')
-        && ends.is_none_or(|ends| !UNFINISHED.iter().any(|one| ends.eq_ignore_ascii_case(one)))
 }
 
 /// `name`, or with a number before its extension when `number` is not zero.
@@ -131,7 +129,7 @@ mod tests {
     #[test]
     fn what_is_hidden_unfinished_or_just_changed_waits() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = Folder::open(dir.path(), "liv").unwrap();
+        let mut folder = Folder::open(dir.path(), "liv").unwrap();
         for name in ["b.CEQ", "a", ".c", "d.tmp", "e.PART", "f.filepart"] {
             put(&folder, name);
         }
@@ -147,7 +145,7 @@ mod tests {
     #[test]
     fn a_link_to_somewhere_else_is_not_followed() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = Folder::open(dir.path(), "liv").unwrap();
+        let mut folder = Folder::open(dir.path(), "liv").unwrap();
         let secret = dir.path().join("secret");
         fs::write(&secret, "x").unwrap();
         std::os::unix::fs::symlink(&secret, folder.at.join("in/a.CEQ")).unwrap();
@@ -157,7 +155,7 @@ mod tests {
     #[test]
     fn a_file_that_was_taken_keeps_the_one_of_the_same_name() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = Folder::open(dir.path(), "liv").unwrap();
+        let mut folder = Folder::open(dir.path(), "liv").unwrap();
         for _ in 0..3 {
             put(&folder, "a.CEQ");
             folder.taken("a.CEQ").unwrap();
@@ -171,7 +169,7 @@ mod tests {
     #[test]
     fn a_file_over_the_size_is_not_read() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = Folder::open(dir.path(), "liv").unwrap();
+        let mut folder = Folder::open(dir.path(), "liv").unwrap();
         put(&folder, "12345");
         assert_eq!(folder.read("12345", 5).unwrap().unwrap(), b"12345");
         assert_eq!(folder.read("12345", 4).unwrap(), None);
@@ -180,7 +178,7 @@ mod tests {
     #[test]
     fn an_order_put_again_takes_the_place_of_itself() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = Folder::open(dir.path(), "liv").unwrap();
+        let mut folder = Folder::open(dir.path(), "liv").unwrap();
         folder.put("ordr1-1.CEP", b"a").unwrap();
         folder.put("ordr1-1.CEP", b"a").unwrap();
         let out: Vec<_> = fs::read_dir(folder.at.join("out")).unwrap().collect();

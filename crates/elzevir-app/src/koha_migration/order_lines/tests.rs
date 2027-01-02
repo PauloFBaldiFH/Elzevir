@@ -171,3 +171,26 @@ fn long_notes_and_reasons_are_cut() {
     assert_eq!(kept.unwrap().chars().count(), MAX_CANCEL_REASON);
     assert_eq!(read.texts_cut, 2);
 }
+
+#[test]
+fn what_the_vendor_calls_a_line_comes_when_it_says_what_the_number_is_of() {
+    let called = |qualifier: &str, number: &str, product: &str| {
+        let row: Row = vec![
+            ("suppliers_reference_qualifier", Some(qualifier.into())),
+            ("suppliers_reference_number", Some(number.into())),
+            ("line_item_id", Some(product.into())),
+        ];
+        let found = vendor_ref(&row);
+        (found.qualifier, found.number, found.product)
+    };
+    let text = |parts: [&str; 3]| {
+        let [qualifier, number, product] = parts.map(str::to_owned);
+        (qualifier, number, product)
+    };
+    assert_eq!(
+        called("QLI", "Q-1", "9780000000019"),
+        text(["QLI", "Q-1", "9780000000019"])
+    );
+    assert_eq!(called("XXX", "Q-1", ""), text(["", "", ""]));
+    assert_eq!(called("SLI", "", "77"), text(["", "", "77"]));
+}

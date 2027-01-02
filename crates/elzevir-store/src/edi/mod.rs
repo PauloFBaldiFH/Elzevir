@@ -5,24 +5,27 @@
 mod codes;
 pub(crate) mod exchange;
 mod invoices;
+pub(crate) mod koha;
 pub(crate) mod orders;
 pub(crate) mod quotes;
 mod read;
 pub(crate) mod response;
+mod server;
 
 use elzevir_app::baskets::BasketId;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::edi::{
     BasketOrders, ConnectionDetails, CopyPlace, Edi, EdiCommand, EdiConnection, EdiConnectionId,
     EdiError, EdiKind, EdiMessage, EdiMessageId, EdiMessagePage, EdiOrderId, EdiOutput, EdiRefusal,
-    Exchange, FoundMessage, InvoiceSeen, LeftOut, LibraryTerms, LineFate, MAX_CONNECTIONS,
-    MessageSeen, OrdersGo, OwnCode, Picked, QuoteSeen, ReceivedFile, Standing, ToApply, WhyLeftOut,
-    own_codes_mark,
+    EdiServer, Exchange, FoundMessage, InvoiceSeen, LeftOut, LibraryTerms, LineFate,
+    MAX_CONNECTIONS, MessageSeen, OrdersGo, OwnCode, Picked, QuoteSeen, ReceivedFile, Standing,
+    ToApply, WhyLeftOut, own_codes_mark,
 };
 use elzevir_app::modules::Module;
 use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
 use jiff::Zoned;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::cached::CachedStatements;
@@ -73,6 +76,33 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EdiCommand) -> Result<WriteOutpu
             connection_version(db, connection, row_version)?;
             remove(db, connection)?;
             EdiOutput::Connection(connection)
+        }
+        EdiCommand::SetServer {
+            connection,
+            row_version,
+            details,
+            secret,
+        } => {
+            server::set(db, (connection, row_version), &details, secret)?;
+            EdiOutput::Connection(connection)
+        }
+        EdiCommand::ConfirmKey {
+            connection,
+            row_version,
+            key,
+        } => {
+            server::confirm(db, (connection, row_version), &key)?;
+            EdiOutput::Connection(connection)
+        }
+        EdiCommand::RemoveServer {
+            connection,
+            row_version,
+        } => {
+            server::remove(db, (connection, row_version))?;
+            EdiOutput::Connection(connection)
+        }
+        EdiCommand::OrderGroup { group, another } => {
+            orders::order_group(tx, group, another, &tx.at()?)?
         }
         EdiCommand::SetOwnCodes { codes, read } => {
             set_own_codes(db, &codes, &read)?;
@@ -357,25 +387,32 @@ fn place(
     if !comes {
         return Ok(Err(WhyLeftOut::NotFromIt(kind)));
     }
-    let before = db
-        .prepare_cached(
-            "SELECT f.received_at FROM edi_messages m JOIN edi_files f ON f.id = m.file_id
-             WHERE m.sender = ?1 AND m.interchange = ?2 AND m.reference = ?3 AND m.kind = ?4",
-        )?
-        .query_row(
-            params![
-                message.sender,
-                message.interchange,
-                message.reference,
-                kind.stored()
-            ],
-            |row| read::day(row, 0),
-        )
-        .optional()?;
-    Ok(match before {
+    Ok(match came_before(db, message, kind)? {
         Some(day) => Err(WhyLeftOut::CameBefore(day)),
         None => Ok((connection, kind)),
     })
+}
+
+/// The day the message came before, if it did (item 31).
+fn came_before(
+    db: &Connection,
+    message: &FoundMessage,
+    kind: EdiKind,
+) -> rusqlite::Result<Option<Date>> {
+    db.prepare_cached(
+        "SELECT f.received_at FROM edi_messages m JOIN edi_files f ON f.id = m.file_id
+         WHERE m.sender = ?1 AND m.interchange = ?2 AND m.reference = ?3 AND m.kind = ?4",
+    )?
+    .query_row(
+        params![
+            message.sender,
+            message.interchange,
+            message.reference,
+            kind.stored()
+        ],
+        |row| read::day(row, 0),
+    )
+    .optional()
 }
 
 fn keep_file(db: &Connection, file: &ReceivedFile, at: &Zoned) -> rusqlite::Result<i64> {
@@ -466,6 +503,30 @@ fn answer(
         Err(CommandFailed::Rejected(WriteRefusal::Edi(refusal))) => Err(refusal.into()),
         Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => Err(EdiError::Denied),
         Err(failure) => Err(unavailable(failure)),
+    }
+}
+
+impl ElzevirStore {
+    /// The server of an EDIFACT connection, without the secret, which is in a private file.
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    pub fn edi_server(&self, connection: EdiConnectionId) -> Result<Option<EdiServer>, EdiError> {
+        self.readers()
+            .read(|db| server::of(db, connection))
+            .map_err(unavailable)
+    }
+
+    /// The private files that the servers of EDIFACT connections name.
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    pub fn edi_secret_files(&self) -> Result<Vec<String>, EdiError> {
+        self.readers()
+            .read(server::secret_files)
+            .map_err(unavailable)
     }
 }
 
