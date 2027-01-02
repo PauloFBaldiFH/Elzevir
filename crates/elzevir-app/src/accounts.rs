@@ -189,6 +189,9 @@ pub enum PayRefusal {
     /// A debit named is not the patron's, owes nothing, or the list is too long.
     #[error("no such debit to pay")]
     UnknownLine,
+    /// More lines at once than [`MAX_LINES_PER_PAYMENT`].
+    #[error("more than {MAX_LINES_PER_PAYMENT} lines at once")]
+    TooManyLines,
     /// The method is not in the register: another account removed it meanwhile.
     #[error("no such payment method")]
     UnknownMethod,
@@ -221,6 +224,7 @@ impl PayRefusal {
         match self {
             Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::UnknownLine => "account-error-unknown-line",
+            Self::TooManyLines => "account-error-too-many-lines",
             Self::UnknownMethod => "account-error-unknown-method",
             Self::MethodRequired {
                 none_to_state: false,
@@ -713,6 +717,11 @@ pub struct AccountLine {
     pub receipt_number: Option<String>,
     /// How much of a charge may be given back (item 47); zero on any other line.
     pub refundable: Money,
+    /// How much may be discounted of a charge (item 45); zero on any other line.
+    pub discountable: Money,
+    /// How much was given back already of the charges a credit paid, so that a void warns first
+    /// (item 32a); zero on any other line.
+    pub given_back: Money,
     /// Whether the line has the status `VOID`: a credit voided (item 32), or the payout voided
     /// with it (item 48a).
     pub void: bool,

@@ -5025,6 +5025,12 @@ health-names-opac-address = O endereço do OPAC no arquivo não serve para um li
 health-certificates = Certificados
 health-certificates-about = Com eles o servidor confere se um site seguro, com https no endereço, é mesmo quem diz ser.
 health-certificates-none = O computador do servidor não tem certificados, por isso não funciona nada que use um site seguro: a cópia na nuvem, as capas, as fontes de registros e os avisos por Telegram ou WhatsApp. O balcão e o OPAC continuam como sempre. Peça a quem cuida do servidor que instale o pacote ca-certificates e ligue o Elzevir de novo.
+health-trail = Histórico
+health-trail-about = Onde cada ação fica registrada, com quem a fez. Nada no Elzevir apaga uma linha dele.
+health-trail-lost = { $lines ->
+    [one] Falta 1 linha. Alguém pode ter mudado o banco de dados por fora do Elzevir. Fale com quem cuida do servidor e guarde um backup antigo: ele pode ter a linha.
+   *[other] Faltam { $lines } linhas. Alguém pode ter mudado o banco de dados por fora do Elzevir. Fale com quem cuida do servidor e guarde um backup antigo: ele pode ter as linhas.
+}
 health-version = Versão
 health-version-about = O Elzevir que roda neste servidor. O painel do servidor diz se há uma mais nova.
 health-version-now = Elzevir { $version }.
@@ -7918,6 +7924,7 @@ account-error-amount = Digite o valor com até duas casas decimais, como 2,50.
 account-error-not-positive = O valor precisa ser maior que zero.
 account-error-over-due = O valor é maior que o devido nas linhas marcadas.
 account-error-unknown-line = Uma das linhas marcadas não deve mais nada; recarregue a ficha.
+account-error-too-many-lines = Marque até 200 linhas por vez. Nada foi registrado.
 account-voided = { $what } (estornado)
 account-void-action = Estornar
 account-void-note = Motivo do estorno
@@ -7925,6 +7932,8 @@ account-void-done = Estorno de { $amount } registrado. O leitor deve { $owed }.
 account-void-refund-ask = O leitor chegou a receber este dinheiro?
 account-void-refund-handed = Sim: o leitor fica devendo
 account-void-refund-unpaid = Não: nenhum dinheiro saiu da gaveta
+account-void-given-back = Do que este crédito pagou, { $amount } já foram reembolsados ao leitor. Se você estornar agora, o leitor volta a dever a cobrança, mas fica também com o valor reembolsado. Veja antes se o que deve ser estornado não é o reembolso.
+account-void-anyway = Estornar assim mesmo
 account-void-unpaid-done = Reembolso de { $amount } estornado com o pagamento ao leitor, porque nenhum dinheiro saiu da gaveta. O leitor deve { $owed }.
 account-error-already-void = Esse crédito já foi estornado; recarregue a ficha.
 account-error-note-too-long = O motivo pode ter até 1.000 caracteres.
@@ -7958,7 +7967,7 @@ account-credits-used = Os créditos pagaram { $amount }. O leitor deve { $owed }
 account-error-no-credit = Não há crédito sobrando, ou nada é devido; recarregue o cadastro.
 account-discount-title = Desconto em uma cobrança
 account-discount-action = Desconto
-account-discount-most = Esta cobrança deve { $most }; o desconto pode ir até esse valor.
+account-discount-most = O desconto desta cobrança pode ir até { $most }.
 account-discount-none = Esta linha não deve nada, então não há o que descontar.
 account-discount-post = Dar o desconto
 account-discounted = Desconto de { $amount }. O leitor deve { $owed }.
@@ -7973,7 +7982,7 @@ account-refund-post = Reembolsar
 account-refund-handed = Reembolso de { $amount } entregue ao leitor. O leitor deve { $owed }.
 account-refund-credited = Reembolso de { $amount } deixado na conta. O leitor deve { $owed }.
 account-reduce-error-charge = Essa linha não é uma cobrança deste leitor que aceite desconto ou reembolso; recarregue o cadastro.
-account-reduce-error-owed = O desconto é maior do que a cobrança deve: { $most }.
+account-reduce-error-owed = O desconto desta cobrança pode ir até { $most }, contando o que já foi descontado ou reembolsado.
 account-reduce-error-given = O reembolso é maior do que o valor que ainda pode ser reembolsado: { $most }.
 account-already-recorded = Já registrado: { $amount }, em { $day } às { $time }. Nada foi registrado de novo.
 account-form-used = Este formulário já tinha registrado { $amount }, em { $day } às { $time }, e por isso o que você pediu agora não foi registrado. Confira a conta abaixo e, se ainda for preciso, preencha de novo.
@@ -13730,6 +13739,11 @@ marc-left-out-all-goes = { $format }: vai tudo o que há nesta ficha.
 marc-left-out-some = { $format }: não leva { $fields }.
 marc-left-out-some-more = { $format }: não leva { $fields } e outros campos.
 marc-left-out-see = Ver o que fica de fora
+marc-left-out-no-number = Esta ficha vai sem número próprio, porque a biblioteca ainda não disse o seu código de organização MARC. Quem a receber duas vezes não sabe que é a mesma. O código fica em Administração, Escolhas de política.
+marc-left-out-unnumbered = { $records ->
+    [one] 1 ficha vai
+   *[other] { $records } fichas vão
+} sem número próprio, porque a biblioteca ainda não disse o seu código de organização MARC. Quem receber uma ficha duas vezes não sabe que é a mesma. O código fica em Administração, Escolhas de política.
 marc-left-out-total = { $records ->
     [0] { $checked ->
         [one] Vai tudo o que há nesta ficha.

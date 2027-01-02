@@ -123,13 +123,12 @@ fn a_note_of_twelve_thousand_letters_leaves_whole_in_every_format() {
         let xml = String::from_utf8(exported(&store, 1, format).unwrap()).unwrap();
         assert!(xml.contains(&format!(">{long}<")), "{format:?}");
     }
-    let left = left_out_of(
-        store.as_ref(),
-        InstanceId(1),
-        RecordFormat::Marc21,
-        &Limits::default(),
-    );
-    assert!(left.unwrap().unwrap().is_empty());
+    // Nor is the day the record was made, which goes in a control field, told as lost.
+    for format in [RecordFormat::Marc21, RecordFormat::Unimarc] {
+        let left = left_out_of(store.as_ref(), InstanceId(1), format, &Limits::default());
+        let left = left.unwrap().unwrap();
+        assert!(left.is_empty(), "{format:?}: {left:?}");
+    }
 
     let (app, events) = app(&store, empty_index(), 50);
     for format in ["marc21", "marcxml", "oai_dc", "bibframe"] {

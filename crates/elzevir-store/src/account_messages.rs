@@ -113,10 +113,11 @@ pub(crate) fn queue_receipt(
     for (position, (debit, paid)) in (1_i64..).zip(applied) {
         connection.execute(
             "INSERT INTO notice_payment_lines (notice_id, position, debit, title, paid, remaining)
-             SELECT ?1, ?2, a.debit_type, t.title, ?4, a.outstanding
+             SELECT ?1, ?2, a.debit_type, coalesce(t.title, gone.title), ?4, a.outstanding
              FROM account_lines a
              LEFT JOIN items i ON i.id = a.item_id
              LEFT JOIN instances t ON t.id = i.instance_id
+             LEFT JOIN deleted_items gone ON gone.id = a.item_id
              WHERE a.id = ?3",
             params![notice, position, debit, paid.0],
         )?;

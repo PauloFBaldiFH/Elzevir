@@ -590,6 +590,9 @@ pub struct AccountRow {
     pub voidable: bool,
     /// Whether voiding it asks first if the patron got the money (account.md, item 48a).
     pub asks_if_handed: bool,
+    /// What was given back already of the charges this credit paid, which voiding it asks
+    /// about first (account.md, item 32a).
+    pub given_back: Option<String>,
     /// Whether it is a credit, which has a receipt (receipts.md, item 6).
     pub receipt: bool,
     /// The number its receipt was given, when it has one of its own (receipts.md, item 7).

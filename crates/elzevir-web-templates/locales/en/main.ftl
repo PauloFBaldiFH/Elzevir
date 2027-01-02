@@ -1024,6 +1024,11 @@ marc-left-out-all-goes = { $format }: everything in this record goes.
 marc-left-out-some = { $format }: does not take { $fields }.
 marc-left-out-some-more = { $format }: does not take { $fields } and other fields.
 marc-left-out-see = See what stays out
+marc-left-out-no-number = This record goes with no number of its own, because the library has not said its MARC organization code. Whoever receives it twice cannot tell that it is the same one. The code is under Administration, Policy choices.
+marc-left-out-unnumbered = { $records ->
+    [one] 1 record goes
+   *[other] { $records } records go
+} with no number of their own, because the library has not said its MARC organization code. Whoever receives a record twice cannot tell that it is the same one. The code is under Administration, Policy choices.
 marc-left-out-total = { $records ->
     [0] { $checked ->
         [one] Everything in this record goes.
@@ -7016,6 +7021,12 @@ health-names-opac-address = The address of the OPAC in the file cannot be used i
 health-certificates = Certificates
 health-certificates-about = With them the server checks that a secure site, one with https in its address, is who it says it is.
 health-certificates-none = The computer of the server has no certificates, so nothing that uses a secure site works: the copy in the cloud, covers, sources of records and notices by Telegram or WhatsApp. The desk and the OPAC go on as usual. Ask whoever looks after the server to install the package ca-certificates and start Elzevir again.
+health-trail = History
+health-trail-about = Where each action is recorded, with who did it. Nothing in Elzevir deletes a line of it.
+health-trail-lost = { $lines ->
+    [one] 1 line is missing. Somebody may have changed the database outside Elzevir. Talk to whoever looks after the server, and keep an old backup: it may have the line.
+   *[other] { $lines } lines are missing. Somebody may have changed the database outside Elzevir. Talk to whoever looks after the server, and keep an old backup: it may have the lines.
+}
 health-version = Version
 health-version-about = The Elzevir that runs on this server. The server's panel says whether there is a newer one.
 health-version-now = Elzevir { $version }.
@@ -9904,6 +9915,7 @@ account-error-amount = Type the amount with up to two decimals, as in 2,50.
 account-error-not-positive = The amount must be more than zero.
 account-error-over-due = The amount is more than what is owed in the lines chosen.
 account-error-unknown-line = One of the lines chosen owes nothing now; reload the record.
+account-error-too-many-lines = Mark up to 200 lines at a time. Nothing was recorded.
 account-voided = { $what } (void)
 account-void-action = Void
 account-void-note = Note for a void
@@ -9911,6 +9923,8 @@ account-void-done = Voided { $amount }. The patron owes { $owed }.
 account-void-refund-ask = Did the patron get this money?
 account-void-refund-handed = Yes: the patron will owe it
 account-void-refund-unpaid = No: no money left the drawer
+account-void-given-back = { $amount } of what this credit paid was already given back to the patron. If you void it now, the patron owes the charge again but keeps the amount given back. Check first whether the one to void is the refund.
+account-void-anyway = Void it all the same
 account-void-unpaid-done = Voided the refund of { $amount } and its payout, for no money left the drawer. The patron owes { $owed }.
 account-error-already-void = That credit is void already; reload the record.
 account-error-note-too-long = The note may have up to 1,000 characters.
@@ -9944,7 +9958,7 @@ account-credits-used = Credits paid { $amount }. The patron owes { $owed }.
 account-error-no-credit = There is no credit left, or nothing is owed; reload the record.
 account-discount-title = Discount on a charge
 account-discount-action = Discount
-account-discount-most = This charge owes { $most }; the discount may be up to that.
+account-discount-most = The discount on this charge can go up to { $most }.
 account-discount-none = This line owes nothing, so there is nothing to discount.
 account-discount-post = Take the discount off
 account-discounted = Discounted { $amount }. The patron owes { $owed }.
@@ -9959,7 +9973,7 @@ account-refund-post = Refund
 account-refund-handed = Refunded { $amount }, handed to the patron. The patron owes { $owed }.
 account-refund-credited = Refunded { $amount }, left on the account. The patron owes { $owed }.
 account-reduce-error-charge = That line is not a charge of this patron that takes a discount or a refund; reload the record.
-account-reduce-error-owed = The discount is more than the charge owes: { $most }.
+account-reduce-error-owed = The discount on this charge can go up to { $most }, counting what was already discounted or given back.
 account-reduce-error-given = The refund is more than may be given back: { $most }.
 # The same payment form sent twice (reloading the page, two clicks): nothing is recorded again.
 account-already-recorded = Already recorded: { $amount }, on { $day } at { $time }. Nothing was recorded again.

@@ -53,10 +53,11 @@ const ITEM: &str = "SELECT i.id, coalesce(i.barcode, ''), n.title, home.name, ho
 /// The reason is the patron's to read only on a charge the staff made (account.md, item 39).
 const OPEN_CHARGES: &str = "SELECT a.debit_type,
         CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT', 'PROCESSING') THEN a.note END,
-        n.title, a.outstanding
+        coalesce(n.title, gone.title), a.outstanding
      FROM account_lines a
      LEFT JOIN items i ON i.id = a.item_id
      LEFT JOIN instances n ON n.id = i.instance_id
+     LEFT JOIN deleted_items gone ON gone.id = a.item_id
      WHERE a.patron_id = ?1 AND a.debit_type IS NOT NULL AND a.outstanding > 0
      ORDER BY a.created_at, a.id";
 

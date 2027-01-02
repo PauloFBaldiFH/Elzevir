@@ -41,6 +41,8 @@ pub struct MarcLeftOutPage<'a> {
     pub total: String,
     /// The records that cannot be written at all, in words.
     pub failed: Option<String>,
+    /// How many go with no number of their own, in words.
+    pub unnumbered: Option<String>,
     /// The records that lose something.
     pub records: Vec<MarcLeftOutRecord>,
 }
@@ -53,4 +55,6 @@ pub struct MarcLeftOutNote<'a> {
     pub t: &'a I18n,
     /// For each format: what it says, the page, and whether something is left out.
     pub lines: Vec<(String, String, bool)>,
+    /// Whether the record goes with no number of its own.
+    pub unnumbered: bool,
 }

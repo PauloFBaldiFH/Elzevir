@@ -707,7 +707,7 @@ pub(crate) fn receive_payment(
         return Err(refused(PayRefusal::AlreadyRecorded(Box::new(recorded))));
     }
     if request.lines.len() > MAX_LINES_PER_PAYMENT {
-        return Err(refused(PayRefusal::UnknownLine));
+        return Err(refused(PayRefusal::TooManyLines));
     }
     let method = method_stated(connection, request, method_required)?;
     let place = if request.kind == PaymentKind::Payment {
@@ -1199,7 +1199,7 @@ pub(crate) fn lines(
 ) -> rusqlite::Result<Vec<AccountLine>> {
     let mut statement = connection.prepare_cached(
         "SELECT a.id, a.debit_type, a.credit_type, a.created_at, a.amount, a.outstanding,
-                i.barcode, a.status = 'VOID',
+                coalesce(i.barcode, gone.barcode), a.status = 'VOID',
                 CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT', 'PROCESSING')
                        OR a.credit_type IN ('CREDIT', 'DISCOUNT', 'REFUND') THEN a.note
                      WHEN a.debit_type = 'SALE' THEN
@@ -1207,6 +1207,7 @@ pub(crate) fn lines(
                           WHERE s.line_id = a.id) END,
                 a.payment_method, a.receipt_number
          FROM account_lines a LEFT JOIN items i ON i.id = a.item_id
+         LEFT JOIN deleted_items gone ON gone.id = a.item_id
          WHERE a.patron_id = ?1
          ORDER BY a.created_at DESC, a.id DESC",
     )?;
@@ -1260,11 +1261,19 @@ pub(crate) fn lines(
             method,
             receipt_number,
             refundable: Money(0),
+            given_back: Money(0),
+            discountable: match kind {
+                LineKind::Credit(_) | LineKind::Debit(DebitType::Payout | DebitType::Void) => {
+                    Money(0)
+                }
+                LineKind::Debit(_) => Money(outstanding),
+            },
             void,
             handed: false,
         });
     }
     crate::account_reductions::mark_refundable(connection, patron, &mut lines)?;
+    crate::account_reductions::mark_given_back(connection, patron, &mut lines)?;
     mark_handed(connection, patron, &mut lines)?;
     Ok(lines)
 }
