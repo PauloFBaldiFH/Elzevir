@@ -40,11 +40,12 @@ pub(crate) fn receipt(
 /// The debits the credit paid: each `APPLY` movement, oldest first (item 3).
 fn paid(connection: &Connection, line: AccountLineId) -> rusqlite::Result<Vec<PaidDebit>> {
     let mut statement = connection.prepare(
-        "SELECT d.debit_type, n.title, -o.amount
+        "SELECT d.debit_type, coalesce(n.title, gone.title), -o.amount
          FROM account_offsets o
          JOIN account_lines d ON d.id = o.debit_id
          LEFT JOIN items i ON i.id = d.item_id
          LEFT JOIN instances n ON n.id = i.instance_id
+         LEFT JOIN deleted_items gone ON gone.id = d.item_id
          WHERE o.credit_id = ?1 AND o.kind = 'APPLY' AND o.amount <> 0
          ORDER BY o.id",
     )?;

@@ -9,6 +9,7 @@ use elzevir_domain::account::{ManualKind, Reduction, RefundTo};
 
 use super::*;
 
+mod given_back;
 mod loss_money;
 mod overpaid;
 mod worth_nothing;

@@ -268,6 +268,7 @@ fn parts(
         let trouble = t.get("health-certificates-none");
         part(t, "certificates", Vec::new(), vec![trouble])
     }));
+    parts.extend(trail(t, server));
     let since = moment(t, server.up_since, now);
     let mut version = vec![
         t.get_with("health-version-now", "version", &server.version),
@@ -305,6 +306,15 @@ fn clock(t: &I18n, server: &ServerHealth, hold: Option<&ClockHold>, now: &Zoned)
     let mut row = part(t, "clock", lines, troubles);
     row.link = hold.map(|_| ("#data".to_owned(), t.get("health-clock-see")));
     row
+}
+
+/// The lines the History lost, only when there are any (item 12d).
+fn trail(t: &I18n, server: &ServerHealth) -> Option<HealthPart> {
+    let Some(lost) = server.lines_lost else {
+        return Some(unread(t, "trail"));
+    };
+    let trouble = || t.get_numbers("health-trail-lost", &[("lines", lost)]);
+    (lost > 0).then(|| part(t, "trail", Vec::new(), vec![trouble()]))
 }
 
 /// The names of the server's file that the registers no longer have, only when there is one

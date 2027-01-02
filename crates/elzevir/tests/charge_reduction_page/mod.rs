@@ -67,7 +67,7 @@ fn a_charge_is_discounted_paid_and_refunded_and_who_only_receives_does_neither()
     assert!(
         page.contains("Discount on a charge")
             && page.contains("Manual charge")
-            && page.contains("This charge owes 10.00"),
+            && page.contains("The discount on this charge can go up to 10.00."),
         "{page}"
     );
     let send = value_of(&page, "send");
@@ -77,7 +77,7 @@ fn a_charge_is_discounted_paid_and_refunded_and_who_only_receives_does_neither()
     );
     assert_status(&more, 422);
     assert!(
-        more.contains("The discount is more than the charge owes: 10.00.")
+        more.contains("The discount on this charge can go up to 10.00, counting what was already")
             && more.contains("value=\"10,01\"")
             && more.contains(">Acordo</textarea>")
             && more.contains("data-warn-unsaved=\"typed\""),
@@ -119,6 +119,12 @@ fn a_charge_is_discounted_paid_and_refunded_and_who_only_receives_does_neither()
         done.contains("Refunded 8.00, handed to the patron. The patron owes 0.00.")
             && done.contains("Payout to the patron")
             && done.contains("account-receipt-offer"),
+        "{done}"
+    );
+    // The payment says what was already given back of it, and is voided only by who insists
+    // (item 32a).
+    assert!(
+        done.contains("Void it all the same") && done.contains("8.00 of what this credit paid"),
         "{done}"
     );
     // Voiding it asks first whether the patron got the money (item 48a).
