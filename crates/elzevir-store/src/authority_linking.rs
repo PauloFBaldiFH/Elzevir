@@ -30,7 +30,7 @@ const AGENT_CANDIDATES: &str = "SELECT a.id, a.kind, a.heading, a.row_version,
                                 WHERE NOT EXISTS (SELECT 1 FROM authority_nodes n
                                                   WHERE n.agent_id = a.id)";
 const SUBJECT_CANDIDATES: &str = "SELECT s.id, s.kind, s.heading, s.row_version,
-                                         (SELECT count(DISTINCT work_id) FROM work_subjects w
+                                         (SELECT count(DISTINCT work_id) FROM subject_uses w
                                           WHERE w.subject_id = s.id)
                                   FROM subjects s
                                   WHERE s.uncontrolled = 0

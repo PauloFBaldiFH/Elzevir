@@ -204,17 +204,33 @@ fn edges(c: &Connection, block: Block) -> Result<Vec<Edge>, ReadFailure> {
             ));
             Ok(edges)
         }
-        Block::Subject(subject) => Ok(to(
-            Relation::SubjectOf,
-            ids(
-                c,
-                "SELECT id FROM works
-                 WHERE id IN (SELECT work_id FROM work_subjects WHERE subject_id = ?1)
-                 ORDER BY sort_key, id",
-                subject.0,
-            )?,
-            |id| Block::Work(WorkId(id)),
-        )),
+        Block::Subject(subject) => {
+            let mut edges = to(
+                Relation::SubjectOf,
+                ids(
+                    c,
+                    "SELECT id FROM works
+                     WHERE id IN (SELECT work_id FROM work_subjects WHERE subject_id = ?1)
+                     ORDER BY sort_key, id",
+                    subject.0,
+                )?,
+                |id| Block::Work(WorkId(id)),
+            );
+            // Then the editions published there (authorities.md, item 101).
+            edges.extend(to(
+                Relation::PlaceOfPublicationOf,
+                ids(
+                    c,
+                    "SELECT i.id FROM instances i JOIN works w ON w.id = i.work_id
+                     WHERE i.id IN (SELECT instance_id FROM instance_places
+                                    WHERE subject_id = ?1)
+                     ORDER BY w.sort_key, w.id, i.id",
+                    subject.0,
+                )?,
+                |id| Block::Instance(InstanceId(id)),
+            ));
+            Ok(edges)
+        }
     }
 }
 
@@ -308,6 +324,15 @@ fn instance_edges(c: &Connection, instance: InstanceId) -> Result<Vec<Edge>, Rea
             instance.0,
         )?,
         |id| Block::Agent(AgentId(id)),
+    ));
+    edges.extend(to(
+        Relation::PublishedIn,
+        ids(
+            c,
+            "SELECT subject_id FROM instance_places WHERE instance_id = ?1 ORDER BY position",
+            instance.0,
+        )?,
+        |id| Block::Subject(SubjectId(id)),
     ));
     for entry in crate::host_view::hosts(c, instance)?.entries {
         edges.push(host_edge(c, entry)?);

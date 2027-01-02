@@ -52,13 +52,13 @@ const SUBJECT: Class = Class {
     unused: "SELECT s.id, s.kind, s.heading, s.row_version, t.code,
                     (SELECT count(*) FROM subject_variants v WHERE v.subject_id = s.id)
              FROM subjects s LEFT JOIN terms t ON t.id = s.thesaurus
-             WHERE NOT EXISTS (SELECT 1 FROM work_subjects w WHERE w.subject_id = s.id)
+             WHERE NOT EXISTS (SELECT 1 FROM subject_uses w WHERE w.subject_id = s.id)
                AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)",
     with_records: "SELECT count(*) FROM subjects s
-                   WHERE NOT EXISTS (SELECT 1 FROM work_subjects w WHERE w.subject_id = s.id)
+                   WHERE NOT EXISTS (SELECT 1 FROM subject_uses w WHERE w.subject_id = s.id)
                      AND EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)",
     row: "SELECT row_version, heading FROM subjects WHERE id = ?1",
-    in_use: "SELECT 1 FROM work_subjects WHERE subject_id = ?1 LIMIT 1",
+    in_use: "SELECT 1 FROM subject_uses WHERE subject_id = ?1 LIMIT 1",
     recorded: "SELECT 1 FROM authority_nodes WHERE subject_id = ?1",
     delete: "DELETE FROM subjects WHERE id = ?1",
 };

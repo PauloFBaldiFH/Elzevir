@@ -85,6 +85,17 @@ const FATES: &[(&str, Fate)] = &[
         ),
     ),
     (
+        "instance_places",
+        Image("SELECT * FROM instance_places WHERE instance_id = {instance} ORDER BY 2"),
+    ),
+    (
+        "instance_place_identifiers",
+        Image(
+            "SELECT * FROM instance_place_identifiers
+             WHERE instance_id = {instance} ORDER BY 2, 3",
+        ),
+    ),
+    (
         "instance_notes",
         Image("SELECT * FROM instance_notes WHERE instance_id = {instance} ORDER BY 2"),
     ),

@@ -71,17 +71,15 @@ pub(crate) fn unlink_authority(
         works.push(asked.work);
     }
     let mut editions: Vec<InstanceId> = Vec::new();
-    if let LinkedAuthority::Agent(agent) = unlink.authority {
-        for asked in &unlink.editions {
-            if !editions.contains(&asked.instance) {
-                edition_contributions::named_by(connection, agent, *asked)?;
-                editions.push(asked.instance);
-            }
+    for asked in &unlink.editions {
+        if !editions.contains(&asked.instance) {
+            edition_contributions::named_by(connection, unlink.authority, *asked)?;
+            editions.push(asked.instance);
         }
-        // Before the Works, which give their editions a new version.
-        for edition in &editions {
-            edition_contributions::unlink(tx, agent, *edition)?;
-        }
+    }
+    // Before the Works, which give their editions a new version.
+    for edition in &editions {
+        edition_contributions::unlink(tx, unlink.authority, *edition)?;
     }
     for work in &works {
         connection
@@ -229,10 +227,7 @@ pub(crate) fn unlinking(
                 (Vec::new(), false, named)
             }
         };
-        let editions = match authority {
-            LinkedAuthority::Agent(agent) => edition_contributions::of_work(c, *work, agent)?,
-            LinkedAuthority::Subject(_) => Vec::new(),
-        };
+        let editions = edition_contributions::of_work(c, *work, authority)?;
         if named || !editions.is_empty() {
             found.push(UnlinkingWork {
                 work: *work,

@@ -466,18 +466,42 @@ fn subjects_of(
     c: &Connection,
     works: &[i64],
 ) -> Result<BTreeMap<i64, Vec<ShownSubject>>, ReadFailure> {
-    let mut grouped: BTreeMap<i64, Vec<ShownSubject>> = BTreeMap::new();
-    if works.is_empty() {
-        return Ok(grouped);
-    }
-    let sql = format!(
+    grouped_subjects(
+        c,
         "SELECT work_id, subjects.id, subjects.kind, subjects.heading FROM work_subjects
          JOIN subjects ON subjects.id = work_subjects.subject_id
-         WHERE work_id IN ({}) ORDER BY work_id, position",
-        placeholders(works.len())
-    );
-    let mut statement = c.prepare(&sql)?;
-    let mut rows = statement.query(params_from_iter(works))?;
+         WHERE work_id IN ($ids) ORDER BY work_id, position",
+        works,
+    )
+}
+
+/// The places of publication of these editions, by Instance, in order (authorities.md,
+/// item 101).
+fn edition_places_of(
+    c: &Connection,
+    editions: &[i64],
+) -> Result<BTreeMap<i64, Vec<ShownSubject>>, ReadFailure> {
+    grouped_subjects(
+        c,
+        "SELECT instance_id, subjects.id, subjects.kind, subjects.heading FROM instance_places
+         JOIN subjects ON subjects.id = instance_places.subject_id
+         WHERE instance_id IN ($ids) ORDER BY instance_id, position",
+        editions,
+    )
+}
+
+/// The subjects `sql` reads for `owners`, whose place in it is `$ids`.
+fn grouped_subjects(
+    c: &Connection,
+    sql: &str,
+    owners: &[i64],
+) -> Result<BTreeMap<i64, Vec<ShownSubject>>, ReadFailure> {
+    let mut grouped: BTreeMap<i64, Vec<ShownSubject>> = BTreeMap::new();
+    if owners.is_empty() {
+        return Ok(grouped);
+    }
+    let mut statement = c.prepare(&sql.replace("$ids", &placeholders(owners.len())))?;
+    let mut rows = statement.query(params_from_iter(owners))?;
     while let Some(row) = rows.next()? {
         let code: u8 = row.get(2)?;
         let kind = SubjectKind::from_code(code).ok_or(ReadFailure::UnknownCode {
@@ -630,6 +654,7 @@ fn instances_of(
                 isbn: row.get(7)?,
                 items: Vec::new(),
                 agents: Vec::new(),
+                places: Vec::new(),
                 opac_hidden: flagged,
                 elsewhere: 0,
                 hidden_by_rule: row.get::<_, bool>(11)? && !flagged,
@@ -639,10 +664,12 @@ fn instances_of(
     let ids: Vec<i64> = found.iter().map(|(_, instance)| instance.id.0).collect();
     let mut items = items_of(c, &ids)?;
     let mut agents = edition_agents_of(c, &ids)?;
+    let mut places = edition_places_of(c, &ids)?;
     for (work, mut instance) in found {
         for agent in agents.remove(&instance.id.0).unwrap_or_default() {
             share_agent(&mut instance.agents, agent);
         }
+        instance.places = places.remove(&instance.id.0).unwrap_or_default();
         let described = |entity, id| read_description(c, EntityRef { entity, id });
         let edition = described(EntityKind::Instance, instance.id.0)?;
         instance.material = material_of(&described(EntityKind::Work, work)?, &edition);

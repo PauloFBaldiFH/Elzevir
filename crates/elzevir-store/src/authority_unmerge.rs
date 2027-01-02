@@ -53,6 +53,8 @@ struct Class {
     move_record: &'static str,
     /// The links of a Work to authorities of the class.
     of_work: Links,
+    /// The links of an Instance to them.
+    of_edition: &'static Links,
 }
 
 /// The statements of the links of one kind of owner, a Work or an Instance: constants, never
@@ -119,6 +121,22 @@ const OF_EDITION: Links = Links {
     kept: EDITIONS_KEPT[1],
 };
 
+/// The links of an Instance to its places of publication (authorities.md, item 101).
+const PLACES_OF_EDITION: Links = Links {
+    read: "SELECT position, subject_id, NULL, NULL, 0 FROM instance_places
+            WHERE instance_id = ?1 ORDER BY position",
+    identifiers: "SELECT place, kind, value FROM instance_place_identifiers
+                  WHERE instance_id = ?1 ORDER BY place, position",
+    forget: "DELETE FROM instance_places WHERE instance_id = ?1",
+    add_link: "INSERT INTO instance_places (instance_id, position, subject_id)
+               SELECT ?1, ?2, ?3 WHERE ?4 IS NULL AND ?5 IS NULL AND ?6 = 0",
+    add_identifier: "INSERT INTO instance_place_identifiers
+                         (instance_id, place, position, kind, value)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+    keep: EDITIONS_KEPT[0],
+    kept: EDITIONS_KEPT[1],
+};
+
 const AGENT: Class = Class {
     name: "agent",
     linked: |id| LinkedAuthority::Agent(AgentId(id)),
@@ -137,6 +155,7 @@ const AGENT: Class = Class {
     record: "SELECT id FROM authority_nodes WHERE agent_id = ?1",
     move_record: "UPDATE authority_nodes SET agent_id = ?3, agent_version = ?4
                   WHERE id = ?1 AND agent_id = ?2",
+    of_edition: &OF_EDITION,
     of_work: Links {
         read: "SELECT position, agent_id, role, role_term, is_primary FROM contributions
                 WHERE work_id = ?1 ORDER BY position",
@@ -176,6 +195,7 @@ const SUBJECT: Class = Class {
     record: "SELECT id FROM authority_nodes WHERE subject_id = ?1",
     move_record: "UPDATE authority_nodes SET subject_id = ?3, subject_version = ?4
                   WHERE id = ?1 AND subject_id = ?2",
+    of_edition: &PLACES_OF_EDITION,
     of_work: Links {
         read: "SELECT position, subject_id, NULL, NULL, 0 FROM work_subjects
                 WHERE work_id = ?1 ORDER BY position",
@@ -315,7 +335,7 @@ impl Keeping {
     ) -> Result<Vec<WorkLink>, StoreError> {
         links(
             connection,
-            &OF_EDITION,
+            self.class.of_edition,
             edition.0,
             (self.removed, self.kept),
         )
@@ -340,7 +360,12 @@ impl Keeping {
         before: &[WorkLink],
     ) -> Result<(), StoreError> {
         let after = self.edition_links(connection, edition)?;
-        self.keep(connection, &OF_EDITION, edition.0, [before, &after])
+        self.keep(
+            connection,
+            self.class.of_edition,
+            edition.0,
+            [before, &after],
+        )
     }
 
     fn keep(
@@ -563,7 +588,7 @@ pub(crate) fn undo(tx: &WriteTx<'_>, command: UndoAuthorityMerge) -> Checked<Cat
     give_back_lists(connection, class, back, &merge, &now)?;
     let (works, mut left) = give_back_links(connection, &class.of_work, back, &merge)?;
     let mut works: Vec<WorkId> = works.into_iter().map(WorkId).collect();
-    let (editions, editions_left) = give_back_links(connection, &OF_EDITION, back, &merge)?;
+    let (editions, editions_left) = give_back_links(connection, class.of_edition, back, &merge)?;
     left += editions_left;
     lead_back(connection, class, removed, back, &merge)?;
     close(tx, back, &merge)?;

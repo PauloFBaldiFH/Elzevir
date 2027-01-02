@@ -32,6 +32,14 @@ INSERT INTO instance_contribution_identifiers (instance_id, contribution, positi
     SELECT {instance}, 1, at.value, 1, 'http://example.org/ficticio/' || at.value
     FROM json_each('[0, 1]') AS at;
 
+INSERT INTO instance_places (instance_id, position, subject_id)
+    SELECT {instance}, at.value, (SELECT min(subject_id) + at.value FROM work_subjects
+                                  WHERE work_id = {work})
+    FROM json_each('[0, 1]') AS at;
+INSERT INTO instance_place_identifiers (instance_id, place, position, kind, value)
+    SELECT {instance}, 1, at.value, 1, 'http://example.org/lugar/' || at.value
+    FROM json_each('[0, 1]') AS at;
+
 INSERT OR IGNORE INTO instance_origins (instance_id, origin)
     VALUES ({instance}, 'biblioteca-ficticia');
 INSERT INTO import_identities (origin, entity, system, external_id, instance_id)

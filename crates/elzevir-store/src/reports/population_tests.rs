@@ -313,15 +313,24 @@ fn subjects_include_unused_ids_and_count_repeated_assignments_once() {
     db.execute_batch(
         "CREATE TABLE subjects(id INTEGER PRIMARY KEY, kind, heading, thesaurus, uncontrolled);
          CREATE TABLE work_subjects(work_id, position, subject_id);
-         INSERT INTO subjects VALUES (4,2,'East',7,0),(9,1,'Travel',NULL,0),(12,1,'Travel',NULL,1);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
+         CREATE TABLE instance_places(instance_id, position, subject_id);
+         CREATE VIEW subject_uses(subject_id, work_id, instance_id) AS
+             SELECT subject_id, work_id, NULL FROM work_subjects UNION ALL
+             SELECT p.subject_id, i.work_id, p.instance_id
+             FROM instance_places p JOIN instances i ON i.id=p.instance_id;
+         INSERT INTO subjects VALUES (4,2,'East',7,0),(9,1,'Travel',NULL,0),(12,1,'Travel',NULL,1),(15,2,'Port',NULL,0);
+         INSERT INTO instances VALUES (30,17);
+         INSERT INTO instance_places VALUES (30,0,15);
          INSERT INTO work_subjects VALUES (17,0,4),(17,1,4),(20,0,4),(20,1,12);",
     )
     .unwrap();
     let rows = studio::sample(&db, source).unwrap();
     let reference = db
         .prepare(
-            "SELECT s.id,s.kind,s.thesaurus,s.uncontrolled,count(w.work_id)>0
+            "SELECT s.id,s.kind,s.thesaurus,s.uncontrolled,count(w.work_id)+count(p.instance_id)>0
          FROM subjects s LEFT JOIN work_subjects w ON w.subject_id=s.id
+         LEFT JOIN instance_places p ON p.subject_id=s.id
          GROUP BY s.id ORDER BY s.id",
         )
         .unwrap()
@@ -333,7 +342,9 @@ fn subjects_include_unused_ids_and_count_repeated_assignments_once() {
         .unwrap()
         .collect::<rusqlite::Result<Vec<_>>>()
         .unwrap();
-    assert_eq!(reference.len(), 3);
+    // A place that only an edition names is used (authorities.md, item 101).
+    assert_eq!(reference.len(), 4);
+    assert_eq!(reference[3][4], Some(Cell::Integer(1)));
     assert_eq!(studio::preview(&rows, sql, 0).unwrap().rows, reference);
     let unused = "SELECT subject_id FROM subjects_v1
         WHERE thesaurus_id IS NULL AND has_assignments=:value ORDER BY subject_id";

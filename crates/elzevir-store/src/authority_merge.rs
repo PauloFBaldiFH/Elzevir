@@ -40,6 +40,8 @@ struct Class {
     bump: &'static str,
     /// `?1` the authority.
     delete: &'static str,
+    /// The links of an Instance to authorities of the class.
+    of_edition: &'static Contributions,
 }
 
 const AGENT: Class = Class {
@@ -52,6 +54,7 @@ const AGENT: Class = Class {
     add_variant: "INSERT INTO agent_variants (agent_id, position, heading) VALUES (?1, ?2, ?3)",
     bump: "UPDATE agents SET row_version = row_version + 1 WHERE id = ?1 RETURNING row_version",
     delete: "DELETE FROM agents WHERE id = ?1",
+    of_edition: &OF_EDITION,
 };
 
 const SUBJECT: Class = Class {
@@ -67,6 +70,7 @@ const SUBJECT: Class = Class {
     bump: "UPDATE subjects SET row_version = row_version + 1 WHERE id = ?1
            RETURNING row_version",
     delete: "DELETE FROM subjects WHERE id = ?1",
+    of_edition: &PLACES_OF_EDITION,
 };
 
 /// An authority as the merge reads it.
@@ -155,7 +159,7 @@ pub(crate) fn merge_in_batch(
     let also = edition_contributions::naming(connection, merge.pair.into())?;
     for edition in &editions {
         let before = keeping.edition_links(connection, *edition)?;
-        merge_contributions(connection, &OF_EDITION, edition.0, from, into)?;
+        merge_contributions(connection, class.of_edition, edition.0, from, into)?;
         keeping.edition(connection, *edition, &before)?;
     }
     for work in &changed {
@@ -296,11 +300,14 @@ pub(crate) struct Contributions {
 /// The statements of `Contributions` for a table, the one of its identifiers and the column
 /// of its owner.
 macro_rules! contributions_of {
-    ($table:literal, $identifiers:literal, $owner:literal, $main:literal, $keep:literal) => {
+    ($table:literal, $authority:literal, $said:literal, $identifiers:literal, $link:literal,
+     $owner:literal, $keep:literal) => {
         Contributions {
             read: concat!(
-                "SELECT position, agent_id, role, role_term, ",
-                $main,
+                "SELECT position, ",
+                $authority,
+                ", ",
+                $said,
                 " FROM ",
                 $table,
                 " WHERE ",
@@ -310,7 +317,9 @@ macro_rules! contributions_of {
             rename: concat!(
                 "UPDATE ",
                 $table,
-                " SET agent_id = ?3 WHERE ",
+                " SET ",
+                $authority,
+                " = ?3 WHERE ",
                 $owner,
                 " = ?1 AND position = ?2"
             ),
@@ -319,23 +328,31 @@ macro_rules! contributions_of {
                 $identifiers,
                 " (",
                 $owner,
-                ", contribution, position, kind, value)
+                ", ",
+                $link,
+                ", position, kind, value)
                  SELECT ?1, ?2,
                         (SELECT coalesce(max(position), -1) FROM ",
                 $identifiers,
                 " WHERE ",
                 $owner,
-                " = ?1 AND contribution = ?2) + row_number() OVER (ORDER BY g.position),
+                " = ?1 AND ",
+                $link,
+                " = ?2) + row_number() OVER (ORDER BY g.position),
                         g.kind, g.value
                  FROM ",
                 $identifiers,
                 " g WHERE g.",
                 $owner,
-                " = ?1 AND g.contribution = ?3 AND NOT EXISTS (SELECT 1 FROM ",
+                " = ?1 AND g.",
+                $link,
+                " = ?3 AND NOT EXISTS (SELECT 1 FROM ",
                 $identifiers,
                 " s WHERE s.",
                 $owner,
-                " = ?1 AND s.contribution = ?2 AND s.kind = g.kind AND s.value = g.value)"
+                " = ?1 AND s.",
+                $link,
+                " = ?2 AND s.kind = g.kind AND s.value = g.value)"
             ),
             remove: concat!(
                 "DELETE FROM ",
@@ -352,19 +369,36 @@ macro_rules! contributions_of {
 /// The contributions of a Work.
 pub(crate) const OF_WORK: Contributions = contributions_of!(
     "contributions",
+    "agent_id",
+    "role, role_term, is_primary",
     "contribution_identifiers",
+    "contribution",
     "work_id",
-    "is_primary",
     "UPDATE contributions SET agent_id = ?3, is_primary = ?4
      WHERE work_id = ?1 AND position = ?2"
 );
 /// The contributions of one Instance, none of which is a main entry.
 const OF_EDITION: Contributions = contributions_of!(
     "instance_contributions",
+    "agent_id",
+    "role, role_term, 0",
     "instance_contribution_identifiers",
+    "contribution",
     "instance_id",
-    "0",
     "UPDATE instance_contributions SET agent_id = ?3
+     WHERE instance_id = ?1 AND position = ?2 AND ?4 = 0"
+);
+
+/// The places of publication of one Instance, which have no role to tell apart
+/// (authorities.md, item 101).
+const PLACES_OF_EDITION: Contributions = contributions_of!(
+    "instance_places",
+    "subject_id",
+    "NULL, NULL, 0",
+    "instance_place_identifiers",
+    "place",
+    "instance_id",
+    "UPDATE instance_places SET subject_id = ?3
      WHERE instance_id = ?1 AND position = ?2 AND ?4 = 0"
 );
 
@@ -644,7 +678,7 @@ pub(crate) fn duplicate_input(connection: &Connection) -> Result<DuplicateInput,
         ),
         (
             "SELECT s.id, s.kind, s.heading, coalesce(u.works, 0), t.code FROM subjects s
-             LEFT JOIN (SELECT subject_id, count(DISTINCT work_id) AS works FROM work_subjects
+             LEFT JOIN (SELECT subject_id, count(DISTINCT work_id) AS works FROM subject_uses
                         GROUP BY subject_id) u ON u.subject_id = s.id
              LEFT JOIN terms t ON t.id = s.thesaurus",
             false,
@@ -719,7 +753,7 @@ pub(crate) fn shared_identifiers(
     )?;
     let mut subjects = connection.prepare(
         "SELECT s.kind, s.heading,
-                (SELECT count(DISTINCT work_id) FROM work_subjects WHERE subject_id = s.id),
+                (SELECT count(DISTINCT work_id) FROM subject_uses WHERE subject_id = s.id),
                 (SELECT code FROM terms WHERE id = s.thesaurus)
          FROM subjects s WHERE s.id = ?1",
     )?;
@@ -791,6 +825,8 @@ fn identifiers(connection: &Connection) -> Result<Vec<(String, LinkedAuthority)>
         (
             "SELECT DISTINCT i.value, w.subject_id FROM subject_identifiers i
              JOIN work_subjects w ON w.work_id = i.work_id AND w.position = i.subject
+             UNION SELECT i.value, p.subject_id FROM instance_place_identifiers i
+             JOIN instance_places p ON p.instance_id = i.instance_id AND p.position = i.place
              UNION SELECT i.value, n.subject_id FROM authority_identifiers i
              JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NULL
              UNION SELECT '(' || agency || ')' || external_id, subject_id FROM authority_nodes

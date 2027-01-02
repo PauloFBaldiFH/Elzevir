@@ -13,7 +13,7 @@ const AGENT_WORKS: &str = "SELECT w.id FROM works w
      WHERE w.id IN (SELECT work_id FROM authority_uses WHERE agent_id = ?1)
      ORDER BY w.sort_key, w.id";
 const SUBJECT_WORKS: &str = "SELECT w.id FROM works w
-     WHERE w.id IN (SELECT work_id FROM work_subjects WHERE subject_id = ?1)
+     WHERE w.id IN (SELECT work_id FROM subject_uses WHERE subject_id = ?1)
      ORDER BY w.sort_key, w.id";
 
 /// The authority and up to [`MAX_SHOWN_WORKS`] Works that name it, by title as the

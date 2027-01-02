@@ -35,6 +35,7 @@ mod coded;
 mod content;
 mod described;
 mod dissertation;
+mod edition;
 mod fields;
 mod fixed;
 mod form;
@@ -55,9 +56,9 @@ mod temporal;
 mod titles;
 
 pub use authority::authority_to_marc;
-use fields::{
-    data_field, first_index, insert_in_tag_order, set_indicator, set_subfield, set_subfield_where,
-};
+pub(crate) use edition::{added_entry, place_entry, says_in};
+pub(crate) use fields::insert_in_tag_order;
+use fields::{data_field, first_index, set_indicator, set_subfield, set_subfield_where};
 
 /// Writes a model record as MARC21, starting from `original` when there is one.
 ///

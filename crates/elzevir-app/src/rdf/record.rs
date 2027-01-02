@@ -43,6 +43,12 @@ pub fn record_graph(
     for contribution in &stored.edition_contributions {
         instance.node("contribution", contribution_node(contribution));
     }
+    // Beside the publication in the words of the book (authorities.md, item 104).
+    for place in &stored.edition_places {
+        let mut publication = Node::blank("Publication");
+        publication.node("place", subject_node(place));
+        instance.node("provisionActivity", publication);
+    }
     for cover in covers {
         instance.node("coverArt", cover_node(*cover, base));
     }
@@ -631,6 +637,7 @@ pub(super) mod tests {
                 source: None,
             },
             edition_contributions: Vec::new(),
+            edition_places: Vec::new(),
         }
     }
 

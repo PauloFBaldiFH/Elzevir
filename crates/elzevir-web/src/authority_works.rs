@@ -87,12 +87,12 @@ fn view(t: &I18n, subject: bool, work: AuthorityWork) -> AuthorityWorkView {
             .map_or(FamilyHead::Work(work.work.work), FamilyHead::Hub),
     );
     AuthorityWorkView {
-        how: (subject || work.work.named).then(|| how(t, subject, &work.work)),
+        how: work.work.named.then(|| how(t, subject, &work.work)),
         editions: work
             .work
             .editions
             .into_iter()
-            .map(|it| edition(t, it))
+            .map(|it| edition(t, subject, it))
             .collect(),
         family,
         date: work.date,

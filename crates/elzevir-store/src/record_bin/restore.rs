@@ -31,10 +31,10 @@ use crate::catalog::{
     optional_term, record_changed, refused, reindex,
 };
 use crate::courses::lists::{Of, point_back};
-use crate::edition_contributions;
 use crate::shelf_rules::note_passing;
 use crate::statements::store_description;
 use crate::{CommandFailed, StoreError, WriteTx};
+use crate::{edition_contributions, edition_places};
 
 pub(super) type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
 
@@ -565,6 +565,27 @@ pub(super) fn name_edition_contributors(
     Ok(())
 }
 
+/// Links the places of publication of the edition `instance` to the ones that stand for
+/// them (authorities.md, item 101).
+pub(super) fn name_edition_places(
+    connection: &Connection,
+    instance: &InstanceImage,
+    since: i64,
+    unfits: &mut Unfits,
+) -> Checked<()> {
+    for (place, position) in instance.places.iter().zip(0_i64..) {
+        let subject = fitting::subject(connection, place, since, unfits)?;
+        edition_places::insert(
+            connection,
+            (instance.id, position),
+            subject,
+            &place.identifiers,
+        )
+        .map_err(storage)?;
+    }
+    Ok(())
+}
+
 /// Links the subjects of `work` to the ones that stand for them.
 pub(super) fn name_subjects(
     connection: &Connection,
@@ -652,6 +673,7 @@ fn restore_instance(
     insert_identifiers(connection, id, &instance.identifiers)?;
     insert_notes(connection, id, &instance.notes)?;
     name_edition_contributors(connection, instance, since, &mut progress.unfits)?;
+    name_edition_places(connection, instance, since, &mut progress.unfits)?;
     let subject = entity(EntityKind::Instance, id);
     progress.link(subject, &instance.description, &[]);
     restore_origins(connection, instance)?;

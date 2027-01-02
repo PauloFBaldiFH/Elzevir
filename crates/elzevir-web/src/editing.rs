@@ -975,12 +975,6 @@ fn refused_beside_field(state: &AppState, refusal: &CatalogRefusal) -> Response 
             "edit-error-identifier",
             &[("value", value)],
         ),
-        CatalogRefusal::PlaceAlreadyStated(place) => field_message(
-            state,
-            "link",
-            "link-error-place-stated",
-            &[("place", place)],
-        ),
         _ => match field_refusal(refusal) {
             Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
             None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),

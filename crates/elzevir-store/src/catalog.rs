@@ -967,6 +967,67 @@ pub(crate) fn link_subjects_at(
     link_subjects_at_from(connection, work, start, subjects, HeadingSource::Catalog)
 }
 
+/// The subject `subject` names, as [`as_stored`] gives it: the one picked, the one its
+/// identifiers or its heading lead to, or a new one.
+pub(crate) fn subject_of(
+    connection: &Connection,
+    subject: &NewSubject,
+    origin: HeadingSource<'_>,
+) -> Result<i64, CommandFailed<WriteRefusal>> {
+    Ok(if let Some(id) = picked_subject(connection, subject)? {
+        id
+    } else if let Some(id) = authority_matching::resolve(
+        connection,
+        origin,
+        Usage::Subject(subject),
+        &subject.identifiers,
+    )? {
+        id
+    } else if let Some(id) = shared_subject(connection, origin, subject)? {
+        id
+    } else if let Some(id) = crate::rejected_names::subject(connection, origin, subject)? {
+        id
+    } else {
+        let thesaurus = optional_term(
+            connection,
+            Vocabulary::Thesaurus,
+            subject.thesaurus.as_deref(),
+        )?;
+        let identity = heading_identity(origin, &subject.identifiers)?;
+        let subdivisions = subdivisions_column(&subject.subdivisions);
+        let args = params![
+            subject.kind.code(),
+            subject.heading,
+            thesaurus,
+            subdivisions,
+            identity,
+            subject.uncontrolled
+        ];
+        connection
+            .execute_cached(
+                concat!(
+                    "INSERT INTO subjects (id, kind, heading, thesaurus, subdivisions,
+                                               identity, uncontrolled)
+                         VALUES (",
+                    next_id!(subjects),
+                    ", ?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING"
+                ),
+                args,
+            )
+            .map_err(StoreError::from)?;
+        let subject_id:i64 = connection.query_row_cached("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5 AND uncontrolled=?6",args,|r|r.get(0)).map_err(StoreError::from)?;
+        if !subject.name_parts.is_empty() {
+            connection
+                .execute_cached(
+                    "UPDATE subjects SET name_parts=?2 WHERE id=?1 AND name_parts=''",
+                    params![subject_id, name_parts_column(&subject.name_parts)],
+                )
+                .map_err(StoreError::from)?;
+        }
+        subject_id
+    })
+}
+
 pub(crate) fn link_subjects_at_from(
     connection: &Connection,
     work: i64,
@@ -977,58 +1038,7 @@ pub(crate) fn link_subjects_at_from(
     for (subject, position) in subjects.iter().zip(start..) {
         let subject = as_stored(subject);
         let subject = subject.as_ref();
-        let subject_id = if let Some(id) = picked_subject(connection, subject)? {
-            id
-        } else if let Some(id) = authority_matching::resolve(
-            connection,
-            origin,
-            Usage::Subject(subject),
-            &subject.identifiers,
-        )? {
-            id
-        } else if let Some(id) = shared_subject(connection, origin, subject)? {
-            id
-        } else if let Some(id) = crate::rejected_names::subject(connection, origin, subject)? {
-            id
-        } else {
-            let thesaurus = optional_term(
-                connection,
-                Vocabulary::Thesaurus,
-                subject.thesaurus.as_deref(),
-            )?;
-            let identity = heading_identity(origin, &subject.identifiers)?;
-            let subdivisions = subdivisions_column(&subject.subdivisions);
-            let args = params![
-                subject.kind.code(),
-                subject.heading,
-                thesaurus,
-                subdivisions,
-                identity,
-                subject.uncontrolled
-            ];
-            connection
-                .execute_cached(
-                    concat!(
-                        "INSERT INTO subjects (id, kind, heading, thesaurus, subdivisions,
-                                               identity, uncontrolled)
-                         VALUES (",
-                        next_id!(subjects),
-                        ", ?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING"
-                    ),
-                    args,
-                )
-                .map_err(StoreError::from)?;
-            let subject_id:i64 = connection.query_row_cached("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5 AND uncontrolled=?6",args,|r|r.get(0)).map_err(StoreError::from)?;
-            if !subject.name_parts.is_empty() {
-                connection
-                    .execute_cached(
-                        "UPDATE subjects SET name_parts=?2 WHERE id=?1 AND name_parts=''",
-                        params![subject_id, name_parts_column(&subject.name_parts)],
-                    )
-                    .map_err(StoreError::from)?;
-            }
-            subject_id
-        };
+        let subject_id = subject_of(connection, subject, origin)?;
         connection
             .execute_cached(
                 "INSERT INTO work_subjects (work_id, position, subject_id) VALUES (?1, ?2, ?3)",

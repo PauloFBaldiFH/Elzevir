@@ -54,6 +54,7 @@ use crate::listing::{begins_with, sort_key};
 
 pub use authority::{AuthorityHeading, authority_heading};
 pub use cancelled::cancelled_numbers;
+pub(crate) use export::{added_entry, insert_in_tag_order, place_entry, says_in};
 pub use export::{authority_to_marc, bibframe_to_marc};
 pub use notes::{kind_of_label, note_kinds};
 

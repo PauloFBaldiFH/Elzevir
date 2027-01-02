@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The contributors of one edition: `bf:contribution` of a `bf:Instance`
-//! (docs/specs/catalog/authorities.md, items 90 to 97).
+//! (docs/specs/catalog/authorities.md, items 90 to 97), and what any authority that an
+//! edition names, a contributor or a place of publication, has in common (item 101).
 
 use elzevir_app::authority_unlink::{LinkedAuthority, UnlinkedEdition, UnlinkingEdition};
 use elzevir_app::catalog::{CatalogRefusal, NewContribution};
@@ -19,20 +20,26 @@ use crate::catalog::{
 use crate::role_said::role_said;
 use crate::{CommandFailed, StoreError, WriteTx};
 
-/// The Instances whose own link names `authority`, by number; a subject has none.
+/// The Instances whose own link names `authority`, by number.
 pub(crate) fn naming(
     connection: &Connection,
     authority: LinkedAuthority,
 ) -> Result<Vec<InstanceId>, StoreError> {
-    let LinkedAuthority::Agent(agent) = authority else {
-        return Ok(Vec::new());
-    };
-    Ok(connection
-        .prepare_cached(
+    let (sql, id) = match authority {
+        LinkedAuthority::Agent(id) => (
             "SELECT DISTINCT instance_id FROM instance_contributions WHERE agent_id = ?1
              ORDER BY instance_id",
-        )?
-        .query_map(params![agent.0], |row| row.get(0).map(InstanceId))?
+            id.0,
+        ),
+        LinkedAuthority::Subject(id) => (
+            "SELECT DISTINCT instance_id FROM instance_places WHERE subject_id = ?1
+             ORDER BY instance_id",
+            id.0,
+        ),
+    };
+    Ok(connection
+        .prepare_cached(sql)?
+        .query_map(params![id], |row| row.get(0).map(InstanceId))?
         .collect::<Result<_, _>>()?)
 }
 
@@ -72,17 +79,7 @@ pub(crate) fn link(
     contribution: &NewContribution,
 ) -> Result<i64, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    let of_work = connection
-        .query_row_cached(
-            "SELECT work_id = ?2 FROM instances WHERE id = ?1",
-            params![edition.0, work.0],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(StoreError::from)?;
-    if of_work != Some(true) {
-        return Err(refused(CatalogRefusal::UnknownInstance(edition)));
-    }
+    belongs(connection, edition, work)?;
     let linked: bool = connection
         .query_row_cached(
             "SELECT EXISTS (SELECT 1 FROM instance_contributions c
@@ -124,14 +121,38 @@ pub(crate) fn link(
         ),
         &contribution.identifiers,
     )?;
-    record_changed(tx, edition)?;
-    Ok(connection
+    Ok(new_version(tx, edition)?)
+}
+
+/// Refuses an `edition` that is not of `work`.
+pub(crate) fn belongs(
+    connection: &Connection,
+    edition: InstanceId,
+    work: WorkId,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let of_work = connection
         .query_row_cached(
-            "SELECT row_version FROM instances WHERE id = ?1",
-            params![edition.0],
+            "SELECT work_id = ?2 FROM instances WHERE id = ?1",
+            params![edition.0, work.0],
             |row| row.get(0),
         )
-        .map_err(StoreError::from)?)
+        .optional()
+        .map_err(StoreError::from)?;
+    if of_work == Some(true) {
+        Ok(())
+    } else {
+        Err(refused(CatalogRefusal::UnknownInstance(edition)))
+    }
+}
+
+/// The record of `edition` changed: its new version, which the index reads (item 92).
+pub(crate) fn new_version(tx: &WriteTx<'_>, edition: InstanceId) -> Result<i64, StoreError> {
+    record_changed(tx, edition)?;
+    Ok(tx.connection().query_row_cached(
+        "SELECT row_version FROM instances WHERE id = ?1",
+        params![edition.0],
+        |row| row.get(0),
+    )?)
 }
 
 /// Writes one contribution, with its relator code and term and its identifiers.
@@ -172,21 +193,32 @@ pub(crate) fn clear(connection: &Connection, edition: InstanceId) -> Result<(), 
     Ok(())
 }
 
-/// Whether `asked` is as the dialog read it and names `agent` (item 95).
+/// Whether `asked` is as the dialog read it and names `authority` (item 95).
 pub(crate) fn named_by(
     connection: &Connection,
-    agent: AgentId,
+    authority: LinkedAuthority,
     asked: UnlinkedEdition,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    let found: Option<(i64, i64, bool)> = connection
-        .query_row_cached(
+    let (sql, id) = match authority {
+        LinkedAuthority::Agent(id) => (
             "SELECT row_version, work_id,
                     EXISTS (SELECT 1 FROM instance_contributions
                             WHERE instance_id = instances.id AND agent_id = ?2)
              FROM instances WHERE id = ?1",
-            params![asked.instance.0, agent.0],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-        )
+            id.0,
+        ),
+        LinkedAuthority::Subject(id) => (
+            "SELECT row_version, work_id,
+                    EXISTS (SELECT 1 FROM instance_places
+                            WHERE instance_id = instances.id AND subject_id = ?2)
+             FROM instances WHERE id = ?1",
+            id.0,
+        ),
+    };
+    let found: Option<(i64, i64, bool)> = connection
+        .query_row_cached(sql, params![asked.instance.0, id], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })
         .optional()
         .map_err(StoreError::from)?;
     match found {
@@ -200,34 +232,54 @@ pub(crate) fn named_by(
     }
 }
 
-/// Takes the links of `edition` to `agent` away, whatever their role.
+/// Takes the links of `edition` to `authority` away, whatever their role.
 pub(crate) fn unlink(
     tx: &WriteTx<'_>,
-    agent: AgentId,
+    authority: LinkedAuthority,
     edition: InstanceId,
 ) -> Result<(), StoreError> {
-    tx.connection().execute_cached(
-        "DELETE FROM instance_contributions WHERE instance_id = ?1 AND agent_id = ?2",
-        params![edition.0, agent.0],
-    )?;
+    let (sql, id) = match authority {
+        LinkedAuthority::Agent(id) => (
+            "DELETE FROM instance_contributions WHERE instance_id = ?1 AND agent_id = ?2",
+            id.0,
+        ),
+        LinkedAuthority::Subject(id) => (
+            "DELETE FROM instance_places WHERE instance_id = ?1 AND subject_id = ?2",
+            id.0,
+        ),
+    };
+    tx.connection()
+        .execute_cached(sql, params![edition.0, id])?;
     record_changed(tx, edition)
 }
 
-/// The editions of `work` that name `agent`, for the dialogs (items 94 and 95).
+/// The editions of `work` that name `authority`, for the dialogs (items 94 and 95).
 pub(crate) fn of_work(
     c: &Connection,
     work: WorkId,
-    agent: AgentId,
+    authority: LinkedAuthority,
 ) -> rusqlite::Result<Vec<UnlinkingEdition>> {
+    let (sql, id) = match authority {
+        LinkedAuthority::Agent(id) => (
+            concat!(
+                "SELECT i.id, i.row_version, i.title, i.edition, i.date, ",
+                role_said!("c", "t"),
+                " FROM instances i JOIN instance_contributions c ON c.instance_id = i.id
+                  LEFT JOIN terms t ON t.id = c.role
+                  WHERE i.work_id = ?1 AND c.agent_id = ?2 ORDER BY i.id, c.position"
+            ),
+            id.0,
+        ),
+        LinkedAuthority::Subject(id) => (
+            "SELECT i.id, i.row_version, i.title, i.edition, i.date, NULL
+             FROM instances i JOIN instance_places p ON p.instance_id = i.id
+             WHERE i.work_id = ?1 AND p.subject_id = ?2 ORDER BY i.id, p.position",
+            id.0,
+        ),
+    };
     let mut found: Vec<UnlinkingEdition> = Vec::new();
-    let mut statement = c.prepare_cached(concat!(
-        "SELECT i.id, i.row_version, i.title, i.edition, i.date, ",
-        role_said!("c", "t"),
-        " FROM instances i JOIN instance_contributions c ON c.instance_id = i.id
-          LEFT JOIN terms t ON t.id = c.role
-          WHERE i.work_id = ?1 AND c.agent_id = ?2 ORDER BY i.id, c.position"
-    ))?;
-    let mut rows = statement.query(params![work.0, agent.0])?;
+    let mut statement = c.prepare_cached(sql)?;
+    let mut rows = statement.query(params![work.0, id])?;
     while let Some(row) = rows.next()? {
         let instance = InstanceId(row.get(0)?);
         let role: Option<String> = row.get(5)?;
@@ -292,22 +344,27 @@ pub(crate) fn images(
                     code,
                 })?;
             contribution.agent.name_parts = name_parts_of_column(&parts)?;
-            contribution.identifiers = identifiers(connection, edition, position)?;
+            contribution.identifiers = identifiers(
+                connection,
+                "SELECT kind, value FROM instance_contribution_identifiers
+                 WHERE instance_id = ?1 AND contribution = ?2 ORDER BY position",
+                edition,
+                position,
+            )?;
             Ok(contribution)
         })
         .collect()
 }
 
-fn identifiers(
+/// The identifiers `sql` reads for the link of `edition` at `position`.
+pub(crate) fn identifiers(
     connection: &Connection,
+    sql: &str,
     edition: InstanceId,
     position: i64,
 ) -> Result<Vec<elzevir_app::catalog::AuthorityLink>, ReadFailure> {
     connection
-        .prepare_cached(
-            "SELECT kind, value FROM instance_contribution_identifiers
-             WHERE instance_id = ?1 AND contribution = ?2 ORDER BY position",
-        )?
+        .prepare_cached(sql)?
         .query_map(params![edition.0, position], |row| {
             Ok((row.get::<_, u8>(0)?, row.get(1)?))
         })?

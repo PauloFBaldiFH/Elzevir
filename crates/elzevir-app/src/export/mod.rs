@@ -18,11 +18,12 @@ use elzevir_marc::{
 /// The MARC21 record an export writes.
 pub use elzevir_marc::Record as MarcRecord;
 
-use crate::catalog::{CatalogReadError, NewContribution, NewRecord, RecordItems};
+use crate::catalog::{CatalogReadError, NewContribution, NewRecord, NewSubject, RecordItems};
 use crate::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 use crate::rdf::HeldItem;
 
 mod deposit;
+mod edition_links;
 mod holdings;
 mod holdings_import;
 mod left_out;
@@ -32,6 +33,7 @@ mod public_items;
 
 pub use deposit::{Addressed, deposit_of_page};
 use deposit::{DepositLocator, locator, place};
+use edition_links::EditionLinks;
 mod terms;
 pub use holdings::HoldingsSummary;
 use holdings::place_holdings;
@@ -51,9 +53,12 @@ pub struct StoredRecord {
     pub work: WorkId,
     /// Its Work, Instance and Items; `source` is the stored source record.
     pub record: NewRecord,
-    /// The contributors of this Instance alone, in order (authorities.md, item 90). MARC does
-    /// not have them yet, so they are beside the record it is made from.
+    /// The contributors of this Instance alone, in order (authorities.md, item 90). They are
+    /// beside the record MARC is made from: of them, the staff's exports add who publishes,
+    /// prints and distributes it (item 102).
     pub edition_contributions: Vec<NewContribution>,
+    /// Its places of publication, in order (item 100), which go the same way.
+    pub edition_places: Vec<NewSubject>,
 }
 
 /// Port: reads the stored records in Instance order. The store implements it.
@@ -353,12 +358,12 @@ pub fn export_marc21<W: Write, S: RecordSource>(
                 continue;
             }
             bytes.clear();
-            let added = additions(source, stored.instance)?;
+            let added = additions(source, &stored)?;
             match to_iso2709(&stored.record, &added, &options.limits, &mut bytes) {
                 Ok(()) => {
                     out.write_all(&bytes)?;
                     report.written = report.written.saturating_add(1);
-                    if left_out(&stored.record, RecordFormat::Marc21, &options.limits)
+                    if left_out::of_stored(&stored, RecordFormat::Marc21, &options.limits)
                         .is_ok_and(|left| !left.is_empty())
                     {
                         report.poorer = report.poorer.saturating_add(1);
@@ -449,7 +454,7 @@ pub fn export_record<S: RecordSource + ?Sized>(
     let Some(stored) = stored_record(source, instance)? else {
         return Ok(None);
     };
-    let added = additions(source, instance)?;
+    let added = additions(source, &stored)?;
     let mut bytes = Vec::new();
     let mut xml = String::new();
     write_record(
@@ -662,7 +667,7 @@ pub fn export_selection<S: RecordSource + ?Sized>(
         let Some(stored) = stored_record(source, instance)? else {
             continue;
         };
-        let added = additions(source, instance)?;
+        let added = additions(source, &stored)?;
         // A record that fails leaves nothing behind: each is written apart first.
         let mut bytes = Vec::new();
         let mut one = String::new();
@@ -750,13 +755,15 @@ fn to_iso2709(
     marc.write_iso2709(out).map_err(ExportFailure::Write)
 }
 
-/// What the staff's exports add to a record at the boundary: its deposit's `856`, its
+/// What the staff's exports add to a record at the boundary: the authorities of its
+/// publication (docs/specs/catalog/authorities.md, item 102), its deposit's `856`, its
 /// subscriptions' summary holdings (docs/specs/serials/history-and-alerts.md, item 32) and
 /// its imports' preserved cells as `887` (import-recipe.md, Keeping preserved cells and
 /// lineage, point 8). The public readings of a record ([`marc_record`]: OAI-PMH, citations,
 /// OPAC lists) take the `856` only, since `866 $x` is a staff note and preserved cells
 /// are for the staff alone.
 struct Additions {
+    links: EditionLinks,
     deposit: Option<DepositLocator>,
     terms: UseTerms,
     holdings: Vec<HoldingsSummary>,
@@ -765,20 +772,22 @@ struct Additions {
 
 impl Additions {
     fn is_empty(&self) -> bool {
-        self.deposit.is_none()
+        self.links.is_empty()
+            && self.deposit.is_none()
             && self.terms.is_empty()
             && self.holdings.is_empty()
             && self.preserved.is_empty()
     }
 
-    /// Puts the additions in `record`. UNIMARC takes the `856` only: the summary holdings
-    /// are MARC21 holdings fields, which UNIMARC's bibliographic format does not have, and
+    /// Puts the additions in `record`. UNIMARC takes the `856` only: the authorities of the
+    /// publication have no mapping to it yet, the summary holdings are MARC21 holdings fields, which UNIMARC's bibliographic format does not have, and
     /// `887` is a MARC21 field.
     fn place(&self, record: &mut Record, unimarc: bool) {
         if let Some(deposit) = &self.deposit {
             place(record, deposit, unimarc);
         }
         if !unimarc {
+            self.links.place(record);
             self.terms.place(record);
             place_holdings(record, &self.holdings);
             place_preserved(record, &self.preserved);
@@ -788,9 +797,11 @@ impl Additions {
 
 fn additions<S: RecordSource + ?Sized>(
     source: &S,
-    instance: InstanceId,
+    stored: &StoredRecord,
 ) -> Result<Additions, CatalogReadError> {
+    let instance = stored.instance;
     Ok(Additions {
+        links: EditionLinks::of(stored),
         deposit: locator(source, instance)?,
         terms: terms(source, instance)?,
         holdings: source.holdings(instance)?,

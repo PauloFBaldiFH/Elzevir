@@ -78,6 +78,7 @@ fn only_instance(property: Option<BatchProperty>, instance: InstanceImage) -> In
         series: when(property, &["seriesStatement"], instance.series),
         notes: when(property, &["note"], instance.notes),
         contributions: Vec::new(),
+        places: Vec::new(),
         description: only_described(property, instance.description),
         identifiers: Vec::new(),
         match_keys: Vec::new(),

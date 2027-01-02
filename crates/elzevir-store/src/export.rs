@@ -567,6 +567,7 @@ fn stored(c: &Connection, head: Head) -> Result<StoredRecord, ReadFailure> {
             c,
             InstanceId(head.instance),
         )?,
+        edition_places: crate::edition_places::exported(c, InstanceId(head.instance))?,
     })
 }
 

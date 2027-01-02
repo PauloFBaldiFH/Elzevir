@@ -15,10 +15,10 @@ use rusqlite::{Connection, OptionalExtension, params};
 /// `?1` an agent: the Works a new heading of it changes, as a contributor, of the Work or of
 /// one of its editions, and, when a record joins it to a subject, as that subject.
 const AGENT_WORKS: &str = "SELECT work_id FROM authority_uses WHERE agent_id = ?1
-     UNION SELECT w.work_id FROM work_subjects w
+     UNION SELECT w.work_id FROM subject_uses w
            JOIN authority_nodes n ON n.subject_id = w.subject_id WHERE n.agent_id = ?1";
 /// `?1` a subject: the same the other way round.
-const SUBJECT_WORKS: &str = "SELECT work_id FROM work_subjects WHERE subject_id = ?1
+const SUBJECT_WORKS: &str = "SELECT work_id FROM subject_uses WHERE subject_id = ?1
      UNION SELECT u.work_id FROM authority_uses u
            JOIN authority_nodes n ON n.agent_id = u.agent_id WHERE n.subject_id = ?1";
 
@@ -27,12 +27,14 @@ const SUBJECT_WORKS: &str = "SELECT work_id FROM work_subjects WHERE subject_id 
 pub(crate) const AGENT_RECORDS: &str = "SELECT i.id FROM authority_uses u
            JOIN instances i ON i.work_id = u.work_id AND coalesce(u.instance_id, i.id) = i.id
            WHERE u.agent_id = ?1
-     UNION SELECT i.id FROM work_subjects w
+     UNION SELECT i.id FROM subject_uses w
            JOIN authority_nodes n ON n.subject_id = w.subject_id
-           JOIN instances i ON i.work_id = w.work_id WHERE n.agent_id = ?1";
+           JOIN instances i ON i.work_id = w.work_id AND coalesce(w.instance_id, i.id) = i.id
+           WHERE n.agent_id = ?1";
 /// `?1` a subject: the same the other way round.
-pub(crate) const SUBJECT_RECORDS: &str = "SELECT i.id FROM work_subjects w
-           JOIN instances i ON i.work_id = w.work_id WHERE w.subject_id = ?1
+pub(crate) const SUBJECT_RECORDS: &str = "SELECT i.id FROM subject_uses w
+           JOIN instances i ON i.work_id = w.work_id AND coalesce(w.instance_id, i.id) = i.id
+           WHERE w.subject_id = ?1
      UNION SELECT i.id FROM authority_uses u
            JOIN authority_nodes n ON n.agent_id = u.agent_id
            JOIN instances i ON i.work_id = u.work_id AND coalesce(u.instance_id, i.id) = i.id
@@ -70,16 +72,33 @@ macro_rules! contributor_roles {
     };
 }
 
-/// `?1` an agent: each Work that names it, with the role (`NULL` without one) and whether
-/// it is a subject.
+/// Each Work that names a subject, as `1`, or that has an edition published there, as `2`
+/// (item 101), for the subjects `$join` and `$filter` say.
+macro_rules! subject_roles {
+    ($join:literal, $filter:literal) => {
+        concat!(
+            "SELECT w.work_id, NULL, iif(w.instance_id IS NULL, 1, 2) FROM subject_uses w ",
+            $join,
+            " WHERE ",
+            $filter
+        )
+    };
+}
+
+/// `?1` an agent: each Work that names it, with the role (`NULL` without one) and what it
+/// is there: `0` a contributor, `1` a subject, `2` a place of publication.
 const AGENT_ROLES: &str = concat!(
     contributor_roles!("", "c.agent_id = ?1"),
-    " UNION SELECT w.work_id, NULL, 1 FROM work_subjects w
-           JOIN authority_nodes n ON n.subject_id = w.subject_id WHERE n.agent_id = ?1"
+    " UNION ",
+    subject_roles!(
+        "JOIN authority_nodes n ON n.subject_id = w.subject_id",
+        "n.agent_id = ?1"
+    )
 );
 /// `?1` a subject: the same the other way round.
 const SUBJECT_ROLES: &str = concat!(
-    "SELECT work_id, NULL, 1 FROM work_subjects WHERE subject_id = ?1 UNION ",
+    subject_roles!("", "w.subject_id = ?1"),
+    " UNION ",
     contributor_roles!(
         "JOIN authority_nodes n ON n.agent_id = c.agent_id",
         "n.subject_id = ?1"
@@ -95,10 +114,11 @@ const OWN_AGENT: Statements = Statements {
     roles: contributor_roles!("", "c.agent_id = ?1"),
 };
 const OWN_SUBJECT: Statements = Statements {
-    works: "SELECT work_id FROM work_subjects WHERE subject_id = ?1",
-    records: "SELECT i.id FROM work_subjects w JOIN instances i ON i.work_id = w.work_id
+    works: "SELECT work_id FROM subject_uses WHERE subject_id = ?1",
+    records: "SELECT i.id FROM subject_uses w
+              JOIN instances i ON i.work_id = w.work_id AND coalesce(w.instance_id, i.id) = i.id
               WHERE w.subject_id = ?1",
-    roles: "SELECT work_id, NULL, 1 FROM work_subjects WHERE subject_id = ?1",
+    roles: subject_roles!("", "w.subject_id = ?1"),
 };
 
 /// The statements of one kind of authority in one scope: constants, never built from input.
@@ -216,10 +236,11 @@ fn roles_by_work(c: &Connection, sql: &str, id: i64) -> rusqlite::Result<RolesBy
     let mut named: Vec<(i64, ImpactRoleName)> = c
         .prepare_cached(sql)?
         .query_map(params![id], |row| {
-            let role = match (row.get::<_, bool>(2)?, row.get::<_, Option<String>>(1)?) {
-                (true, _) => ImpactRoleName::Subject,
-                (false, Some(role)) => ImpactRoleName::Contributor(role),
-                (false, None) => ImpactRoleName::ContributorWithoutRole,
+            let role = match (row.get::<_, u8>(2)?, row.get::<_, Option<String>>(1)?) {
+                (1, _) => ImpactRoleName::Subject,
+                (2, _) => ImpactRoleName::PlaceOfPublication,
+                (_, Some(role)) => ImpactRoleName::Contributor(role),
+                (_, None) => ImpactRoleName::ContributorWithoutRole,
             };
             Ok((row.get(0)?, role))
         })?

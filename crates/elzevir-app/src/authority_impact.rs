@@ -60,6 +60,8 @@ pub enum ImpactRoleName {
     ContributorWithoutRole,
     /// A subject.
     Subject,
+    /// The place of publication of an edition of it.
+    PlaceOfPublication,
 }
 
 /// A Work of the sample.

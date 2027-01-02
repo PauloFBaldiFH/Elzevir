@@ -139,7 +139,7 @@ pub(crate) fn works(
                 id.0,
             ),
             LinkedAuthority::Subject(id) => (
-                "SELECT work_id FROM work_subjects WHERE subject_id = ?1",
+                "SELECT work_id FROM subject_uses WHERE subject_id = ?1",
                 id.0,
             ),
         };

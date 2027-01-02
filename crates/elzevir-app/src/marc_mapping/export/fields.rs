@@ -29,7 +29,7 @@ pub(super) fn first_index(record: &Record, tag: [u8; 3]) -> Option<usize> {
 /// Inserts each of `fields` before the first field with a greater tag, so a group that
 /// spans tags (`100` and `700`, `600` and `651`) still lands in tag order; fields of the same
 /// tag keep their order.
-pub(super) fn insert_in_tag_order(record: &mut Record, fields: Vec<Field>) {
+pub(crate) fn insert_in_tag_order(record: &mut Record, fields: Vec<Field>) {
     for field in fields {
         let tag = field.tag();
         let at = record

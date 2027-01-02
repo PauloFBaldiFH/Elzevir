@@ -74,7 +74,7 @@ fn sample_sql(source: InventorySource) -> Result<String> {
         InventorySource::Agents => "SELECT e.id, e.kind,
             EXISTS(SELECT 1 FROM authority_uses c WHERE c.agent_id=e.id) FROM agents e",
         InventorySource::Subjects => "SELECT e.id, e.kind, e.thesaurus, e.uncontrolled,
-            EXISTS(SELECT 1 FROM work_subjects w WHERE w.subject_id=e.id) FROM subjects e",
+            EXISTS(SELECT 1 FROM subject_uses w WHERE w.subject_id=e.id) FROM subjects e",
         InventorySource::WorkSubjects => "SELECT e.work_id, e.position, e.subject_id, s.thesaurus, s.uncontrolled
             FROM work_subjects e JOIN subjects s ON s.id=e.subject_id",
         // Keep the original kind and also decode it into the public property name below.

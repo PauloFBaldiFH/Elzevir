@@ -557,6 +557,8 @@ fn words(relation: Relation) -> &'static str {
         Relation::ContributesTo => "cords-contributes-to",
         Relation::About => "staff-cord-about",
         Relation::SubjectOf => "cords-subject-of",
+        Relation::PublishedIn => "link-role-place",
+        Relation::PlaceOfPublicationOf => "cords-place-of-publication-of",
         Relation::HasInstance => "staff-cord-edition",
         Relation::InstanceOf => "cords-edition-of",
         Relation::HasItem => "cords-item",

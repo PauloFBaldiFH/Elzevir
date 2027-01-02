@@ -26,7 +26,7 @@ use elzevir_app::field_search::FieldQuery;
 use elzevir_app::items::ItemGridSource;
 use elzevir_app::listing::{
     self, CatalogListing, FamilyCursor, FamilyHead, FamilyRow, InstanceRow, ItemPill, Match,
-    OwnItems, Scan, ShownAgent, SignalCount, WorkRow,
+    OwnItems, Scan, ShownAgent, ShownSubject, SignalCount, WorkRow,
 };
 use elzevir_app::quality_rules::QualityRules;
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
@@ -1349,16 +1349,37 @@ fn contributor(agent: &ShownAgent, t: &I18n) -> (Option<String>, AuthorityLine, 
     )
 }
 
-/// The cords from the contributors of one edition (authorities.md, item 93).
+/// The cords from the contributors of one edition and from its places of publication
+/// (authorities.md, items 93 and 101).
 fn edition_cords(instance: &InstanceRow, column: &mut Vec<AuthorityLine>, t: &I18n) -> Vec<Cord> {
-    instance
-        .agents
-        .iter()
-        .map(|agent| {
-            let (fields, line, says) = contributor(agent, t);
-            cord_to(column, fields, line, says)
-        })
+    let agents = instance.agents.iter().map(|agent| contributor(agent, t));
+    let places = instance.places.iter().map(|place| {
+        let (fields, line) = subject_line(place);
+        let says = CordRole {
+            label_key: "link-role-place",
+            role: None,
+            contribution: false,
+        };
+        (fields, line, says)
+    });
+    agents
+        .chain(places)
+        .map(|(fields, line, says)| cord_to(column, fields, line, says))
         .collect()
+}
+
+/// A subject: where its block edits it, and the block.
+fn subject_line(subject: &ShownSubject) -> (Option<String>, AuthorityLine) {
+    let line = AuthorityLine {
+        key: 0,
+        name: subject.heading.clone(),
+        fields: None,
+        pill_key: "staff-badge-subject",
+        subject: true,
+        icon: subject_icon(subject.kind),
+    };
+    let fields = format!("/equipe/acervo/assunto/{}/campos", subject.id.0);
+    (Some(fields), line)
 }
 
 /// The cords from a Work's authorities: its main entry, other contributors and subjects,
@@ -1388,15 +1409,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) ->
         add(fields, line, says);
     }
     for subject in &work.subjects {
-        let line = AuthorityLine {
-            key: 0,
-            name: subject.heading.clone(),
-            fields: None,
-            pill_key: "staff-badge-subject",
-            subject: true,
-            icon: subject_icon(subject.kind),
-        };
-        let fields = Some(format!("/equipe/acervo/assunto/{}/campos", subject.id.0));
+        let (fields, line) = subject_line(subject);
         let says = CordRole {
             label_key: "staff-cord-about",
             role: crate::record_form::subject_names(subject.kind).map(|(_, key)| t.get(key)),

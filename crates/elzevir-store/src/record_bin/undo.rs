@@ -21,16 +21,16 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use super::fitting::{self, Unfits};
 use super::restore::{
-    Checked, Places, hub_again, name_contributors, name_edition_contributors, name_subjects,
-    places, rejoin_saved_lists,
+    Checked, Places, hub_again, name_contributors, name_edition_contributors, name_edition_places,
+    name_subjects, places, rejoin_saved_lists,
 };
 use super::{entity, image, renaming, unread};
 use crate::cached::CachedStatements;
 use crate::catalog::{record_changed, refused};
 use crate::editing::{apply_instance_change, apply_work_change, bump, instances_of};
-use crate::edition_contributions;
 use crate::statements::{current_version, kind_number, kind_of, store_description};
 use crate::{CommandFailed, StoreError, WriteTx, title_order};
+use crate::{edition_contributions, edition_places};
 
 /// The images of the blocks a command is about to save.
 pub(crate) struct Before {
@@ -569,6 +569,11 @@ fn undo_instance(
             InstancePart::Contributions => {
                 edition_contributions::clear(connection, before.id)?;
                 name_edition_contributors(connection, before, since, unfits)?;
+                continue;
+            }
+            InstancePart::Places => {
+                edition_places::clear(connection, before.id)?;
+                name_edition_places(connection, before, since, unfits)?;
                 continue;
             }
             InstancePart::Description => {

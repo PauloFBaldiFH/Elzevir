@@ -285,6 +285,17 @@ fn rows(t: &I18n, left: &LeftOut) -> Vec<MarcLeftOutRow> {
             values: named(&left.edition_contributions),
         });
     }
+    if !left.edition_places.is_empty() {
+        let places = left.edition_places.iter().map(|place| FieldValue {
+            text: place.heading.clone(),
+            qualifier: None,
+        });
+        rows.push(MarcLeftOutRow {
+            entity: instance.clone(),
+            label: t.get("link-role-place"),
+            values: places.collect(),
+        });
+    }
     described(t, &instance, &left.instance, &mut rows);
     rows
 }

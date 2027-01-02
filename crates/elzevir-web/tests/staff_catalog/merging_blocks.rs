@@ -35,6 +35,7 @@ fn instance(id: i64, publisher: Option<&str>, notes: &[&str]) -> InstanceImage {
         opac_hidden: false,
         identifiers: Vec::new(),
         contributions: Vec::new(),
+        places: Vec::new(),
         notes: notes
             .iter()
             .map(|text| NewNote {

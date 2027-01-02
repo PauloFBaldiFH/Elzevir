@@ -32,7 +32,7 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 | target audience | `521$a` |
 | languages | each 3-letter code in each `041$a` (Koha sometimes joins them as `porfre` within a subfield); without `041`, use `008/35-37` when it is neither blank nor `|||` |
 | primary contribution | `100` (person or family when the 1st indicator is `3`), `110` (body), `111` (event) |
-| other contributions | `700`, `710`, `711`, in order |
+| other contributions | `700`, `710`, `711`, in order. The export adds there the publisher, the printer and the distributor linked to the edition, and in `751` its places of publication ([authorities](authorities.md), items 102 and 103) |
 | subjects | `600`, `610`, `611` (agent), `630` (title), `648` (chronological), `650` (topic), `651` (place), `653` (uncontrolled terms, one per `$a`), `655` (genre/form), `690` (local subject, source `local`), in order ([local subjects](local-subjects.md)) |
 
 - **Agent heading**: subfields `a`, `b`, `c`, `d`, `q` (and `n` in `111`/`711`), joined by spaces as they are and cleaned up only at the end (`Ginzberg, Eli, 1911-2002`).

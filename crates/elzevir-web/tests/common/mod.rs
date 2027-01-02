@@ -701,11 +701,6 @@ fn link_read(
             CatalogRefusal::AlreadyLinked(heading.clone()),
         ));
     }
-    if heading == "Curitiba (PR)" && matches!(link.role, Role::PublicationPlace { .. }) {
-        return Err(elzevir_app::editing::EditFailed::Refused(
-            CatalogRefusal::PlaceAlreadyStated("São Paulo ; Rio de Janeiro".to_owned()),
-        ));
-    }
     Ok(1)
 }
 

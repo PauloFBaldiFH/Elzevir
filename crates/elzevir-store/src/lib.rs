@@ -123,6 +123,7 @@ mod due_notices;
 mod due_preview;
 mod editing;
 mod edition_contributions;
+mod edition_places;
 mod editor;
 mod effects;
 mod elsewhere;

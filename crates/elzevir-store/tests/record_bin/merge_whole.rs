@@ -31,6 +31,8 @@ const FATES: &[(&str, Merging)] = &[
     ("instance_identifiers", Union),
     ("instance_contributions", Union),
     ("instance_contribution_identifiers", Union),
+    ("instance_places", Union),
+    ("instance_place_identifiers", Union),
     ("instance_notes", Union),
     ("note_visibility", Union),
     ("items", Moves),

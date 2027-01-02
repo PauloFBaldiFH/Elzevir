@@ -684,28 +684,6 @@ fn a_linked_authority_joins_the_work_in_its_role() {
     assert!(field("650", "\u{1f}0(XX-Ex)sh00000009"));
 }
 
-/// Empties the place of publication in the Instance's form; the version after it.
-fn clear_place(
-    store: &ElzevirStore,
-    instance: elzevir_domain::catalog::InstanceId,
-    row_version: i64,
-) -> i64 {
-    use elzevir_app::catalog::{InstanceChange, InstanceUpdate};
-
-    store
-        .submit(WriteCommand::Catalog(CatalogCommand::UpdateInstance(
-            Box::new(InstanceUpdate {
-                instance,
-                row_version,
-                changes: vec![InstanceChange::Place(None)],
-            }),
-        )))
-        .unwrap()
-        .wait()
-        .unwrap();
-    store.instance(instance).unwrap().unwrap().version
-}
-
 #[test]
 fn a_place_of_publication_goes_to_one_instance_of_the_work() {
     use elzevir_app::catalog::{AuthorityRole, CatalogRefusal};
@@ -721,23 +699,15 @@ fn a_place_of_publication_goes_to_one_instance_of_the_work() {
     let place = |instance| AuthorityRole::PublicationPlace {
         instance,
         heading: "Foz do Iguaçu, PR".to_owned(),
+        identifier: None,
     };
-    // What the publication says is never replaced by a link: nothing is written.
+    // What the publication says is never changed by a link, which stands beside it.
     let before = store.instance(instance).unwrap().unwrap();
-    let stated = before.place.clone().unwrap();
-    assert_ne!(stated, "Foz do Iguaçu, PR");
-    assert!(matches!(
-        link(work, place(instance)),
-        Err(CommandFailed::Rejected(WriteRefusal::Catalog(
-            CatalogRefusal::PlaceAlreadyStated(text)
-        ))) if text == stated
-    ));
-    let after = store.instance(instance).unwrap().unwrap();
-    assert_eq!((after.place, after.version), (before.place, before.version));
-    // Without a place, the link fills it.
-    let version = clear_place(&store, instance, before.version);
+    assert_ne!(before.place.as_deref(), Some("Foz do Iguaçu, PR"));
     link(work, place(instance)).unwrap();
-    assert!(store.instance(instance).unwrap().unwrap().version > version);
+    let after = store.instance(instance).unwrap().unwrap();
+    assert_eq!(after.place, before.place);
+    assert!(after.version > before.version);
     assert!(matches!(
         link(work, place(instance)),
         Err(CommandFailed::Rejected(WriteRefusal::Catalog(
@@ -750,16 +720,21 @@ fn a_place_of_publication_goes_to_one_instance_of_the_work() {
             CatalogRefusal::UnknownInstance(_)
         )))
     ));
-    // The OPAC page does not show the place yet; the MARC export writes it.
+    // The MARC export has the authority in an added entry, and the text where it was.
     let bytes = export_record(&store, instance, RecordFormat::Marc21, &Limits::default())
         .unwrap()
         .unwrap();
     let mut reader = MarcReader::new(bytes.as_slice(), Limits::default());
     let exported = reader.next_record().unwrap().unwrap();
-    assert!(exported.fields().any(|field| {
-        ["260", "264"].contains(&field.tag().to_string().as_str())
-            && String::from_utf8_lossy(field.raw()).contains("Foz do Iguaçu, PR")
-    }));
+    let has = |tags: &[&str], text: &str| {
+        exported.fields().any(|field| {
+            tags.contains(&field.tag().to_string().as_str())
+                && String::from_utf8_lossy(field.raw()).contains(text)
+        })
+    };
+    assert!(has(&["751"], "Foz do Iguaçu, PR\u{1f}4pup"));
+    assert!(!has(&["260", "264"], "Foz do Iguaçu, PR"));
+    assert!(has(&["260", "264"], &after.place.unwrap()));
 }
 
 #[test]
