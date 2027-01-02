@@ -224,6 +224,7 @@ fn field(
 pub(crate) fn link_field(t: &I18n) -> FormField {
     let roles = [
         ("contribution", "link-role-contribution"),
+        ("edition_contribution", "link-role-edition-contribution"),
         ("subject", "link-role-subject"),
         ("place", "link-role-place"),
     ]

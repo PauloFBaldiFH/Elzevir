@@ -202,6 +202,14 @@ pub fn union(
     add(&mut merged.notes, &absorbed.notes, |one, other| {
         one.kind == other.kind && one.text == other.text
     });
+    add(
+        &mut merged.contributions,
+        &absorbed.contributions,
+        |one, other| {
+            (one.agent.id, &one.role, &one.role_term)
+                == (other.agent.id, &other.role, &other.role_term)
+        },
+    );
     // What it said of itself it says of the one that stays.
     let of_itself = renamed(
         &absorbed.description,
@@ -570,6 +578,7 @@ mod tests {
             opac_hidden: false,
             identifiers: Vec::new(),
             notes: Vec::new(),
+            contributions: Vec::new(),
             description: Description::default(),
             linking_entries_read: true,
             match_keys: Vec::new(),

@@ -29,6 +29,8 @@ const HISTORY: &str = "history, which keeps the number";
 const FATES: &[(&str, Merging)] = &[
     ("instances", Union),
     ("instance_identifiers", Union),
+    ("instance_contributions", Union),
+    ("instance_contribution_identifiers", Union),
     ("instance_notes", Union),
     ("note_visibility", Union),
     ("items", Moves),
@@ -101,6 +103,10 @@ const FATES: &[(&str, Merging)] = &[
         Keeps("the bin: an Item that comes back goes to the kept one"),
     ),
     ("deleted_instance_files", Keeps("the bin itself")),
+    (
+        "authority_merge_instances",
+        Keeps("what a merge of authorities changed in the absorbed record"),
+    ),
     (
         "instance_datestamps",
         Keeps("the date it left the catalog, for the harvesters"),

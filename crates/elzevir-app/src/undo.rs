@@ -263,7 +263,9 @@ pub fn saved_blocks(command: &CatalogCommand) -> Option<Vec<EntityRef>> {
             .collect(),
         CatalogCommand::LinkAuthority(link) => {
             let mut blocks = vec![block(Work, link.work.0)];
-            if let AuthorityRole::PublicationPlace { instance, .. } = &link.role {
+            if let AuthorityRole::PublicationPlace { instance, .. }
+            | AuthorityRole::EditionContribution { instance, .. } = &link.role
+            {
                 blocks.push(block(Instance, instance.0));
             }
             blocks
@@ -272,6 +274,12 @@ pub fn saved_blocks(command: &CatalogCommand) -> Option<Vec<EntityRef>> {
             .works
             .iter()
             .map(|unlinked| block(Work, unlinked.work.0))
+            .chain(
+                unlink
+                    .editions
+                    .iter()
+                    .map(|unlinked| block(Instance, unlinked.instance.0)),
+            )
             .collect(),
         CatalogCommand::MoveWork(movement) => vec![block(Work, movement.work.0)],
         CatalogCommand::NameInWork(change) => vec![block(Work, change.work.work.0)],
@@ -335,6 +343,8 @@ pub enum InstancePart {
     Identifiers,
     /// The notes.
     Notes,
+    /// The contributors of this Instance only (authorities.md, item 90).
+    Contributions,
     /// The classes and statements.
     Description,
 }
@@ -482,6 +492,13 @@ pub fn instance_parts(one: &InstanceImage, other: &InstanceImage) -> Vec<Instanc
             one.identifiers != other.identifiers,
         ),
         (InstancePart::Notes, one.notes != other.notes),
+        (
+            InstancePart::Contributions,
+            !one.contributions
+                .iter()
+                .map(contribution_key)
+                .eq(other.contributions.iter().map(contribution_key)),
+        ),
         (
             InstancePart::Description,
             one.description != other.description,

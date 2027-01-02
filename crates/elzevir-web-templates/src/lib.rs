@@ -413,7 +413,7 @@ pub use staff_authority_in_work::NameInWorkDialog;
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
-pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkEditionView, UnlinkWorkView};
 pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPage};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};

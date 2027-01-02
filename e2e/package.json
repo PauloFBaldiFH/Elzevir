@@ -32,6 +32,7 @@
     "blocks-acceptance": "node blocks-acceptance.mjs",
     "catalog-merge": "node catalog-merge.mjs",
     "catalog-undo": "node catalog-undo.mjs",
+    "edition-contributor": "node edition-contributor.mjs",
     "item-grid-batch": "node item-grid-batch.mjs",
     "pile-cataloging": "node pile-cataloging.mjs",
     "source-servers": "node source-servers.mjs",

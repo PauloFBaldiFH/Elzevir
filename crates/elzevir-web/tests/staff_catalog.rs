@@ -101,6 +101,16 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             }],
             instances: vec![FamilyInstance {
                 opac_hidden: false,
+                // Who illustrated the third family's edition alone (authorities.md, item 93).
+                agents: (n == 3)
+                    .then(|| elzevir_app::listing::ShownAgent {
+                        id: elzevir_domain::catalog::AgentId(3),
+                        kind: AgentKind::Person,
+                        heading: "Ramos, Ana".to_owned(),
+                        roles: vec!["illustrator".to_owned()],
+                    })
+                    .into_iter()
+                    .collect(),
                 elsewhere: 0,
                 hidden_by_rule: false,
                 id: InstanceId(n * 10),
@@ -156,6 +166,7 @@ fn stored(instance: i64) -> StoredRecord {
     StoredRecord {
         instance: InstanceId(instance),
         work: WorkId(instance),
+        edition_contributions: Vec::new(),
         record: NewRecord {
             work_title: "Dom Casmurro".to_owned(),
             work_description: {
@@ -2447,6 +2458,54 @@ async fn a_place_of_publication_goes_to_the_instance_in_focus() {
     let stated = body(stated).await;
     assert!(stated.contains(r#""field":"link","key":"link-error-place-stated""#));
     assert!(stated.contains("São Paulo ; Rio de Janeiro"), "{stated}");
+}
+
+/// Items 90 and 93: the panel gives the authority to the edition asked, and the canvas
+/// ties its block to that edition alone.
+#[tokio::test]
+async fn a_contributor_of_one_edition_goes_to_the_instance_asked() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(page.contains(r#"data-parent="w3 a3" data-cord-label="edition|illustrator""#));
+    assert!(page.contains("/equipe/acervo/autoridade/3/desvincular"));
+
+    let link = |address: &str, kind: &str| {
+        post_json(
+            address,
+            Some(&ana),
+            Some(&token),
+            &format!(
+                r#"{{"changes": [{{"Link": {{"kind": "{kind}", "heading": "Ramos, Ana", "role": "edition_contribution", "relator": "ill", "thesaurus": null}}}}]}}"#
+            ),
+        )
+    };
+    let address = "/equipe/acervo/obra/3/autoridades?instancia=30";
+    let linked = send(&app, link(address, "person")).await;
+    assert_eq!(linked.status(), StatusCode::OK);
+    assert!(matches!(
+        editor.0.lock().unwrap().last(),
+        Some((_, Edit::Link(link))) if matches!(
+            &link.role,
+            elzevir_app::catalog::AuthorityRole::EditionContribution { instance: InstanceId(30), relator: Some(code), .. }
+                if code == "ill"
+        )
+    ));
+
+    let without = send(&app, link("/equipe/acervo/obra/3/autoridades", "person")).await;
+    assert!(
+        body(without)
+            .await
+            .contains(r#""key":"link-error-no-edition""#)
+    );
+    let topic = send(&app, link(address, "topic")).await;
+    assert!(
+        body(topic)
+            .await
+            .contains(r#""key":"link-error-not-an-agent""#)
+    );
 }
 
 /// The UNIMARC record a source sent, as the draft keeps it.

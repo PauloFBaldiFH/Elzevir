@@ -21,12 +21,14 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use super::fitting::{self, Unfits};
 use super::restore::{
-    Checked, Places, hub_again, name_contributors, name_subjects, places, rejoin_saved_lists,
+    Checked, Places, hub_again, name_contributors, name_edition_contributors, name_subjects,
+    places, rejoin_saved_lists,
 };
 use super::{entity, image, renaming, unread};
 use crate::cached::CachedStatements;
 use crate::catalog::{record_changed, refused};
 use crate::editing::{apply_instance_change, apply_work_change, bump, instances_of};
+use crate::edition_contributions;
 use crate::statements::{current_version, kind_number, kind_of, store_description};
 use crate::{CommandFailed, StoreError, WriteTx, title_order};
 
@@ -327,7 +329,7 @@ pub(crate) fn undo_save(tx: &WriteTx<'_>, command: UndoSave) -> Checked<CatalogO
                 records.extend(instances_of(connection, before.id)?);
             }
             (EntityImage::Instance(before), Parts::Instance(parts)) => {
-                undo_instance(connection, &before, &parts, &mut unfits)?;
+                undo_instance(connection, &before, &parts, save, &mut unfits)?;
                 records.insert(before.id);
                 if parts.contains(&InstancePart::Title) {
                     titled.push(before.id);
@@ -533,14 +535,15 @@ pub(crate) fn write_work(
 }
 
 /// Writes `parts` of `image` to its Instance, without touching its version; what no longer
-/// fits.
+/// fits. `since` is as in [`write_work`].
 pub(crate) fn write_instance(
     connection: &Connection,
     image: &InstanceImage,
     parts: &[InstancePart],
+    since: i64,
 ) -> Checked<Vec<Unfit>> {
     let mut unfits = Unfits::default();
-    undo_instance(connection, image, parts, &mut unfits)?;
+    undo_instance(connection, image, parts, since, &mut unfits)?;
     Ok(unfits.into_vec())
 }
 
@@ -548,6 +551,7 @@ fn undo_instance(
     connection: &Connection,
     before: &InstanceImage,
     parts: &[InstancePart],
+    since: i64,
     unfits: &mut Unfits,
 ) -> Checked<()> {
     for part in parts {
@@ -562,6 +566,11 @@ fn undo_instance(
             InstancePart::OpacHidden => InstanceChange::OpacHidden(before.opac_hidden),
             InstancePart::Identifiers => InstanceChange::Identifiers(before.identifiers.clone()),
             InstancePart::Notes => InstanceChange::Notes(before.notes.clone()),
+            InstancePart::Contributions => {
+                edition_contributions::clear(connection, before.id)?;
+                name_edition_contributors(connection, before, since, unfits)?;
+                continue;
+            }
             InstancePart::Description => {
                 let block = entity(EntityKind::Instance, before.id.0);
                 describe(connection, block, &before.description, unfits)?;

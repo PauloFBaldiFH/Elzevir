@@ -41,7 +41,7 @@ const AGENT: Reads = Reads {
     variants: "SELECT heading FROM agent_variants WHERE agent_id = ?1
                UNION ALL SELECT v.heading FROM authority_variants v
                  JOIN authority_nodes n ON n.id = v.node_id WHERE n.agent_id = ?1",
-    works: "SELECT count(DISTINCT work_id) FROM contributions WHERE agent_id = ?1",
+    works: "SELECT count(DISTINCT work_id) FROM authority_uses WHERE agent_id = ?1",
 };
 
 const SUBJECT: Reads = Reads {

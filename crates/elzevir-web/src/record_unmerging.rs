@@ -165,6 +165,7 @@ const fn instance_part(part: InstancePart) -> &'static str {
         InstancePart::OpacHidden => "staff-fields-opac-hidden",
         InstancePart::Identifiers => "staff-fields-identifiers",
         InstancePart::Notes => "undo-merge-part-notes",
+        InstancePart::Contributions => "staff-fields-contributions",
         InstancePart::Description => "undo-merge-part-description",
     }
 }

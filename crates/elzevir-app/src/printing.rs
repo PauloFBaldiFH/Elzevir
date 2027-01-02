@@ -585,6 +585,7 @@ mod tests {
                 subjects: Vec::new(),
                 instances: vec![FamilyInstance {
                     opac_hidden: false,
+                    agents: Vec::new(),
                     elsewhere: 0,
                     hidden_by_rule: false,
                     id: InstanceId(1),

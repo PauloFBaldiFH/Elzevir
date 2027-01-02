@@ -273,6 +273,9 @@ pub struct FamilyInstance {
     pub isbn: Option<String>,
     /// The content and carrier its description gives.
     pub material: Material,
+    /// Who contributed to this edition alone, in order; only the staff canvas shows them
+    /// (authorities.md, item 93).
+    pub agents: Vec<ShownAgent>,
     /// Its Items, in creation order.
     pub items: Vec<ItemView>,
     /// How many more it has in other branches, where only the Items of one were asked for
@@ -638,6 +641,8 @@ pub struct InstanceRow {
     pub matched: Match,
     /// Title as on the publication.
     pub title: String,
+    /// Who contributed to it alone ([`FamilyInstance::agents`]).
+    pub agents: Vec<ShownAgent>,
     /// Edition statement.
     pub edition: Option<String>,
     /// Place of publication.
@@ -945,6 +950,7 @@ fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
         id: instance.id,
         version: instance.version,
         matched,
+        agents: instance.agents,
         title: instance.title,
         edition: instance.edition,
         place: instance.place,
@@ -1115,6 +1121,7 @@ mod tests {
         ];
         let instance = FamilyInstance {
             opac_hidden: false,
+            agents: Vec::new(),
             elsewhere: 0,
             hidden_by_rule: false,
             id: InstanceId(1),
@@ -1182,6 +1189,7 @@ mod tests {
         let ok = ItemStatus::default();
         let instance = FamilyInstance {
             opac_hidden: false,
+            agents: Vec::new(),
             elsewhere: 0,
             hidden_by_rule: false,
             id: InstanceId(1),
@@ -1215,6 +1223,7 @@ mod tests {
     fn pills_stop_at_the_canvas_limit_and_count_the_rest() {
         let instance = FamilyInstance {
             opac_hidden: false,
+            agents: Vec::new(),
             elsewhere: 0,
             hidden_by_rule: false,
             id: InstanceId(1),
@@ -1521,6 +1530,7 @@ mod tests {
                     .iter()
                     .map(|id| FamilyInstance {
                         opac_hidden: false,
+                        agents: Vec::new(),
                         elsewhere: 0,
                         hidden_by_rule: false,
                         id: InstanceId(*id),

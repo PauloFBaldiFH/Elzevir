@@ -24,7 +24,7 @@ const SUBJECT_RECORDS: &str = "SELECT n.id, s.id, s.kind, s.heading, s.row_versi
                                FROM authority_nodes n JOIN subjects s ON s.id = n.subject_id";
 /// The candidates of one class: authority, kind, heading, version, Works.
 const AGENT_CANDIDATES: &str = "SELECT a.id, a.kind, a.heading, a.row_version,
-                                       (SELECT count(DISTINCT work_id) FROM contributions c
+                                       (SELECT count(DISTINCT work_id) FROM authority_uses c
                                         WHERE c.agent_id = a.id)
                                 FROM agents a
                                 WHERE NOT EXISTS (SELECT 1 FROM authority_nodes n

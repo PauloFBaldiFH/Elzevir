@@ -673,14 +673,17 @@ impl WorkLine {
     /// The blocks whose cord to this Work has no role given, for `data-cord-missing`.
     #[must_use]
     pub fn without_role(&self) -> String {
-        let nodes: Vec<&str> = self
-            .cords
-            .iter()
-            .filter(|cord| cord.lacks_role)
-            .map(|cord| cord.node.as_str())
-            .collect();
-        nodes.join(" ")
+        without_role(&self.cords)
     }
+}
+
+fn without_role(cords: &[Cord]) -> String {
+    let nodes: Vec<&str> = cords
+        .iter()
+        .filter(|cord| cord.lacks_role)
+        .map(|cord| cord.node.as_str())
+        .collect();
+    nodes.join(" ")
 }
 
 /// The Hub block of a row.
@@ -726,6 +729,9 @@ pub struct WorkLine {
 pub struct InstanceLine {
     /// Instance id, for the link to the record.
     pub id: i64,
+    /// Cords to who contributed to this edition alone (authorities.md, item 93); the one to
+    /// its Work is the template's.
+    pub cords: Vec<Cord>,
     /// Title.
     pub title: String,
     /// Edition statement.
@@ -825,6 +831,12 @@ pub enum DigitalFiles {
 }
 
 impl InstanceLine {
+    /// The same as [`WorkLine::without_role`], of this edition.
+    #[must_use]
+    pub fn without_role(&self) -> String {
+        without_role(&self.cords)
+    }
+
     /// "Parts (3)", the label of its parts button (parts-and-host.md, item 20).
     #[must_use]
     pub fn parts_text(&self, t: &I18n) -> String {
@@ -1076,6 +1088,7 @@ mod tests {
     fn the_compact_card_shows_three_pills_and_counts_the_rest_the_canvas_shows() {
         let line = InstanceLine {
             id: 1,
+            cords: Vec::new(),
             title: "T".to_owned(),
             edition: None,
             imprint: None,
