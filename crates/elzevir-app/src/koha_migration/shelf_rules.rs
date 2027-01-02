@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::circulation::{KohaItem, row_item};
@@ -61,9 +62,21 @@ pub struct KohaItemPassing {
     pub own: Option<String>,
 }
 
+/// An item whose location of today is not its own, outside the locations above: somebody took
+/// it there (docs/specs/catalog/temporary-places.md, section 4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaItemTaken {
+    /// The item.
+    pub item: KohaItem,
+    /// `permanent_location`.
+    pub own: String,
+    /// The day of the switch, when its days start: Koha keeps none.
+    pub since: Date,
+}
+
 /// Reads both preferences and the items in passing. A line that cannot be read, or that
 /// moves nothing, is counted for the report.
-pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, today: Date, plan: &mut KohaPlan) {
     for (moment, name) in [
         (DeskMoment::CheckIn, "UpdateItemLocationOnCheckin"),
         (DeskMoment::CheckOut, "UpdateItemLocationOnCheckout"),
@@ -96,6 +109,18 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             plan.items_in_passing.push(KohaItemPassing {
                 item,
                 own: own.filter(|own| !own.is_empty()),
+            });
+        } else if let (Some(at), Some(own)) = (at, own)
+            && !at.is_empty()
+            && !own.is_empty()
+            && at != own
+            && let Some(item) = row_item(row, &barcodes)
+            && !own_locations.contains_key(&item.itemnumber)
+        {
+            plan.items_taken.push(KohaItemTaken {
+                item,
+                own,
+                since: today,
             });
         }
     }
@@ -136,7 +161,8 @@ mod tests {
              CREATE TABLE `items` (`itemnumber` int, `barcode` varchar(20), \
              `location` varchar(80), `permanent_location` varchar(80));\n\
              INSERT INTO `items` VALUES (1,'0001','CART','FIC'),(2,'0002','CART','CART'),\
-             (3,'0003','PROC',NULL),(4,'0004','FIC','GEN');\n";
+             (3,'0003','PROC',NULL),(4,'0004','FIC','GEN'),(5,'0005','FIC','FIC'),\
+             (6,'0006','FIC',NULL);\n";
         let plan = plan(dump.as_bytes(), date(2026, 12, 22), &TimeZone::UTC).unwrap();
         let rule = |moment, from, to| KohaShelfRule { moment, from, to };
         assert_eq!(
@@ -171,5 +197,10 @@ mod tests {
             .map(|passing| (passing.item.itemnumber, passing.own.as_deref()))
             .collect();
         assert_eq!(passing, [(1, Some("FIC")), (3, None)]);
+        // The fourth was taken from `GEN` to `FIC`; the last two are in their own place.
+        let taken: Vec<_> = (plan.items_taken.iter())
+            .map(|taken| (taken.item.itemnumber, &*taken.own, taken.since))
+            .collect();
+        assert_eq!(taken, [(4, "GEN", date(2026, 12, 22))]);
     }
 }

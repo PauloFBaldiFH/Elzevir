@@ -309,6 +309,10 @@ jobs:
         if: matrix.part == 3
         working-directory: e2e
         run: npm run courses -- ../target/debug/elzevir chromium firefox
+      - name: Check that Items are taken elsewhere for some days and put back by keyboard in Chromium and Firefox
+        if: matrix.part == 3
+        working-directory: e2e
+        run: npm run temporary-places -- ../target/debug/elzevir chromium firefox
       - name: Check that the partner libraries of interlibrary loan are kept by keyboard in Chromium and Firefox
         if: matrix.part == 3
         working-directory: e2e

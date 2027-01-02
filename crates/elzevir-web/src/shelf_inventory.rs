@@ -497,9 +497,10 @@ async fn missing(
     };
     let (_, offset, limit) = asked.part();
     let statuses = state.item_statuses.clone();
+    let today = crate::patrons::today(&state);
     let read = tokio::task::spawn_blocking(move || {
         let names = statuses.and_then(|desk| desk.status_names().ok());
-        let list = sessions.shelf_missing(ShelfSessionId(id), offset, limit);
+        let list = sessions.shelf_missing((ShelfSessionId(id), today), offset, limit);
         list.map(|list| (list, names.unwrap_or_default()))
     });
     let (list, names) = match read.await {

@@ -17,6 +17,7 @@ use elzevir_app::items::{
     ReplacementPrice, RowProblem, RowRefusal, repeated_barcodes,
 };
 use elzevir_app::staff_profiles::Reach;
+use elzevir_app::temporary_places::{PlacesPage, PlacesWanted};
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::AutomaticRefusal;
 use elzevir_domain::catalog::{
@@ -247,9 +248,10 @@ fn refusals(
             refuse(column, problem);
         }
         if let Some(id) = row.id
-            && crate::course_rules::keep_home(connection, id, row.fields.home_branch)?
+            && let Some(kept) =
+                crate::course_rules::keep_home(connection, id, row.fields.home_branch)?
         {
-            refuse(ItemColumn::HomeBranch, RowProblem::InCourse);
+            refuse(ItemColumn::HomeBranch, kept.problem());
         }
         if let Some(barcode) = &row.fields.barcode {
             let holder = lookup(
@@ -372,9 +374,10 @@ pub(crate) fn check_retained_places(
     }
     if crate::course_rules::keep_home(connection, id, BranchId(places.home))
         .map_err(StoreError::from)?
+        .is_some()
     {
         return Err(refused(CatalogRefusal::ImportConflict(
-            "a course keeps the Item in a location or a collection of its home library".into(),
+            "a course or a temporary place keeps the Item in a location or a collection of its home library".into(),
         )));
     }
     Ok(())
@@ -449,6 +452,22 @@ impl ItemGridSource for ElzevirStore {
         self.readers()
             .read(|c| crate::item_list::barcodes_starting(c, head))
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
+    }
+
+    fn temporary_places(
+        &self,
+        wanted: &PlacesWanted,
+        offset: usize,
+    ) -> Result<PlacesPage, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::temporary_places::page(c, wanted, offset))
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
+    fn temporary_place_numbers(&self, wanted: &PlacesWanted) -> Result<Vec<i64>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::temporary_places::numbers(c, wanted))
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }
 
     fn listed_items(
@@ -591,6 +610,7 @@ impl ItemGridSource for ElzevirStore {
                             replacement_price: row.get::<_, Option<i64>>(16)?.map(Money),
                             status: status_at(row, 11)?,
                             courses: crate::course_rules::named_of(c, ItemId(row.get(0)?))?,
+                            taken: crate::temporary_places::of_item(c, ItemId(row.get(0)?))?,
                         })
                     })?
                     .collect::<Result<Vec<_>, _>>()

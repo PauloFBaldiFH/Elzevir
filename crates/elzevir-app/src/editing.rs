@@ -56,6 +56,9 @@ pub enum Edit {
     BatchItems(Box<ItemsChange>),
     /// The Items of a list of barcodes (docs/specs/catalog/item-batches.md, part a1).
     ItemList(Box<crate::item_list::ItemListChange>),
+    /// Items taken to another place for some days
+    /// (docs/specs/catalog/temporary-places.md).
+    TemporaryPlace(Box<crate::temporary_places::TemporaryPlaceCommand>),
     /// The deletion of the Items of a list (docs/specs/catalog/item-batches.md, part b1).
     DeleteItems(crate::item_deletion::ItemDeletion),
     /// Deletes a block with everything under it (docs/specs/catalog/record-bin.md, item 23).
@@ -168,6 +171,7 @@ impl From<Edit> for CatalogCommand {
             Edit::MoveWork(movement) => Self::MoveWork(movement),
             Edit::BatchItems(change) => Self::ChangeItems(change),
             Edit::ItemList(change) => Self::ChangeItemList(change),
+            Edit::TemporaryPlace(command) => Self::TemporaryPlace(command),
             Edit::DeleteItems(deletion) => Self::DeleteItems(deletion),
             Edit::DeleteBlock(deletion) => Self::DeleteBlock(deletion),
             Edit::Restore(restore) => Self::Restore(restore),

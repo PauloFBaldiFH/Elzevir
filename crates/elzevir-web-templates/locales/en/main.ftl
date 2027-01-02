@@ -1878,6 +1878,11 @@ history-items = { $count ->
 }
 history-batch-items = Items changed in a batch
 history-list-items = Items changed in a batch (list)
+history-taken = Taken to another place: { $reason } ({ $days })
+history-taken-until = Last day in the other place: { $date }
+history-taken-open = In the other place without a last day
+history-taken-ended = The days in the other place ended
+history-taken-back = Put back in its own place
 history-items-deleted = Items deleted: { $items }
 history-restored = Restored from the bin
 history-item-restored = Item restored from the bin
@@ -2363,6 +2368,7 @@ items-courses = Set aside for a course
 items-course-line = { $item }: { $course } ({ $days }). { $changes }
 items-course-change = { $what }: { $value }
 items-error-in-course = A course has this item in a location or a collection of its home branch, so it does not change branch. Next: take it out of the course (Circulation, Courses), and then change the branch.
+items-error-taken = This item was taken to another location of its home branch for some days, or nobody said it is back, so it does not change branch. Next: end its temporary place or say it is back (Items taken elsewhere), and then change the branch.
 new-family = New family
 new-family-hint = N
 pile = Process a pile
@@ -2729,6 +2735,7 @@ past-import-why-on-hold = Patrons wait for it
 past-import-why-barcode-taken = Another item now has the barcode it had
 past-import-why-place-missing = The branch or the policy it had no longer exists
 past-import-why-in-course = A course keeps an item at the branch it is at now
+past-import-why-taken-somewhere = An item is in another location of its branch for some days
 past-import-why-partly = Undone, but something it named no longer exists
 past-import-why-item-on-loan = An item is on loan
 past-import-why-item-other-branch = An item belongs to a branch where this account does not work
@@ -7147,6 +7154,8 @@ task-name-unused-images = Unused images
 task-about-unused-images = Removes the images that no news or page of the portal uses.
 task-name-online-access = Access to electronic resources
 task-about-online-access = Tells the search which subscribed titles began or stopped being open to read.
+task-name-temporary-places = Items taken elsewhere
+task-about-temporary-places = Tells the search which items went to a temporary place or came back from it.
 task-name-embargoes = End of embargoes
 task-about-embargoes = Publishes the deposits whose embargo is over.
 task-name-edi-files = Files of vendors by EDIFACT
@@ -9825,6 +9834,87 @@ courses-refused-nowhere = { $item } has nowhere to go back to: no course that en
 checkin-course-ended = { $course } ended. This Item goes back to: { $place }.
 checkin-course = It is aside for { $course }. Its place: { $place }.
 checkin-course-until = It is aside for { $course } until { $date }. Its place: { $place }.
+taken-title = Items taken elsewhere
+taken-hint = For an exhibition, a repair or a reading list: say where the items go, why, and until when. Each one keeps its own place, and on the day after the last one the catalog says it is there again.
+taken-take = Take to another place
+taken-barcodes = Barcodes, one per line
+taken-where = Where to
+taken-where-choose = Choose a location
+taken-reason = Reason
+taken-reason-hint = For the staff only, such as “October exhibition”. Patrons see the place and never the reason.
+taken-first = From
+taken-last = Until
+taken-last-hint = The last day there. Leave it empty if you do not know: somebody will have to end it.
+taken-do = Take
+taken-away = Away now, or soon
+taken-order = the first to return first
+taken-none = No item of this branch is elsewhere.
+taken-pick = Choose
+taken-at = Is at
+taken-goes = Own place
+taken-days = Days
+taken-no-place = no location
+taken-group = Place and reason
+taken-group-every = Every one
+taken-group-label = { $place } · { $reason } ({ $items })
+taken-items = { $count ->
+    [one] { $count } item
+   *[other] { $count } items
+}
+taken-total = { $count ->
+    [one] { $count } item
+   *[other] { $count } items
+}
+taken-every = All { $count } of this list, on the other pages too
+taken-end = End: back to their own place
+taken-last-new = New last day
+taken-last-change = Change the last day
+taken-last-none = Without a day, the last day is taken away, and they stay there until somebody ends it.
+taken-confirm-end = End the temporary place of { $items }? From today on the catalog says they are in their own place, and they go to the list of those to put back.
+taken-confirm-last = Change the last day of { $items } to { $date }?
+taken-confirm-open = Leave { $items } there without a last day, until somebody ends it?
+taken-confirm-no = No, leave them as they are
+taken-none-picked = No item was chosen. Mark the ones to change in the list, and then choose the button.
+taken-nothing = No item was taken. See below why each one stayed, correct the list and try again.
+taken-done = { $count ->
+    [one] { $count } item taken.
+   *[other] { $count } items taken.
+}
+taken-ended = { $count ->
+    [one] The temporary place of { $count } item ended.
+   *[other] The temporary place of { $count } items ended.
+}
+taken-changed = { $count ->
+    [one] The last day of { $count } item changed.
+   *[other] The last day of { $count } items changed.
+}
+taken-left = Stayed as they were
+taken-left-unknown = No item has this barcode. Check it and read it again.
+taken-left-gone = It is not in the catalog any more, or its temporary place ended already. Open the list again.
+taken-left-reach = It is of a branch where your account does not work. Ask someone of that branch.
+taken-left-branch = The place is of another branch. Choose a location of the item's home branch, or transfer the item (Circulation, Transfers).
+taken-left-out-of-use = It is lost or withdrawn. Change its status first, if it was found.
+taken-left-same = That is its own place already, so nothing would change.
+taken-left-in-the-way = It is, or will be, at { $place } ({ $days }). End that place first, or choose other days.
+taken-refused-reason = Write the reason, with at most 200 characters.
+taken-refused-days = The first day must be today or later, and the last day cannot come before it. Correct the days.
+taken-refused-last = The last day must be today or later. To end it now, choose “End”.
+taken-refused-location = Choose where the items go.
+taken-refused-account = Your account does not change the location of items. Who manages the staff accounts can allow it (Administration, staff choices).
+taken-back-title = Items back from elsewhere
+taken-back-hint = The days of these items ended, and nobody said they are back. Carry each one to its own place and read its barcode, or use the button of its line. One returned at the desk leaves the list by itself.
+taken-back-none = No item to put back here.
+taken-back-total = { $count ->
+    [one] { $count } item to put back
+   *[other] { $count } items to put back
+}
+taken-back-done = { $item } is back in its own place.
+taken-back-unknown = No item has the barcode “{ $barcode }”. Check it and read it again.
+taken-back-nothing = { $item } has nothing to put back: it is still elsewhere, or is already in its own place. To bring it back before the day, end it in “Items taken elsewhere”.
+taken-line = { $item }: { $place }, { $reason } ({ $days }). Own place: { $goes }
+checkin-taken-ended = Its days elsewhere ended ({ $reason }). This Item goes back to: { $place }.
+checkin-taken = It was taken elsewhere ({ $reason }). It goes to: { $place }.
+checkin-taken-until = It was taken elsewhere ({ $reason }) until { $date }. It goes to: { $place }.
 reading-list-suggest = Suggest its purchase
 courses-back-total = { $count ->
     [one] { $count } Item to put back
@@ -17635,6 +17725,7 @@ undo-left-barcode = { $block } stays as it is: another Item has the barcode { $b
 undo-left-branch = { $block } stays as it is: its earlier branch, “{ $name }”, no longer exists.
 undo-left-policy = { $block } stays as it is: its earlier circulation policy, “{ $name }”, no longer exists.
 undo-left-in-course = { $block } stays as it is: a course has it in a location or a collection of the branch it is at now. Take it out of the course (Circulation, Courses), and then undo.
+undo-left-taken = { $block } stays as it is: it was taken to another location of the branch it is at now for some days. End its temporary place or say it is back (Items taken elsewhere), and then undo.
 undo-left-record = { $block } stays as it is: its earlier record, “{ $name }”, is not in the catalog.
 undo-left-heading-agent = Another agent is called “{ $heading }” now. If they are the same, merge the two.
 undo-left-heading-subject = Another subject is called “{ $heading }” now. If they are the same, merge the two.
@@ -17758,6 +17849,7 @@ bin-unfit-item = Item { $item } stayed in the bin. { $why }
 bin-unfit-list = It did not return to a list that no longer exists.
 bin-unfit-label-batch = It did not return to a batch of labels that no longer exists.
 bin-unfit-course = It is no longer set aside for a course: the course is gone, or what it changed no longer fits.
+bin-unfit-taken = It is no longer in the temporary place where the staff had taken it: the location is gone.
 bin-unfit-suggestion = It no longer answers a purchase suggestion that changed.
 bin-unfit-issue = An Item no longer belongs to a serial issue that changed.
 bin-unfit-order-line = An Item did not return to its order line, which changed or already has all its Items.

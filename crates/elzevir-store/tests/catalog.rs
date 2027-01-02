@@ -285,6 +285,7 @@ fn items_are_added_and_listed_in_creation_order() {
         source: None,
         opac_hidden: false,
         courses: Vec::new(),
+        taken: Vec::new(),
     };
     assert_eq!(items, [expected(first, "0001"), expected(second, "0002")]);
     assert!(store.items(InstanceId(instance.0 + 1)).unwrap().is_empty());

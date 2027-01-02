@@ -16,12 +16,14 @@ use elzevir_app::shelf_inventory::{
     ShelfScan, ShelfSession, ShelfSessionId, ShelfSessionPage,
 };
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{CollectionId, InstanceId, ItemId, SublocationId};
 use elzevir_domain::inventory::InventoryProblem;
 use elzevir_domain::shelf_reading::out_of_order;
+use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::course_rules::{current_place, own_place, places_today};
 use crate::inventory::{Counted, ITEMS, Shelved, in_shelf_order};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
@@ -251,7 +253,18 @@ fn read(tx: &WriteTx<'_>, scan: &ShelfScan) -> Checked<ShelfInventoryOutput> {
     let holding = plan.area.side == BranchSide::Holding;
     let barcode = crate::policy::scanned_barcode(connection, scan.barcode.trim());
     let barcode = &*barcode.map_err(storage)?;
-    let found = find(connection, barcode, plan.area.side).map_err(storage)?;
+    let mut found = find(connection, barcode, plan.area.side).map_err(storage)?;
+    if let Some(found) = &mut found {
+        // Item 13 of temporary-places.md: where it stands today is its place.
+        let own = (
+            found.sublocation.map(SublocationId),
+            found.collection.map(CollectionId),
+        );
+        let today = scan.at.date();
+        let stand = current_place(connection, found.read.item, own, today).map_err(storage)?;
+        found.sublocation = stand.0.map(|location| location.0);
+        found.collection = stand.1.map(|collection| collection.0);
+    }
     let item = found.as_ref().map(|found| found.read.item.0);
     let earlier = connection
         .prepare_cached(&format!(
@@ -276,6 +289,7 @@ fn read(tx: &WriteTx<'_>, scan: &ShelfScan) -> Checked<ShelfInventoryOutput> {
                 by,
             });
         }
+        let reading = standing(connection, reading).map_err(storage)?;
         return answer(connection, scan.session, reading);
     }
     let in_place = found.as_ref().is_some_and(|found| found.in_area(&plan));
@@ -322,7 +336,46 @@ fn read(tx: &WriteTx<'_>, scan: &ShelfScan) -> Checked<ShelfInventoryOutput> {
             statement.query_row(params![holding, scan.session.0, scan.key], stored)
         })
         .map_err(storage)?;
-    answer(connection, scan.session, reading)
+    answer(
+        connection,
+        scan.session,
+        standing(connection, reading).map_err(storage)?,
+    )
+}
+
+/// The reading with the place where the book stood that day, and not its own: what the
+/// person at the shelf is told to do with it (docs/specs/catalog/temporary-places.md, item
+/// 13).
+fn standing(connection: &Connection, mut reading: ShelfReading) -> rusqlite::Result<ShelfReading> {
+    let day = day_of(&reading);
+    if let (Some(found), Some(day)) = (&mut reading.found, day) {
+        let own = own_place(connection, found.item)?;
+        let stand = current_place(connection, found.item, own, day)?;
+        if stand != own {
+            let name = |sql: &str, id: Option<i64>| {
+                id.map(|id| {
+                    connection
+                        .prepare_cached(sql)?
+                        .query_row([id], |row| row.get(0))
+                })
+                .transpose()
+            };
+            found.home.sublocation = name(
+                "SELECT name FROM sublocations WHERE id = ?1",
+                stand.0.map(|location| location.0),
+            )?;
+            found.home.collection = name(
+                "SELECT name FROM collections WHERE id = ?1",
+                stand.1.map(|collection| collection.0),
+            )?;
+        }
+    }
+    Ok(reading)
+}
+
+/// The day of a reading, which its moment begins with.
+fn day_of(reading: &ShelfReading) -> Option<Date> {
+    reading.at.get(..10)?.parse().ok()
 }
 
 /// The call number of the last book this person read in place in the session: two people
@@ -364,11 +417,15 @@ fn counts(connection: &Connection, session: ShelfSessionId) -> rusqlite::Result<
 
 /// The books that should stand on the shelves of the area: not withdrawn, lost, on loan or
 /// set aside.
-const SHELF: &str = "SELECT i.id, i.call_number FROM items i
+///
+/// One that stands for some days in another place comes too, and [`neighbors`] says whether it
+/// is on this shelf (docs/specs/catalog/temporary-places.md, item 13).
+const SHELF: &str = "SELECT i.id, i.call_number, i.sublocation_id, i.collection_id FROM items i
     WHERE i.withdrawn = 0 AND i.lost = 0 AND i.call_number IS NOT NULL AND i.id <> ?1
       AND (?3 IS NULL OR CASE WHEN ?2 THEN i.holding_branch ELSE i.home_branch END = ?3)
-      AND (?4 IS NULL OR i.sublocation_id = ?4)
-      AND (?5 IS NULL OR i.collection_id = ?5)
+      AND ((?4 IS NULL OR i.sublocation_id = ?4) AND (?5 IS NULL OR i.collection_id = ?5)
+           OR i.id IN (SELECT item_id FROM item_temporary_places)
+           OR i.id IN (SELECT item_id FROM course_item_rules))
       AND NOT EXISTS (SELECT 1 FROM items_out WHERE item_id = i.id)
       AND NOT EXISTS (SELECT 1 FROM holds WHERE item_id = i.id AND found = 'W')";
 
@@ -384,7 +441,7 @@ fn neighbor(row: &Row<'_>) -> rusqlite::Result<ShelfNeighbor> {
 fn neighbors(
     connection: &Connection,
     session: ShelfSessionId,
-    (number, found): (u32, &ShelfItemRead),
+    (number, found, day): (u32, &ShelfItemRead, Date),
 ) -> rusqlite::Result<Option<ShelfNeighbors>> {
     let last = connection
         .query_row(
@@ -416,6 +473,7 @@ fn neighbors(
         collection,
         ..
     } = &plan.area;
+    let away = places_today(connection, day)?;
     let mut statement = connection.prepare_cached(SHELF)?;
     let mut rows = statement.query(params![
         found.item.0,
@@ -425,7 +483,17 @@ fn neighbors(
         collection.map(|id| id.0),
     ])?;
     while let Some(row) = rows.next()? {
-        places.offer(ItemId(row.get(0)?), row.get_ref(1)?.as_str()?);
+        let item = ItemId(row.get(0)?);
+        let own = (
+            row.get::<_, Option<i64>>(2)?.map(SublocationId),
+            row.get::<_, Option<i64>>(3)?.map(CollectionId),
+        );
+        let (location, collected) = away.get(&item).copied().unwrap_or(own);
+        if sublocation.is_none_or(|wanted| Some(wanted) == location)
+            && collection.is_none_or(|wanted| Some(wanted) == collected)
+        {
+            places.offer(item, row.get_ref(1)?.as_str()?);
+        }
     }
     let (before, after, _) = places.found();
     let book = |item: Option<ItemId>| {
@@ -514,7 +582,7 @@ fn page(connection: &Connection, id: ShelfSessionId) -> rusqlite::Result<Option<
     let latest = connection
         .prepare_cached(&format!("{READINGS} ORDER BY r.number DESC LIMIT ?3"))?
         .query_map(params![holding, id.0, shown], |row| {
-            stored(row).map(|(reading, _, _)| reading)
+            standing(connection, stored(row)?.0)
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(Some(ShelfSessionPage { session, latest }))
@@ -523,7 +591,7 @@ fn page(connection: &Connection, id: ShelfSessionId) -> rusqlite::Result<Option<
 /// Item 27: the Items the session expects and nobody read in it, in shelf order.
 fn missing(
     connection: &Connection,
-    id: ShelfSessionId,
+    (id, today): (ShelfSessionId, Date),
     (offset, limit): (usize, usize),
 ) -> rusqlite::Result<Option<ShelfList<ShelfMissing>>> {
     let Some(session) = one(connection, id)? else {
@@ -535,6 +603,7 @@ fn missing(
         filters: &plan.filters,
         range: plan.range(),
     };
+    let away = places_today(connection, today)?;
     let mut items = Vec::new();
     // The branch is asked of the database, so that a large collection is not read whole.
     let mut statement = connection.prepare_cached(&format!(
@@ -548,7 +617,8 @@ fn missing(
         id.0,
     ])?;
     while let Some(row) = rows.next()? {
-        let item = Shelved::from_row(row)?;
+        let mut item = Shelved::from_row(row)?;
+        item.stand(&away);
         if item.expected(&counted) {
             items.push(item);
         }
@@ -595,7 +665,9 @@ fn attention(
             "{READINGS} AND r.problems <> '[]' ORDER BY r.number LIMIT ?3 OFFSET ?4"
         ))?
         .query_map(params![holding, id.0, whole(limit), whole(offset)], |row| {
-            stored(row).map(|(reading, _, by)| ShelfAttention { reading, by })
+            let (reading, _, by) = stored(row)?;
+            let reading = standing(connection, reading)?;
+            Ok(ShelfAttention { reading, by })
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(Some(ShelfList {
@@ -627,12 +699,12 @@ impl ShelfInventories for ElzevirStore {
 
     fn shelf_missing(
         &self,
-        id: ShelfSessionId,
+        (id, today): (ShelfSessionId, Date),
         offset: usize,
         limit: usize,
     ) -> Result<Option<ShelfList<ShelfMissing>>, ShelfInventoryError> {
         self.readers()
-            .read(|connection| missing(connection, id, (offset, limit)))
+            .read(|connection| missing(connection, (id, today), (offset, limit)))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
@@ -678,10 +750,11 @@ impl ShelfInventories for ElzevirStore {
             && reading.problems.contains(&InventoryProblem::OutOfOrder)
             && reading.before.is_none()
             && let Some(found) = &reading.found
+            && let Some(day) = day_of(reading)
         {
             reading.neighbors = self
                 .readers()
-                .read(|connection| neighbors(connection, session, (reading.number, found)))
+                .read(|connection| neighbors(connection, session, (reading.number, found, day)))
                 .map_err(|error: rusqlite::Error| unavailable(&error))?;
         }
         Ok(output)

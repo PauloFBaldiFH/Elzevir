@@ -131,6 +131,7 @@ pub mod suggestion;
 pub mod suspension;
 pub mod symbology;
 pub mod technical_policy;
+pub mod temporary_place;
 pub mod uncounted_debts;
 pub mod value_list;
 pub mod withdrawal;

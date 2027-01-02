@@ -16,7 +16,7 @@ use crate::circulation::{ok, refused};
 use crate::patrons::shown;
 
 /// The days from `first` to `last`, or with no end.
-pub(super) fn days(t: &I18n, first: Date, last: Option<Date>) -> String {
+pub(crate) fn days(t: &I18n, first: Date, last: Option<Date>) -> String {
     match last {
         Some(last) => t.get_texts(
             "courses-days-until",
@@ -130,7 +130,8 @@ pub(super) fn said(t: &I18n, refusal: &CourseRefusal) -> Notice {
     })
 }
 
-fn held(t: &I18n, held: CourseDays) -> String {
+/// The days in words.
+pub(crate) fn held(t: &I18n, held: CourseDays) -> String {
     days(t, held.first(), held.last())
 }
 

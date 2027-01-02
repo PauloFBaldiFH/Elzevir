@@ -1276,6 +1276,19 @@ fn relink_item(
             unfits.link(MissingLink::Course);
         }
     }
+    for taken in &item.taken {
+        let registry = Registry::Sublocation(places.home);
+        let found = fitting::place(connection, registry, &taken.sublocation, |id| id.0, since)?;
+        let back = match found {
+            Some(location) => {
+                crate::temporary_places::restore(connection, item.id, location, taken)?
+            }
+            None => false,
+        };
+        if !back {
+            unfits.link(MissingLink::TemporaryPlace);
+        }
+    }
     for place in &item.label_batches {
         let joined = connection.execute_cached(
             "INSERT INTO label_batch_entries (batch_id, position, item_id)

@@ -34,7 +34,7 @@ pub(crate) mod portal;
 mod words;
 
 pub(crate) use back::opening_count as to_put_back_count;
-pub(crate) use words::{at_the_desk, logged, of_item};
+pub(crate) use words::{at_the_desk, days, held as lasting, logged, of_item};
 
 /// The list of courses; the others are under it.
 pub(crate) const PATH: &str = "/equipe/circulacao/cursos";
@@ -234,12 +234,12 @@ fn answered(page: &impl askama::Template, refused: bool) -> Response {
     response
 }
 
-fn counted(t: &I18n, key: &str, count: usize) -> String {
+pub(crate) fn counted(t: &I18n, key: &str, count: usize) -> String {
     t.get_numbers(key, &[("count", u64::try_from(count).unwrap_or(u64::MAX))])
 }
 
 /// The addresses of the page before and of the one after, of `total` rows, `size` to a page.
-fn around(
+pub(crate) fn around(
     (page, size, total): (usize, usize, usize),
     at: impl Fn(usize) -> String,
 ) -> (Option<String>, Option<String>) {

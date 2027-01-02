@@ -39,6 +39,11 @@ pub struct ItemGrid<'a> {
     /// What the courses change about them, one line each
     /// (docs/specs/circulation/course-reserves.md, item 23).
     pub courses: Vec<String>,
+    /// Where the staff took them for some days, one line each
+    /// (docs/specs/catalog/temporary-places.md, item 12).
+    pub taken: Vec<String>,
+    /// The page that takes them somewhere, once there are any.
+    pub take: Option<String>,
     /// The codes the cells with a list choose from.
     pub lists: Vec<GridList>,
     /// The call number a new Item starts with, from the library's author table

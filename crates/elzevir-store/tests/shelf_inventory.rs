@@ -423,7 +423,7 @@ fn a_session_lists_what_is_missing_and_what_needs_attention() {
     }
     let missing = |offset, limit| {
         store
-            .shelf_missing(session, offset, limit)
+            .shelf_missing((session, jiff::civil::date(2026, 12, 22)), offset, limit)
             .unwrap()
             .unwrap()
     };
@@ -455,7 +455,12 @@ fn a_session_lists_what_is_missing_and_what_needs_attention() {
     assert_eq!(first.lines[0].by.as_deref(), Some("ana"));
     assert_eq!(second.lines[0].reading.problems, [WrongPlace]);
     let nobody = ShelfSessionId(99);
-    assert!(store.shelf_missing(nobody, 0, 1).unwrap().is_none());
+    assert!(
+        store
+            .shelf_missing((nobody, jiff::civil::date(2026, 12, 22)), 0, 1)
+            .unwrap()
+            .is_none()
+    );
     assert!(store.shelf_attention(nobody, 0, 1).unwrap().is_none());
 }
 
@@ -479,7 +484,10 @@ fn the_marks_say_which_books_are_expected() {
         let mut wanted = plan(branch);
         wanted.filters = filters;
         let session = opened(&store, wanted);
-        let list = store.shelf_missing(session, 0, 100).unwrap().unwrap();
+        let list = store
+            .shelf_missing((session, jiff::civil::date(2026, 12, 22)), 0, 100)
+            .unwrap()
+            .unwrap();
         let barcodes = list.lines.into_iter().map(|book| book.barcode.unwrap());
         barcodes.collect::<Vec<_>>()
     };

@@ -54,6 +54,7 @@ fn stored(id: i64, fields: ItemFields) -> GridItem {
         replacement_price: None,
         status: ItemStatus::default(),
         courses: Vec::new(),
+        taken: Vec::new(),
     }
 }
 

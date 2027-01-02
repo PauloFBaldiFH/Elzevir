@@ -20,6 +20,7 @@ use crate::order_lines::LineCommand;
 use crate::record_batches::RecordBatchCommand;
 use crate::record_duplicates::TellApart;
 use crate::record_reports::RecordReportCommand;
+use crate::temporary_places::{TemporaryPlaceCommand, TemporaryPlaceOutcome};
 
 /// Most entries a history shows; older ones are left out.
 pub const HISTORY_LIMIT: usize = 100;
@@ -114,6 +115,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
                     .flatten()
             }))
         }
+        CatalogOutput::TemporaryPlaces(outcomes) => of_those_taken(outcomes),
         // The Instances that lost an Item (item-batches.md, item 29).
         CatalogOutput::ItemsDeleted(deleted) => {
             each_instance(deleted.instances_losing_items().into_iter())
@@ -345,6 +347,22 @@ pub enum Change {
     /// It changed Items of a list of barcodes (docs/specs/catalog/item-batches.md,
     /// item 11).
     ListItems,
+    /// It took Items to another place, for this reason and these days
+    /// (docs/specs/catalog/temporary-places.md, item 19).
+    TakenElsewhere {
+        /// Why.
+        reason: String,
+        /// The first day.
+        first: jiff::civil::Date,
+        /// The last one, when there is one.
+        last: Option<jiff::civil::Date>,
+    },
+    /// It gave the temporary place of Items another last day, or none.
+    TemporaryPlaceUntil(Option<jiff::civil::Date>),
+    /// It ended the temporary place of Items.
+    TemporaryPlaceEnded,
+    /// It said that an Item is back in its own place.
+    BackInPlace,
     /// It deleted these Items, by barcode (or accession number, or number), from the
     /// entity whose history this is (docs/specs/catalog/item-batches.md, item 29).
     ItemsDeleted(Vec<String>),
@@ -542,6 +560,7 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::AddItem(_) => Change::Items(1),
         CatalogCommand::ChangeItems(_) => Change::BatchItems,
         CatalogCommand::ChangeItemList(_) => Change::ListItems,
+        CatalogCommand::TemporaryPlace(command) => taken_elsewhere(command),
         CatalogCommand::DeleteBlock(deletion) => Change::BlockDeleted(deletion.block),
         CatalogCommand::Restore(restore) => match restore.entity.entity {
             EntityKind::Item => Change::ItemRestored,
@@ -639,6 +658,26 @@ fn authority_edited(authority: LinkedAuthority) -> Change {
         }
         .to_owned(),
     )])
+}
+
+/// The Instances of the Items whose temporary place changed.
+fn of_those_taken(outcomes: &[TemporaryPlaceOutcome]) -> Vec<EntityRef> {
+    let done = outcomes.iter().filter(|outcome| outcome.result.is_done());
+    each_instance(done.filter_map(|outcome| outcome.instance))
+}
+
+/// What a command of the temporary places did to the Items that changed.
+pub(crate) fn taken_elsewhere(command: &TemporaryPlaceCommand) -> Change {
+    match command {
+        TemporaryPlaceCommand::Take(taken) => Change::TakenElsewhere {
+            reason: taken.reason.trim().to_owned(),
+            first: taken.first,
+            last: taken.last,
+        },
+        TemporaryPlaceCommand::SetLastDay { last, .. } => Change::TemporaryPlaceUntil(*last),
+        TemporaryPlaceCommand::End { .. } => Change::TemporaryPlaceEnded,
+        TemporaryPlaceCommand::PutBack(_) => Change::BackInPlace,
+    }
 }
 
 fn part(change: &impl serde::Serialize) -> Part {

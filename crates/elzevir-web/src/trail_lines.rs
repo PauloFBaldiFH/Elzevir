@@ -390,6 +390,7 @@ impl<'a> Words<'a> {
                 Vec::new(),
             ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
+            What::TemporaryPlace(change) => (crate::history::what(t, &[], &change), Vec::new()),
             What::Registered { act, name } => (registered_text(t, act, name), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }

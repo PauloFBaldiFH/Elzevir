@@ -383,6 +383,7 @@ fn written_over(
         LeftWhy::BarcodeTaken(_) => ImportObstacle::BarcodeTaken,
         LeftWhy::PlaceMissing(_) => ImportObstacle::PlaceMissing,
         LeftWhy::InCourse => ImportObstacle::InCourse,
+        LeftWhy::TakenSomewhere => ImportObstacle::TakenSomewhere,
         LeftWhy::Changed(_) | LeftWhy::Gone | LeftWhy::HeadingTaken { .. } => {
             ImportObstacle::Changed
         }

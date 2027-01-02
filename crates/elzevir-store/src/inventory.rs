@@ -3,7 +3,7 @@
 //! are seen, and the report says what is wrong.
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
@@ -22,6 +22,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, params};
 
 use crate::catalog::{record_changed, refused};
+use crate::course_rules::{Stand, places_today};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// Every Item with what the inventory looks at.
@@ -87,6 +88,15 @@ impl Shelved {
         })
     }
 
+    /// Puts it where it stands on the day of `away`: a book at the exhibition is not missing
+    /// from its own shelf (docs/specs/catalog/temporary-places.md, item 13).
+    pub(crate) fn stand(&mut self, away: &HashMap<ItemId, Stand>) {
+        if let Some((location, collection)) = away.get(&self.item) {
+            self.sublocation = location.map(|location| location.0);
+            self.collection = collection.map(|collection| collection.0);
+        }
+    }
+
     /// The number of each status it has or could have.
     pub(crate) fn statuses(&self) -> [(StatusKind, i64); 4] {
         [
@@ -150,10 +160,15 @@ impl Shelved {
     }
 }
 
-fn shelved(tx: &WriteTx<'_>) -> Result<Vec<Shelved>, StoreError> {
+fn shelved(tx: &WriteTx<'_>, today: Date) -> Result<Vec<Shelved>, StoreError> {
     let mut statement = tx.connection().prepare_cached(ITEMS)?;
     let rows = statement.query_map([], Shelved::from_row)?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    let mut items: Vec<Shelved> = rows.collect::<rusqlite::Result<_>>()?;
+    let away = places_today(tx.connection(), today)?;
+    for item in &mut items {
+        item.stand(&away);
+    }
+    Ok(items)
 }
 
 /// Puts Items in shelf order: those that read by the scheme first, then the ones whose
@@ -253,7 +268,7 @@ pub(crate) fn scan(
             max: MAX_INVENTORY_BARCODES,
         }));
     }
-    let mut items = shelved(tx)?;
+    let mut items = shelved(tx, scan.at.date())?;
     in_shelf_order(&mut items, scan.scheme);
     let counted = Counted {
         area: &scan.area,

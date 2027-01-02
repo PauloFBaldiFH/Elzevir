@@ -252,6 +252,8 @@ pub enum MissingLink {
     OrderLine,
     /// A course it was set aside for.
     Course,
+    /// A place it was taken to for some days.
+    TemporaryPlace,
     /// A title of an entry without a purchase.
     GiftTitle,
     /// Its number in the system it came from, which another entity has now.

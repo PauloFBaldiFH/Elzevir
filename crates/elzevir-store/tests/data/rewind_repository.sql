@@ -1,3 +1,5 @@
+-- Undo migration 546 (where the staff took Items for some days).
+DROP TABLE item_temporary_places;
 -- Undo migration 545 (the rules for MARC files of orders).
 DROP TABLE edi_order_rules;
 -- Undo migration 544 (the authority records set aside by a merge).

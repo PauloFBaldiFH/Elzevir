@@ -12,6 +12,8 @@
 /equipe/acervo/duplicados: merge_records
 /equipe/acervo/erros-apontados: cataloguing
 /equipe/acervo/exemplares: cataloguing
+/equipe/acervo/exemplares/guardar: cataloguing change_item_fields delete_items
+/equipe/acervo/exemplares/levar: cataloguing change_item_fields delete_items
 /equipe/acervo/exemplares/lote: cataloguing change_item_fields delete_items
 /equipe/acervo/exemplares/numeros: cataloguing
 /equipe/acervo/fora-do-marc: everyone
