@@ -820,6 +820,8 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
             .fold(records, |touches, deleted| {
                 touches.authority(&deleted.authority)
             }),
+        CatalogCommand::MakeAuthority(_) => made(records, output),
+        CatalogCommand::DescribeAuthority(description) => records.authority(&description.authority),
         CatalogCommand::LinkToRecords(linking) => linked(records, linking),
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
@@ -831,6 +833,14 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
+}
+
+/// The authority made, which only the answer names.
+fn made(records: Touches, output: &CatalogOutput) -> Touches {
+    if let CatalogOutput::AuthorityWritten { authority, .. } = output {
+        return records.authority(authority);
+    }
+    records
 }
 
 /// The two authorities of a merge that was undone: the one that came back may have another

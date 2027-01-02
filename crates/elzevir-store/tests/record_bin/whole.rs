@@ -459,6 +459,10 @@ const FATES: &[(&str, Fate)] = &[
         "subject_own_identifiers",
         Elsewhere("its subject is an authority, not an entity"),
     ),
+    (
+        "subject_notes",
+        Elsewhere("its subject is an authority, not an entity"),
+    ),
     ("deleted_instances", Elsewhere("the bin itself")),
     ("deleted_items", Elsewhere("the bin itself")),
     ("deleted_instance_files", Elsewhere("the bin itself")),

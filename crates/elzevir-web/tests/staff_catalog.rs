@@ -2880,6 +2880,8 @@ mod address;
 mod advanced_search;
 #[path = "staff_catalog/authority_form.rs"]
 mod authority_form;
+#[path = "staff_catalog/authority_page.rs"]
+mod authority_page;
 #[path = "staff_catalog/authority_review.rs"]
 mod authority_review;
 #[path = "staff_catalog/authority_works.rs"]

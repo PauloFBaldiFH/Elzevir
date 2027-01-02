@@ -46,6 +46,8 @@ pub struct UnusedAuthorityView {
     pub heading: String,
     /// Its class, vocabulary and variant forms, such as "Subject · lcsh · 2 variant forms".
     pub detail: String,
+    /// The page of the authority (docs/specs/catalog/authorities.md, item 106).
+    pub page: String,
     /// How the form names it with the version read, such as `a12.3`.
     pub key: String,
 }

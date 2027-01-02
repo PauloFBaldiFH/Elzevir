@@ -1957,6 +1957,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("article_copies.sql"),
     // 535: the places of publication of one edition (authorities.md, items 98 to 104).
     include_str!("instance_places.sql"),
+    // 536: the notes and facts of authorities (authorities.md, items 105 to 117).
+    include_str!("authority_notes.sql"),
 ];
 
 /// The migration that creates `match_keys`.

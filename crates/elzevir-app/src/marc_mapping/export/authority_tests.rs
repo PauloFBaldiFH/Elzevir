@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The authority record of each case of docs/specs/catalog/authority-export.md, items 10
 //! to 14.
-use elzevir_domain::authority_relation::AuthorityRelation;
+
 use std::collections::BTreeMap;
 
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AgentId, NamePartKind};
 
 use super::*;
 use crate::authority_export::{AuthorityLinkOut, AuthorityPosition};
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::NamePart;
-use crate::import::authority::ControlKey;
+use crate::import::authority::{ControlKey, Unit};
 
 fn key(agency: &str, number: &str) -> ControlKey {
     ControlKey {
@@ -44,6 +45,7 @@ fn authority(form: NewSubject, original: Original) -> StoredAuthority {
         links: Vec::new(),
         local_links: BTreeMap::new(),
         sources: Vec::new(),
+        notes: Vec::new(),
         original,
     }
 }
@@ -76,7 +78,7 @@ fn original(links: Vec<Field>) -> Record {
     }
 }
 
-fn read(record: &Record) -> crate::import::authority::Unit {
+fn read(record: &Record) -> Unit {
     authority_import::project(record, Vec::new(), 0, String::new()).unwrap()
 }
 

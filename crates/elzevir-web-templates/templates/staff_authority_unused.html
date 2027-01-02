@@ -14,6 +14,7 @@
   {% for row in rows %}
   <li class="unused-authority">
     <label class="unused-name"><input type="checkbox" name="key" value="{{ row.key }}" form="unused-selected" aria-label="{{ self.select_label(row) }}"> <svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.icon }}"></use></svg> <span class="move-title">{{ row.heading }}</span> <span class="muted">· {{ row.detail }}</span></label>
+    <a class="quiet" href="{{ row.page }}">{{ t.get("authority-page-link") }}</a>
     <form method="post" action="/equipe/acervo/autoridades/sem-uso">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="pagina" value="{{ page }}">

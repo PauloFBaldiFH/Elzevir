@@ -1,3 +1,7 @@
+-- Undo migration 536 (the notes and facts of authorities).
+DROP TABLE authority_notes;
+DROP TABLE subject_notes;
+DROP TABLE agent_notes;
 -- Undo migration 535 (the places of publication of one edition).
 DROP TRIGGER authority_index_edition_place_moved;
 DROP TRIGGER authority_index_edition_place_removed;

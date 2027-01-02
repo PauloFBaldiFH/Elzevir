@@ -6,6 +6,7 @@
 /equipe/acervo/autoridades/duplicadas: cataloguing
 /equipe/acervo/autoridades/exportar: cataloguing
 /equipe/acervo/autoridades/ligar: cataloguing
+/equipe/acervo/autoridades/nova: cataloguing
 /equipe/acervo/autoridades/sem-registro: cataloguing
 /equipe/acervo/autoridades/sem-uso: cataloguing
 /equipe/acervo/duplicados: merge_records

@@ -26,6 +26,8 @@ pub struct AuthorityListPage<'a> {
     pub previous: Option<String>,
     /// The address of the next page, when there is one.
     pub next: Option<String>,
+    /// Where a new authority is made with the text searched, for cataloguers (item 105).
+    pub new: Option<String>,
     /// The form that exports what the tab found, for who may export.
     pub export: Option<String>,
 }
@@ -60,6 +62,8 @@ pub struct AuthorityRow {
     /// What its record says the heading is for, while the library shows it
     /// (docs/specs/catalog/authorities.md, item 84).
     pub uses: Option<String>,
+    /// The page of the authority, for cataloguers (item 106).
+    pub page: Option<String>,
     /// Its History, for cataloguers.
     pub history: Option<String>,
 }

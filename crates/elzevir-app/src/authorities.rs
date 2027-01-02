@@ -237,6 +237,16 @@ pub trait AuthorityReader: Send + Sync {
     /// When storage fails.
     fn unused(&self) -> Result<crate::authority_unused::UnusedAuthorities, CatalogReadError>;
 
+    /// An authority as its own page shows it; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_page(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<crate::authority_page::AuthorityPage>, CatalogReadError>;
+
     /// How many authority records the library has, and how many headings its Works use
     /// that no record names (authority-merge.md, item 50).
     ///

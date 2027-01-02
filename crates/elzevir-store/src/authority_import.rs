@@ -222,6 +222,8 @@ pub(crate) fn projection(unit: &Unit) -> Result<String, String> {
     unprojected.extend(unit.identifiers.iter().map(|found| found.field));
     // For what it says of a person, read since authorities.md, item 85.
     unprojected.extend(unit.facts.iter().map(|(field, _)| *field));
+    // And for its notes, read since its item 116.
+    unprojected.extend(unit.notes.iter().map(|(field, _)| *field));
     // And for the broader and narrower terms, read since authorities.md, item 74: they were
     // left for review, in the original only.
     let directed = |link: &&Reference| link.relation != AuthorityRelation::Related;
@@ -310,6 +312,8 @@ pub(crate) fn create_node(
         .map_err(StoreError::from)?;
     }
     crate::author_facts::write(c, node, unit.facts.iter().map(|(_, fact)| fact))
+        .map_err(StoreError::from)?;
+    crate::authority_notes::write_record(c, node, unit.notes.iter().map(|(_, note)| note))
         .map_err(StoreError::from)?;
     for (i, citation) in (0_i64..).zip(&unit.sources) {
         c.execute(

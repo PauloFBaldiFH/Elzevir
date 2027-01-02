@@ -172,6 +172,8 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::MergeAuthorities(merge) => merge_authorities(tx, merge)?,
         CatalogCommand::MarkDistinct(marked) => crate::authority_merge::mark_distinct(tx, marked)?,
         CatalogCommand::DeleteAuthorities(deletion) => delete_authorities(tx, deletion)?,
+        CatalogCommand::MakeAuthority(new) => crate::authority_page::make(tx, new)?,
+        CatalogCommand::DescribeAuthority(written) => crate::authority_page::describe(tx, written)?,
         CatalogCommand::LinkToRecords(linking) => link_to_records(tx, linking)?,
         CatalogCommand::UndoAuthorityMerge(undo) => crate::authority_unmerge::undo(tx, *undo)?,
         CatalogCommand::HubToSeries(change) => crate::hub_series::hub_to_series(tx, change)?,

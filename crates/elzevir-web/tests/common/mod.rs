@@ -628,6 +628,8 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::Merge(merge) => merge.from_version,
             Edit::Distinct(marked) => distinct_read(marked.one)?,
             Edit::DeleteUnused(deletion) => unused_read(deletion)?,
+            Edit::MakeAuthority(new) => made_read(new)?,
+            Edit::DescribeAuthority(written) => written.version,
             Edit::LinkToRecords(linking) => linking_read(linking),
             Edit::HubToSeries(change) => change.version,
             Edit::Statements(edit) => edit.row_version,
@@ -1306,6 +1308,51 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         }])
     }
 
+    /// Agent 5 is unused and has a record; two Works use subject 4, which has none.
+    fn authority_page(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_page::AuthorityPage>, CatalogReadError> {
+        use elzevir_app::authority_page::{AuthorityNote, AuthorityPage, AuthorityText};
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        use elzevir_domain::authority_note::AuthorityNoteKind;
+        use elzevir_domain::catalog::{AgentId, SubjectId, SubjectKind};
+        let text = |variant: &str, kind, text: &str| AuthorityText {
+            variants: vec![variant.to_owned()],
+            notes: vec![AuthorityNote {
+                kind,
+                text: text.to_owned(),
+            }],
+        };
+        let page = |kind, heading: &str, works, written, record| AuthorityPage {
+            authority,
+            kind,
+            heading: heading.to_owned(),
+            thesaurus: None,
+            version: 1,
+            works,
+            text: written,
+            record,
+        };
+        Ok(match authority {
+            LinkedAuthority::Agent(AgentId(5)) => Some(page(
+                SubjectKind::Person,
+                "Botelho, Ana",
+                0,
+                text("Botelho, A.", AuthorityNoteKind::Staff, "Conferir <a data>"),
+                Some(text("Aninha", AuthorityNoteKind::Source, "Capa fictícia")),
+            )),
+            LinkedAuthority::Subject(SubjectId(4)) => Some(page(
+                SubjectKind::Topic,
+                "Pomares",
+                2,
+                AuthorityText::default(),
+                None,
+            )),
+            _ => None,
+        })
+    }
+
     /// Agents 5 and 7 and subject 4 are unused; one more is kept by an authority record.
     fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
         use elzevir_app::authority_unlink::LinkedAuthority;
@@ -1911,6 +1958,21 @@ fn unused_read(
         .unwrap_or(1))
 }
 
+/// "Cardoso, Rui" is agent 7 already.
+fn made_read(
+    new: &elzevir_app::authority_page::NewAuthority,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    if new.heading == "Cardoso, Rui" {
+        return Err(elzevir_app::editing::EditFailed::Refused(
+            elzevir_app::catalog::CatalogRefusal::AgentHeadingTaken {
+                heading: new.heading.clone(),
+                other: elzevir_domain::catalog::AgentId(7),
+            },
+        ));
+    }
+    Ok(1)
+}
+
 /// The version of the first link's heading stands for the plan's.
 fn linking_read(linking: &elzevir_app::authority_linking::RecordLinking) -> i64 {
     linking.links.first().map_or(1, |link| link.from_version)
@@ -2048,6 +2110,19 @@ fn instance_moved(
     }
 }
 
+/// A new authority is agent 5; one described gets its next version.
+fn authority_written(
+    described: Option<&elzevir_app::authority_page::AuthorityDescription>,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::authority_unlink::LinkedAuthority::Agent;
+    elzevir_app::catalog::CatalogOutput::AuthorityWritten {
+        authority: described.map_or(Agent(elzevir_domain::catalog::AgentId(5)), |written| {
+            written.authority
+        }),
+        row_version: described.map_or(1, |written| written.version + 1),
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -2101,6 +2176,8 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::Distinct(_) => CatalogOutput::MarkedDistinct,
         Edit::TellApart(_) => CatalogOutput::ToldApart,
         Edit::DeleteUnused(deletion) => deleted_output(deletion),
+        Edit::MakeAuthority(_) => authority_written(None),
+        Edit::DescribeAuthority(written) => authority_written(Some(written)),
         Edit::LinkToRecords(linking) => linked_output(linking),
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),

@@ -45,6 +45,12 @@ const IDENTITIES: &str = "SELECT 'identifiers', value, NULL, NULL, value FROM (
      WHERE value LIKE 'https://%' OR value LIKE 'http://%'
      GROUP BY value ORDER BY min(own), min(position)";
 
+/// The facts the library wrote of an agent (item 112).
+const WRITTEN: &str = "SELECT kind, text, NULL, NULL,
+        CASE WHEN kind = 'uri' AND (text LIKE 'https://%' OR text LIKE 'http://%') THEN text END
+      FROM agent_notes WHERE agent_id = ?1
+        AND kind NOT IN ('source', 'biography', 'scope', 'staff') ORDER BY position";
+
 fn facts(connection: &Connection, sql: &str, id: i64) -> rusqlite::Result<Vec<Fact>> {
     connection
         .prepare_cached(sql)?
@@ -90,6 +96,7 @@ pub(crate) fn of_instance(
         if let Some(node) = node {
             known.extend(facts(connection, FACTS, node)?);
         }
+        known.extend(facts(connection, WRITTEN, agent)?);
         known.sort_by_key(|fact| fact.kind);
         if !known.is_empty() {
             found.push(AuthorFacts {

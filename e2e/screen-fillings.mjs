@@ -28,6 +28,7 @@ export const FILLINGS = {
   "/equipe/circulacao/cursos/registro/{instance}": { periodo: "2" },
   "/equipe/circulacao/filas/{instance}": { "reserva=302:2": true, posicao: "1", motivo: "Fictional reason" },
   "/equipe/circulacao/emprestimo-entre-bibliotecas/nova": { cartao: "900303", titulo: "Fictional title" },
+  "/equipe/acervo/autoridades/nova": { classe: "person", nome: "Fictional, New" },
   "/equipe/leitores/novo": { cardnumber: "NEW-CARD-1", surname: "Fictional newcomer" },
   "/equipe/leitores/{id}/fiadores": { "card.0": "900305" },
   "/equipe/leitores/{id}/conta/debito": { amount: "1.50", reason: "Fictional charge" },

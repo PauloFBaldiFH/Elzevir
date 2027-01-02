@@ -136,6 +136,7 @@ mod staff_authority_in_work;
 mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
+mod staff_authority_page;
 mod staff_authority_unlink;
 mod staff_authority_unrecorded;
 mod staff_authority_unused;
@@ -419,6 +420,10 @@ pub use staff_authority_in_work::NameInWorkDialog;
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
+pub use staff_authority_page::{
+    AuthorityClassOption, AuthorityPageView, AuthorityRefusedView, AuthorityTextField, RecordLines,
+    StoredAuthorityView,
+};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkEditionView, UnlinkWorkView};
 pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPage};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};

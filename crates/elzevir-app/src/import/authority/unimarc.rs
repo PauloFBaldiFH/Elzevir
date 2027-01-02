@@ -234,6 +234,7 @@ fn project(
         identifiers: Vec::new(),
         heading_use: None,
         facts: Vec::new(),
+        notes: Vec::new(),
         unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,

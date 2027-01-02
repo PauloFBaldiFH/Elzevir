@@ -346,7 +346,7 @@ pub(crate) fn renamed(
 /// Every Work `works` and every Instance `records` (constants selecting ids by `?1`) name get
 /// a new version, and the Instances are reindexed: open forms are refused
 /// instead of writing the old heading back, and the OPAC cache by version renders again.
-fn records_changed(
+pub(crate) fn records_changed(
     tx: &WriteTx<'_>,
     (works, records): (&'static str, &'static str),
     id: i64,
@@ -766,6 +766,15 @@ impl AuthorityReader for ElzevirStore {
     ) -> Result<Option<elzevir_app::authority_works::AuthorityWorks>, CatalogReadError> {
         self.readers()
             .read(|c| crate::authority_works::works_of(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn authority_page(
+        &self,
+        authority: LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_page::AuthorityPage>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_page::page(c, authority))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

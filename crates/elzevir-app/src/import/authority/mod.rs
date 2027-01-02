@@ -88,6 +88,8 @@ pub struct Unit {
     /// What it says of a person or an organization, each with the one-based position of its
     /// field (item 85 of the same).
     pub facts: Vec<(usize, Fact)>,
+    /// Its notes, each with the one-based position of its field (item 116 of the same).
+    pub notes: Vec<(usize, crate::authority_page::AuthorityNote)>,
     /// One-based positions with additional unprojected information.
     pub unprojected: Vec<usize>,
     /// Original byte position.

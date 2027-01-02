@@ -211,6 +211,10 @@ pub enum CatalogCommand {
     /// Deletes agents and subjects that no Work names and no authority record keeps, all
     /// or nothing (docs/specs/catalog/authority-merge.md, items 25 and 26).
     DeleteAuthorities(Box<crate::authority_unused::AuthorityDeletion>),
+    /// Makes an authority no Work names yet (docs/specs/catalog/authorities.md, item 105).
+    MakeAuthority(Box<crate::authority_page::NewAuthority>),
+    /// Replaces what the library writes of an authority (the same, item 106).
+    DescribeAuthority(Box<crate::authority_page::AuthorityDescription>),
     /// Merges catalog headings into the authorities that independent authority records
     /// name, all or nothing (docs/specs/catalog/authority-merge.md, items 31 and 32).
     LinkToRecords(Box<crate::authority_linking::RecordLinking>),
@@ -1292,6 +1296,13 @@ pub enum CatalogOutput {
     MarkedDistinct,
     /// The records were told apart, or the pair may be one again.
     ToldApart,
+    /// An authority was made, or what the library writes of it changed.
+    AuthorityWritten {
+        /// The authority.
+        authority: crate::authority_unlink::LinkedAuthority,
+        /// Its version now.
+        row_version: i64,
+    },
     /// Unused authorities were deleted; no Work changed.
     AuthoritiesDeleted {
         /// How many.
@@ -1653,6 +1664,15 @@ pub enum CatalogRefusal {
         heading: String,
         /// The subject that has it.
         other: SubjectId,
+    },
+    /// A variant form written is the name of another authority of the same class: they are
+    /// two, or they are to be merged (docs/specs/catalog/authorities.md, item 107).
+    #[error("`{heading}` is the name of another authority")]
+    VariantIsAnAuthority {
+        /// The variant form.
+        heading: String,
+        /// The authority with that name.
+        other: crate::authority_unlink::LinkedAuthority,
     },
     /// The order of a title was asked to start where none of its words does.
     #[error("no word of the title starts after {0} characters")]
