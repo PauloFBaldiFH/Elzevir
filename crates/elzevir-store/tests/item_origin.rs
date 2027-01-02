@@ -225,6 +225,7 @@ fn the_migration_reads_the_origin_of_items_stored_before_it() {
              ALTER TABLE items DROP COLUMN replacement_price_on;
              ALTER TABLE deleted_items DROP COLUMN came_from;
              ALTER TABLE deleted_items DROP COLUMN replacement_price_on;
+             ALTER TABLE technical_settings DROP COLUMN call_number_from;
              PRAGMA user_version = 547;",
         )
         .unwrap();

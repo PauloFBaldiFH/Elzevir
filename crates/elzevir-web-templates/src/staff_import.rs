@@ -1281,6 +1281,8 @@ pub struct ImportLeft {
     pub priced: Vec<String>,
     /// That only the first ones are listed.
     pub more: Option<String>,
+    /// How many Items stay without a call number.
+    pub unnumbered: Option<String>,
     /// How many records are in a format that is not measured.
     pub unmeasured: Option<String>,
 }

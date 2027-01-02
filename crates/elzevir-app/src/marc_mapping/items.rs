@@ -3,12 +3,14 @@
 
 use elzevir_domain::catalog::Money;
 
+use super::call_numbers;
 use super::locators::is_web;
 use super::{DataField, MappingError, Marc};
 use crate::catalog::{ItemData, ItemNotes, ItemStatus};
 use crate::item_origin::ItemOrigin;
 
-/// What every `952` of a record falls back on.
+/// What every `952` of a record falls back on: without `$o`, its `090$a` and `$b`, else its
+/// `082$a` (vision B.4); an import may choose another ([`super::give_call_numbers`]).
 pub(super) struct ItemDefaults {
     item_type: Option<String>,
     call_number: Option<String>,
@@ -17,7 +19,7 @@ pub(super) struct ItemDefaults {
 pub(super) fn defaults(marc: &Marc<'_>) -> ItemDefaults {
     ItemDefaults {
         item_type: marc.first(b"942").and_then(|field| field.raw(b'c')),
-        call_number: fallback_call_number(marc),
+        call_number: call_numbers::own(marc).or_else(|| call_numbers::dewey(marc)),
     }
 }
 
@@ -92,13 +94,6 @@ pub(super) fn item_of(
             address: field.raw(b'u').filter(|address| is_web(address)),
         },
     })
-}
-
-/// Without `952$o`: `090$a` and `$b`, else `082$a` (vision B.4).
-fn fallback_call_number(marc: &Marc<'_>) -> Option<String> {
-    marc.first(b"090")
-        .and_then(|field| field.raw_joined(b"ab"))
-        .or_else(|| marc.first(b"082").and_then(|field| field.raw(b'a')))
 }
 
 fn status(field: DataField<'_>) -> ItemStatus {

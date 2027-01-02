@@ -43,6 +43,38 @@ impl OrderColumns {
     }
 }
 
+/// Which classification gives its number to an Item that came without a call number
+/// (docs/specs/catalog/items.md, item 56).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallNumberFrom {
+    /// The Dewey number of the record.
+    Dewey,
+    /// The number of the Universal Decimal Classification.
+    Udc,
+    /// None: the Item stays without a call number.
+    Nothing,
+}
+
+impl CallNumberFrom {
+    /// The name it is kept with.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Dewey => "dewey",
+            Self::Udc => "udc",
+            Self::Nothing => "nothing",
+        }
+    }
+
+    /// The one kept as `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Dewey, Self::Udc, Self::Nothing]
+            .into_iter()
+            .find(|from| from.name() == name)
+    }
+}
+
 /// How many days the record of a call of another system is kept when the library chose none
 /// (docs/specs/operations/staff-api.md, item 29).
 pub const STAFF_API_CALL_DAYS: u32 = 90;
@@ -105,6 +137,8 @@ pub struct TechnicalRow {
     pub import_keeps_missing: Option<FieldGroups>,
     /// `technical.cataloging.content_warning_field` (Koha: `ContentWarningField`).
     pub content_warning_field: Option<String>,
+    /// `technical.cataloging.call_number_from`, which Koha does not have.
+    pub call_number_from: Option<CallNumberFrom>,
     /// `technical.cataloging.koha_item_prices`: what Koha always does.
     pub koha_item_prices: Option<bool>,
     /// `technical.cataloging.field_help_address` (Koha: `MarcFieldDocURL`).
@@ -154,6 +188,7 @@ impl TechnicalRow {
         import_keeps_missing: None,
         content_warning_field: None,
         koha_item_prices: None,
+        call_number_from: None,
         field_help_address: None,
         player_sites: None,
         consider_heading_use: None,
@@ -162,6 +197,16 @@ impl TechnicalRow {
         related_terms_in_search: None,
         row_version: 0,
     };
+
+    fn order_columns(&self) -> Resolved<OrderColumns> {
+        self.saved(self.order_columns)
+            .unwrap_or(as_koha(OrderColumns::WithTaxes))
+    }
+
+    fn call_number_from(&self) -> Resolved<CallNumberFrom> {
+        self.saved(self.call_number_from)
+            .unwrap_or(as_koha(CallNumberFrom::Dewey))
+    }
 
     /// The library's own sites whose recordings play; none when nothing is saved.
     fn player_sites(&self) -> Resolved<PlayerSites> {
@@ -296,6 +341,7 @@ pub struct TechnicalPolicy {
     overlay: [Resolved<FieldGroups>; 4],
     content_warning_field: Resolved<String>,
     koha_item_prices: Resolved<bool>,
+    call_number_from: Resolved<CallNumberFrom>,
     field_help_address: Resolved<String>,
     player_sites: Resolved<PlayerSites>,
     consider_heading_use: Resolved<bool>,
@@ -320,7 +366,6 @@ impl TechnicalPolicy {
     #[must_use]
     pub fn resolve(file: &TechnicalFile, row: &TechnicalRow) -> Self {
         let off = as_koha(false);
-        let columns = as_koha(OrderColumns::WithTaxes);
         Self {
             create_items: saved_or_file(
                 row.saved(row.create_items),
@@ -402,10 +447,11 @@ impl TechnicalPolicy {
                 file.claims_reply_to.as_ref(),
                 "[serials] claims_reply_to",
             ),
-            order_columns: row.saved(row.order_columns).unwrap_or(columns),
+            order_columns: row.order_columns(),
             // No key of the file holds these texts.
             content_warning_field: row.text(row.content_warning_field.as_ref(), None, ""),
             koha_item_prices: row.saved(row.koha_item_prices).unwrap_or(off),
+            call_number_from: row.call_number_from(),
             field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
             player_sites: row.player_sites(),
             order_text: row.text(row.order_text.as_ref(), None, ""),
@@ -581,6 +627,13 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn content_warning_field(&self) -> &Resolved<String> {
         &self.content_warning_field
+    }
+
+    /// Which classification gives its number to an Item that came without a call number
+    /// (docs/specs/catalog/items.md, item 56).
+    #[must_use]
+    pub const fn call_number_from(&self) -> Resolved<CallNumberFrom> {
+        self.call_number_from
     }
 
     /// Whether an import keeps an Item's prices and their day as Koha does

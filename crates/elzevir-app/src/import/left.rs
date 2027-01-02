@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use elzevir_data::marc_coverage::Coverage;
 use elzevir_marc::Record;
 
+use crate::catalog::RecordItems;
 use crate::marc_mapping::{Codes, KohaPrices, LeftPart, RecordLeft, left_in_source};
 
 /// How many Items with a price that was not read are named; the count has them all.
@@ -17,7 +18,12 @@ pub const PRICES_NAMED: usize = 100;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum SourceLeft {
     /// The record is MARC21.
-    Marc(RecordLeft),
+    Marc {
+        /// Its fields and prices.
+        left: RecordLeft,
+        /// Its Items without a call number.
+        unnumbered: u64,
+    },
     /// The record is UNIMARC, whose fields the register does not have.
     Unmeasured,
 }
@@ -25,13 +31,20 @@ pub(super) enum SourceLeft {
 impl SourceLeft {
     /// What a record leaves, with Koha's way of keeping prices when the library chose it;
     /// `None` counts the record as not measured.
-    pub(super) fn of(read: Option<(&Record, Option<KohaPrices>)>) -> Self {
+    pub(super) fn of(read: Option<(&Record, Option<KohaPrices>)>, items: &RecordItems) -> Self {
         read.map_or(Self::Unmeasured, |(record, prices)| {
             let mut left = left_in_source(record);
             if prices.is_some() {
                 left.prices = KohaPrices::dropped(record);
             }
-            Self::Marc(left)
+            let without = items
+                .marc()
+                .iter()
+                .filter(|item| item.call_number.is_none());
+            Self::Marc {
+                left,
+                unnumbered: u64::try_from(without.count()).unwrap_or(u64::MAX),
+            }
         })
     }
 }
@@ -54,6 +67,7 @@ pub struct LeftInSource {
     fields: BTreeMap<([u8; 3], LeftPart), Count>,
     prices: u64,
     named: Vec<UnreadPrice>,
+    unnumbered: u64,
     measured: u64,
     unmeasured: u64,
 }
@@ -76,7 +90,7 @@ pub struct LeftLine {
 impl LeftInSource {
     /// Counts the fields of one record, once for each field and part.
     pub(super) fn add_fields(&mut self, left: &SourceLeft) {
-        let SourceLeft::Marc(left) = left else {
+        let SourceLeft::Marc { left, .. } = left else {
             self.unmeasured = self.unmeasured.saturating_add(1);
             return;
         };
@@ -92,11 +106,13 @@ impl LeftInSource {
         }
     }
 
-    /// Counts the Items of record `index` with a price that was not read.
+    /// Counts the Items of record `index` with a price that was not read, and those without
+    /// a call number.
     pub(super) fn add_prices(&mut self, index: u64, left: &SourceLeft) {
-        let SourceLeft::Marc(left) = left else {
+        let SourceLeft::Marc { left, unnumbered } = left else {
             return;
         };
+        self.unnumbered = self.unnumbered.saturating_add(*unnumbered);
         for item in &left.prices {
             self.prices = self.prices.saturating_add(1);
             if self.named.len() < PRICES_NAMED {
@@ -140,6 +156,13 @@ impl LeftInSource {
     #[must_use]
     pub const fn prices(&self) -> u64 {
         self.prices
+    }
+
+    /// How many Items stay without a call number: neither they nor their record have one,
+    /// nor the classification the library chose.
+    #[must_use]
+    pub const fn unnumbered(&self) -> u64 {
+        self.unnumbered
     }
 
     /// The first [`PRICES_NAMED`] of them, in file order.

@@ -6,6 +6,7 @@
 
 mod admin;
 pub use admin::{entered, number, sign};
+pub use call_numbers::give_call_numbers;
 pub use content_warning::WarningField;
 pub use koha_prices::KohaPrices;
 mod author_facts;
@@ -13,6 +14,7 @@ mod authority;
 pub(crate) mod authority_import;
 mod books;
 pub(crate) use books::{Content, audience, biography, literary_form, nature_of_contents};
+mod call_numbers;
 mod cancelled;
 pub(crate) mod classification;
 mod content;

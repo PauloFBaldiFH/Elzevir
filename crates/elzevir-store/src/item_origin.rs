@@ -112,6 +112,21 @@ pub(crate) fn migrate(connection: &Connection) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// The migration of the choice of the classification that numbers an Item without a call
+/// number: adds its column when missing.
+pub(crate) fn add_call_number_choice(connection: &Connection) -> Result<(), StoreError> {
+    add_missing_to(
+        connection,
+        "technical_settings",
+        &[(
+            "call_number_from",
+            "ALTER TABLE technical_settings ADD COLUMN call_number_from TEXT
+               CHECK (call_number_from IN ('dewey', 'udc', 'nothing'))",
+        )],
+    )?;
+    Ok(())
+}
+
 /// Gives the Items of `instance` what the `952`s of their record say of their origin.
 fn backfill(
     connection: &Connection,

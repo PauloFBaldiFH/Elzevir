@@ -342,6 +342,7 @@ fn open(
         translations: crate::koha_types::read(db)
             .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?,
         warning_field: crate::policy::warning_field(db)?,
+        call_number_from: crate::policy::call_number_from(db)?,
         koha_prices: crate::policy::koha_prices(db, None)?,
         ..ImportOptions::default()
     };

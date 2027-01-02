@@ -1948,6 +1948,12 @@
     preference: Koha always does as with it on (DEV-0115). It has no key in the
     file, and the switch from Koha neither saves it nor follows it. Its effect is
     in [items](../catalog/items.md), item 54a.
+167. **The call number an Item comes without, in the group "Cataloging"**. Migration
+    549 adds `technical.cataloging.call_number_from` to `technical_settings`:
+    `dewey` at first, `udc` or `nothing`, changed with the permission
+    `catalog_policy`. It has no Koha preference: Koha leaves such an Item without
+    a call number. It has no key in the file. Its effect is in
+    [items](../catalog/items.md), item 56.
 
 ## 2. Koha origins
 

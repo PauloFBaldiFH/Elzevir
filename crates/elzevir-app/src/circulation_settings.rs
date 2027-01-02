@@ -65,7 +65,9 @@ use elzevir_domain::staff_policy::{FirstWeekday, SecondFactorUse, StaffPolicy, S
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
-use elzevir_domain::technical_policy::{OrderColumns, TechnicalPolicy, TechnicalRow};
+use elzevir_domain::technical_policy::{
+    CallNumberFrom, OrderColumns, TechnicalPolicy, TechnicalRow,
+};
 use elzevir_domain::withdrawal::WithdrawalBlock;
 use elzevir_domain::work_network::WorkNetwork;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -1366,6 +1368,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AuthorityHierarchy => boolean(policies.technical.authority_hierarchy()),
         ChoiceKey::RelatedTermsInSearch => boolean(policies.technical.related_terms_in_search()),
         ChoiceKey::ContentWarningField => written(policies.technical.content_warning_field()),
+        ChoiceKey::CallNumberFrom => {
+            named_by(policies.technical.call_number_from(), CallNumberFrom::name)
+        }
         ChoiceKey::KohaItemPrices => boolean(policies.technical.koha_item_prices()),
         ChoiceKey::FieldHelpAddress => written(policies.technical.field_help_address()),
         ChoiceKey::PlayerSites => sites(policies.technical.player_sites()),

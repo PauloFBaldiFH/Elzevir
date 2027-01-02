@@ -22,6 +22,7 @@ An import keeps every record whole in `source_records`, and maps to the model wh
 7. A `024` whose number is of a kind the model does not know (any but DOI, ISMN and EAN) counts as a whole field. The term of a `337` or `338` (`$a`) counts only without the code (`$b`) that says the same, which is the one that is read.
 8. A field with no line (local, or of an old version of the format) counts under its tag, without a name.
 9. **Prices.** An Item whose `952 $g` or `$v` is written in a way that is not read, such as `45,90 (gift)` or `1.234` ([items](items.md), item 54), is counted, and named by the position of the record in the file and of the Item in the record. The first 100 are named. The Item is stored without that price, as before.
+9a. **Call numbers.** The Items that stay without a call number ([items](items.md), item 56) are counted beside this, since an Item without one cannot be found on the shelf. It is not something the source has, so a file with nothing else left still says that everything was read.
 10. The report has counts, tags and positions. It never has a title, a name, a barcode or a value.
 11. A UNIMARC record is projected to MARC21 before it is read, and the register does not have the UNIMARC fields: such records are counted as not covered. A spreadsheet or another native source has no source record in MARC, and has no report.
 

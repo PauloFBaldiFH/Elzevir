@@ -2862,6 +2862,10 @@ import-left-prices-help = That price is only in the original record. Elzevir rea
 import-left-prices-which = See which
 import-left-price = Record { $record }, item { $item }
 import-left-prices-more = Only the first { $shown } are listed.
+import-left-unnumbered = { $items ->
+        [one] 1 item stays without a call number: neither the item, nor its record, nor the chosen classification has one.
+       *[other] { $items } items stay without a call number: neither the item, nor its record, nor the chosen classification has one.
+    }
 import-left-unmeasured = { $records ->
         [one] 1 record is UNIMARC, and this check does not cover that format yet.
        *[other] { $records } records are UNIMARC, and this check does not cover that format yet.
@@ -4978,6 +4982,12 @@ choice-related-terms-in-search = Does a search also find a title by the broader,
 choice-related-terms-in-search-search = search, find, see also, broader, narrower, related, thesaurus, subject, authority, index, IncludeSeeAlsoFromInSearches
 choice-content-warning-field = In which MARC field do your files keep content warnings, besides 520 with first indicator 4?
 choice-content-warning-field-search = content warning, trigger, sensitive, advice, violence, note, import, MARC, 520, 584, 590, ContentWarningField
+choice-call-number-from = Which classification gives its number to an item that an import brings without a call number? A call number of the record itself (MARC 090) comes first.
+choice-call-number-from-search = call number, classification, shelf, Dewey, DDC, UDC, 080, 082, 090, item, import, MARC
+choice-call-number-from-dewey = Dewey (082)
+choice-call-number-from-udc = UDC (080)
+choice-call-number-from-nothing = None: the item stays without a call number
+choice-call-number-from-no-origin = Koha has no preference for it. It leaves such an item without a call number.
 choice-koha-item-prices = Does an import keep an item's prices only the way Koha does? With "Yes", only a price written 45.90 is kept, and an item that brings no date for its replacement price gets the day of the import. With "No", prices such as R$ 45,90 and 1.234,56 are read too, and a date that did not come stays empty.
 choice-koha-item-prices-search = price, replacement price, cost, date, item, import, MARC, 952, comma, thousands, Koha
 choice-koha-item-prices-no-origin = Koha has no preference for it. It always works as with "Yes".

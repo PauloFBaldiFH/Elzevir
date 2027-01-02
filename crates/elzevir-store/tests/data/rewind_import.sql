@@ -1,3 +1,5 @@
+-- Undo migration 549 (the classification of an Item without a call number).
+ALTER TABLE technical_settings DROP COLUMN call_number_from;
 -- Undo migration 548 (where an Item came from).
 ALTER TABLE technical_settings DROP COLUMN koha_item_prices;
 ALTER TABLE items DROP COLUMN came_from;

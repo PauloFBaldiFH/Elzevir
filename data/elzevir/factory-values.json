@@ -310,6 +310,7 @@
     "technical.acquisitions.orders_reply_to": "",
     "technical.acquisitions.price_rounding": "exact",
     "technical.cataloging.authority_hierarchy": false,
+    "technical.cataloging.call_number_from": "dewey",
     "technical.cataloging.consider_heading_use": false,
     "technical.cataloging.content_warning_field": "",
     "technical.cataloging.existing_headings_only": false,

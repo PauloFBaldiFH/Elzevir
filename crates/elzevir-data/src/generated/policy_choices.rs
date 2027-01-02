@@ -7112,6 +7112,29 @@ const AUTHORITY_HIERARCHY: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Catalog],
 };
 
+/// `technical.cataloging.call_number_from`.
+const CALL_NUMBER_FROM: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.call_number_from",
+    domain: ChoiceDomain::Technical,
+    column: "call_number_from",
+    value: ChoiceType::Options {
+        values: &["dewey", "udc", "nothing"],
+        koha_default: "dewey",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-call-number-from-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-call-number-from",
+    search_words: "choice-call-number-from-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.cataloging.consider_heading_use`.
 const CONSIDER_HEADING_USE: ChoiceInfo = ChoiceInfo {
     key: "technical.cataloging.consider_heading_use",
@@ -8398,6 +8421,8 @@ pub enum ChoiceKey {
     PriceRounding,
     /// `technical.cataloging.authority_hierarchy`.
     AuthorityHierarchy,
+    /// `technical.cataloging.call_number_from`.
+    CallNumberFrom,
     /// `technical.cataloging.consider_heading_use`.
     ConsiderHeadingUse,
     /// `technical.cataloging.content_warning_field`.
@@ -8456,7 +8481,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 326] = [
+    pub const ALL: [Self; 327] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8756,6 +8781,7 @@ impl ChoiceKey {
         Self::OrdersReplyTo,
         Self::PriceRounding,
         Self::AuthorityHierarchy,
+        Self::CallNumberFrom,
         Self::ConsiderHeadingUse,
         Self::ContentWarningField,
         Self::ExistingHeadingsOnly,
@@ -9091,6 +9117,7 @@ impl ChoiceKey {
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
             Self::AuthorityHierarchy => &AUTHORITY_HIERARCHY,
+            Self::CallNumberFrom => &CALL_NUMBER_FROM,
             Self::ConsiderHeadingUse => &CONSIDER_HEADING_USE,
             Self::ContentWarningField => &CONTENT_WARNING_FIELD,
             Self::ExistingHeadingsOnly => &EXISTING_HEADINGS_ONLY,

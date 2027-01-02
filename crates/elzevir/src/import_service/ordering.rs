@@ -96,6 +96,10 @@ pub(super) fn order(
             .warning_field()
             .map_err(|error| BatchError::Unavailable(error.to_string()))?;
         let today = jiff::Timestamp::now().to_zoned(imports.zone.clone());
+        options.call_number_from = imports
+            .store
+            .call_number_from()
+            .map_err(|error| BatchError::Unavailable(error.to_string()))?;
         options.koha_prices = imports
             .store
             .koha_prices(today.date())

@@ -56,9 +56,10 @@ use crate::catalog::{
     CatalogOutput, CatalogRefusal, ImportOutcome, ImportedItems, NewRecord, RefusedItem,
 };
 use crate::koha_types::TypeTranslations;
-use crate::marc_mapping::{MappingError, koha_record_type, marc_to_bibframe};
+use crate::marc_mapping::{MappingError, give_call_numbers, koha_record_type, marc_to_bibframe};
 use crate::matching::Matching;
 pub use crate::parallelism::Parallelism;
+use elzevir_domain::technical_policy::CallNumberFrom;
 use left::{LeftInSource, SourceLeft};
 
 /// Settings of one import.
@@ -92,6 +93,9 @@ pub struct ImportOptions {
     /// The field where the library's files keep content warnings (docs/specs/catalog/
     /// marc21-mapping.md, "Content warnings").
     pub warning_field: Option<crate::marc_mapping::WarningField>,
+    /// Which classification gives its number to an Item that came without a call number
+    /// (docs/specs/catalog/items.md, item 56).
+    pub call_number_from: CallNumberFrom,
     /// Koha's way with the prices of an Item, when the library chose it
     /// (docs/specs/catalog/items.md, item 54a).
     pub koha_prices: Option<crate::marc_mapping::KohaPrices>,
@@ -112,6 +116,7 @@ impl Default for ImportOptions {
             translations: TypeTranslations::default(),
             koha_headings: None,
             warning_field: None,
+            call_number_from: CallNumberFrom::Dewey,
             koha_prices: None,
         }
     }
@@ -659,7 +664,8 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFai
     let mut record = Record::from_ref(&parsed);
     if unimarc::recognizes(&record) {
         let model = unimarc::map(record, bytes, options)?;
-        return Ok((model, SourceLeft::of(None)));
+        let left = SourceLeft::of(None, &model.items);
+        return Ok((model, left));
     }
     let detected = record.marc21_to_utf8();
     // Keep the bytes as they arrived when they already were UTF-8 MARC21; otherwise keep
@@ -702,6 +708,7 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFai
     });
     let mut model = marc_to_bibframe(followed.as_ref().unwrap_or(&record), Some(source))
         .map_err(RecordFailure::Mapping)?;
+    give_call_numbers(options.call_number_from, &record, &mut model.items);
     model.instance.original = Some(original);
     if let Some(code) = koha_record_type(&record) {
         translations.apply(
@@ -710,7 +717,8 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<Mapped, RecordFai
             &mut model.instance.description,
         );
     }
-    Ok((model, SourceLeft::of(Some((&record, prices)))))
+    let left = SourceLeft::of(Some((&record, prices)), &model.items);
+    Ok((model, left))
 }
 
 fn collect<P: PendingRecord>(waiting: &mut Waiting<P>, report: &mut ImportReport) {

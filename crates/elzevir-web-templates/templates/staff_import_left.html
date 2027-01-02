@@ -18,5 +18,6 @@
   {% endif %}
   {% if let Some(unmeasured) = left.unmeasured.as_ref() %}<p>{{ unmeasured }}</p>{% endif %}
   {% endif %}
+  {% if let Some(unnumbered) = left.unnumbered.as_ref() %}<p>{{ unnumbered }}</p>{% endif %}
 </section>
 {% endmacro %}

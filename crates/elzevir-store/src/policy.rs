@@ -71,7 +71,7 @@ use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
 use elzevir_domain::technical_policy::{
-    OrderColumns, TechnicalFile, TechnicalPolicy, TechnicalRow,
+    CallNumberFrom, OrderColumns, TechnicalFile, TechnicalPolicy, TechnicalRow,
 };
 use elzevir_domain::uncounted_debts::UncountedDebts;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
@@ -300,7 +300,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     consider_heading_use, show_heading_use,
                     import_protected, import_fills, import_joins, import_keeps_missing,
                     online_notice_days, player_sites, staff_api_call_days,
-                    koha_item_prices
+                    koha_item_prices, call_number_from
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -340,6 +340,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     player_sites: text(row, 31)?.as_deref().and_then(PlayerSites::parse),
                     staff_api_call_days: row.get(32)?,
                     koha_item_prices: flag(row, 33)?,
+                    call_number_from: named(row, 34, CallNumberFrom::from_name)?,
                 })
             },
         )
@@ -361,6 +362,14 @@ pub(crate) fn warning_field(connection: &Connection) -> rusqlite::Result<Option<
     Ok(tag.as_deref().and_then(WarningField::read))
 }
 
+/// Which classification gives its number to an Item that came without a call number
+/// (docs/specs/catalog/items.md, item 56).
+pub(crate) fn call_number_from(connection: &Connection) -> rusqlite::Result<CallNumberFrom> {
+    let row = technical_row(connection)?;
+    let policy = TechnicalPolicy::resolve(&TechnicalFile::default(), &row);
+    Ok(policy.call_number_from().value)
+}
+
 /// How an import keeps an Item's prices, when the library chose Koha's way; `today` is the
 /// day an Item that brings none gets (docs/specs/catalog/items.md, item 54a).
 pub(crate) fn koha_prices(
@@ -372,6 +381,18 @@ pub(crate) fn koha_prices(
 }
 
 impl ElzevirStore {
+    /// Which classification gives its number to an Item that an import brings without a call
+    /// number.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    pub fn call_number_from(&self) -> Result<CallNumberFrom, CatalogReadError> {
+        self.readers()
+            .read(call_number_from)
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
     /// How an import of this library keeps an Item's prices, when it chose Koha's way.
     ///
     /// # Errors

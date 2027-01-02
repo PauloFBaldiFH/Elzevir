@@ -56,6 +56,8 @@ pub fn left_view(
             .collect(),
         more: (left.prices() > named.len() as u64)
             .then(|| t.get_numbers("import-left-prices-more", &[("shown", named.len() as u64)])),
+        unnumbered: (left.unnumbered() > 0)
+            .then(|| t.get_numbers("import-left-unnumbered", &[("items", left.unnumbered())])),
         unmeasured: (left.unmeasured() > 0)
             .then(|| t.get_numbers("import-left-unmeasured", &[("records", left.unmeasured())])),
     })
@@ -96,6 +98,7 @@ pub fn left_text(t: &I18n, left: &LeftInSource, record: impl Fn(u64) -> String) 
     let mut lines = vec![t.get("import-left")];
     if view.nothing {
         lines.push(format!("  {}", t.get("import-left-none")));
+        lines.extend(view.unnumbered.iter().map(|text| format!("  {text}")));
         return lines;
     }
     for group in &view.groups {
@@ -110,6 +113,7 @@ pub fn left_text(t: &I18n, left: &LeftInSource, record: impl Fn(u64) -> String) 
         lines.extend(view.priced.iter().map(|price| format!("    {price}")));
         lines.extend(view.more.iter().map(|more| format!("    {more}")));
     }
+    lines.extend(view.unnumbered.iter().map(|text| format!("  {text}")));
     lines.extend(view.unmeasured.iter().map(|text| format!("  {text}")));
     lines
 }
@@ -137,6 +141,7 @@ pub(crate) fn left_json(left: &LeftInSource) -> serde_json::Value {
         "fields": fields,
         "prices_unread": left.prices(),
         "prices": left.named_prices(),
+        "items_without_call_number": left.unnumbered(),
         "unmeasured": left.unmeasured(),
     })
 }

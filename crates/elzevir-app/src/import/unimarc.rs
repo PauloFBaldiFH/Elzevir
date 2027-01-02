@@ -3,7 +3,7 @@
 //! even for fields without a MARC21 equivalent.
 use super::{ImportOptions, RecordFailure};
 use crate::catalog::{NewRecord, OriginalRecord};
-use crate::marc_mapping::marc_to_bibframe;
+use crate::marc_mapping::{give_call_numbers, marc_to_bibframe};
 use elzevir_marc::{NoteBlock, Record};
 
 pub(super) fn recognizes(record: &Record) -> bool {
@@ -30,6 +30,7 @@ pub(super) fn map(
         prices.follow(&mut mapped);
     }
     let mut model = marc_to_bibframe(&mapped, Some(normalized)).map_err(RecordFailure::Mapping)?;
+    give_call_numbers(options.call_number_from, &mapped, &mut model.items);
     model.instance.original = Some(OriginalRecord {
         serialization: "ISO 2709".into(),
         bytes,

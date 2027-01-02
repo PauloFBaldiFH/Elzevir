@@ -87,7 +87,7 @@ New local notes have staff access by default. The recipe can preserve the existi
 | location | `$c` | `location` |
 | collection | `$8` | `ccode` |
 | item type | `$y`, otherwise `942$c` from the record | `itype` |
-| call number | `$o`; if absent, `090$a` + `$b`, otherwise `082$a` (B.4) | `itemcallnumber` |
+| call number | `$o`; if absent, `090$a` + `$b`, otherwise `082$a` (B.4), or `080`, or nothing, as the library chooses ([items](items.md), item 56) | `itemcallnumber` |
 | copy number | `$t` | `copynumber` |
 | issue designation, transcribed | `$h` | `enumchron` |
 | status | `$7`, `$4`, `$1`, `$0`, `$5` (number, 0 = normal) | `notforloan`, `damaged`, `itemlost`, `withdrawn`, `restricted` |

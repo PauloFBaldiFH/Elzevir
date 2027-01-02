@@ -201,6 +201,7 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
         matching: args.matching(),
         translations: data.store.type_translations().map_err(|e| e.to_string())?,
         warning_field: data.store.warning_field().map_err(|e| e.to_string())?,
+        call_number_from: data.store.call_number_from().map_err(|e| e.to_string())?,
         koha_prices: data.store.koha_prices(today).map_err(|e| e.to_string())?,
         ..ImportOptions::default()
     };

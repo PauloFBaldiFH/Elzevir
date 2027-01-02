@@ -1087,6 +1087,7 @@ fn import_catalog(
         translations: store.type_translations().map_err(|e| e.to_string())?,
         // Saved with the other preferences, before the catalog.
         warning_field: store.warning_field().map_err(|e| e.to_string())?,
+        call_number_from: store.call_number_from().map_err(|e| e.to_string())?,
         // Only when records moved, so a dump without authorities maps as before.
         koha_headings: (!headings.is_empty()).then(|| Arc::new(headings)),
         ..ImportOptions::default()

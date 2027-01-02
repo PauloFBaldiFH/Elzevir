@@ -733,6 +733,10 @@ import-left-prices-help = Esse preço está só no registro original. O Elzevir 
 import-left-prices-which = Ver quais
 import-left-price = Registro { $record }, exemplar { $item }
 import-left-prices-more = Só os { $shown } primeiros estão na lista.
+import-left-unnumbered = { $items ->
+        [one] 1 exemplar fica sem número de chamada: nem ele, nem o registro, nem a classificação escolhida têm um.
+       *[other] { $items } exemplares ficam sem número de chamada: nem eles, nem o registro, nem a classificação escolhida têm um.
+    }
 import-left-unmeasured = { $records ->
         [one] 1 registro está em UNIMARC, e esta conferência ainda não vale para esse formato.
        *[other] { $records } registros estão em UNIMARC, e esta conferência ainda não vale para esse formato.
@@ -2955,6 +2959,12 @@ choice-related-terms-in-search = A busca também encontra um título pelos termo
 choice-related-terms-in-search-search = busca, encontrar, veja também, amplo, específico, relacionado, tesauro, assunto, autoridade, índice, IncludeSeeAlsoFromInSearches
 choice-content-warning-field = Em que campo MARC os seus arquivos guardam os avisos de conteúdo, além do 520 com primeiro indicador 4?
 choice-content-warning-field-search = aviso de conteúdo, gatilho, sensível, alerta, violência, nota, importação, MARC, 520, 584, 590, ContentWarningField
+choice-call-number-from = De qual classificação vem o número de chamada do exemplar que a importação traz sem ele? Um número de chamada do próprio registro (MARC 090) vem primeiro.
+choice-call-number-from-search = número de chamada, classificação, estante, Dewey, CDD, CDU, 080, 082, 090, exemplar, importação, MARC
+choice-call-number-from-dewey = CDD (082)
+choice-call-number-from-udc = CDU (080)
+choice-call-number-from-nothing = De nenhuma: o exemplar fica sem número de chamada
+choice-call-number-from-no-origin = O Koha não tem preferência para isto. Ele deixa esse exemplar sem número de chamada.
 choice-koha-item-prices = A importação guarda os preços do exemplar só do jeito do Koha? Com "Sim", só o preço escrito 45.90 é guardado, e o exemplar que não traz a data do preço de reposição recebe o dia da importação. Com "Não", preços como R$ 45,90 e 1.234,56 também são lidos, e a data que não veio fica vazia.
 choice-koha-item-prices-search = preço, preço de reposição, valor, custo, data, exemplar, importação, MARC, 952, vírgula, milhar, Koha
 choice-koha-item-prices-no-origin = O Koha não tem preferência para isto. Ele sempre faz como no "Sim".

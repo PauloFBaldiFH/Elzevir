@@ -5245,6 +5245,23 @@
       "consumers": ["catalog"]
     },
     {
+      "key": "technical.cataloging.call_number_from",
+      "type": "options",
+      "options": ["dewey", "udc", "nothing"],
+      "koha_default": "dewey",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-call-number-from-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-call-number-from",
+      "search_words": "choice-call-number-from-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
       "key": "technical.cataloging.koha_item_prices",
       "type": "boolean",
       "koha_default": false,

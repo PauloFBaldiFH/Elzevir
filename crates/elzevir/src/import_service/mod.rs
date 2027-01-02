@@ -1170,7 +1170,7 @@ fn require_confirmable(batch: &Batch) -> Result<(), BatchError> {
 }
 
 /// What the library says of its MARC records: the types of its items, the field of its
-/// content warnings and how the prices of its items are kept.
+/// content warnings, and how the prices and the call numbers of its items are kept.
 fn read_from_marc(
     store: &ElzevirStore,
     today: jiff::civil::Date,
@@ -1181,6 +1181,9 @@ fn read_from_marc(
         .map_err(|error| BatchError::Unavailable(error.to_string()))?;
     options.warning_field = store
         .warning_field()
+        .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+    options.call_number_from = store
+        .call_number_from()
         .map_err(|error| BatchError::Unavailable(error.to_string()))?;
     options.koha_prices = store
         .koha_prices(today)

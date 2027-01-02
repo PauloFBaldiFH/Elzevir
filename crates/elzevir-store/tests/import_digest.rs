@@ -103,6 +103,7 @@ fn the_staff_export_keeps_the_fixed_import_digest() {
         koha_headings: None,
         warning_field: None,
         koha_prices: None,
+        call_number_from: elzevir_domain::technical_policy::CallNumberFrom::Dewey,
     };
     let report = import_marc21(STAFF_EXPORT, &store, &options).unwrap();
     assert!(report.failures.is_empty(), "{:?}", report.failures);
