@@ -76,7 +76,7 @@ async fn those_with_a_record_have_a_list_of_their_own_that_deletes_the_record_to
     );
     assert!(matches!(
         editor.0.lock().unwrap().last(),
-        Some((_, elzevir_app::editing::Edit::DeleteUnused(deletion)))
+        Some((_, Edit::DeleteUnused(deletion)))
             if deletion.with_records && deletion.authorities[0].heading == "Dantas, Eva"
     ));
 }

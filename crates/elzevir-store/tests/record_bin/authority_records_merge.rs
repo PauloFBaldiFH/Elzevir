@@ -214,12 +214,12 @@ fn the_dialog_says_what_the_merge_does_to_two_records() {
 #[test]
 fn a_name_and_a_title_do_not_merge() {
     let library = recorded();
-    library.write(&format!(
+    library.write(
         "INSERT INTO subjects (id, kind, heading, subdivisions) VALUES
              (930, 2, 'Fictícia, Ana. Hortas', '');
          INSERT INTO authority_nodes (id, origin, agency, external_id, subject_id, projection,
-                                      subject_version) VALUES (80, 'koha', 'EX', '9', 930, '{{}}', 1);"
-    ));
+                                      subject_version) VALUES (80, 'koha', 'EX', '9', 930, '{}', 1);",
+    );
     let was = whole(&library);
     let answer = library.run(CatalogCommand::MergeAuthorities(Box::new(AuthorityMerge {
         pair: MergedPair::Subjects {
@@ -268,10 +268,10 @@ fn one_that_nothing_names_goes_with_its_record_and_what_stood_aside() {
         "4"
     );
     assert_eq!(
-        library.line(&format!(
+        library.line(
             "SELECT group_concat(id) FROM (SELECT id FROM agents WHERE id >= 900
              UNION ALL SELECT id FROM subjects WHERE id >= 900 ORDER BY id)"
-        )),
+        ),
         format!("{CAIO},{SEA},{SEAS},{OCEAN},{ABOUT_CAIO}")
     );
     // What came from the file stays, to import it again.
@@ -287,9 +287,10 @@ fn koha(stage: &str, record: &str, what: &str) -> Vec<String> {
         .lines()
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| {
-            let cells: Vec<&str> = line.split('\t').collect();
-            (cells[0] == stage && cells[1] == record && cells[2].starts_with(what))
-                .then(|| cells[3].to_owned())
+            let mut cells = line.split('\t');
+            (cells.next() == Some(stage) && cells.next() == Some(record)).then_some(())?;
+            cells.next()?.starts_with(what).then_some(())?;
+            cells.next().map(ToOwned::to_owned)
         })
         .collect()
 }

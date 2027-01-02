@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Authority provenance, native identities and reciprocal links in one real store.
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
 use elzevir_app::{
     commands::{WriteCommand, WriteOutput},
     import::authority::{self, Plan},
