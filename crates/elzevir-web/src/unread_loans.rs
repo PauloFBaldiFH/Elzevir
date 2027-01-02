@@ -120,6 +120,21 @@ pub(crate) fn section(
     }
     let count = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
     let needed = Permission::ChooseDueDate;
+    let mut rows: Vec<_> = loans
+        .first
+        .iter()
+        .map(|loan| UnreadLoanRow {
+            item: loan.item.0,
+            title: loan.title.clone(),
+            barcode: loan.barcode.clone(),
+            lent: loan.lent.map(|day| shown(t, day)),
+            doubted: typed
+                .filter(|typed| typed.item == loan.item)
+                .map(|typed| typed.day.to_string()),
+        })
+        .collect();
+    // The one the page asks about comes first, under the question.
+    rows.sort_by_key(|row| row.doubted.is_none());
     Some(UnreadLoanList {
         about: t.get_numbers("unread-loans-about", &[("count", count(loans.total))]),
         cut: (loans.total > loans.first.len())
@@ -130,18 +145,6 @@ pub(crate) fn section(
             t.get_with("unread-loans-closed", "permission", name)
         }),
         action: PATH,
-        rows: loans
-            .first
-            .iter()
-            .map(|loan| UnreadLoanRow {
-                item: loan.item.0,
-                title: loan.title.clone(),
-                barcode: loan.barcode.clone(),
-                lent: loan.lent.map(|day| shown(t, day)),
-                doubted: typed
-                    .filter(|typed| typed.item == loan.item)
-                    .map(|typed| typed.day.to_string()),
-            })
-            .collect(),
+        rows,
     })
 }

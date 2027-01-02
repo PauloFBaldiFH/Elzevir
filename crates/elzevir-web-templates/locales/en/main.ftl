@@ -6735,8 +6735,8 @@ task-behind-failed-restore-rehearsal = The last backup did not open in the rehea
 task-behind-failed-database-check = The check of the database did not get to its end, so it is not known yet whether it is whole. The server tries again every hour. Next step: if this is still here tomorrow, show it to whoever looks after the server.
 task-behind-damaged = The database has damaged parts, and some records may not open. Delete no backup. Next step: show this today to whoever looks after the server, who checks the disk and restores the last good backup.
 task-behind-unread = { $count ->
-    [one] The last run left 1 record out, because it could not read what is stored in it. The others were handled. Next step: if this page lists a loan whose due date cannot be read, give it a new one; otherwise show this to whoever looks after the server, who finds its number in the server log.
-   *[other] The last run left { $count } records out, because it could not read what is stored in them. The others were handled. Next step: if this page lists loans whose due date cannot be read, give them a new one; for the rest, show this to whoever looks after the server, who finds the number of each in the server log.
+    [one] The last run left 1 record out, because it could not read what is stored in it. The others were handled. Next step: if Automatic tasks lists a loan whose due date cannot be read, give it a new one; otherwise show this to whoever looks after the server, who finds its number in the server log.
+   *[other] The last run left { $count } records out, because it could not read what is stored in them. The others were handled. Next step: if Automatic tasks lists loans whose due date cannot be read, give them a new one; for the rest, show this to whoever looks after the server, who finds the number of each in the server log.
 }
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-behind-never = It was first tried on { $date } and never came to its end. Next step: use “Run now”; if that does not work, show this to whoever looks after the server.

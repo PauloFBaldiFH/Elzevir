@@ -114,16 +114,17 @@ fn report_command(author: StaffId) -> WriteCommand {
 }
 
 /// A command of the circulation and fines permissions (staff-profiles.md, item 41).
+fn due_date_command(at: jiff::Zoned) -> WriteCommand {
+    WriteCommand::Circulation(CirculationCommand::GiveDueDate(GiveDueDate {
+        item: ItemId(1),
+        day: at.date(),
+        sure: false,
+        at,
+    }))
+}
+
 fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand {
     match permission {
-        Permission::ChooseDueDate => {
-            WriteCommand::Circulation(CirculationCommand::GiveDueDate(GiveDueDate {
-                item: ItemId(1),
-                day: at.date(),
-                sure: false,
-                at,
-            }))
-        }
         Permission::OperateDesk => {
             WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
                 barcode: "0001".to_owned(),
@@ -441,8 +442,8 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::FastCataloging => desk_record_command(at.date()),
         Permission::PublicLists => list_command(at.timestamp()),
         Permission::LabelsAndCards => labels_command(),
+        Permission::ChooseDueDate => due_date_command(at),
         Permission::OperateDesk
-        | Permission::ChooseDueDate
         | Permission::CirculationBackOffice
         | Permission::ManageRestrictions
         | Permission::Holds
