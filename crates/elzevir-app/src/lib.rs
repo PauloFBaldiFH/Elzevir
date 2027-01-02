@@ -342,6 +342,7 @@ pub mod typed_names;
 pub mod undo;
 pub mod undo_checkout;
 pub mod unimarc;
+pub mod unread_loans;
 pub mod vendors;
 pub mod waiting_holds;
 pub mod what_changed;

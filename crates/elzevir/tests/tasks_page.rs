@@ -231,16 +231,28 @@ fn library(data: &Path) {
             at: Zoned::now().checked_sub(24.days()).unwrap(),
         })),
     );
-    for (login, permission) in [
-        ("ana", Permission::Tasks),
-        ("balcao", Permission::OperateDesk),
+    for (login, granted) in [
+        ("ana", vec![Permission::Tasks]),
+        ("balcao", vec![Permission::OperateDesk]),
+        (
+            "rita",
+            vec![
+                Permission::Tasks,
+                Permission::ChooseDueDate,
+                Permission::OperateDesk,
+                Permission::SeePatrons,
+            ],
+        ),
     ] {
         submit(
             &store,
             WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password(PASSWORD).unwrap(),
-                permissions: [Permission::StaffInterface, permission].into(),
+                permissions: [Permission::StaffInterface]
+                    .into_iter()
+                    .chain(granted)
+                    .collect(),
             }),
         );
     }
@@ -272,12 +284,24 @@ impl Person {
 
     /// Presses "Run now" of a task.
     fn run(&self, task: i64) -> String {
+        self.post(PAGE, &format!("tarefa={task}"))
+    }
+
+    /// Gives the loan of the library's Item a due date; `sure` is the day the page asked about.
+    fn give(&self, day: &str, sure: &str) -> String {
+        self.post(
+            &format!("{PAGE}/data-de-devolucao"),
+            &format!("exemplar=1&dia={day}&certo={sure}"),
+        )
+    }
+
+    fn post(&self, path: &str, fields: &str) -> String {
         let headers = format!(
             "{}Content-Type: application/x-www-form-urlencoded\r\n",
             self.session
         );
-        let body = format!("csrf={}&tarefa={task}", self.csrf);
-        request(self.address, "POST", PAGE, &headers, &body)
+        let body = format!("csrf={}&{fields}", self.csrf);
+        request(self.address, "POST", path, &headers, &body)
     }
 }
 
@@ -528,6 +552,73 @@ fn a_loan_that_cannot_be_read_is_told_and_does_not_stop_the_fines() {
     says(&ana.run(FINES), &["200 OK"]);
     assert_eq!(number(data, OWED), 500);
     assert!(!row(&ana.get(PAGE), FINES).contains("record out"));
+}
+
+/// Item 19a: the page shows the loan, whoever may choose a due date gives it another, and the
+/// patron's record opens again.
+#[test]
+fn a_loan_that_cannot_be_read_gets_a_new_due_date_on_the_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let (_server, address) = start(data);
+    first_round(data);
+    let (ana, rita) = (Person::of(address, "ana"), Person::of(address, "rita"));
+    let title = "Loans whose due date cannot be read";
+    assert!(!rita.get(PAGE).contains(title));
+    let database = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    database
+        .execute("UPDATE loans SET due = 'soon'", [])
+        .unwrap();
+    let patron = "/equipe/leitores/1";
+    says(&rita.get(patron), &["503"]);
+    // No run has met the loan yet, and the page already asks for attention.
+    let page = rita.get(PAGE);
+    says(&page, &["200 OK", title, "FIC01", "1 needs attention."]);
+    says(
+        &page,
+        &["name=\"dia\" required value=\"\"", "Give this date"],
+    );
+    assert!(!page.contains("Fictícia"), "{page}");
+    // Who may not choose a due date sees the loan and who gives it one.
+    let page = ana.get(PAGE);
+    says(&page, &[title, "FIC01", "“Choose the due date”"]);
+    assert!(!page.contains("name=\"dia\""), "{page}");
+    says(&ana.give("2030-01-10", ""), &["403"]);
+
+    let today = Zoned::now().date();
+    let (past, soon) = (
+        today.checked_sub(3.days()).unwrap().to_string(),
+        today.checked_add(5.days()).unwrap().to_string(),
+    );
+    says(
+        &rita.give("amanha", ""),
+        &["422", "the due date is missing or is not a date"],
+    );
+    let asked = rita.give(&past, "");
+    says(&asked, &["422", "has passed", "Yes, give this date"]);
+    says(&asked, &[&format!("name=\"certo\" value=\"{past}\"")]);
+    // The answer was about another day.
+    let other = today.checked_sub(9.days()).unwrap().to_string();
+    says(&rita.give(&other, &past), &["422", "has passed"]);
+    assert_eq!(number(data, "SELECT due = 'soon' FROM loans"), 1);
+
+    let given = rita.give(&soon, "");
+    says(&given, &["200 OK", "is now due on", "returned and renewed"]);
+    assert!(!given.contains(title), "{given}");
+    says(&rita.get(patron), &["200 OK"]);
+    let due = format!("SELECT due LIKE '{soon}T23:59:00%' AND renewals = 0 FROM loans");
+    assert_eq!(number(data, &due), 1);
+    // The same form again, and the History of the Item.
+    says(
+        &rita.give(&past, &past),
+        &["422", "already has a due date that can be read"],
+    );
+    assert_eq!(number(data, &due), 1);
+    says(
+        &rita.get("/equipe/circulacao/exemplar/1/historico"),
+        &["200 OK", "Got a new due date", "rita"],
+    );
 }
 
 /// The book of such a loan is on loan, on a day nobody can read, and its pages open
