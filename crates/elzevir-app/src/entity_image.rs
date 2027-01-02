@@ -518,6 +518,24 @@ pub struct CourseRuleImage {
     pub put_back: Option<jiff::civil::Date>,
 }
 
+/// A place an Item was taken to for some days
+/// (docs/specs/catalog/temporary-places.md, item 18).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakenImage {
+    /// The location.
+    pub sublocation: Named<SublocationId>,
+    /// Why.
+    pub reason: String,
+    /// The first day.
+    pub first: jiff::civil::Date,
+    /// The last one, when there was one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last: Option<jiff::civil::Date>,
+    /// The day it was put back, once the days ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub put_back: Option<jiff::civil::Date>,
+}
+
 /// The place an Item goes back to from the one it only passes through
 /// (docs/specs/circulation/lost-items.md, item 2b).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -587,6 +605,9 @@ pub struct ItemImage {
     /// What the courses it is set aside for change about it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub course_rules: Vec<CourseRuleImage>,
+    /// Where the staff took it for some days.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taken: Vec<TakenImage>,
     /// How the library came to have it, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<SourceImage>,

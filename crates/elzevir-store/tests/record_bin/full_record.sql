@@ -100,6 +100,9 @@ INSERT OR REPLACE INTO item_issues (item_id, enumeration, chronology, statement)
     VALUES ({item}, 'v. 1', 'jan. 2026', 'v. 1 (jan. 2026)');
 INSERT INTO item_origins (origin, system, external_id, item_id)
     VALUES ('biblioteca-ficticia', 'koha.itemnumber', '411', {item});
+INSERT INTO item_temporary_places (id, item_id, sublocation_id, reason, first_day, last_day,
+                                   put_back_on)
+    VALUES (8, {item}, 5, 'Mostra fictícia', '2026-08-01', '2026-08-31', '2026-09-01');
 INSERT INTO courses (id, name) VALUES (1, 'Disciplina fictícia');
 INSERT INTO course_offerings (id, course_id, first_day, last_day)
     VALUES (1, 1, '2026-03-01', '2026-07-12');

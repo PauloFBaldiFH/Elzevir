@@ -12,7 +12,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::import::{ImportOptions, import_marc_text};
 use elzevir_app::item_status::{ItemStatusDesk, StatusKind};
-use elzevir_app::koha_migration::{KohaPlan, KohaStatusesMigrated, plan};
+use elzevir_app::koha_migration::{KohaItem, KohaItemTaken, KohaPlan, KohaStatusesMigrated, plan};
 use elzevir_app::koha_verify::{Cause, Table, Unexplained, verify};
 use elzevir_app::matching::Matching;
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
@@ -33,7 +33,7 @@ const CATALOG: &str = "=LDR  00000nam a2200000 a 4500
 
 =LDR  00000nam a2200000 a 4500
 =245  10$aSegundo livro fictício
-=952  \\\\$9110$aCTR$bCTR$pB110
+=952  \\\\$9110$aCTR$bCTR$cEXPO$pB110
 =942  \\\\$cLIVRO
 =999  \\\\$c11$d11
 ";
@@ -242,4 +242,45 @@ fn the_check_finds_the_names_and_dates_and_their_differences() {
         check(Table::StatusDates).unexplained,
         [("100".to_owned(), Unexplained::Field("itemlost_on"))]
     );
+}
+
+#[test]
+fn an_item_away_from_its_own_place_comes_as_taken_there_without_a_last_day() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = with_catalog(&dir);
+    // docs/specs/catalog/temporary-places.md, section 4.
+    let plan = KohaPlan {
+        items_taken: vec![KohaItemTaken {
+            item: KohaItem {
+                itemnumber: 110,
+                barcode: Some("B110".to_owned()),
+            },
+            own: "GEN".to_owned(),
+            since: date(2026, 11, 28),
+        }],
+        ..KohaPlan::default()
+    };
+    assert_eq!(statuses(&store, &plan).taken, 1);
+    let found = || -> (String, String, String, Option<String>) {
+        let sql = "SELECT own.name, other.name, p.reason || ' ' || p.first_day, p.last_day
+                   FROM item_temporary_places p JOIN items i ON i.id = p.item_id
+                   JOIN sublocations own ON own.id = i.sublocation_id
+                   JOIN sublocations other ON other.id = p.sublocation_id
+                   WHERE i.barcode = 'B110'";
+        let read =
+            |row: &rusqlite::Row<'_>| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?));
+        (store.readers())
+            .read(|connection| connection.query_row(sql, [], read))
+            .unwrap()
+    };
+    let expected = (
+        "GEN".to_owned(),
+        "EXPO".to_owned(),
+        "Koha 2026-11-28".to_owned(),
+        None,
+    );
+    assert_eq!(found(), expected);
+    // Run again, it changes nothing.
+    assert_eq!(statuses(&store, &plan).taken, 0);
+    assert_eq!(found(), expected);
 }

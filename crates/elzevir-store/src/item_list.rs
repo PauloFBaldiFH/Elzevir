@@ -82,10 +82,10 @@ pub(crate) fn change_item_list(
         } else if !reach.covers(after.home_branch) {
             problems.push((ItemColumn::HomeBranch, RowProblem::OtherBranch));
         }
-        if crate::course_rules::keep_home(connection, item, after.home_branch)
+        if let Some(kept) = crate::course_rules::keep_home(connection, item, after.home_branch)
             .map_err(StoreError::from)?
         {
-            problems.push((ItemColumn::HomeBranch, RowProblem::InCourse));
+            problems.push((ItemColumn::HomeBranch, kept.problem()));
         }
         problems.extend(
             crate::cataloging_rules::list_number(
@@ -160,6 +160,16 @@ fn beyond_the_account(
     actor: Option<i64>,
     change: &ItemListChange,
 ) -> Result<Option<ListColumn>, StoreError> {
+    Ok(limits_of(connection, actor)?.and_then(|chosen| {
+        (change.set.iter().map(ListSet::column)).find(|column| !chosen.allows(column.name()))
+    }))
+}
+
+/// The fields the account is kept to; `None` for one that changes any.
+pub(crate) fn limits_of(
+    connection: &Connection,
+    actor: Option<i64>,
+) -> Result<Option<elzevir_domain::item_fields::ItemFields>, StoreError> {
     let Some(actor) = actor else {
         return Ok(None);
     };
@@ -173,11 +183,7 @@ fn beyond_the_account(
     let chosen = StaffPolicy::resolve(&crate::policy::staff_row(connection)?)
         .limited_item_fields()
         .value;
-    Ok(change
-        .set
-        .iter()
-        .map(ListSet::column)
-        .find(|column| !chosen.allows(column.name())))
+    Ok(Some(chosen))
 }
 
 /// The statements' subject that is `item`.

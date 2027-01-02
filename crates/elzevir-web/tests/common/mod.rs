@@ -680,6 +680,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::KeepNumbers(_)
             | Edit::TellLabels(_)
             | Edit::Import(_)
+            | Edit::TemporaryPlace(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -1749,6 +1750,7 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
             },
             status: ItemStatus::default(),
             courses: Vec::new(),
+            taken: Vec::new(),
             replacement_price: None,
         };
         Ok(vec![item(3, "000123"), item(4, "000124")])
@@ -2240,13 +2242,14 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
     use elzevir_app::kept_numbers::NumbersKept;
+    use elzevir_app::record_batches::TemplateId;
     use elzevir_app::spine_labels::LabelsTold;
     match edit {
         Edit::SavedList(change) => saved_list_output(change),
         Edit::SavedSearch(change) => saved_search_output(change),
-        Edit::Template(_) => {
-            CatalogOutput::TemplateChanged(elzevir_app::record_batches::TemplateId(7))
-        }
+        Edit::Template(_) => CatalogOutput::TemplateChanged(TemplateId(7)),
+        // Its pages are proven with the real program.
+        Edit::TemporaryPlace(_) => CatalogOutput::TemporaryPlaces(Vec::new()),
         Edit::Work(update) => work_updated(update.work),
         Edit::ConfirmIdentifier(change) => updated_instance(change.instance),
         Edit::ConfirmIdentifiers(changes) => {

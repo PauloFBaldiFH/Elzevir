@@ -267,7 +267,9 @@ pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
-pub use shelf_rules::{KohaItemPassing, KohaPlaceGiven, KohaPlaceHad, KohaShelfRule};
+pub use shelf_rules::{
+    KohaItemPassing, KohaItemTaken, KohaPlaceGiven, KohaPlaceHad, KohaShelfRule,
+};
 pub use sign_in_providers::{ProviderLeftOut, ProviderNote, SignInProvidersRead};
 pub use sort_rules::{KohaSortRule, KohaTest};
 pub use source_servers::{
@@ -887,6 +889,8 @@ pub struct KohaPlan {
     pub sort_rules_left: usize,
     /// The items in a location they only pass through.
     pub items_in_passing: Vec<KohaItemPassing>,
+    /// The items somebody took to another location (temporary-places.md, section 4).
+    pub items_taken: Vec<KohaItemTaken>,
     /// The statuses below zero whose items fill no hold (holds.md, item 13).
     pub statuses_without_holds: Vec<i64>,
     /// The statuses whose items are read at the library (search-and-record.md, item 4a).
@@ -1145,7 +1149,7 @@ pub fn plan_with(
     history::read(&tables.rows, zone, &mut plan);
     ended_holds_and_recalls(&tables.rows, (today, zone), &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
-    circulation_rules(&tables.rows, &mut plan);
+    circulation_rules(&tables.rows, today, &mut plan);
     differences::read(&tables.rows, today, &mut plan);
     staff::read(&tables.rows, &marks, &mut plan);
     // After the accounts and the staff, which they name; the lines of the sales go to the
@@ -1284,7 +1288,7 @@ fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 }
 
 /// The rules of circulation, and what stands beside them.
-fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, today: Date, plan: &mut KohaPlan) {
     rules::read(rows, plan);
     overdue_rules::read(rows, plan);
     transfer_limits::read(rows, plan);
@@ -1295,7 +1299,7 @@ fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     loss_charges::read(rows, plan);
     rental_fees::read(rows, plan);
     desk_statuses::read(rows, plan);
-    shelf_rules::read(rows, plan);
+    shelf_rules::read(rows, today, plan);
     sort_rules::read(rows, plan);
     no_renewal::read(rows, plan);
 }

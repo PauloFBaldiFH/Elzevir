@@ -140,6 +140,7 @@ fn item(id: i64, status: ItemStatus) -> ItemView {
         source: None,
         opac_hidden: false,
         courses: Vec::new(),
+        taken: Vec::new(),
     }
 }
 

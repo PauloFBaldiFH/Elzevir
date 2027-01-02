@@ -7,16 +7,18 @@
 use std::collections::HashMap;
 
 use elzevir_app::catalog::ItemView;
-use elzevir_app::items::ItemCourse;
+use elzevir_app::items::{ItemCourse, RowProblem};
+use elzevir_app::undo::LeftWhy;
 use elzevir_domain::catalog::{BranchId, CollectionId, ItemId, PolicyId, SublocationId};
 use elzevir_domain::course_rule::{
-    CourseChange, CourseDays, CourseRule, ItemValues, OfferingId, admit, in_force, place_on,
+    CourseChange, CourseDays, CourseRule, ItemValues, OfferingId, admit, in_force,
 };
+use elzevir_domain::temporary_place::place_on;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
-fn day(text: &str, column: usize) -> rusqlite::Result<Date> {
+pub(crate) fn day(text: &str, column: usize) -> rusqlite::Result<Date> {
     text.parse().map_err(|error: jiff::Error| {
         rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
     })
@@ -106,10 +108,50 @@ pub(crate) fn change_of(
         .optional()
 }
 
-/// Whether the Item stays at its home branch and not at `home`: a course has it in a location
-/// or a collection of the branch it would leave (item 24). The days are not asked, because a
-/// period that ended may be made longer.
+/// What keeps an Item at its home branch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeptHome {
+    /// A course.
+    Course,
+    /// A temporary place.
+    Taken,
+}
+
+impl KeptHome {
+    /// How a form says it.
+    pub(crate) const fn problem(self) -> RowProblem {
+        match self {
+            Self::Course => RowProblem::InCourse,
+            Self::Taken => RowProblem::TakenSomewhere,
+        }
+    }
+
+    /// How an undone change says it.
+    pub(crate) const fn why(self) -> LeftWhy {
+        match self {
+            Self::Course => LeftWhy::InCourse,
+            Self::Taken => LeftWhy::TakenSomewhere,
+        }
+    }
+}
+
+/// What keeps the Item at its home branch and not at `home`: a course has it in a location or
+/// a collection of the branch it would leave (item 24), or the staff took it to one and nobody
+/// said it is back (docs/specs/catalog/temporary-places.md, item 6). The days are not asked,
+/// because a period that ended may be made longer.
 pub(crate) fn keep_home(
+    connection: &Connection,
+    item: ItemId,
+    home: BranchId,
+) -> rusqlite::Result<Option<KeptHome>> {
+    if course_keeps_home(connection, item, home)? {
+        return Ok(Some(KeptHome::Course));
+    }
+    let taken = crate::temporary_places::keep_home(connection, item, home)?;
+    Ok(taken.then_some(KeptHome::Taken))
+}
+
+fn course_keeps_home(
     connection: &Connection,
     ItemId(item): ItemId,
     BranchId(home): BranchId,
@@ -164,18 +206,33 @@ pub(crate) fn current_policy(
 /// The location and the collection where an Item stands.
 pub(crate) type Stand = (Option<SublocationId>, Option<CollectionId>);
 
-/// The location and the collection where the Item stands on `today`, given its `own` ones.
+/// The location and the collection the Item has of its own.
+pub(crate) fn own_place(connection: &Connection, ItemId(item): ItemId) -> rusqlite::Result<Stand> {
+    connection
+        .prepare_cached("SELECT sublocation_id, collection_id FROM items WHERE id = ?1")?
+        .query_row([item], |row| {
+            Ok((
+                row.get::<_, Option<i64>>(0)?.map(SublocationId),
+                row.get::<_, Option<i64>>(1)?.map(CollectionId),
+            ))
+        })
+}
+
+/// The location and the collection where the Item stands on `today`, given its `own` ones:
+/// where the staff took it, or a course has it (docs/specs/catalog/temporary-places.md, item
+/// 3).
 pub(crate) fn current_place(
     connection: &Connection,
     item: ItemId,
     own: Stand,
     today: Date,
 ) -> rusqlite::Result<Stand> {
-    Ok(place_on(own, &of_item(connection, item)?, today))
+    let taken = crate::temporary_places::of_item(connection, item)?;
+    Ok(place_on(own, &of_item(connection, item)?, &taken, today))
 }
 
-/// The Items that follow a course on `today`, each with where it stands: few among those of
-/// a library, and none while the module is off.
+/// The Items that follow a course on `today`, or that the staff took somewhere, each with
+/// where it stands: few among those of a library.
 pub(crate) fn places_today(
     connection: &Connection,
     today: Date,
@@ -185,7 +242,11 @@ pub(crate) fn places_today(
          FROM course_item_rules r JOIN items i ON i.id = r.item_id
          JOIN course_offerings o ON o.id = r.offering_id
          WHERE o.is_on = 1 AND o.first_day <= ?1 AND (o.last_day IS NULL OR o.last_day >= ?1)
-           AND (r.sublocation_id IS NOT NULL OR r.collection_id IS NOT NULL)",
+           AND (r.sublocation_id IS NOT NULL OR r.collection_id IS NOT NULL)
+         UNION
+         SELECT i.id, i.sublocation_id, i.collection_id
+         FROM item_temporary_places p JOIN items i ON i.id = p.item_id
+         WHERE p.first_day <= ?1 AND (p.last_day IS NULL OR p.last_day >= ?1)",
     )?;
     let own = statement.query_map([today.to_string()], |row| {
         Ok((
@@ -203,17 +264,23 @@ pub(crate) fn places_today(
     .collect()
 }
 
-/// Puts in each Item what the courses change about it.
+/// Puts in each Item what the courses change about it, and where the staff took it.
 pub(crate) fn fill<'a>(
     connection: &Connection,
     views: impl IntoIterator<Item = &'a mut ItemView>,
 ) -> rusqlite::Result<()> {
-    let any: bool = connection
+    let courses: bool = connection
         .prepare_cached("SELECT EXISTS (SELECT 1 FROM course_item_rules)")?
         .query_row([], |row| row.get(0))?;
-    if any {
+    let taken = crate::temporary_places::any(connection)?;
+    if courses || taken {
         for view in views {
-            view.courses = of_item(connection, view.id)?;
+            if courses {
+                view.courses = of_item(connection, view.id)?;
+            }
+            if taken {
+                view.taken = crate::temporary_places::of_item(connection, view.id)?;
+            }
         }
     }
     Ok(())

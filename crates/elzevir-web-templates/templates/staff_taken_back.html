@@ -1,0 +1,26 @@
+{# Items whose temporary place ended (docs/specs/catalog/temporary-places.md, item 11). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("taken-back-title") }}{% endblock %}
+{% block content %}
+{% let url = "/equipe/acervo/exemplares/guardar" %}{% let order = "list-order-stands" %}
+<div class="registries courses taken-items">
+<p class="back-link"><a href="/equipe/acervo/exemplares/levar">{{ t.get("taken-title") }}</a></p>
+<h1>{{ t.get("taken-back-title") }}</h1>
+<p class="form-hint">{{ t.get("taken-back-hint") }}</p>
+<form method="post" action="{{ url }}" class="checkout-box" data-earlier-readings="{{ t.get("readings-earlier") }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ list.branch }}"><input type="hidden" name="motivo" value="{{ list.group }}"><input type="hidden" name="pagina" value="{{ list.page }}">
+  <label for="back-barcode">{{ t.get("checkout-barcode") }}</label>
+  <input type="text" id="back-barcode" name="codigo" maxlength="64" autocomplete="off" autofocus data-scan>
+  <button type="submit">{{ t.get("courses-back-do") }}</button>
+</form>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% include "taken_list_head.html" %}
+{% if list.rows.is_empty() %}<p>{{ t.get("taken-back-none") }}</p>
+{% else %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("courses-back-stands") }}</th><th scope="col">{{ t.get("checkout-barcode") }}</th><th scope="col">{{ t.get("courses-item-title") }}</th><th scope="col">{{ t.get("courses-back-goes") }}</th><th scope="col">{{ t.get("taken-days") }}</th><th scope="col">{{ t.get("courses-item-actions") }}</th></tr></thead>
+  <tbody>{% for row in list.rows %}<tr><td>{{ row.at }}<div class="muted">{{ row.reason }}</div>{% if list.all %}<div class="muted">{{ row.branch }}</div>{% endif %}</td><th scope="row"><a href="{{ row.href }}">{{ row.barcode }}</a>{% if row.on_loan %} <strong>{{ t.get("courses-back-on-loan") }}</strong>{% endif %}</th><td>{{ row.title }}{% if !row.call_number.is_empty() %}<div class="muted">{{ row.call_number }}</div>{% endif %}</td><td><strong>{{ row.goes }}</strong></td><td>{{ row.days }}</td><td><form method="post" action="{{ url }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ list.branch }}"><input type="hidden" name="motivo" value="{{ list.group }}"><input type="hidden" name="pagina" value="{{ list.page }}"><button type="submit" name="exemplar" value="{{ row.item }}" class="quiet" aria-label="{{ t.get("courses-back-do") }}: {{ row.barcode }}">{{ t.get("courses-back-do") }}</button></form></td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+{% include "taken_list_pages.html" %}
+</div>
+{% endblock %}

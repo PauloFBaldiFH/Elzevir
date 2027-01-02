@@ -927,6 +927,7 @@ mod tests {
             source: None,
             opac_hidden: false,
             courses: Vec::new(),
+            taken: Vec::new(),
         }
     }
 

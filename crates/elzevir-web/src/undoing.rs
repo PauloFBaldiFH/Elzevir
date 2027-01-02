@@ -481,6 +481,7 @@ impl Words<'_> {
                 &[("block", block), ("barcode", barcode)],
             ),
             LeftWhy::InCourse => t.get_with("undo-left-in-course", "block", block),
+            LeftWhy::TakenSomewhere => t.get_with("undo-left-taken", "block", block),
             LeftWhy::PlaceMissing(missing) => {
                 let (key, name) = match missing {
                     MissingPlace::Branch(name) => ("undo-left-branch", name),

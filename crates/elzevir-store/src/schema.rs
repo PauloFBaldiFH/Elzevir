@@ -1981,6 +1981,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("authority_records_aside.sql"),
     // 545: the rules for the MARC files of orders (order-files.md, items 7 to 9).
     include_str!("edi_order_rules.sql"),
+    // 546: where the staff took Items for some days (temporary-places.md).
+    include_str!("temporary_places.sql"),
 ];
 
 /// The migration that creates `match_keys`.

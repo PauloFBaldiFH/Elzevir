@@ -607,6 +607,7 @@ past-import-why-on-hold = Há leitores esperando por ele
 past-import-why-barcode-taken = Outro exemplar tem agora o código de barras que era dele
 past-import-why-place-missing = A unidade ou a política que ele tinha não existe mais
 past-import-why-in-course = Um curso deixou um exemplar na unidade onde ele está agora
+past-import-why-taken-somewhere = Um exemplar está em outro lugar da unidade dele por uns dias
 past-import-why-partly = Desfeito, mas algo que ele citava não existe mais
 past-import-why-item-on-loan = Um exemplar está emprestado
 past-import-why-item-other-branch = Um exemplar é de uma unidade em que esta conta não trabalha
@@ -5133,6 +5134,8 @@ task-name-unused-images = Imagens sem uso
 task-about-unused-images = Retira as imagens que nenhuma notícia ou página do portal usa.
 task-name-online-access = Acesso aos recursos eletrônicos
 task-about-online-access = Avisa a busca dos títulos assinados que passaram a abrir ou deixaram de abrir.
+task-name-temporary-places = Exemplares em outro lugar
+task-about-temporary-places = Avisa a busca dos exemplares que foram para um lugar temporário ou voltaram dele.
 task-name-embargoes = Fim dos embargos
 task-about-embargoes = Publica os depósitos cujo embargo terminou.
 task-name-edi-files = Arquivos de fornecedores por EDIFACT
@@ -7816,6 +7819,87 @@ courses-refused-nowhere = { $item } não tem para onde voltar: nenhum curso que 
 checkin-course-ended = { $course } terminou. Este exemplar volta para: { $place }.
 checkin-course = Está separado para { $course }. O lugar dele: { $place }.
 checkin-course-until = Está separado para { $course } até { $date }. O lugar dele: { $place }.
+taken-title = Exemplares em outro lugar
+taken-hint = Para uma exposição, um conserto ou uma lista de leitura: diga para onde vão os exemplares, por que e até quando. Cada um guarda o lugar dele, e no dia seguinte ao último o catálogo volta a dizer que está lá.
+taken-take = Levar para outro lugar
+taken-barcodes = Códigos de barras, um por linha
+taken-where = Para onde
+taken-where-choose = Escolha uma localização
+taken-reason = Motivo
+taken-reason-hint = Só a equipe vê, como “Exposição de outubro”. O leitor vê o lugar e nunca o motivo.
+taken-first = De
+taken-last = Até
+taken-last-hint = O último dia lá. Deixe vazio se não souber: alguém vai precisar encerrar.
+taken-do = Levar
+taken-away = Fora do lugar agora ou em breve
+taken-order = os que voltam antes primeiro
+taken-none = Nenhum exemplar desta unidade está em outro lugar.
+taken-pick = Escolher
+taken-at = Está em
+taken-goes = Lugar próprio
+taken-days = Dias
+taken-no-place = sem localização
+taken-group = Lugar e motivo
+taken-group-every = Todos
+taken-group-label = { $place } · { $reason } ({ $items })
+taken-items = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+taken-total = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+taken-every = Todos os { $count } desta lista, também os das outras páginas
+taken-end = Encerrar: voltam ao lugar próprio
+taken-last-new = Novo último dia
+taken-last-change = Mudar o último dia
+taken-last-none = Sem um dia, o último dia é tirado, e eles ficam lá até alguém encerrar.
+taken-confirm-end = Encerrar o lugar temporário de { $items }? A partir de hoje o catálogo diz que estão no lugar próprio, e eles vão para a lista dos que precisam ser guardados.
+taken-confirm-last = Mudar o último dia de { $items } para { $date }?
+taken-confirm-open = Deixar { $items } lá sem último dia, até alguém encerrar?
+taken-confirm-no = Não, deixar como está
+taken-none-picked = Nenhum exemplar foi escolhido. Marque na lista os que vão mudar e depois escolha o botão.
+taken-nothing = Nenhum exemplar foi levado. Veja abaixo por que cada um ficou, corrija a lista e tente de novo.
+taken-done = { $count ->
+    [one] { $count } exemplar levado.
+   *[other] { $count } exemplares levados.
+}
+taken-ended = { $count ->
+    [one] O lugar temporário de { $count } exemplar foi encerrado.
+   *[other] O lugar temporário de { $count } exemplares foi encerrado.
+}
+taken-changed = { $count ->
+    [one] O último dia de { $count } exemplar mudou.
+   *[other] O último dia de { $count } exemplares mudou.
+}
+taken-left = Ficaram como estavam
+taken-left-unknown = Nenhum exemplar tem este código de barras. Confira e leia de novo.
+taken-left-gone = Não está mais no catálogo, ou o lugar temporário dele já terminou. Abra a lista de novo.
+taken-left-reach = É de uma unidade onde a sua conta não trabalha. Peça a alguém dessa unidade.
+taken-left-branch = O lugar é de outra unidade. Escolha uma localização da unidade de origem do exemplar, ou transfira o exemplar (Circulação, Transferências).
+taken-left-out-of-use = Está perdido ou baixado. Mude a situação antes, se ele foi encontrado.
+taken-left-same = Esse já é o lugar próprio dele, então nada mudaria.
+taken-left-in-the-way = Está ou vai estar em { $place } ({ $days }). Encerre esse lugar antes, ou escolha outros dias.
+taken-refused-reason = Escreva o motivo, com no máximo 200 letras.
+taken-refused-days = O primeiro dia precisa ser hoje ou depois, e o último não pode vir antes dele. Corrija os dias.
+taken-refused-last = O último dia precisa ser hoje ou depois. Para encerrar agora, escolha “Encerrar”.
+taken-refused-location = Escolha para onde vão os exemplares.
+taken-refused-account = A sua conta não muda a localização de exemplares. Quem cuida das contas da equipe pode permitir (Administração, escolhas da equipe).
+taken-back-title = Exemplares que voltam de outro lugar
+taken-back-hint = Os dias destes exemplares terminaram, e ninguém disse que eles voltaram. Leve cada um ao lugar próprio e leia o código de barras, ou use o botão da linha. O exemplar devolvido no balcão sai da lista sozinho.
+taken-back-none = Nenhum exemplar para guardar aqui.
+taken-back-total = { $count ->
+    [one] { $count } exemplar para guardar
+   *[other] { $count } exemplares para guardar
+}
+taken-back-done = { $item } voltou ao lugar próprio.
+taken-back-unknown = Nenhum exemplar tem o código de barras “{ $barcode }”. Confira e leia de novo.
+taken-back-nothing = { $item } não tem nada para guardar: ainda está em outro lugar, ou já está no lugar próprio. Para trazer antes do dia, encerre em “Exemplares em outro lugar”.
+taken-line = { $item }: { $place }, { $reason } ({ $days }). Lugar próprio: { $goes }
+checkin-taken-ended = Terminaram os dias em outro lugar ({ $reason }). Este exemplar volta para: { $place }.
+checkin-taken = Foi levado para outro lugar ({ $reason }). Ele vai para: { $place }.
+checkin-taken-until = Foi levado para outro lugar ({ $reason }) até { $date }. Ele vai para: { $place }.
 reading-list-suggest = Sugerir a compra
 courses-back-total = { $count ->
     [one] { $count } exemplar para devolver ao lugar
@@ -15724,6 +15808,11 @@ history-items = { $count ->
 }
 history-batch-items = Exemplares alterados em lote
 history-list-items = Exemplares alterados em lote (lista)
+history-taken = Levado para outro lugar: { $reason } ({ $days })
+history-taken-until = Último dia no outro lugar: { $date }
+history-taken-open = No outro lugar sem último dia
+history-taken-ended = Terminaram os dias no outro lugar
+history-taken-back = Guardado no lugar próprio
 history-items-deleted = Exemplares apagados: { $items }
 history-restored = Restaurado da lixeira
 history-item-restored = Exemplar restaurado da lixeira
@@ -16210,6 +16299,7 @@ items-courses = Separados para um curso
 items-course-line = { $item }: { $course } ({ $days }). { $changes }
 items-course-change = { $what }: { $value }
 items-error-in-course = Um curso deixou este exemplar em uma localização ou coleção da unidade de origem dele, então ele não muda de unidade. O próximo passo é tirar o exemplar do curso (Circulação, Cursos) e depois mudar a unidade.
+items-error-taken = Este exemplar foi levado para outro lugar da unidade de origem dele por uns dias, ou ninguém disse que ele voltou, então ele não muda de unidade. O próximo passo é encerrar o lugar temporário ou dizer que ele voltou (Exemplares em outro lugar) e depois mudar a unidade.
 new-family = Nova família
 new-family-hint = N
 pile = Processar uma pilha
@@ -17629,6 +17719,7 @@ undo-left-barcode = { $block } fica como está: outro exemplar tem agora o códi
 undo-left-branch = { $block } fica como está: a unidade anterior, “{ $name }”, não existe mais.
 undo-left-policy = { $block } fica como está: a política de circulação anterior, “{ $name }”, não existe mais.
 undo-left-in-course = { $block } fica como está: um curso deixou este exemplar em uma localização ou coleção da unidade onde ele está agora. Tire o exemplar do curso (Circulação, Cursos) e depois desfaça.
+undo-left-taken = { $block } fica como está: o exemplar foi levado para outro lugar da unidade onde ele está agora, por uns dias. Encerre o lugar temporário ou diga que ele voltou (Exemplares em outro lugar) e depois desfaça.
 undo-left-record = { $block } fica como está: o registro anterior, “{ $name }”, não está no catálogo.
 undo-left-heading-agent = Outro agente se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
 undo-left-heading-subject = Outro assunto se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
@@ -17752,6 +17843,7 @@ bin-unfit-item = O exemplar { $item } ficou na lixeira. { $why }
 bin-unfit-list = Não voltou a uma lista que não existe mais.
 bin-unfit-label-batch = Não voltou a um lote de etiquetas que não existe mais.
 bin-unfit-course = Deixou de estar separado para uma disciplina: ela não existe mais, ou o que ela mudava não cabe mais.
+bin-unfit-taken = Deixou de estar no lugar temporário para onde a equipe o tinha levado: a localização não existe mais.
 bin-unfit-suggestion = Não responde mais a uma sugestão de compra que mudou.
 bin-unfit-issue = Um exemplar não pertence mais a um fascículo que mudou.
 bin-unfit-order-line = Um exemplar não voltou à linha de pedido dele, que mudou ou já tem todos os exemplares.

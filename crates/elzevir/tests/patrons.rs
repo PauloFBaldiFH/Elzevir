@@ -93,6 +93,7 @@ mod shelf_pickup;
 mod shelf_sessions;
 mod staff_title_holds;
 mod store_access;
+mod temporary_places_page;
 mod title_history;
 mod volume_holds;
 

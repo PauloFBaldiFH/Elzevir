@@ -13,9 +13,10 @@ use elzevir_domain::catalog::{
     InstanceId, ItemId, Money, NamePartKind, NoteKind, PolicyId, SubjectId, SubjectKind,
     SublocationId, WorkId, WorkRelationKind,
 };
-use elzevir_domain::course_rule::{CourseRule, place_on};
+use elzevir_domain::course_rule::CourseRule;
 use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_domain::temporary_place::{TemporaryPlace, place_on};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -110,6 +111,12 @@ pub enum CatalogCommand {
     /// Changes the catalog fields of the Items of a list, each Item checked alone
     /// (docs/specs/catalog/item-batches.md, part a1).
     ChangeItemList(Box<crate::item_list::ItemListChange>),
+    /// Takes Items to another place for some days, changes the days, ends them, or says that
+    /// an Item is back (docs/specs/catalog/temporary-places.md).
+    TemporaryPlace(Box<crate::temporary_places::TemporaryPlaceCommand>),
+    /// Sends to the search index the records with an Item whose temporary place began or
+    /// ended (docs/specs/catalog/temporary-places.md, item 14).
+    TemporaryPlacesInSearch,
     /// Deletes the Items of a list, each Item checked alone, keeping each in
     /// `deleted_items` (docs/specs/catalog/item-batches.md, part b1).
     DeleteItems(crate::item_deletion::ItemDeletion),
@@ -1375,6 +1382,10 @@ pub enum CatalogOutput {
     /// The Items of a list were changed, refused or found gone, each in the list's order
     /// (docs/specs/catalog/item-batches.md, item 9).
     ItemListChanged(Vec<crate::item_list::ListedOutcome>),
+    /// What came of each Item taken somewhere, or given back.
+    TemporaryPlaces(Vec<crate::temporary_places::TemporaryPlaceOutcome>),
+    /// How many records were sent to the search index for their Items' places.
+    PlacesInSearch(usize),
     /// The Items of a list were deleted, refused or found gone, by Item number, and the
     /// Instances left without Items deleted or kept when asked (docs/specs/catalog/
     /// item-batches.md, items 26 and 31).
@@ -1542,6 +1553,9 @@ pub enum CatalogRefusal {
     /// (docs/specs/catalog/item-batches.md, items 4 and 8).
     #[error("item list change refused: {0}")]
     ItemList(crate::item_list::ListRefusal),
+    /// Nothing was taken anywhere (docs/specs/catalog/temporary-places.md, item 8).
+    #[error("temporary place refused: {0}")]
+    TemporaryPlace(crate::temporary_places::TemporaryPlaceRefusal),
     /// Nothing came back from the bin (docs/specs/catalog/record-bin.md, item 16).
     #[error("restore refused: {0}")]
     Restore(crate::record_bin::RestoreRefusal),
@@ -1978,14 +1992,29 @@ pub struct ItemView {
     /// What the courses change about it, each on its days
     /// (docs/specs/circulation/course-reserves.md, item 23).
     pub courses: Vec<CourseRule>,
+    /// Where the staff took it, each on its days
+    /// (docs/specs/catalog/temporary-places.md, item 12).
+    pub taken: Vec<TemporaryPlace>,
 }
 
 impl ItemView {
+    /// The location where the search finds it: the temporary one the index was told of
+    /// (docs/specs/catalog/temporary-places.md, item 14), or its own.
+    #[must_use]
+    pub fn searched_location(&self) -> Option<SublocationId> {
+        let taken = self.taken.iter().find(|place| place.in_search);
+        taken.map(|place| place.location).or(self.location)
+    }
+
     /// Puts in place of its own location and collection the ones where it stands on `today`,
     /// for a page that says where to find it.
     pub fn stand_on(&mut self, today: Date) {
-        (self.location, self.collection) =
-            place_on((self.location, self.collection), &self.courses, today);
+        (self.location, self.collection) = place_on(
+            (self.location, self.collection),
+            &self.courses,
+            &self.taken,
+            today,
+        );
     }
 
     /// Every status the Item has now, as the staff's item status facet names them

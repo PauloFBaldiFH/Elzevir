@@ -86,6 +86,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     Ok(output)
 }
 
+/// A Hub with no Work yet.
+fn hub_alone(connection: &Connection, title: &str) -> Result<CatalogOutput, StoreError> {
+    Ok(CatalogOutput::Hub(new_hub(connection, title, None)?))
+}
+
 fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let connection = tx.connection();
     crate::cataloging_rules::check_command(tx, command)?;
@@ -94,9 +99,7 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let output = match command {
         CatalogCommand::CreateBranch { name } => new_branch(connection, name)?,
         CatalogCommand::CreatePolicy { name } => new_policy(connection, name)?,
-        CatalogCommand::CreateHub { title } => {
-            CatalogOutput::Hub(new_hub(connection, title, None)?)
-        }
+        CatalogCommand::CreateHub { title } => hub_alone(connection, title)?,
         CatalogCommand::AddRecord(record)
             if let elzevir_app::catalog::RecordItems::Biblivre { biblivre } = &record.items =>
         {
@@ -128,6 +131,8 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::MoveWork(movement) => crate::work_move::move_work(tx, movement)?,
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeItemList(change) => crate::item_list::change_item_list(tx, change)?,
+        CatalogCommand::TemporaryPlace(command) => crate::temporary_places::run(tx, command)?,
+        CatalogCommand::TemporaryPlacesInSearch => crate::temporary_places::refresh_search(tx)?,
         CatalogCommand::DeleteItems(deletion) => crate::item_deletion::delete_items(tx, deletion)?,
         CatalogCommand::DeleteBlock(deletion) => crate::block_deletion::delete(tx, deletion)?,
         CatalogCommand::Restore(restore) => crate::record_bin::restore(tx, restore)?,
@@ -1744,6 +1749,7 @@ impl CatalogReader for ElzevirStore {
                             source: crate::gifts::source_at(row, 17)?,
                             opac_hidden: row.get(16)?,
                             courses: Vec::new(),
+                            taken: Vec::new(),
                         })
                     })?
                     .collect::<Result<Vec<_>, _>>()?;

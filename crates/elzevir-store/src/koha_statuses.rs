@@ -55,6 +55,12 @@ pub(crate) fn apply(
             Err(_) => done.items_left += 1,
         }
     }
+    for taken in &batch.taken {
+        match crate::koha_circulation::item(connection, &taken.item)? {
+            Ok(item) => done.taken += crate::shelf_rules::taken_in_koha(connection, item, taken)?,
+            Err(_) => done.items_left += 1,
+        }
+    }
     Ok(PatronOutput::KohaStatusesMigrated(done))
 }
 

@@ -681,10 +681,10 @@ fn fitting_items(
                     item.target.id,
                     BranchId(places.home),
                 )?;
-                if stays {
+                if let Some(kept) = stays {
                     left.push(Left {
                         block: entity(EntityKind::Item, item.target.id.0),
-                        why: LeftWhy::InCourse,
+                        why: kept.why(),
                     });
                 } else {
                     ready.push((item, places, lost));

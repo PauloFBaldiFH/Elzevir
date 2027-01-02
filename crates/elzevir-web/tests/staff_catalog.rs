@@ -154,6 +154,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     source: None,
                     opac_hidden: false,
                     courses: Vec::new(),
+                    taken: Vec::new(),
                 }],
             }],
         }],

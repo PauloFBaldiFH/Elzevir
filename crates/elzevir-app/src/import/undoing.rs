@@ -42,13 +42,15 @@ pub enum ImportObstacle {
     PlaceMissing,
     /// A course keeps an Item at the branch it is at now.
     InCourse,
+    /// An Item is in another place of its branch for some days.
+    TakenSomewhere,
     /// It went back, without something it named that is no longer there.
     Partly,
 }
 
 impl ImportObstacle {
     /// Every one that says nothing more.
-    const PLAIN: [Self; 9] = [
+    const PLAIN: [Self; 10] = [
         Self::Gone,
         Self::Merged,
         Self::Changed,
@@ -57,6 +59,7 @@ impl ImportObstacle {
         Self::BarcodeTaken,
         Self::PlaceMissing,
         Self::InCourse,
+        Self::TakenSomewhere,
         Self::Partly,
     ];
 
@@ -81,6 +84,7 @@ impl ImportObstacle {
             Self::BarcodeTaken => "barcode_taken".to_owned(),
             Self::PlaceMissing => "place_missing".to_owned(),
             Self::InCourse => "in_course".to_owned(),
+            Self::TakenSomewhere => "taken_somewhere".to_owned(),
             Self::Partly => "partly".to_owned(),
             Self::Item(refusal) => format!("item:{}", refusal.name()),
             Self::Kept(reason) => format!("kept:{}", reason.name()),

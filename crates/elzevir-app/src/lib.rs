@@ -333,6 +333,7 @@ pub mod system_accounts;
 pub mod system_health;
 pub mod system_requests;
 pub mod tasks;
+pub mod temporary_places;
 pub mod terminal_board;
 pub mod trail;
 pub mod transfers;

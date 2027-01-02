@@ -154,7 +154,8 @@ fn line(
     }
 }
 
-fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
+/// What a change was, in words.
+pub(crate) fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
     match change {
         Change::Created => t.get("history-created"),
         Change::Copied(source) => t.get_with("history-copied", "source", source),
@@ -170,6 +171,25 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         ),
         Change::BatchItems => t.get("history-batch-items"),
         Change::ListItems => t.get("history-list-items"),
+        Change::TakenElsewhere {
+            reason,
+            first,
+            last,
+        } => t.get_texts(
+            "history-taken",
+            &[
+                ("reason", reason),
+                ("days", &crate::courses::days(t, *first, *last)),
+            ],
+        ),
+        Change::TemporaryPlaceUntil(Some(last)) => t.get_with(
+            "history-taken-until",
+            "date",
+            &crate::patrons::shown(t, *last),
+        ),
+        Change::TemporaryPlaceUntil(None) => t.get("history-taken-open"),
+        Change::TemporaryPlaceEnded => t.get("history-taken-ended"),
+        Change::BackInPlace => t.get("history-taken-back"),
         Change::ItemsDeleted(labels) => {
             t.get_with("history-items-deleted", "items", &labels.join(", "))
         }

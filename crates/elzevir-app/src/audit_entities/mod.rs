@@ -753,21 +753,28 @@ fn linked(records: Touches, linking: &crate::authority_linking::RecordLinking) -
     })
 }
 
+/// A branch, a policy or a Hub that did not exist before.
+fn created(records: Touches, output: &CatalogOutput) -> Touches {
+    use AuditEntity as E;
+    records
+        .maybe(
+            E::Branch,
+            as_variant!(output, CatalogOutput::Branch).map(|b| b.0),
+        )
+        .maybe(
+            E::CirculationPolicy,
+            as_variant!(output, CatalogOutput::Policy).map(|p| p.0),
+        )
+        .maybe(E::Hub, as_variant!(output, CatalogOutput::Hub).map(|h| h.0))
+}
+
 fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
     use AuditEntity as E;
     let records = Touches::default().catalog(crate::history::touched(command, output));
     let touches = match command {
-        CatalogCommand::CreateBranch { .. } => records.maybe(
-            E::Branch,
-            as_variant!(output, CatalogOutput::Branch).map(|b| b.0),
-        ),
-        CatalogCommand::CreatePolicy { .. } => records.maybe(
-            E::CirculationPolicy,
-            as_variant!(output, CatalogOutput::Policy).map(|p| p.0),
-        ),
-        CatalogCommand::CreateHub { .. } => {
-            records.maybe(E::Hub, as_variant!(output, CatalogOutput::Hub).map(|h| h.0))
-        }
+        CatalogCommand::CreateBranch { .. }
+        | CatalogCommand::CreatePolicy { .. }
+        | CatalogCommand::CreateHub { .. } => created(records, output),
         CatalogCommand::AddRecord(_)
         | CatalogCommand::AddPart(_)
         | CatalogCommand::ImportRecord(_)
@@ -794,11 +801,17 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::MergeHubs(_)
         | CatalogCommand::Batch(_)
         | CatalogCommand::Import(_)
-        | CatalogCommand::HubToSeries(_) => records,
+        | CatalogCommand::HubToSeries(_)
+        | CatalogCommand::TemporaryPlacesInSearch => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
+        }
+        CatalogCommand::TemporaryPlace(_) => {
+            let outcomes = as_variant!(output, CatalogOutput::TemporaryPlaces);
+            let done = (outcomes.into_iter().flatten()).filter(|one| one.result.is_done());
+            records.ids(E::Item, done.map(|one| one.item.0))
         }
         CatalogCommand::CallNumbers(_)
         | CatalogCommand::KeepNumbers(_)

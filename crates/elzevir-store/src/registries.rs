@@ -85,6 +85,7 @@ const SUBLOCATIONS: Table = Table {
                     WHERE from_sublocation = ?1 OR to_sublocation = ?1)
                  + (SELECT count(*) FROM items_without_renewal WHERE sublocation_id = ?1)
                  + (SELECT count(*) FROM course_item_rules WHERE sublocation_id = ?1)
+                 + (SELECT count(*) FROM item_temporary_places WHERE sublocation_id = ?1)
                  + (SELECT count(*) FROM sip_sort_rules WHERE sublocation_id = ?1)
                  + (SELECT count(*) FROM branch_new_item_places WHERE sublocation_id = ?1)",
     delete: "DELETE FROM sublocations WHERE id = ?1",

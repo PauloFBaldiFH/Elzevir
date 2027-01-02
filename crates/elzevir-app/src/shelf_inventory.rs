@@ -7,6 +7,7 @@ use elzevir_domain::inventory::InventoryProblem;
 use elzevir_domain::shelf_order::ShelfScheme;
 use elzevir_domain::shelf_reading::ShelfRange;
 use jiff::Zoned;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::inventory::{InventoryArea, InventoryFilters};
@@ -325,15 +326,16 @@ pub trait ShelfInventories: Send + Sync {
         id: ShelfSessionId,
     ) -> Result<Option<ShelfSessionPage>, ShelfInventoryError>;
 
-    /// The books the session `id` expects and nobody read in it, in shelf order: `limit`
-    /// of them from `offset`, and how many there are (item 27).
+    /// The books the session expects `on` a day and nobody read in it, in shelf order: `limit`
+    /// of them from `offset`, and how many there are (item 27). One that stands in another
+    /// place on that day is expected there.
     ///
     /// # Errors
     ///
     /// [`ShelfInventoryError::Unavailable`] when the database cannot be read.
     fn shelf_missing(
         &self,
-        id: ShelfSessionId,
+        on: (ShelfSessionId, Date),
         offset: usize,
         limit: usize,
     ) -> Result<Option<ShelfList<ShelfMissing>>, ShelfInventoryError>;
