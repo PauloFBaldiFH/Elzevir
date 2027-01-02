@@ -320,6 +320,7 @@ fn another_barcode_keeps_where_the_item_came_from() {
         let mut items = std::mem::take(&mut model.items).into_marc();
         items[1].barcode = Some("NEW".to_owned());
         items[1].call_number = Some("869".to_owned());
+        items[1].origin = elzevir_app::item_origin::ItemOrigin::default();
         model.items = items.into();
     });
     assert!(!written[1].contains("Doação"), "{}", written[1]);

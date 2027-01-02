@@ -810,7 +810,9 @@ fn an_unedited_batch_keeps_the_i1_digest_and_the_original_iso_records() {
     // how many characters of the title do not count. Opening and ending the import are
     // audited, and each record names its import (undoing-an-import.md, items 1 and 6). The one
     // record with a cancelled ISBN or ISSN keeps it as a statement (cancelled-numbers.md).
-    assert_eq!(catalog.digest().unwrap(), "c2de1f5dac6482f6");
+    // Since where an Item came from (items.md, items 49 to 55), the Items keep who they came
+    // from and the day of their replacement price.
+    assert_eq!(catalog.digest().unwrap(), "c98cd3fe39fb6fce");
     catalog.shutdown().unwrap();
     assert!(
         export(data) == FIXTURE,
