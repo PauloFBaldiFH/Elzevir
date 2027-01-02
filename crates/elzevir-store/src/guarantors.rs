@@ -42,7 +42,17 @@ pub(crate) fn apply(connection: &Connection, command: &PatronCommand) -> Applied
             )?;
             set(connection, *patron, guarantors)
         }
-        PatronCommand::SetRelationships(names) => set_relationships(connection, names),
+        PatronCommand::SetRelationships {
+            names,
+            read: as_read,
+        } => {
+            crate::read_marks::unchanged(
+                as_read.as_ref(),
+                || relationships(connection).map(|stored| Some(ReadMark::of(&stored))),
+                PatronRefusal::FormStale,
+            )?;
+            set_relationships(connection, names)
+        }
         _ => Err(refused(PatronRefusal::UnknownPatron)),
     }
 }

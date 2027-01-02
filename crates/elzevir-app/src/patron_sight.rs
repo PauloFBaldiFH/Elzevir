@@ -201,7 +201,7 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         | PatronCommand::ChangeCategory(_)
         | PatronCommand::ChangeField(_)
         | PatronCommand::ChangeTemplate(_)
-        | PatronCommand::SetRelationships(_)
+        | PatronCommand::SetRelationships { .. }
         | PatronCommand::CountSignIn { .. }
         | PatronCommand::NoteActivity { .. }
         | PatronCommand::ApplyRetention { .. }

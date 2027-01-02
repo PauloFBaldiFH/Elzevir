@@ -157,6 +157,14 @@ pub(crate) fn last_day(connection: &Connection, task: Task) -> rusqlite::Result<
     Ok(day(claimed).or_else(|| day(done)))
 }
 
+/// The day of the oldest run of `task` the history keeps.
+fn first_try(connection: &Connection, task: Task) -> rusqlite::Result<Option<Date>> {
+    connection
+        .prepare_cached("SELECT day FROM task_runs WHERE task = ?1 ORDER BY id LIMIT 1")?
+        .query_row([task.as_str()], |row| parsed(row, 0))
+        .optional()
+}
+
 /// Most days off that a task makes up for.
 const MOST_DAYS_OFF: usize = 60;
 
@@ -246,6 +254,7 @@ impl TaskHistory for ElzevirStore {
                 Ok(TaskPast {
                     last,
                     last_done: last_day(c, task)?,
+                    first_try: first_try(c, task)?,
                 })
             })
             .map_err(|error: rusqlite::Error| TaskReadError(error.to_string()))

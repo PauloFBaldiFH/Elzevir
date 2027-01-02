@@ -104,7 +104,10 @@ fn library(dir: &tempfile::TempDir) -> Library {
     let minors = category(&store, "Infantil", GuaranteeRule::Required, false);
     run(
         &store,
-        PatronCommand::SetRelationships(vec!["mother".to_owned(), "father".to_owned()]),
+        PatronCommand::SetRelationships {
+            names: vec!["mother".to_owned(), "father".to_owned()],
+            read: None,
+        },
     )
     .unwrap();
     Library {
@@ -321,7 +324,10 @@ fn categories_and_anonymizing_take_the_links_away() {
     // A relationship that left the list stays on its link (edge case 5).
     run(
         &library.store,
-        PatronCommand::SetRelationships(vec!["father".to_owned()]),
+        PatronCommand::SetRelationships {
+            names: vec!["father".to_owned()],
+            read: None,
+        },
     )
     .unwrap();
     assert_eq!(

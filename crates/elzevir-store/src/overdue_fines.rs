@@ -3,6 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, OverduesCharged};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::tasks::Unread;
 use elzevir_domain::account::fine_rule;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
@@ -13,15 +14,16 @@ use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::rule_branch::LoanBranches;
 use jiff::Zoned;
 use jiff::civil::Date;
-use rusqlite::Connection;
-use rusqlite::types::Type;
+use rusqlite::{Connection, Row};
 
 use crate::accounts::{FineNow, OverdueLoan, charge_overdue};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
+use crate::left_unread::LeftUnread;
 use crate::loan_branch::places;
 use crate::loans::{USE_DAYS_MODE, find_patron};
+use crate::renewals::zoned;
 use crate::{CommandFailed, StoreError};
 
 /// A loan whose fine is worked out.
@@ -166,6 +168,7 @@ pub(crate) fn overdue_fine(
 fn loans_out(
     connection: &Connection,
     (branches, today): (LoanBranches, Date),
+    left: &mut LeftUnread,
 ) -> rusqlite::Result<Vec<LateLoan>> {
     let mut statement = connection.prepare(
         "SELECT l.id, l.patron_id, l.item_id, i.policy_id, i.replacement_price_cents, l.due,
@@ -174,32 +177,32 @@ fn loans_out(
          WHERE i.lost = 0
          ORDER BY l.patron_id, l.id",
     )?;
-    statement
-        .query_map([], |row| {
-            let due: String = row.get(5)?;
-            let due = elzevir_domain::moment::stored(&due).map_err(|error: jiff::Error| {
-                rusqlite::Error::FromSqlConversionFailure(5, Type::Text, error.into())
-            })?;
-            Ok(LateLoan {
-                loan: row.get(0)?,
-                patron: PatronId(row.get(1)?),
-                item: row.get(2)?,
-                branch: branches.of_loan(&places(row, 6)?),
-                policy: current_policy(
-                    connection,
-                    ItemId(row.get(2)?),
-                    PolicyId(row.get(3)?),
-                    today,
-                )?,
-                replacement_price: row.get(4)?,
-                due,
-            })
-        })?
-        .collect()
+    let read = |row: &Row<'_>| {
+        Ok(LateLoan {
+            loan: row.get(0)?,
+            patron: PatronId(row.get(1)?),
+            item: row.get(2)?,
+            branch: branches.of_loan(&places(row, 6)?),
+            policy: current_policy(
+                connection,
+                ItemId(row.get(2)?),
+                PolicyId(row.get(3)?),
+                today,
+            )?,
+            replacement_price: row.get(4)?,
+            due: zoned(&row.get::<_, String>(5)?, 5)?,
+        })
+    };
+    let mut rows = statement.query([])?;
+    let mut loans = Vec::new();
+    while let Some(row) = rows.next()? {
+        loans.extend(left.skip(Unread::Loan(row.get(0)?), read(row))?);
+    }
+    Ok(loans)
 }
 
 /// Applies `circ.charge_overdues`: brings the fine of every loan overdue at `at` to what
-/// it is worth then.
+/// it is worth then. A loan that cannot be read is left (docs/specs/operations/tasks.md, item 6a).
 ///
 /// Koha: `misc/cronjobs/fines.pl` (`Getoverdues`, `CalcFine`, `UpdateFine`), with the
 /// patrons in order as `Getoverdues` sorts them, which matters under `MaxFine`.
@@ -212,24 +215,22 @@ pub(crate) fn charge_overdues(
     let rules = read_rules(connection).map_err(storage)?;
     let mut charged = OverduesCharged::default();
     let of = (policy.loan_branches(), at.date());
-    for late in loans_out(connection, of).map_err(storage)? {
+    let mut left = LeftUnread::default();
+    for late in loans_out(connection, of, &mut left).map_err(storage)? {
         if late.due >= *at {
             continue;
         }
+        let run = (FineMoment::DailyRun, policy);
+        let fine = left
+            .alone(connection, Unread::Loan(late.loan), || {
+                update_overdue_fine(connection, &rules, &late, at, run)
+            })
+            .map_err(storage)?;
+        let Some(fine) = fine else { continue };
         charged.overdue += 1;
-        if update_overdue_fine(
-            connection,
-            &rules,
-            &late,
-            at,
-            (FineMoment::DailyRun, policy),
-        )
-        .map_err(storage)?
-        .is_some()
-        {
-            charged.charged += 1;
-        }
+        charged.charged += usize::from(fine.is_some());
     }
+    charged.unread = left.into_vec();
     Ok(WriteOutput::Circulation(
         CirculationOutput::OverduesCharged(charged),
     ))

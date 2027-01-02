@@ -21,6 +21,7 @@ use elzevir_app::notices::{NoticeAbout, NoticeQueue};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, PatronRefusal, ReadingHistory,
 };
+use elzevir_app::tasks::Unread;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_notice::{
@@ -252,11 +253,21 @@ impl Library {
     }
 
     fn run(&self, day: &str) -> usize {
+        let (queued, unread) = self.run_leaving(day);
+        assert_eq!(unread, [], "every loan can be read");
+        queued
+    }
+
+    /// The same, with the loans it could not read.
+    fn run_leaving(&self, day: &str) -> (usize, Vec<Unread>) {
         match submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::QueueDueNotices { at: at(day) }),
         ) {
-            Ok(WriteOutput::Circulation(CirculationOutput::DueNoticesQueued { queued })) => queued,
+            Ok(WriteOutput::Circulation(CirculationOutput::DueNoticesQueued {
+                queued,
+                unread,
+            })) => (queued, unread),
             other => panic!("{other:?}"),
         }
     }
@@ -330,6 +341,36 @@ fn a_loan_due_in_the_patrons_days_gives_one_notice_from_its_branch() {
         pending[0].items[0].due.as_ref().unwrap().date(),
         date(2026, 12, 5)
     );
+}
+
+/// docs/specs/operations/tasks.md, item 6a.
+#[test]
+fn a_loan_that_cannot_be_read_is_left_and_the_others_get_their_notices() {
+    let library = library();
+    for (cardnumber, barcode) in [("1", "0001"), ("2", "0002"), ("3", "0003")] {
+        let patron = library.patron(cardnumber, Some("ana@example.org"));
+        library
+            .set(DueNoticeOwner::Patron(patron), before(3, false))
+            .unwrap();
+        library.lend(barcode, patron, library.central, "2026-11-21");
+    }
+    let database = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    let bad: i64 = database
+        .query_row(
+            "UPDATE loans SET due = '' WHERE item_id = (SELECT id FROM items WHERE barcode = '0002')
+             RETURNING id",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let (queued, unread) = library.run_leaving("2026-12-02");
+    assert_eq!((queued, unread), (2, vec![Unread::Loan(bad)]));
+    let told: Vec<String> = library
+        .queued()
+        .into_iter()
+        .map(|notice| notice.3)
+        .collect();
+    assert_eq!(told, ["0001", "0003"]);
 }
 
 #[test]

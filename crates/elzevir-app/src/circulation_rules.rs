@@ -39,6 +39,7 @@ use crate::loans::{
 use crate::notices::{NoticeId, NoticeOutcome};
 use crate::read_mark::ReadMark;
 use crate::staff::{Permission, StaffId};
+use crate::tasks::Unread;
 use crate::undo_checkout::{CheckoutUndone, UndoCheckout, UndoRefusal};
 
 /// Most rules one change may set.
@@ -999,6 +1000,8 @@ pub enum CirculationOutput {
     OverdueNoticesQueued {
         /// Notices queued.
         queued: usize,
+        /// The loans it could not read.
+        unread: Vec<Unread>,
     },
     /// A category's notices before and on the due date were set.
     DueNoticesSet,
@@ -1006,6 +1009,8 @@ pub enum CirculationOutput {
     DueNoticesQueued {
         /// Notices queued.
         queued: usize,
+        /// The loans it could not read.
+        unread: Vec<Unread>,
     },
     /// How many notices of enrolments about to end the daily run queued.
     ExpiryNoticesQueued {
@@ -1022,6 +1027,8 @@ pub enum CirculationOutput {
         queued: usize,
         /// Reminders not yet sent that no hold waited for any more, taken away.
         dropped: usize,
+        /// The holds it could not read.
+        unread: Vec<Unread>,
     },
     /// Whether the message about an account was queued.
     AccountMessageQueued {
@@ -1034,25 +1041,31 @@ pub enum CirculationOutput {
         renewed: usize,
         /// Loans looked at and not renewed.
         refused: usize,
+        /// The loans it could not read.
+        unread: Vec<Unread>,
     },
 }
 
 /// What the run of long overdue Items did.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LongOverdueMarked {
     /// Items declared lost.
     pub lost: usize,
     /// Of those, the ones charged for.
     pub charged: usize,
+    /// The loans it could not read.
+    pub unread: Vec<Unread>,
 }
 
 /// What the daily run of overdue fines did.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OverduesCharged {
     /// Loans overdue.
     pub overdue: usize,
     /// Loans whose fine is charged now.
     pub charged: usize,
+    /// The loans it could not read.
+    pub unread: Vec<Unread>,
 }
 
 /// Why a circulation command was refused.

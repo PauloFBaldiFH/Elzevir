@@ -260,6 +260,20 @@ impl Task {
     pub const fn has_runs(self) -> bool {
         !matches!(self, Self::Backup | Self::RemoteCopy)
     }
+
+    /// Whether the only records this task leaves out are those it could not read, so that one
+    /// left needs somebody to look at it (item 19). The automatic renewals also leave the loans
+    /// that the rules refuse.
+    const fn leaves_only_unread(self) -> bool {
+        matches!(
+            self,
+            Self::Fines
+                | Self::OverdueNotices
+                | Self::DueNotices
+                | Self::HoldReminders
+                | Self::LongOverdue
+        )
+    }
 }
 
 /// A run in the history.
@@ -454,6 +468,35 @@ impl TaskOutcome {
     }
 }
 
+/// A record a run could not read and left behind, by its number (item 6a). None of them is a
+/// patron: the number goes to the log of the server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Unread {
+    /// A loan.
+    Loan(i64),
+    /// A hold.
+    Hold(i64),
+}
+
+impl Unread {
+    /// What it is, as the log names it.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Loan(_) => "loan",
+            Self::Hold(_) => "hold",
+        }
+    }
+
+    /// Its number.
+    #[must_use]
+    pub const fn number(self) -> i64 {
+        match self {
+            Self::Loan(number) | Self::Hold(number) => number,
+        }
+    }
+}
+
 /// One line of the history.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaskRun {
@@ -480,6 +523,8 @@ pub struct TaskPast {
     pub last: Option<TaskRun>,
     /// The last day it was done, whether or not a run says so (item 8).
     pub last_done: Option<Date>,
+    /// The day of the oldest run the history keeps, however it ended.
+    pub first_try: Option<Date>,
 }
 
 /// Runs of a task on one page of its history.
@@ -630,8 +675,12 @@ pub enum Behind {
     Failed,
     /// It found the database damaged (item 24a).
     Damaged,
+    /// It did the rest of its work, and left these many records it could not read (item 6a).
+    Unread(u64),
     /// It has not been done since this day, which is before yesterday.
     Since(Date),
+    /// It was first tried on this day, which is before yesterday, and never ended.
+    Never(Date),
 }
 
 /// Whether a task needs attention at `now`, the moment in the library's time zone (item 19).
@@ -655,6 +704,9 @@ pub fn behind(
     if task == Task::DatabaseCheck && last.is_some_and(|run| run.left_out > 0) {
         return Some(Behind::Damaged);
     }
+    if let Some(run) = last.filter(|run| run.left_out > 0 && task.leaves_only_unread()) {
+        return Some(Behind::Unread(run.left_out));
+    }
     let up = now.timestamp().duration_since(schedule.up_since) >= GRACE;
     let expected = if task.cadence() == Cadence::Scheduled {
         // A long copy that is being made is not late.
@@ -662,16 +714,18 @@ pub fn behind(
             return None;
         }
         schedule.expected?
-    } else if task.cadence() == Cadence::Monthly {
+    } else if task.cadence() == Cadence::Monthly && past.last_done.is_some() {
         now.date()
             .checked_sub((MONTH + MONTHLY_SLACK).days())
             .ok()?
     } else {
         now.date().yesterday().ok()?
     };
-    past.last_done
-        .filter(|day| up && *day < expected && task.cadence() != Cadence::EachMinute)
-        .map(Behind::Since)
+    let late = |day: &Date| up && *day < expected && task.cadence() != Cadence::EachMinute;
+    match past.last_done {
+        Some(day) => Some(day).filter(late).map(Behind::Since),
+        None => past.first_try.filter(late).map(Behind::Never),
+    }
 }
 
 /// What the staff home says of the backup, for whoever answers for the library.
@@ -776,6 +830,7 @@ mod tests {
         TaskPast {
             last: None,
             last_done: Some(day.parse().unwrap()),
+            first_try: None,
         }
     }
 
@@ -820,6 +875,84 @@ mod tests {
         assert_eq!(behind(Task::Fines, on, up, &done("2026-12-30"), &now), None);
     }
 
+    /// Item 19: the first run was cut in the middle, and no other ended since.
+    #[test]
+    fn a_task_that_never_ended_is_late_from_its_first_try() {
+        let now = at("2026-12-23T10:10:00[America/Sao_Paulo]");
+        let up = up_since("2026-12-20T08:00:00[America/Sao_Paulo]");
+        let tried = |day: i8, outcome| TaskPast {
+            last: Some(TaskRun {
+                day: now.date(),
+                started: now.timestamp(),
+                ended: None,
+                outcome,
+                handled: 0,
+                left_out: 0,
+                asked_by: None,
+            }),
+            last_done: None,
+            first_try: Some(jiff::civil::date(2026, 12, day)),
+        };
+        let of = |task, past: &TaskPast| behind(task, TaskSwitch::On, up, past, &now);
+        let since = |day| Some(Behind::Never(jiff::civil::date(2026, 12, day)));
+        for outcome in [Some(TaskOutcome::Interrupted), None] {
+            assert_eq!(of(Task::Fines, &tried(20, outcome)), since(20));
+            assert_eq!(of(Task::RestoreRehearsal, &tried(20, outcome)), since(20));
+            // Yesterday's may still end today.
+            assert_eq!(of(Task::Fines, &tried(22, outcome)), None);
+        }
+        let cut = tried(20, Some(TaskOutcome::Interrupted));
+        // The server has just started and is catching up, or the library turned it off.
+        let started = up_since("2026-12-23T09:30:00[America/Sao_Paulo]");
+        let fines = Task::Fines;
+        assert_eq!(behind(fines, TaskSwitch::On, started, &cut, &now), None);
+        assert_eq!(behind(fines, TaskSwitch::Off, up, &cut, &now), None);
+        // A backup answers for its chosen days.
+        let chosen = TaskSchedule {
+            expected: Some(jiff::civil::date(2026, 12, 22)),
+            ..up
+        };
+        let backup = |past| behind(Task::Backup, TaskSwitch::On, chosen, past, &now);
+        assert_eq!(backup(&cut), since(20));
+        assert_eq!(
+            backup(&tried(22, Some(TaskOutcome::Interrupted))),
+            None,
+            "it was tried on its day"
+        );
+    }
+
+    /// Item 19: a record that could not be read needs somebody, and a refused renewal does not.
+    #[test]
+    fn what_a_task_could_not_read_needs_attention() {
+        let now = at("2026-12-23T08:10:00[America/Sao_Paulo]");
+        let up = up_since("2026-12-23T08:00:00[America/Sao_Paulo]");
+        let left = |left_out| TaskPast {
+            last: Some(TaskRun {
+                day: now.date(),
+                started: now.timestamp(),
+                ended: Some(now.timestamp()),
+                outcome: Some(TaskOutcome::Done),
+                handled: 5,
+                left_out,
+                asked_by: None,
+            }),
+            last_done: Some(now.date()),
+            first_try: None,
+        };
+        let of = |task, left_out| behind(task, TaskSwitch::On, up, &left(left_out), &now);
+        for task in [
+            Task::Fines,
+            Task::OverdueNotices,
+            Task::DueNotices,
+            Task::HoldReminders,
+            Task::LongOverdue,
+        ] {
+            assert_eq!(of(task, 2), Some(Behind::Unread(2)), "{task:?}");
+            assert_eq!(of(task, 0), None, "{task:?}");
+        }
+        assert_eq!(of(Task::AutoRenewals, 2), None);
+    }
+
     #[test]
     fn a_failure_needs_attention_until_a_run_goes_well() {
         let up = up_since("2026-12-23T08:00:00[America/Sao_Paulo]");
@@ -835,6 +968,7 @@ mod tests {
                 asked_by: None,
             }),
             last_done: Some(jiff::civil::date(2026, 12, 22)),
+            first_try: None,
         };
         let of = |outcome| behind(Task::Fines, TaskSwitch::On, up, &ended(outcome), &now);
         assert_eq!(of(TaskOutcome::Failed), Some(Behind::Failed));
@@ -846,7 +980,7 @@ mod tests {
         found.last.as_mut().unwrap().left_out = 1;
         let of = |task| behind(task, TaskSwitch::On, up, &found, &now);
         assert_eq!(of(Task::DatabaseCheck), Some(Behind::Damaged));
-        assert_eq!(of(Task::Fines), None);
+        assert_eq!(of(Task::AutoRenewals), None);
     }
 
     /// Item 21: a copy follows the days the library chose, not every day.

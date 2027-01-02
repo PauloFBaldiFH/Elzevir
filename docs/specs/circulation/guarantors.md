@@ -15,7 +15,7 @@ Task 8.3 is delivered in four parts:
 
 ### Relationships and categories (8.3a)
 
-1. **Relationships.** The library keeps one list of relationships, such as "mother", "father" or "legal guardian": 1 to 100 characters each, at most 50, without repeats. A link names one of them. With an empty list, a link has no relationship, as in Koha with an empty `borrowerRelationship`. The list is edited on the categories screen, one per line; a name already used by a link may leave the list, and the links keep it.
+1. **Relationships.** The library keeps one list of relationships, such as "mother", "father" or "legal guardian": 1 to 100 characters each, at most 50, without repeats. A link names one of them. With an empty list, a link has no relationship, as in Koha with an empty `borrowerRelationship`. The list is edited on the categories screen, one per line; a name already used by a link may leave the list, and the links keep it. The whole list is one field, so its form carries the mark of what it showed: who saves from a page opened before someone else's change is refused, and what they typed stays ([interaction patterns](../interface/interaction-patterns.md), 1.10, item 7).
 2. **Category rules.** Each category says whether its patrons may have guarantors: **never** (the default), **allowed** (Koha's `can_be_guarantee`), or **required** (Koha: `ChildNeedsGuarantor` for a category of children or one that `can_be_guarantee`). Separately, it says whether its patrons may **be** guarantors: yes by default; no for a category of minors (Koha refuses a guarantor whose category type is `C`, `child_guarantor`). The Elzevir keeps these per category, where Koha mixes a category type with one global preference.
 
 ### The guarantors of a patron (8.3a)

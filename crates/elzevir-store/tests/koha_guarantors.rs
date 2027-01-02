@@ -194,7 +194,10 @@ fn the_library_s_own_relationships_stay_first() {
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
     run(
         &store,
-        PatronCommand::SetRelationships(vec!["tutor".to_owned(), "mãe".to_owned()]),
+        PatronCommand::SetRelationships {
+            names: vec!["tutor".to_owned(), "mãe".to_owned()],
+            read: None,
+        },
     );
     let plan = the_plan();
     for batch in plan.batches() {

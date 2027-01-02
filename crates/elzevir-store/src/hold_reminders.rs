@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use elzevir_app::circulation_rules::CirculationOutput;
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::tasks::Task;
+use elzevir_app::tasks::{Task, Unread};
 use elzevir_domain::due_notice::Transports;
 use elzevir_domain::expiry_notice::{Reach, ways};
 use elzevir_domain::hold_reminder::last_days_to_remind;
@@ -17,8 +17,10 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
 use jiff::civil::Date;
+use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::left_unread::LeftUnread;
 use crate::notice_destinations::destinations;
 use crate::notices::first_run_today;
 use crate::{CommandFailed, StoreError};
@@ -84,9 +86,10 @@ struct Waiting {
 fn waiting(
     connection: &Connection,
     (first, last): (Date, Date),
+    left: &mut LeftUnread,
 ) -> rusqlite::Result<BTreeMap<Key, Waiting>> {
     let mut statement = connection.prepare_cached(
-        "SELECT h.patron_id, h.pickup_id, h.expires_on, h.item_id, d.email, d.sms
+        "SELECT h.patron_id, h.pickup_id, h.expires_on, h.item_id, d.email, d.sms, h.id
          FROM holds h
          LEFT JOIN due_notice_preferences d
              ON d.patron_id = h.patron_id AND d.kind = 'HOLD_REMINDER'
@@ -96,9 +99,12 @@ fn waiting(
     let mut rows = statement.query(params![first.to_string(), last.to_string()])?;
     let mut found: BTreeMap<Key, Waiting> = BTreeMap::new();
     while let Some(row) = rows.next()? {
-        let until: String = row.get(2)?;
-        // A last day the store wrote is always readable; anything else has none to tell.
-        let Ok(until) = until.parse() else { continue };
+        let until = row.get::<_, String>(2)?.parse().map_err(|error| {
+            rusqlite::Error::FromSqlConversionFailure(2, Type::Text, Box::new(error))
+        });
+        let Some(until) = left.skip(Unread::Hold(row.get(6)?), until)? else {
+            continue;
+        };
         let key = Key {
             patron: PatronId(row.get(0)?),
             branch: row.get(1)?,
@@ -167,7 +173,12 @@ fn remind(
     Ok(ways.len())
 }
 
-fn queue(connection: &Connection, at: &Zoned, days: u32) -> rusqlite::Result<usize> {
+fn queue(
+    connection: &Connection,
+    at: &Zoned,
+    days: u32,
+    left: &mut LeftUnread,
+) -> rusqlite::Result<usize> {
     let today = at.date();
     if days == 0 {
         // Turned on again, the choice reminds of the day only.
@@ -188,7 +199,7 @@ fn queue(connection: &Connection, at: &Zoned, days: u32) -> rusqlite::Result<usi
         return Ok(0);
     };
     let mut queued = 0;
-    for (key, holds) in waiting(connection, days)? {
+    for (key, holds) in waiting(connection, days, left)? {
         queued += remind(connection, key, &holds, at)?;
     }
     Ok(queued)
@@ -206,9 +217,14 @@ pub(crate) fn queue_hold_reminders(
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let dropped = drop_stale(connection, at.date()).map_err(StoreError::from)?;
     let days = policy.hold_reminder_days().value;
-    let queued = queue(connection, at, days).map_err(StoreError::from)?;
+    let mut left = LeftUnread::default();
+    let queued = queue(connection, at, days, &mut left).map_err(StoreError::from)?;
     Ok(WriteOutput::Circulation(
-        CirculationOutput::HoldRemindersQueued { queued, dropped },
+        CirculationOutput::HoldRemindersQueued {
+            queued,
+            dropped,
+            unread: left.into_vec(),
+        },
     ))
 }
 
@@ -222,7 +238,7 @@ pub(crate) fn impact(
     let Some((_, day)) = last_days_to_remind(today, None, days) else {
         return Ok(None);
     };
-    let found = waiting(connection, (day, day))?;
+    let found = waiting(connection, (day, day), &mut LeftUnread::default())?;
     let patrons: BTreeSet<PatronId> = found.keys().map(|key| key.patron).collect();
     let told: BTreeSet<PatronId> = found
         .iter()

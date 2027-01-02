@@ -158,6 +158,12 @@ pub(crate) enum Event {
     /// The history of the tasks could not be written for a run of this task, or for the runs
     /// a stopped server left (docs/specs/operations/tasks.md).
     TaskNotRecorded(Option<elzevir_app::tasks::Task>),
+    /// A loan or a hold that a task could not read and left behind
+    /// (docs/specs/operations/tasks.md, item 6a).
+    TaskRecordUnread {
+        task: elzevir_app::tasks::Task,
+        record: elzevir_app::tasks::Unread,
+    },
     /// What the running version has could not be recorded (what-changed.md, item 4).
     VersionNotRecorded,
     /// Patrons moved to the next category by their age; `None` when the run failed.
@@ -709,6 +715,15 @@ fn admin_handler_failed(instance: &str) {
     tracing::warn!(target: TARGET, institution = "local", instance, event = "admin.handler_failed", "administrative handler failed");
 }
 
+fn task_record_unread(
+    instance: &str,
+    task: elzevir_app::tasks::Task,
+    record: elzevir_app::tasks::Unread,
+) {
+    let (task, kind, number) = (task.as_str(), record.kind(), record.number());
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "task.record_unread", task, kind, number, "a record cannot be read, and the task went on without it");
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ReturnClaims(done) => return_claims(instance, done),
@@ -789,6 +804,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::MissedSearchesNotKept => missed_searches_not_kept(instance),
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),
         Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
+        Event::TaskRecordUnread { task, record } => task_record_unread(instance, task, record),
         Event::VersionNotRecorded => version_not_recorded(instance),
         Event::PatronsMovedByAge(done) => patrons_moved(instance, done),
         Event::NoticesSent { by, sent, failed } => notices_sent(instance, by, (sent, failed)),

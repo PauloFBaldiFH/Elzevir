@@ -856,7 +856,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::ChangeCategory(change) => families::category(change, output),
         PatronCommand::ChangeField(_)
         | PatronCommand::ChangeTemplate(_)
-        | PatronCommand::SetRelationships(_)
+        | PatronCommand::SetRelationships { .. }
         | PatronCommand::RegistrationsTold { .. } => Touched::Nothing(Untouched::NoHistory),
         PatronCommand::Add(_) | PatronCommand::AddAlike(_) => {
             as_variant!(output, PatronOutput::Added)

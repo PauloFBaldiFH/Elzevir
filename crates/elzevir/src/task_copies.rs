@@ -230,6 +230,8 @@ impl TaskHistory for History {
             if run.outcome == Some(TaskOutcome::Done) {
                 past.last_done = past.last_done.or(Some(run.day));
             }
+            // The newest comes first, so the oldest is what stays.
+            past.first_try = Some(run.day);
             past.last.get_or_insert(run);
         }
         Ok(past)

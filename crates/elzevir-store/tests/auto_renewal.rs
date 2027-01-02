@@ -20,6 +20,7 @@ use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::tasks::Unread;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -241,13 +242,22 @@ impl Library {
     /// The run on `day`, with the base and notices of the library's file: how many
     /// renewed and refused.
     fn run(&self, day: &str) -> (usize, usize) {
+        let (renewed, refused, unread) = self.run_leaving(day);
+        assert_eq!(unread, [], "every loan can be read");
+        (renewed, refused)
+    }
+
+    /// The same, with the loans it could not read.
+    fn run_leaving(&self, day: &str) -> (usize, usize, Vec<Unread>) {
         match submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::AutoRenew { at: at(day) }),
         ) {
-            Ok(WriteOutput::Circulation(CirculationOutput::AutoRenewed { renewed, refused })) => {
-                (renewed, refused)
-            }
+            Ok(WriteOutput::Circulation(CirculationOutput::AutoRenewed {
+                renewed,
+                refused,
+                unread,
+            })) => (renewed, refused, unread),
             other => panic!("{other:?}"),
         }
     }
@@ -379,6 +389,32 @@ fn a_loan_is_renewed_once_due_until_its_last_renewal() {
         library.loan("0001"),
         result("2027-01-02", 2, Some("too_many"))
     );
+}
+
+/// docs/specs/operations/tasks.md, item 6a.
+#[test]
+fn a_loan_that_cannot_be_read_is_left_and_the_others_are_renewed() {
+    let library = library();
+    for (cardnumber, barcode) in [("1", "0001"), ("2", "0002"), ("3", "0003")] {
+        let patron = library.patron(cardnumber, None);
+        library.lend(barcode, patron, "2026-11-21");
+    }
+    let bad: i64 = library
+        .database()
+        .query_row(
+            "UPDATE loans SET issued_at = 'once'
+             WHERE item_id = (SELECT id FROM items WHERE barcode = '0002') RETURNING id",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        library.run_leaving("2026-12-05"),
+        (2, 0, vec![Unread::Loan(bad)])
+    );
+    assert_eq!(library.loan("0001"), result("2026-12-19", 1, None));
+    assert_eq!(library.loan("0002"), result("2026-12-05", 0, None));
+    assert_eq!(library.loan("0003"), result("2026-12-19", 1, None));
 }
 
 #[test]

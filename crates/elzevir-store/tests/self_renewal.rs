@@ -379,7 +379,10 @@ fn what_the_guarantees_owe_stops_it() {
             },
         },
     ));
-    run(PatronCommand::SetRelationships(vec!["mother".to_owned()]));
+    run(PatronCommand::SetRelationships {
+        names: vec!["mother".to_owned()],
+        read: None,
+    });
     let mother = library.patron("M1", library.category, TODAY);
     let child = library.patron("C1", library.category, TODAY);
     run(PatronCommand::SetGuarantors {
