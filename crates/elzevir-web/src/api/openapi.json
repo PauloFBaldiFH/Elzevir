@@ -4060,6 +4060,14 @@
             "format": "date",
             "description": "The last day, when it is due."
           },
+          "from_hour": {
+            "type": "string",
+            "description": "From which hour of the first day (HH:MM); absent for whole days."
+          },
+          "until_hour": {
+            "type": "string",
+            "description": "Until which hour of the last day (HH:MM), midnight for its end; absent for whole days."
+          },
           "pickup": {
             "type": "string",
             "description": "The branch where it is picked up."

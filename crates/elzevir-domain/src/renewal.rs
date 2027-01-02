@@ -243,8 +243,8 @@ pub enum RenewalRefusal {
     /// docs/specs/circulation/bookings.md, item 15); not overridden.
     #[error("the item is booked from {from}")]
     Booked {
-        /// The first day of the booking.
-        from: jiff::civil::Date,
+        /// When the booking begins.
+        from: jiff::civil::DateTime,
     },
     /// The rules give the renewed loan no later due date than the one it has, as past a hard due
     /// date (docs/specs/circulation/renewal.md, item 5a); not overridden. Koha renews it, and

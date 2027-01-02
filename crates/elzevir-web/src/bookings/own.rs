@@ -21,7 +21,6 @@ use serde::Deserialize;
 
 use crate::circulation::now;
 use crate::patron_login::{current_patron, no_store};
-use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::Live;
 use crate::{AppState, render};
@@ -89,13 +88,7 @@ async fn list(
         .into_iter()
         .map(|line| OpacBookingRow {
             booking: line.booking.0,
-            days: t.get_texts(
-                "booking-days",
-                &[
-                    ("first", &shown(t, line.period.from.date())),
-                    ("last", &shown(t, line.period.to.date())),
-                ],
-            ),
+            days: super::when::text(t, &line.period),
             title: line.title,
             pickup: line.pickup_name,
         })

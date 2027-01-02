@@ -1,0 +1,31 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/copies_and_desks_switch.pl
+# copy	case	the columns of article_requests, but the ids	debit_id
+# charge	case	the columns of its line	created_on is the date of the line
+copy	asked with nothing said	title=NULL author=NULL volume=NULL issue=NULL date=NULL pages=NULL chapters=NULL patron_notes=NULL status='REQUESTED' notes=NULL format='PHOTOCOPY' urls=NULL cancellation_reason=NULL toc_request='0' created_on='now' updated_on='now'	yes
+charge	asked with nothing said	debit_type_code='ARTICLE_REQUEST' amount='2.500000' amountoutstanding='2.500000' status=NULL description='' note='' branchcode='FICTSWA' interface='opac'	yes
+copy	asked with everything	title='Um artigo' author='Ficticia, A.' volume='3' issue='2' date='1999' pages='10-20' chapters='4' patron_notes='Uma linha\nOutra' status='REQUESTED' notes=NULL format='SCAN' urls=NULL cancellation_reason=NULL toc_request='1' created_on='now' updated_on='now'	yes
+charge	asked with everything	debit_type_code='ARTICLE_REQUEST' amount='2.500000' amountoutstanding='2.500000' status=NULL description='' note='' branchcode='FICTSWA' interface='opac'	yes
+copy	pending	title='Um artigo' author='Ficticia, A.' volume='3' issue='2' date='1999' pages='10-20' chapters='4' patron_notes='Uma linha\nOutra' status='PENDING' notes=NULL format='SCAN' urls=NULL cancellation_reason=NULL toc_request='1' created_on='now' updated_on='now'	yes
+charge	pending	debit_type_code='ARTICLE_REQUEST' amount='2.500000' amountoutstanding='2.500000' status=NULL description='' note='' branchcode='FICTSWA' interface='opac'	yes
+copy	processing	title='Um artigo' author='Ficticia, A.' volume='3' issue='2' date='1999' pages='10-20' chapters='4' patron_notes='Uma linha\nOutra' status='PROCESSING' notes=NULL format='SCAN' urls=NULL cancellation_reason=NULL toc_request='1' created_on='now' updated_on='now'	yes
+charge	processing	debit_type_code='ARTICLE_REQUEST' amount='2.500000' amountoutstanding='2.500000' status=NULL description='' note='' branchcode='FICTSWA' interface='opac'	yes
+copy	completed	title='Um artigo' author='Ficticia, A.' volume='3' issue='2' date='1999' pages='10-20' chapters='4' patron_notes='Uma linha\nOutra' status='COMPLETED' notes=NULL format='SCAN' urls='https://a.example/1\nhttps://a.example/2' cancellation_reason=NULL toc_request='1' created_on='now' updated_on='now'	yes
+charge	completed	debit_type_code='ARTICLE_REQUEST' amount='2.500000' amountoutstanding='2.500000' status=NULL description='' note='' branchcode='FICTSWA' interface='opac'	yes
+copy	canceled	title=NULL author=NULL volume=NULL issue=NULL date=NULL pages=NULL chapters=NULL patron_notes=NULL status='CANCELED' notes='Porque sim' format='PHOTOCOPY' urls=NULL cancellation_reason='FICT' toc_request='0' created_on='now' updated_on='now'	yes
+charge	canceled	debit_type_code='ARTICLE_REQUEST' amount='2.500000' amountoutstanding='0.000000' status='REFUNDED' description='' note='' branchcode='FICTSWA' interface='opac'	yes
+reasons	'NOT_FOUND'='O exemplar não pôde ser localizado nas prateleiras' 'DAMAGED'='O exemplar foi encontrado muito danificado para atender à solicitação de artigo' 'OPAC'='Cancelado na página do usuário do OPAC'
+# desk	name	of branch
+desk	'Terreo'	A
+desk	'Terreo'	A
+desk	'Andar'	B
+desk	'Some'	A
+desk	''	A
+# hold	case	table	found	pickup	desk
+hold	queue	reserves	NULL	A	NULL
+hold	a	reserves	'W'	A	a
+hold	b	reserves	'W'	A	b
+hold	none	reserves	'W'	A	NULL
+hold	gone	reserves	'W'	A	NULL
+hold	transit	reserves	'T'	A	a
+hold	done	old_reserves	'F'	A	a
+hold	cancelled	old_reserves	'W'	A	a

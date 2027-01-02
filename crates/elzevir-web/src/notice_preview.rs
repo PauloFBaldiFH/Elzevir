@@ -17,6 +17,7 @@ use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::booking::BookedPeriod;
+use elzevir_domain::booking_notices::BookingNotice;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::interlibrary::RequestKind;
 use elzevir_domain::interlibrary_notices::RequestNotice;
@@ -328,15 +329,9 @@ impl Sample<'_> {
                 title: self.t.get("notices-sample-title-1"),
                 reason: self.t.get("notices-sample-hold-reason"),
             }),
-            NoticeTextKind::Booking(notice) => NoticeAbout::Booking(BookingAbout {
-                notice,
-                title: self.t.get("notices-sample-title-1"),
-                period: BookedPeriod::days(
-                    self.now.saturating_add(7.days()).date(),
-                    self.now.saturating_add(9.days()).date(),
-                ),
-                reason: given("notices-sample-hold-reason"),
-            }),
+            NoticeTextKind::Booking(notice) => {
+                NoticeAbout::Booking(self.booking(notice, given("notices-sample-hold-reason")))
+            }
             NoticeTextKind::Claim
             | NoticeTextKind::Order
             | NoticeTextKind::OrderClaim
@@ -344,6 +339,19 @@ impl Sample<'_> {
                 return None;
             }
         })
+    }
+
+    /// A booking of three days, a week from now.
+    fn booking(&self, notice: BookingNotice, reason: Option<String>) -> BookingAbout {
+        BookingAbout {
+            notice,
+            title: self.t.get("notices-sample-title-1"),
+            period: BookedPeriod::days(
+                self.now.saturating_add(7.days()).date(),
+                self.now.saturating_add(9.days()).date(),
+            ),
+            reason,
+        }
     }
 
     /// A request between libraries or for a copy, with what is said of it.

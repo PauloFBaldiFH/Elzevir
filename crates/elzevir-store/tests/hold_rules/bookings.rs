@@ -24,7 +24,7 @@ use elzevir_app::undo_checkout::UndoCheckout;
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::checkout::Confirm;
 use elzevir_domain::renewal::RenewalRefusal;
-use jiff::civil::Date;
+use jiff::civil::{Date, time};
 use jiff::{ToSpan as _, Zoned};
 
 use super::*;
@@ -134,7 +134,30 @@ impl Bookings {
             item: item.map(ItemId),
             first: day(first),
             last: day(last),
+            hours: None,
             pickup: self.library.central,
+        }
+    }
+
+    /// Books any copy for `patron` from one hour of today to another.
+    fn make_by_the_hour(
+        &self,
+        patron: PatronId,
+        (from, until): (i8, i8),
+    ) -> Result<BookingDone, BookingRefused> {
+        let hour = |hour| time(hour, 0, 0, 0);
+        let command = BookingCommand::Make {
+            patron,
+            instance: self.library.instance,
+            wish: BookingWish {
+                hours: Some((hour(from), hour(until))),
+                ..self.wish(None, (0, 0))
+            },
+            at: moment(0),
+        };
+        match self.book(command)? {
+            BookingOutput::Booking(done) => Ok(*done),
+            other => panic!("{other:?}"),
         }
     }
 
@@ -281,7 +304,7 @@ fn exception() -> DeskException {
 fn taken(free_from: Option<i64>) -> impl Fn(&BookingRefused) -> bool {
     move |refusal| {
         matches!(refusal, BookingRefused::Rules(BookingRefusal::Taken { free_from: day_, .. })
-            if *day_ == free_from.map(day))
+            if *day_ == free_from.map(|days| day(days).at(0, 0, 0, 0)))
     }
 }
 
@@ -467,8 +490,8 @@ fn a_loan_goes_until_the_day_before_the_booking() {
     bookings.rules(&[("bookings_lead_period", Some("2"))]);
     bookings.make(booker, (Some(1), (8, 9))).unwrap();
     let asked = Confirm::Booked {
-        from: day(8),
-        until: Some(day(5)),
+        from: day(8).at(0, 0, 0, 0),
+        until: Some(day(5).at(23, 59, 0, 0)),
     };
     assert_eq!(bookings.asked(other, "0001"), [asked]);
     // The whole period goes through the exception of the desk alone.
@@ -595,7 +618,7 @@ fn a_renewal_stops_at_the_booking_of_somebody_else_as_on_the_oracle() {
         }));
         match reason {
             "booked" => {
-                let from = day(begins);
+                let from = day(begins).at(0, 0, 0, 0);
                 let refusal = RenewRefusal::Refused(RenewalRefusal::Booked { from });
                 assert_eq!(renewed, Err(CirculationRefusal::Renew(refusal)), "{case:?}");
             }
@@ -626,7 +649,7 @@ fn a_hold_waits_for_the_copy_that_is_booked_and_the_desk_is_told() {
     let returned = bookings.check_in("0001");
     assert_eq!(
         returned.booked,
-        Some((day(2), bookings.library.central)),
+        Some((day(2).at(0, 0, 0, 0), bookings.library.central)),
         "{returned:?}"
     );
     let booking = bookings.open()[0].booking;
@@ -858,4 +881,48 @@ fn a_patron_cancels_only_their_own_booking() {
     cancel(owner).unwrap();
     assert!(bookings.open().is_empty());
     assert!(cancel(owner).is_err());
+}
+
+/// What is lent by the hour is booked by the hour (items 30 to 34).
+#[test]
+fn a_booking_by_the_hour_stands_between_the_loans_of_the_day() {
+    let bookings = Bookings::new(1);
+    let [booker, other] = ["1", "2"].map(|card| bookings.library.patron(card));
+    assert_eq!(
+        bookings.make_by_the_hour(booker, (14, 16)),
+        Err(BookingRefused::NotByTheHour)
+    );
+    bookings.rules(&[("lengthunit", Some("hours")), ("issuelength", Some("5"))]);
+    let made = bookings.make_by_the_hour(booker, (14, 16)).unwrap();
+    assert_eq!(made.period.until(), day(0).at(16, 0, 0, 0));
+    // The next one begins when it is over.
+    let refused = bookings.make_by_the_hour(other, (15, 17)).unwrap_err();
+    assert!(
+        matches!(&refused, BookingRefused::Rules(BookingRefusal::Taken { free_from, .. })
+            if *free_from == Some(day(0).at(16, 0, 0, 0))),
+        "{refused:?}"
+    );
+    bookings.make_by_the_hour(other, (16, 18)).unwrap();
+
+    // It is 10:00, and five hours would reach it.
+    let asked = Confirm::Booked {
+        from: day(0).at(14, 0, 0, 0),
+        until: Some(day(0).at(13, 59, 0, 0)),
+    };
+    assert_eq!(bookings.asked(other, "0001"), [asked]);
+    let lent = bookings
+        .check_out(other, "0001", |request| request.confirmed = true)
+        .unwrap();
+    assert_eq!(lent.due.datetime(), day(0).at(13, 59, 0, 0));
+    // The loan ends in time, so both keep their copy.
+    assert!(bookings.copies().iter().all(|(_, item)| *item == Some(1)));
+    bookings.check_in("0001");
+
+    // The booker comes at three, and has it until it is over.
+    let three = |request: &mut CheckoutRequest| {
+        request.at = moment(0).checked_add(5.hours()).unwrap();
+    };
+    let lent = bookings.check_out(booker, "0001", three).unwrap();
+    assert_eq!(lent.due.datetime(), day(0).at(15, 59, 0, 0));
+    assert_eq!(bookings.copies().len(), 1);
 }

@@ -23,9 +23,10 @@ use elzevir_domain::renewal::{RenewalExceptions, RenewalRefusal};
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{I18n, Notice};
 use jiff::Zoned;
-use jiff::civil::Date;
+use jiff::civil::DateTime;
 
 use crate::AppState;
+use crate::bookings::when::begins;
 use crate::circulation::{due_text, money, refusal_notices, refused};
 use crate::circulation_rules::{Names, names};
 use crate::patrons::shown;
@@ -502,15 +503,15 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
 }
 
 /// The parts of a loan to who booked the Item, before the first day of the booking.
-fn own_booking(t: &I18n, from: Date) -> Explained {
+fn own_booking(t: &I18n, from: DateTime) -> Explained {
     let next = "loan-next-confirm-own-booking";
     by_booking(t, from, "checkout-confirm-own-booking", next)
 }
 
 /// The parts of a reason that is a booking from `from`.
-fn by_booking(t: &I18n, from: Date, why: &str, next: &str) -> Explained {
+fn by_booking(t: &I18n, from: DateTime, why: &str, next: &str) -> Explained {
     line(
-        t.get_with(why, "date", &shown(t, from)),
+        t.get_with(why, "date", &begins(t, from)),
         t.get("loan-source-booking"),
         t.get(next),
     )
@@ -518,13 +519,20 @@ fn by_booking(t: &I18n, from: Date, why: &str, next: &str) -> Explained {
 
 /// The parts of a loan that reaches the days somebody else booked
 /// (docs/specs/circulation/bookings.md, items 11 and 12).
-fn booked(t: &I18n, (from, until): (Date, Option<Date>), sources: &Sources<'_>) -> Explained {
-    let from = shown(t, from);
+fn booked(
+    t: &I18n,
+    (from, until): (DateTime, Option<DateTime>),
+    sources: &Sources<'_>,
+) -> Explained {
+    let from = begins(t, from);
     match until {
         Some(until) => line(
             t.get_texts(
                 "checkout-confirm-booked-until",
-                &[("from", &from), ("until", &shown(t, until))],
+                &[
+                    ("from", &from),
+                    ("until", &t.forms().due(t.language(), until)),
+                ],
             ),
             t.get("loan-source-booking"),
             t.get("loan-next-confirm-shortened"),

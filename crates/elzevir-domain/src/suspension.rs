@@ -212,6 +212,15 @@ pub fn lends_by_the_hour(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
     effective_rule(rules, RuleKind::Lengthunit, at).is_some_and(|unit| unit.value == "hours")
 }
 
+/// Whether some loan that `at` covers is by the hour
+/// (docs/specs/circulation/bookings.md, item 30).
+#[must_use]
+pub fn may_lend_by_the_hour(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
+    !everywhere(rules, RuleKind::Lengthunit, at, |unit| {
+        unit != Some("hours")
+    })
+}
+
 /// Whether the `finedays` that applies at `at` suspends nobody because the longest suspension
 /// (`maxsuspensiondays`) is zero days for every loan there
 /// (docs/specs/circulation/rules.md, item 16a). An empty value is no limit.

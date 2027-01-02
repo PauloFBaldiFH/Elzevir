@@ -82,6 +82,10 @@ pub(crate) struct Typed {
     pub(crate) pickup: String,
     pub(crate) first: String,
     pub(crate) last: String,
+    /// From which hour, where a booking may have one.
+    pub(crate) from_hour: String,
+    /// Until which hour.
+    pub(crate) until_hour: String,
     pub(crate) note: String,
     /// The name of this sending of the form.
     pub(crate) send: String,
@@ -113,6 +117,8 @@ impl Typed {
             pickup: field("pickup"),
             first: field("first-day"),
             last: field("last-day"),
+            from_hour: field("from-hour"),
+            until_hour: field("until-hour"),
             note: field("note"),
             send: field("send"),
         }

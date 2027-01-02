@@ -148,6 +148,30 @@ fn create(
     }))
 }
 
+/// Makes a desk of Koha's, unless the branch has one with its name; says whether it did
+/// (item 16).
+pub(crate) fn create_new(
+    connection: &Connection,
+    desk: (&str, BranchId),
+) -> rusqlite::Result<bool> {
+    create(connection, desk).map(|made| made.is_ok())
+}
+
+/// Says that a hold of Koha's waits at the desk of `branch` with this name (item 17).
+pub(crate) fn wait_at_named(
+    connection: &Connection,
+    hold: i64,
+    (name, branch): (&str, BranchId),
+) -> rusqlite::Result<()> {
+    let desk = all(connection)?
+        .into_iter()
+        .find(|desk| desk.branch == branch && elzevir_domain::names::same(&desk.name, name));
+    connection
+        .prepare_cached("UPDATE holds SET branch_desk_id = ?2 WHERE id = ?1")?
+        .execute(params![hold, desk.map(|desk| desk.id.0)])
+        .map(drop)
+}
+
 fn change(
     connection: &Connection,
     asked: &BranchDeskChange,

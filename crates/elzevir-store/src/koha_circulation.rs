@@ -11,7 +11,7 @@ use elzevir_app::koha_migration::{
 };
 use elzevir_app::loans::RenewalChannel;
 use elzevir_app::patrons::PatronOutput;
-use elzevir_domain::catalog::MatchRule;
+use elzevir_domain::catalog::{BranchId, MatchRule};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_migration::{Keyed, key, set_key};
@@ -34,9 +34,21 @@ pub(crate) fn apply(
             Err(why) => done.loans_left.push((loan.issue_id, why)),
         }
     }
+    crate::koha_volumes::add_volumes(connection, &batch.volumes, &mut done)?;
     for hold in &batch.holds {
         match add_hold(connection, hold, &hold.reserve_id.to_string())? {
-            Ok(Some(_)) => done.holds += 1,
+            Ok(Some(id)) => {
+                done.holds += 1;
+                if let Some(volume) = &hold.volume {
+                    if crate::koha_volumes::ask_for(connection, id, volume)
+                        .map_err(StoreError::from)?
+                    {
+                        done.volumes.holds += 1;
+                    } else {
+                        done.volumes.holds_on_none += 1;
+                    }
+                }
+            }
             Ok(None) => done.already_migrated += 1,
             Err(why) => done.holds_left.push((hold.reserve_id, why)),
         }
@@ -259,7 +271,7 @@ fn add_loan(connection: &Connection, loan: &KohaLoan) -> Result<Found<bool>, Sto
         ],
     )?;
     if let Some(renewed_at) = &loan.renewed_at {
-        let counted = crate::loan_renewals::Counted::at(elzevir_domain::catalog::BranchId(branch));
+        let counted = crate::loan_renewals::Counted::at(BranchId(branch));
         let made = (connection.last_insert_rowid(), item, counted);
         crate::loan_renewals::note(connection, made, renewed_at, RenewalChannel::Imported)?;
     }
@@ -378,6 +390,9 @@ pub(crate) fn add_hold(
     )?;
     let id = connection.last_insert_rowid();
     set_key(connection, Keyed::ActiveHold, number, id)?;
+    if let Some(desk) = &hold.desk {
+        crate::branch_desks::wait_at_named(connection, id, (desk, BranchId(pickup)))?;
+    }
     if let Some(at) = &hold.cancellation_requested_at {
         connection.execute(
             "INSERT INTO hold_cancellation_requests (hold_id, requested_at) VALUES (?1, ?2)",

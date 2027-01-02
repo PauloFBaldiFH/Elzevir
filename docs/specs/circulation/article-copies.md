@@ -61,6 +61,8 @@ A patron asks for the copy of an article, a chapter or a table of contents of so
 
 `koha-article-copies-oracle.tsv`, recorded on Koha 26.05.06 by `tools/koha-parity/article_copies.pl`: 29 joins of rules, 14 counts against a limit, 5 rules by branch, and 19 steps with the account after each.
 
+`koha-copies-and-desks-switch-oracle.tsv`, by `tools/koha-parity/copies_and_desks_switch.pl`: how Koha keeps a request in each state, with the line of its charge, for the switch.
+
 ## 7. Edge cases
 
 1. Two people take a step at once: the second is refused, with the page as it is now.
