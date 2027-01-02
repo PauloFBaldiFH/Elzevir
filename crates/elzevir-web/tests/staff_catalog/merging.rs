@@ -55,6 +55,10 @@ async fn the_merge_dialog_finds_an_authority_of_the_same_class_and_shows_the_dec
     assert!(chosen.contains("3 Works and 4 records change."));
     assert!(chosen.contains("1 Work names both and keeps one link."));
     assert!(chosen.contains("<p>3 as author · 1 as subject</p>"));
+    // Both have a record: what happens to them, and the other half that merges too.
+    assert!(chosen.contains("Both have an authority record."));
+    assert!(chosen.contains("an authority that 3 Works name, which merges too"));
+    assert!(chosen.contains("The merge can be undone."));
     assert!(
         chosen
             .contains("“Assis, Machado de, 1839-1908” becomes a variant form of “Assunção, Maria”")
@@ -137,7 +141,7 @@ async fn merging_sends_both_versions_and_answers_refusals_in_words() {
     assert!(
         body(records)
             .await
-            .contains("Both have an authority record. Review the two records before merging them.")
+            .contains("Only authorities of the same class merge")
     );
 
     let subject = send(

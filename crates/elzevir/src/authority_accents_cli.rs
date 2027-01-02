@@ -8,9 +8,9 @@ use elzevir_app::authorities::AuthorityReader as _;
 use elzevir_app::authority_accents::{AccentPair, AccentPlan, plan};
 use elzevir_app::authority_merge::AuthorityMerge;
 use elzevir_app::authority_unlink::LinkedAuthority;
-use elzevir_app::catalog::{CatalogCommand, CatalogRefusal};
-use elzevir_app::commands::{WriteCommand, WriteRefusal};
-use elzevir_store::{CommandFailed, ElzevirStore};
+use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::commands::WriteCommand;
+use elzevir_store::ElzevirStore;
 
 use crate::server_config::{ServeArgs, Settings};
 
@@ -76,6 +76,11 @@ fn join(store: &ElzevirStore, pair: &AccentPair) -> Result<Option<&'static str>,
     ) else {
         return Ok(Some("it changed meanwhile"));
     };
+    // The catalog can merge them, and shows what becomes of the two records before it does.
+    let records = store.two_records(merged).map_err(|e| e.to_string())?;
+    if records.is_some() {
+        return Ok(Some("both have an authority record"));
+    }
     let merge = CatalogCommand::MergeAuthorities(Box::new(AuthorityMerge {
         pair: merged,
         from_version,
@@ -87,9 +92,6 @@ fn join(store: &ElzevirStore, pair: &AccentPair) -> Result<Option<&'static str>,
         .wait();
     match answer {
         Ok(_) => Ok(None),
-        Err(CommandFailed::Rejected(WriteRefusal::Catalog(
-            CatalogRefusal::MergeBothHaveRecords,
-        ))) => Ok(Some("both have an authority record")),
         Err(error) => Err(error.to_string()),
     }
 }

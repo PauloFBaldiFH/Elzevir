@@ -12,7 +12,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::authorities::{AgentView, AuthorityReader, SubjectView};
 use elzevir_app::authority_duplicates::likely;
 use elzevir_app::authority_impact::{AuthorityImpact, ImpactScope};
-use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
+use elzevir_app::authority_merge::{AuthorityMerge, MergedPair, TwoRecords};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::editing::Edit;
@@ -260,6 +260,7 @@ struct Chosen {
     into: Option<MergeSide>,
     problem: Option<&'static str>,
     both: u64,
+    records: Option<TwoRecords>,
 }
 
 fn choose(
@@ -272,6 +273,7 @@ fn choose(
         into: None,
         problem: Some(problem),
         both: 0,
+        records: None,
     };
     if into == from {
         return Ok(refused("merge-error-itself"));
@@ -291,10 +293,15 @@ fn choose(
         }
         _ => return Ok(refused("merge-error-kind")),
     };
+    let records = reader.two_records(pair)?;
+    if records.is_some_and(|both| !both.same_class) {
+        return Ok(refused("merge-error-kind"));
+    }
     Ok(Chosen {
         into: Some(kept.side),
         problem: None,
         both: count(reader.named_by_both(pair)?),
+        records,
     })
 }
 
@@ -381,6 +388,7 @@ fn build(
 impl Built {
     /// The dialog; the field keeps what was typed, never a chosen authority's number.
     fn dialog(self, t: &I18n, from: LinkedAuthority, query: String) -> AuthorityMergeDialog<'_> {
+        let records = self.chosen.as_ref().and_then(|(_, picked)| picked.records);
         let (into, problem, both, swap) = match self.chosen {
             Some((authority, picked)) => {
                 let swap = picked.into.as_ref().map(|_| MergeSwap {
@@ -413,6 +421,7 @@ impl Built {
             likely: self.likely,
             problem,
             both,
+            other_half: records.map(|both| count(both.other_works)),
             swap,
         }
     }

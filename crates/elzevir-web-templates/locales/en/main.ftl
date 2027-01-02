@@ -17895,6 +17895,11 @@ merge-both = { $count ->
 }
 merge-variant = “{ $removed }” becomes a variant form of “{ $kept }”, so searches for it still find these records.
 merge-deleted = The removed authority is deleted, and links to it lead to the kept one.
+merge-two-records = Both have an authority record. The record of the one removed is set aside, and its variant forms, identifiers, notes and relations go to the kept one. { $works ->
+    [0] The merge can be undone.
+    [one] That record also describes an authority that one Work names, which merges too. The merge can be undone.
+   *[other] That record also describes an authority that { $works } Works name, which merges too. The merge can be undone.
+}
 merge-swap = Swap
 merge-swap-label = Keep this one and remove the other
 merge-confirm = Merge
@@ -17903,7 +17908,6 @@ merge-failed = The authorities could not be merged. Try again.
 merge-not-found = No authority of the same class starts with that.
 merge-error-itself = Choose another authority: this is the same one.
 merge-error-kind = Only authorities of the same class merge: a person with a person, a topic with a topic.
-merge-error-records = Both have an authority record. Review the two records before merging them.
 merge-with-it = Merge with it…
 
 ## Merging blocks of the catalog (docs/specs/catalog/record-merge.md, section 8)
@@ -18199,8 +18203,8 @@ unused-authorities-total = { $count ->
    *[other] { $count } unused authorities
 }
 unused-authorities-records = { $count ->
-    [one] One more has its own authority record and waits to be linked, so it is not listed.
-   *[other] { $count } more have their own authority record and wait to be linked, so they are not listed.
+    [one] One more has its own authority record, so it is not in this list.
+   *[other] { $count } more have their own authority record, so they are not in this list.
 }
 unused-authorities-variants = { $count ->
     [one] 1 variant form
@@ -18219,6 +18223,11 @@ unused-authorities-in-use = A Work now names “{ $heading }”. Nothing was del
 unused-authorities-has-record = “{ $heading }” has its own authority record. Nothing was deleted.
 unused-authorities-outdated = The list was out of date. Nothing was deleted; here it is again.
 unused-authorities-nothing = Select at least one authority to delete.
+unused-records-title = Authorities with a record that no Work names
+unused-records-hint = They may be the library’s authority file waiting for its headings. Deleting one deletes its record too and cannot be undone here; the file it came from stays and can be imported again.
+unused-records-link = See them
+unused-records-back = Authorities without a record
+unused-records-delete-label = Delete this authority and its record
 tool-authority-linking = Link headings to authority records
 authority-linking-title = Link headings to authority records
 authority-linking-hint = Catalog headings that repeat the authorized form or a variant of exactly one authority record go into that record's authority: their Works move to it and the old heading stays as a variant form. Nothing is written until you confirm.

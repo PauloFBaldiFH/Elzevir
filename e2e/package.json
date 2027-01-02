@@ -33,6 +33,7 @@
     "catalog-merge": "node catalog-merge.mjs",
     "catalog-undo": "node catalog-undo.mjs",
     "authority-page": "node authority-page.mjs",
+    "authority-records": "node authority-records.mjs",
     "edition-contributor": "node edition-contributor.mjs",
     "item-grid-batch": "node item-grid-batch.mjs",
     "pile-cataloging": "node pile-cataloging.mjs",

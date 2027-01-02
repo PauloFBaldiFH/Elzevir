@@ -465,7 +465,7 @@ impl<'c> Batch<'c> {
             let id: Option<i64> = self
                 .c
                 .prepare_cached(
-                    "SELECT id FROM authority_nodes
+                    "SELECT node FROM authority_record_keys
                      WHERE origin = ?1 AND agency = ?2 AND external_id = ?3",
                 )?
                 .query_row(params![origin, key.agency, key.number], |row| row.get(0))
@@ -768,7 +768,7 @@ impl<'c> Batch<'c> {
         let id = self
             .c
             .prepare_cached(
-                "SELECT id FROM authority_nodes
+                "SELECT node FROM authority_record_keys
                  WHERE origin = ?1 AND agency = ?2 AND external_id = ?3",
             )?
             .query_row(params![origin, agency, number], |row| row.get(0))

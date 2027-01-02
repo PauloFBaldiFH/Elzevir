@@ -1,0 +1,124 @@
+# Koha 26.05.06 (Version 26.0506000), MARC21, Zebra. Scenario O12: two authorities that each have a record are merged, B is kept. Invented records only.
+# Preferences: AuthorityMergeMode=loose, AuthorityMergeLimit=50, AutoLinkBiblios=0, AuthoritiesLog=1, IncludeSeeFromInSearches=0, AuthorityControlledIndicators=default.
+# Code path: authorities/merge.pl op=cud-merge: TransformHtmlToMarc(form); leader copied from B; ModAuthority(B, record, PERSO_NAME); merge({mergefrom=>A, MARCfrom, mergeto=>B, MARCto=>record}); DelAuthority({authid=>A, skip_merge=>1}).
+# The same module calls were run from a script, not through the browser; the form was rebuilt from createMergeHash and the template.
+# Form defaults (merge-record.inc, merge-record.js): every field and subfield of the reference record (B) is ticked; none of the other record (A) is. Nothing of A is kept unless ticked by hand.
+# ORG stands for the MARC organization code, YYMMDD for the date in 008. 005 (time) and 999 (title numbers) are left out. 001 and $9 use A/B/C/T1/T2.
+# Columns: stage, record, field tag and indicators (# is blank), subfields or value. Lines "form" show what the form ticks; lines "lookup" are checks.
+before	A	LDR/05	n
+before	A	001	A
+before	A	003	ORG
+before	A	008	YYMMDD|| aca||aabn           | a|a     d
+before	A	040 ##	a=ORG|c=ORG
+before	A	100 1#	a=Ficticia, Ana O12
+before	A	400 1#	a=Ana, a Ficticia O12
+before	A	400 1#	a=Ficticia, A. O12
+before	A	500 1#	a=Inventado, Caio O12|9=C
+before	A	670 ##	a=Dicionario de exemplo O12
+before	A	678 ##	a=Escreveu sobre hortas O12.
+before	A	942 ##	a=PERSO_NAME
+before	B	LDR/05	n
+before	B	001	B
+before	B	003	ORG
+before	B	008	YYMMDD|| aca||aabn           | a|a     d
+before	B	040 ##	a=ORG|c=ORG
+before	B	100 1#	a=Ficticia, Ana O12,|d=1950-
+before	B	400 1#	a=Ana, a Ficticia O12
+before	B	670 ##	a=Enciclopedia de exemplo O12
+before	B	942 ##	a=PERSO_NAME
+before	C	LDR/05	n
+before	C	001	C
+before	C	003	ORG
+before	C	008	YYMMDD|| aca||aabn           | a|a     d
+before	C	040 ##	a=ORG|c=ORG
+before	C	100 1#	a=Inventado, Caio O12
+before	C	500 1#	a=Ficticia, Ana O12|9=A
+before	C	942 ##	a=PERSO_NAME
+before	T1	LDR/05	n
+before	T1	001	T1
+before	T1	100 1#	a=Ficticia, Ana O12|9=A
+before	T1	245 10	a=Titulo O12 um
+before	T1	600 10	a=Ficticia, Ana O12|x=Hortas|9=A
+before	T2	LDR/05	n
+before	T2	001	T2
+before	T2	245 00	a=Titulo O12 dois
+before	T2	700 1#	a=Ficticia, Ana O12,|d=1950-|9=B|4=ill
+before	lookup	titles found by index for A	1
+before	lookup	titles found by index for B	1
+form	B	001	ticked: control field
+form	B	003	ticked: control field
+form	B	005	ticked: control field
+form	B	008	ticked: control field
+form	B	040	ticked: a=ORG|c=ORG
+form	B	100	ticked: a=Ficticia, Ana O12,|d=1950-
+form	B	400	ticked: a=Ana, a Ficticia O12
+form	B	670	ticked: a=Enciclopedia de exemplo O12
+form	B	942	ticked: a=PERSO_NAME
+form	A	001	not ticked: control field
+form	A	003	not ticked: control field
+form	A	005	not ticked: control field
+form	A	008	not ticked: control field
+form	A	040	not ticked: a=ORG|c=ORG
+form	A	100	not ticked: a=Ficticia, Ana O12
+form	A	400	not ticked: a=Ana, a Ficticia O12
+form	A	400	not ticked: a=Ficticia, A. O12
+form	A	500	not ticked: a=Inventado, Caio O12|9=C
+form	A	670	not ticked: a=Dicionario de exemplo O12
+form	A	678	not ticked: a=Escreveu sobre hortas O12.
+form	A	942	not ticked: a=PERSO_NAME
+after	A	gone	
+after	B	LDR/05	n
+after	B	001	B
+after	B	003	ORG
+after	B	008	YYMMDD|| aca||aabn           | a|a     d
+after	B	040 ##	a=ORG|c=ORG
+after	B	100 1#	a=Ficticia, Ana O12,|d=1950-
+after	B	400 1#	a=Ana, a Ficticia O12
+after	B	670 ##	a=Enciclopedia de exemplo O12
+after	B	942 ##	a=PERSO_NAME
+after	C	LDR/05	n
+after	C	001	C
+after	C	003	ORG
+after	C	008	YYMMDD|| aca||aabn           | a|a     d
+after	C	040 ##	a=ORG|c=ORG
+after	C	100 1#	a=Inventado, Caio O12
+after	C	500 1#	a=Ficticia, Ana O12|9=A
+after	C	942 ##	a=PERSO_NAME
+after	T1	LDR/05	n
+after	T1	001	T1
+after	T1	100 1#	a=Ficticia, Ana O12,|d=1950-|9=B
+after	T1	245 10	a=Titulo O12 um
+after	T1	600 10	a=Ficticia, Ana O12,|d=1950-|x=Hortas|9=B
+after	T2	LDR/05	n
+after	T2	001	T2
+after	T2	245 00	a=Titulo O12 dois
+after	T2	700 1#	a=Ficticia, Ana O12,|d=1950-|4=ill|9=B
+after	lookup	titles changed by merge(A into B)	1
+after	lookup	GetAuthority(A)	nothing
+after	lookup	auth_header row for A	no
+after	lookup	deletedauth_header row for A	yes
+after	lookup	deletedauth_header.authtypecode	PERSO_NAME
+after	lookup	deletedauth_header.heading	Ficticia, Ana O12
+after	lookup	deletedauth_header.origincode	NULL
+after	lookup	deletedauth_header.authtrees	NULL
+after	lookup	deletedauth_header.linkid	NULL
+after-deletedauth_header	A	LDR/05	d
+after-deletedauth_header	A	001	A
+after-deletedauth_header	A	003	ORG
+after-deletedauth_header	A	008	YYMMDD|| aca||aabn           | a|a     d
+after-deletedauth_header	A	040 ##	a=ORG|c=ORG
+after-deletedauth_header	A	100 1#	a=Ficticia, Ana O12
+after-deletedauth_header	A	400 1#	a=Ana, a Ficticia O12
+after-deletedauth_header	A	400 1#	a=Ficticia, A. O12
+after-deletedauth_header	A	500 1#	a=Inventado, Caio O12|9=C
+after-deletedauth_header	A	670 ##	a=Dicionario de exemplo O12
+after-deletedauth_header	A	678 ##	a=Escreveu sobre hortas O12.
+after-deletedauth_header	A	942 ##	a=PERSO_NAME
+after	lookup	deletedauth_header.marcxml contains the number of B	no
+after	lookup	need_merge_authorities rows naming A	0
+after	lookup	action_logs rows for A (AUTHORITIES)	ADD,MODIFY,DELETE
+after	lookup	action_logs DELETE row for A contains the number of B	no
+after	lookup	C 500 $9 names	A
+after	lookup	C 500 $9 target exists	no
+after	lookup	titles found by index for A	0
+after	lookup	titles found by index for B	2

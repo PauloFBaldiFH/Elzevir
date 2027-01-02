@@ -1740,9 +1740,6 @@ pub enum CatalogRefusal {
     /// A merge named authorities of different kinds.
     #[error("only authorities of the same kind can be merged")]
     MergeKindDiffers,
-    /// Both authorities of a merge have an independent authority record.
-    #[error("both authorities have an authority record")]
-    MergeBothHaveRecords,
     /// A Work names an authority sent to be deleted, by its heading.
     #[error("`{0}` is in use by a work")]
     AuthorityInUse(String),

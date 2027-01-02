@@ -47,6 +47,15 @@ impl MergedPair {
     }
 }
 
+/// What a merge of two authorities that each have a record does besides (items 70 to 75).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TwoRecords {
+    /// How many Works name the other authority of the record set aside, which merges too.
+    pub other_works: usize,
+    /// Whether they are records of the same class: a name and a title do not merge.
+    pub same_class: bool,
+}
+
 /// `catalog.merge_authorities`: merges `pair.from` into `pair.into` if both are still at
 /// the versions the screen read (item 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

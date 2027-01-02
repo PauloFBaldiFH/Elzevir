@@ -236,8 +236,9 @@ fn the_list_leaves_out_used_authorities_and_those_an_authority_record_keeps() {
             (subject(&store, "Pomares"), "Pomares", Some("lcsh")),
         ]
     );
-    // Cardoso and Quintais wait for linking under their authority record (item 24).
-    assert_eq!(found.with_records, 2);
+    // Cardoso and Quintais are one authority record, in the other list (items 24 and 77).
+    let recorded: Vec<_> = found.recorded.iter().map(|row| row.authority).collect();
+    assert_eq!(recorded, vec![agent(&store, "Cardoso, Rui")]);
 }
 
 #[test]

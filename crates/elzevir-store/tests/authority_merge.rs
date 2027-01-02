@@ -558,7 +558,7 @@ fn the_export_writes_the_kept_heading() {
 }
 
 #[test]
-fn an_independent_record_moves_and_two_records_refuse() {
+fn an_independent_record_moves_to_the_one_kept() {
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
     add(
@@ -571,13 +571,8 @@ fn an_independent_record_moves_and_two_records_refuse() {
             topic("Cultivo", &[]),
         ],
     );
-    let (hortas, horticultura, cultivo) = (
-        subject(&store, "Hortas"),
-        subject(&store, "Horticultura"),
-        subject(&store, "Cultivo"),
-    );
+    let (hortas, horticultura) = (subject(&store, "Hortas"), subject(&store, "Horticultura"));
     give_record(&dir, "fic-1", hortas.0, None);
-    give_record(&dir, "fic-2", cultivo.0, None);
 
     merge(&store, subjects_pair(hortas, horticultura, &store)).unwrap();
     assert_eq!(
@@ -588,20 +583,6 @@ fn an_independent_record_moves_and_two_records_refuse() {
         ),
         subject_version(&store, horticultura),
         "the record moved to the kept subject, at its new version (item 6)"
-    );
-
-    assert_eq!(
-        refusal(merge(&store, subjects_pair(horticultura, cultivo, &store))),
-        CatalogRefusal::MergeBothHaveRecords
-    );
-    assert_eq!(
-        number(
-            &store,
-            "SELECT count(*) FROM subjects WHERE id = ?1",
-            horticultura.0
-        ),
-        1,
-        "a refusal writes nothing"
     );
 }
 

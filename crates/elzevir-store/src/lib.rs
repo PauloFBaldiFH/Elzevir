@@ -33,6 +33,7 @@ mod authority_notes;
 mod authority_own_identifiers;
 mod authority_own_relations;
 mod authority_page;
+mod authority_records_aside;
 mod authority_relatives;
 mod authority_same_name;
 mod authority_search_terms;

@@ -64,6 +64,8 @@ struct Observed<'a> {
     key: &'a ControlKey,
     projection: String,
     id: Option<i64>,
+    /// Whether a merge set its record aside for the one `id` names.
+    aside: bool,
     occurrences: BTreeSet<Occurrence>,
 }
 
@@ -77,25 +79,27 @@ fn can_review(c: &Connection, actor: i64, doc: &Document) -> Result<bool, String
     ).map_err(|_| UNAVAILABLE.into())
 }
 
+/// The record `key` names, if the catalog has it as `projection` says, and whether a merge
+/// set it aside for another, which is then the one named (authority-merge.md, item 73).
 fn existing_node(
     c: &Connection,
     origin: &str,
     key: &ControlKey,
     projection: &str,
     position: usize,
-) -> Result<Option<i64>, String> {
+) -> Result<Option<(i64, bool)>, String> {
     let existing = c
         .query_row(
-            "SELECT n.id,n.projection,n.subject_version=s.row_version AND n.agent_version IS a.row_version
-             FROM authority_nodes n JOIN subjects s ON s.id=n.subject_id LEFT JOIN agents a ON a.id=n.agent_id
-             WHERE n.origin=?1 AND n.agency=?2 AND n.external_id=?3",
+            "SELECT n.id,k.projection,k.aside OR (n.subject_version=s.row_version AND n.agent_version IS a.row_version),k.aside
+             FROM authority_record_keys k JOIN authority_nodes n ON n.id=k.node JOIN subjects s ON s.id=n.subject_id LEFT JOIN agents a ON a.id=n.agent_id
+             WHERE k.origin=?1 AND k.agency=?2 AND k.external_id=?3",
             params![origin, key.agency, key.number],
-            |r| Ok((r.get(0)?, r.get::<_, String>(1)?, r.get(2)?)),
+            |r| Ok(((r.get(0)?, r.get(3)?), r.get::<_, String>(1)?, r.get(2)?)),
         )
         .optional()
         .map_err(|_| UNAVAILABLE)?;
     match existing {
-        Some((id, hash, true)) if hash == projection => Ok(Some(id)),
+        Some((found, hash, true)) if hash == projection => Ok(Some(found)),
         Some(_) => Err(format!(
             "record {}: changed authority requires reconciliation",
             position + 1
@@ -148,7 +152,8 @@ fn observe<'a>(
         }
         unprojected_fields += unit.unprojected.len();
         let projection = projection(unit).map_err(|_| UNAVAILABLE)?;
-        let id = existing_node(c, origin, key, &projection, position)?;
+        let found = existing_node(c, origin, key, &projection, position)?;
+        let id = found.map(|(id, _)| id);
         let occurrences =
             authority_occurrences::find(c, origin, (key, id), unit, &shared, &mut budget)?;
         evidence.push((
@@ -161,6 +166,7 @@ fn observe<'a>(
             key,
             projection,
             id,
+            aside: found.is_some_and(|(_, aside)| aside),
             occurrences,
         });
     }
@@ -359,6 +365,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<WriteOutput, Fail
             id
         };
         links.extend(state.occurrences.iter().map(|o| (*o, node)));
+        // Its evidence is with it, and the record that stands for it has its own.
+        if state.aside {
+            continue;
+        }
         c.execute("INSERT INTO authority_evidence(node_id,document,mapping,offset,original_length,encoding,unprojected)
             VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(node_id,document,mapping) DO NOTHING",
             params![node,sha,mapping,i64::try_from(unit.offset).map_err(|_|conflict())?,i64::try_from(unit.original.len()).map_err(|_|conflict())?,unit.decoded,serde_json::to_string(&unit.unprojected).map_err(StoreError::from)?]).map_err(StoreError::from)?;
@@ -368,7 +378,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<WriteOutput, Fail
             let Some(target) = link.followed() else {
                 continue;
             };
-            let id:i64=c.query_row("SELECT id FROM authority_nodes WHERE origin=?1 AND agency=?2 AND external_id=?3",params![cmd.origin,target.agency,target.number],|r|r.get(0)).map_err(StoreError::from)?;
+            let id:i64=c.query_row("SELECT node FROM authority_record_keys WHERE origin=?1 AND agency=?2 AND external_id=?3",params![cmd.origin,target.agency,target.number],|r|r.get(0)).map_err(StoreError::from)?;
             c.execute("INSERT INTO authority_relations(source,position,target,kind,form) VALUES(?1,?2,?3,?5,?4)",
                 params![node,i64::try_from(link.field).map_err(|_|conflict())?,id,link.form.as_ref().map(serde_json::to_string).transpose().map_err(StoreError::from)?,link.relation.name()]).map_err(StoreError::from)?;
         }
@@ -401,9 +411,23 @@ fn related_observations(
                     return Err(pending());
                 }
             } else {
-                let peer=c.query_row("SELECT n.id,s.kind,s.row_version FROM authority_nodes n JOIN subjects s ON s.id=n.subject_id
-                      WHERE n.origin=?1 AND n.agency=?2 AND n.external_id=?3",params![origin,target.agency,target.number],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?)))
-                      .optional().map_err(|_|UNAVAILABLE)?.ok_or_else(pending)?;
+                let peer = c
+                    .query_row(
+                        "SELECT n.id,s.kind,s.row_version FROM authority_record_keys k
+                      JOIN authority_nodes n ON n.id=k.node JOIN subjects s ON s.id=n.subject_id
+                      WHERE k.origin=?1 AND k.agency=?2 AND k.external_id=?3",
+                        params![origin, target.agency, target.number],
+                        |r| {
+                            Ok((
+                                r.get::<_, i64>(0)?,
+                                r.get::<_, i64>(1)?,
+                                r.get::<_, i64>(2)?,
+                            ))
+                        },
+                    )
+                    .optional()
+                    .map_err(|_| UNAVAILABLE)?
+                    .ok_or_else(pending)?;
                 if reference
                     .form
                     .as_ref()

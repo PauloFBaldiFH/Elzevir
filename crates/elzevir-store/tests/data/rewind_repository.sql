@@ -1,3 +1,6 @@
+-- Undo migration 544 (the authority records set aside by a merge).
+DROP VIEW authority_record_keys;
+DROP TABLE authority_records_aside;
 -- Undo migration 543 (the servers of vendors).
 DROP TABLE edi_servers;
 -- Undo migration 542 (the files that come and go by themselves).

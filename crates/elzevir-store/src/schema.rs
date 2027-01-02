@@ -1977,6 +1977,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("edi_files.sql"),
     // 543: the servers where the files of vendors come and go (edifact.md, items 91 to 98).
     include_str!("edi_servers.sql"),
+    // 544: the authority records that a merge set aside (authority-merge.md, items 70 to 76).
+    include_str!("authority_records_aside.sql"),
 ];
 
 /// The migration that creates `match_keys`.

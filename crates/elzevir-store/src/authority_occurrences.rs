@@ -59,8 +59,8 @@ fn accepted(
     let mut taken = c.prepare_cached(
         "SELECT EXISTS(SELECT 1 FROM authority_identifiers i JOIN authority_nodes n ON n.id=i.node_id
            WHERE n.origin=?1 AND n.id IS NOT ?2 AND i.kind=?3 AND i.value=?4)
-         OR ?3=1 AND EXISTS(SELECT 1 FROM authority_nodes n
-           WHERE n.origin=?1 AND n.id IS NOT ?2 AND '('||n.agency||')'||n.external_id=?4)",
+         OR ?3=1 AND EXISTS(SELECT 1 FROM authority_record_keys k
+           WHERE k.origin=?1 AND k.node IS NOT ?2 AND '('||k.agency||')'||k.external_id=?4)",
     )?;
     let form = unit.authorized.identifiers.iter().map(|link| (link, true));
     let fields = unit.further_identifiers();
