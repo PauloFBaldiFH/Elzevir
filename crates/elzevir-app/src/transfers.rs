@@ -30,6 +30,12 @@ pub enum TransferWhy {
     ForHold,
     /// The hold that had set it aside was cancelled past its pickup days.
     HoldCancelled,
+    /// Its days at a stage of its rotation are over (docs/specs/circulation/rotation.md).
+    NextStage,
+    /// To the stage of its rotation, for it stood somewhere else.
+    ToStage,
+    /// To the branch with the fewest Items for its limit (the same, item 21).
+    ItemLimit,
 }
 
 impl TransferWhy {
@@ -40,6 +46,9 @@ impl TransferWhy {
         Self::ToHolding,
         Self::ForHold,
         Self::HoldCancelled,
+        Self::NextStage,
+        Self::ToStage,
+        Self::ItemLimit,
     ];
 
     /// What a report in SQL has for it, whatever the language.
@@ -51,6 +60,9 @@ impl TransferWhy {
             Self::ToHolding => "to-holding",
             Self::ForHold => "for-hold",
             Self::HoldCancelled => "hold-cancelled",
+            Self::NextStage => "next-stage",
+            Self::ToStage => "to-stage",
+            Self::ItemLimit => "item-limit",
         }
     }
 
@@ -63,6 +75,9 @@ impl TransferWhy {
             Self::ToHolding => "ReturnToHolding",
             Self::ForHold => "Reserve",
             Self::HoldCancelled => "CancelReserve",
+            Self::NextStage => "StockrotationAdvance",
+            Self::ToStage => "StockrotationRepatriation",
+            Self::ItemLimit => "LibraryFloatLimit",
         }
     }
 
@@ -81,6 +96,9 @@ impl TransferWhy {
             Self::ToHolding => 3,
             Self::ForHold => 4,
             Self::HoldCancelled => 5,
+            Self::NextStage => 6,
+            Self::ToStage => 7,
+            Self::ItemLimit => 8,
         }
     }
 }

@@ -139,6 +139,8 @@ pub enum WriteCommand {
     BringReportGroups(Vec<crate::reports::institution::Shelf>),
     /// Adds a cash register of Koha with cash-ups of it (cash-register.md, item 44).
     BringKohaCash(Box<crate::koha_migration::KohaCashRegister>),
+    /// Adds the rotations of Koha and its limits of Items (rotation.md, items 25 and 26).
+    BringKohaRotations(Box<crate::koha_migration::KohaRotationsBatch>),
     /// Adds articles and sales of Koha's point of sale (sales.md, items 23 and 24).
     BringKohaSales(Box<crate::koha_migration::KohaSalesBatch>),
     /// Adds partner libraries of Koha, or requests to them (interlibrary-loan.md, section 10).
@@ -266,6 +268,9 @@ pub enum WriteCommand {
     /// Changes the cash registers or their sessions
     /// (docs/specs/circulation/cash-register.md).
     Cash(crate::cash::CashCommand),
+    /// Changes the rotations or the Items on them, or sends those that are due
+    /// (docs/specs/circulation/rotation.md).
+    Rotation(crate::rotations::RotationCommand),
     /// Changes what the library sells, sells, or gives money back
     /// (docs/specs/circulation/sales.md).
     Sales(crate::sales::SalesCommand),
@@ -690,6 +695,8 @@ pub enum WriteOutput {
     ReportGroupsBrought(usize),
     /// What bringing a cash register of Koha did.
     KohaCashBrought(crate::koha_migration::KohaCashMigrated),
+    /// What bringing the rotations of Koha did.
+    KohaRotationsBrought(crate::koha_migration::KohaRotationsMigrated),
     /// What bringing articles and sales of Koha did.
     KohaSalesBrought(crate::koha_migration::KohaSalesMigrated),
     /// What bringing partners and requests of Koha did.
@@ -813,6 +820,8 @@ pub enum WriteOutput {
     Offline(crate::offline::OfflineOutput),
     /// A cash register or a session of one was changed.
     Cash(crate::cash::CashOutput),
+    /// A rotation or its Items were changed, or Items were sent.
+    Rotation(crate::rotations::RotationOutput),
     /// An article was changed, or a sale was made or given back.
     Sales(crate::sales::SalesOutput),
     /// A course, an offering, or an Item set aside for one was changed.
@@ -1041,6 +1050,9 @@ pub enum WriteRefusal {
     /// A cash register or a session of one was not changed.
     #[error(transparent)]
     Cash(#[from] crate::cash::CashRefusal),
+    /// A change of a rotation or of its Items was refused.
+    #[error(transparent)]
+    Rotation(#[from] crate::rotations::RotationRefusal),
     /// A sale, a refund of one, or a change of an article was refused.
     #[error(transparent)]
     Sales(#[from] crate::sales::SalesRefusal),
@@ -1406,6 +1418,7 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
             Self::BringReportGroups(shelves) => Some(shelves.len()),
             Self::BringKohaCash(register) => Some(register.cash_ups.len()),
+            Self::BringKohaRotations(batch) => Some(batch.len()),
             Self::BringKohaSales(batch) => Some(batch.articles.len() + batch.sales.len()),
             // Requests name patrons: only their count is written.
             Self::BringKohaInterlibrary(batch) => Some(batch.len()),
@@ -1639,6 +1652,7 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::BringReportGroups(_) => "reports.bring_groups",
             Self::BringKohaCash(_) => "koha.bring_cash",
+            Self::BringKohaRotations(_) => "koha.bring_rotations",
             Self::BringKohaSales(_) => "koha.bring_sales",
             Self::BringKohaInterlibrary(_) => "koha.bring_interlibrary",
             Self::BringKohaOnline(_) => "koha.bring_online",
@@ -1680,6 +1694,7 @@ impl WriteCommand {
             Self::Modules(command) => command.kind(),
             Self::Offline(command) => command.kind(),
             Self::Cash(command) => command.kind(),
+            Self::Rotation(command) => command.kind(),
             Self::Sales(command) => command.kind(),
             Self::Courses(command) => command.kind(),
             Self::Interlibrary(command) => command.kind(),
@@ -1836,6 +1851,7 @@ impl WriteCommand {
             // Koha: `circulate_remaining_permissions` (offline.md, item 28).
             Self::Offline(_) => Permission::OfflineOperations,
             Self::Cash(command) => command.permission(),
+            Self::Rotation(command) => command.permission(),
             Self::Sales(command) => command.permission(),
             Self::Courses(command) => command.permission(),
             Self::Interlibrary(command) => command.permission(),
@@ -1865,6 +1881,7 @@ impl WriteCommand {
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
             | Self::BringKohaCash(_)
+            | Self::BringKohaRotations(_)
             | Self::BringKohaSales(_)
             | Self::BringKohaInterlibrary(_)
             | Self::BringKohaOnline(_)
@@ -1909,6 +1926,7 @@ impl WriteCommand {
             Self::Staff(StaffCommand::ActiveBranch(change)) => Some(BranchId(change.to)),
             Self::Offline(command) => Some(command.branch()),
             Self::Cash(command) => Some(command.branch()),
+            Self::Rotation(command) => command.branch(),
             Self::Sales(command) => command.branch(),
             _ => None,
         }
@@ -2446,6 +2464,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::PostponeDues(_)
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::SetItemLimits(_)
         | CirculationCommand::SetPullOrder(_)
         | CirculationCommand::ChangeBranchGroup(_)
         | CirculationCommand::ChangeBranchDesk(_)

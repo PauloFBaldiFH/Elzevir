@@ -112,7 +112,7 @@ pub enum NoticeTextKind {
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 49] = [
         Self::Checkout,
         Self::Renewed,
         Self::AskedBack,
@@ -157,6 +157,11 @@ impl NoticeTextKind {
         Self::Work(WorkNotice::Approved),
         Self::Work(WorkNotice::Refused),
         Self::Work(WorkNotice::Opened),
+        Self::Request(RequestNotice::CopyAsked),
+        Self::Request(RequestNotice::CopyApproved),
+        Self::Request(RequestNotice::CopyBeingMade),
+        Self::Request(RequestNotice::CopyReady),
+        Self::Request(RequestNotice::CopyNotMade),
     ];
 
     /// What a report in SQL has for it, whatever the language.
@@ -207,6 +212,11 @@ impl NoticeTextKind {
             Self::Work(WorkNotice::Approved) => "work-approved",
             Self::Work(WorkNotice::Refused) => "work-refused",
             Self::Work(WorkNotice::Opened) => "work-opened",
+            Self::Request(RequestNotice::CopyAsked) => "copy-asked",
+            Self::Request(RequestNotice::CopyApproved) => "copy-approved",
+            Self::Request(RequestNotice::CopyBeingMade) => "copy-being-made",
+            Self::Request(RequestNotice::CopyReady) => "copy-ready",
+            Self::Request(RequestNotice::CopyNotMade) => "copy-not-made",
         }
     }
 
@@ -299,6 +309,11 @@ impl NoticeTextKind {
             Self::Work(WorkNotice::Approved) => 42,
             Self::Work(WorkNotice::Refused) => 43,
             Self::Work(WorkNotice::Opened) => 44,
+            Self::Request(RequestNotice::CopyAsked) => 45,
+            Self::Request(RequestNotice::CopyApproved) => 46,
+            Self::Request(RequestNotice::CopyBeingMade) => 47,
+            Self::Request(RequestNotice::CopyReady) => 48,
+            Self::Request(RequestNotice::CopyNotMade) => 49,
         }
     }
 
@@ -387,25 +402,7 @@ impl NoticeTextKind {
             Self::LoanNote => &[
                 "name", "library", "address", "phone", "email", "site", "title", "barcode", "note",
             ],
-            Self::Request(RequestNotice::Arrived) => &[
-                "name", "library", "address", "phone", "email", "site", "number", "title", "author",
-            ],
-            Self::Request(RequestNotice::Unavailable) => &[
-                "name", "library", "address", "phone", "email", "site", "number", "title",
-                "author", "reason",
-            ],
-            Self::Request(RequestNotice::News) => &[
-                "name", "library", "address", "phone", "email", "site", "number", "title",
-                "author", "message",
-            ],
-            // The library knows the patron by the card (item 65).
-            Self::Request(RequestNotice::GivenUp) => &[
-                "library", "address", "phone", "email", "site", "number", "title", "author", "card",
-            ],
-            Self::Request(RequestNotice::NoteChanged) => &[
-                "library", "address", "phone", "email", "site", "number", "title", "author",
-                "card", "note",
-            ],
+            Self::Request(notice) => of_a_request(notice),
             Self::Work(WorkNotice::ToCorrect | WorkNotice::Refused) => &[
                 "name", "library", "address", "phone", "email", "site", "title", "message",
             ],
@@ -457,6 +454,8 @@ impl NoticeTextKind {
             Self::Suggestion(_) => &["author", "reason"],
             Self::SerialAlert => &["published"],
             Self::Request(RequestNotice::NoteChanged) => &["author", "note"],
+            // A copy on paper is in no file.
+            Self::Request(RequestNotice::CopyReady) => &["author", "files"],
             Self::Request(_) => &["author"],
             Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
             Self::PartnerRequest => &["date"],
@@ -534,6 +533,38 @@ impl NoticeTextKind {
     #[must_use]
     pub const fn waits_for_library_text(self) -> bool {
         matches!(self, Self::HoldCancelled)
+    }
+}
+
+/// The placeholders of a text about a request between libraries or for a copy.
+const fn of_a_request(notice: RequestNotice) -> &'static [&'static str] {
+    match notice {
+        RequestNotice::Arrived
+        | RequestNotice::CopyAsked
+        | RequestNotice::CopyApproved
+        | RequestNotice::CopyBeingMade => &[
+            "name", "library", "address", "phone", "email", "site", "number", "title", "author",
+        ],
+        RequestNotice::Unavailable | RequestNotice::CopyNotMade => &[
+            "name", "library", "address", "phone", "email", "site", "number", "title", "author",
+            "reason",
+        ],
+        RequestNotice::CopyReady => &[
+            "name", "library", "address", "phone", "email", "site", "number", "title", "author",
+            "files",
+        ],
+        RequestNotice::News => &[
+            "name", "library", "address", "phone", "email", "site", "number", "title", "author",
+            "message",
+        ],
+        // The library knows the patron by the card (item 65).
+        RequestNotice::GivenUp => &[
+            "library", "address", "phone", "email", "site", "number", "title", "author", "card",
+        ],
+        RequestNotice::NoteChanged => &[
+            "library", "address", "phone", "email", "site", "number", "title", "author", "card",
+            "note",
+        ],
     }
 }
 

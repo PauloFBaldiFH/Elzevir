@@ -1950,6 +1950,11 @@ const MIGRATIONS: &[&str] = &[
     include_str!("submissions/notices.sql"),
     // 532: the contributors of one edition (authorities.md, items 90 to 97).
     include_str!("instance_contributions.sql"),
+    // 533: the rotations and the limits of Items by branch (rotation.md, items 2 to 5 and 20).
+    include_str!("rotations.sql"),
+    // 534: the copies of articles from our own shelves (article-copies.md); that a request is
+    // one of them, and the choices, are columns added by `interlibrary::columns`.
+    include_str!("article_copies.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2322,6 +2327,8 @@ const KIT_ITEMS_VERSION: i64 = 519;
 const SELF_SERVICE_VERSION: i64 = 524;
 /// The migration of the sales, which makes the patron of an account line optional.
 const SALES_VERSION: i64 = 528;
+/// The migration of the rotations, and of the choice of limiting the Items of each branch.
+const ROTATIONS_VERSION: i64 = 533;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.

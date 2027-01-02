@@ -28,7 +28,7 @@
 /equipe/acervo/registros/lote: cataloguing
 /equipe/acervo/registros/lotes: cataloguing
 /equipe/acervo/registros/modelos: cataloguing
-/equipe/admin: system tasks circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers self_check_terminals staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office cash_registers sale_articles edit_patrons serial_settings
+/equipe/admin: system tasks circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers self_check_terminals staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office cash_registers rotation_plans rotation_items sale_articles edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
 /equipe/admin/aparencia/historico: opac_appearance
 /equipe/admin/artigos: sale_articles
@@ -80,6 +80,7 @@
 /equipe/admin/regras: circulation_policy money_policy
 /equipe/admin/regras/historico: circulation_policy money_policy
 /equipe/admin/regras/simular: circulation_policy money_policy
+/equipe/admin/rodizios: rotation_plans rotation_items
 /equipe/admin/saude: tasks
 /equipe/admin/servidores: catalog_servers
 /equipe/admin/servidores/descobrir: catalog_servers
@@ -125,6 +126,7 @@
 /equipe/circulacao/avisos: operate_desk
 /equipe/circulacao/caixa: cash_sessions
 /equipe/circulacao/central-de-avisos: operate_desk
+/equipe/circulacao/copias: article_copies
 /equipe/circulacao/cursos: course_reserves course_items_add course_items_remove
 /equipe/circulacao/cursos/devolver: course_reserves course_items_add course_items_remove
 /equipe/circulacao/devolucao: operate_desk
@@ -147,6 +149,7 @@
 /equipe/circulacao/renovacao: operate_desk
 /equipe/circulacao/reservar: none
 /equipe/circulacao/restricoes: circulation_back_office
+/equipe/circulacao/rodizio: operate_desk
 /equipe/circulacao/separar: circulation_back_office
 /equipe/circulacao/situacoes: circulation_back_office
 /equipe/circulacao/transferencias: circulation_back_office
@@ -196,7 +199,7 @@
 /equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups gifts online_collection_view online_agreements online_packages
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
-/equipe/modulo/circulacao: circulation_policy cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds cash_sessions course_reserves course_items_add course_items_remove interlibrary_partners interlibrary_view interlibrary_requests
+/equipe/modulo/circulacao: circulation_policy cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds cash_sessions article_copies course_reserves course_items_add course_items_remove interlibrary_partners interlibrary_view interlibrary_requests
 /equipe/modulo/leitores: operate_desk see_patrons edit_patrons anonymize_patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: opac_appearance opac_style news_and_pages

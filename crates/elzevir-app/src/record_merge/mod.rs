@@ -331,6 +331,9 @@ pub struct Moved {
     /// none.
     #[serde(default)]
     pub online_titles: Vec<i64>,
+    /// Requests for the copy of an article. A merge made before they existed moved none.
+    #[serde(default)]
+    pub article_copies: Vec<i64>,
     /// Places in lists.
     pub list_entries: Vec<i64>,
     /// Entries of reading lists. A merge made before they existed moved none.

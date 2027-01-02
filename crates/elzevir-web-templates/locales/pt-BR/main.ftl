@@ -124,6 +124,7 @@ list-order-surname = Por sobrenome, de A a Z
 list-order-call-number = por número de chamada
 list-order-call-batch = Os que ficaram de fora primeiro, depois por título
 list-order-pull = na ordem em que as unidades são chamadas
+list-order-rotation = por etapa, depois por título, de A a Z
 bar-ai = IA
 help-title = IA · Ajuda local
 help-loading = Consultando orientações…
@@ -620,6 +621,7 @@ past-import-why-kept-host-or-part = Outro registro é parte dele, ou ele é part
 past-import-why-kept-deposit = Tem um depósito de arquivos digitais
 past-import-why-kept-linked = Outra descrição cita este registro
 past-import-why-kept-order = Está em um pedido de compra
+past-import-why-kept-copy-asked = Um leitor espera a cópia de um artigo dele
 import-removed = O arquivo original e as edições salvas foram apagados.
 import-download = Baixar relatório (JSON)
 import-more-refusals = O relatório para baixar contém as demais posições de recusa.
@@ -2026,6 +2028,8 @@ koha-switch-step-languages = Lida pela troca para os idiomas do portal e o jeito
 koha-switch-step-notice-languages = Lida pela troca para o idioma dos avisos de cada leitor.
 koha-switch-step-cash-registers = Lida pela troca para ligar o módulo Caixa.
 koha-switch-step-sales = Lida pela troca para ligar o módulo Ponto de venda, quando o Koha também usava os caixas.
+koha-switch-step-article-copies = as cópias de artigos, e se o módulo delas está ligado
+koha-switch-step-rotation = Lida pela troca para ligar o módulo Rodízio do acervo.
 koha-switch-step-interlibrary = Lida na troca para trazer as bibliotecas parceiras e os pedidos, e ligar o módulo Empréstimo entre bibliotecas.
 koha-switch-step-course-reserves = Lida pela troca para ligar o módulo Reserva de curso.
 koha-switch-step-bookings = Lida pela troca para ligar o módulo Agendamentos, quando o Koha tinha o que agendar.
@@ -2386,13 +2390,11 @@ koha-left-topic-item-types-returned-alone = políticas de circulação com exemp
 koha-left-topic-account-notes = linhas da conta de leitores cuja nota, ou o nome de quem registrou, fica no Koha
 koha-left-topic-branches-reply-to = unidades com endereço próprio para as respostas dos e-mails; aqui as respostas vão para o e-mail da unidade
 koha-left-topic-interlibrary-loans = mensagens que outros sistemas mandaram sobre empréstimos entre bibliotecas
-koha-left-topic-article-requests = pedidos de artigos
 koha-left-topic-clubs = clubes de leitores
 koha-left-topic-curbside-pickups = retiradas na calçada
 koha-left-topic-housebound = leitores atendidos em casa
 koha-left-topic-electronic-resources = relatórios salvos sobre o uso dos recursos eletrônicos
 koha-left-topic-preservation = remessas e tratamentos de preservação
-koha-left-topic-stock-rotation = planos de rodízio do acervo
 koha-left-topic-rotating-collections = coleções rotativas
 koha-left-topic-charge-types = tipos de cobrança e de crédito criados pela biblioteca
 koha-left-topic-patron-lists = listas de leitores
@@ -2409,7 +2411,7 @@ koha-left-topic-vendor-issues = ocorrências anotadas sobre fornecedores
 koha-left-topic-order-watchers = pessoas avisadas quando uma linha de pedido chega
 koha-left-topic-desks = balcões
 koha-left-topic-branch-limits = valores, políticas de circulação e categorias restritos a unidades
-koha-left-topic-transfer-costs = limites de flutuação e custos de transferência
+koha-left-topic-transfer-costs = custos de transferência
 koha-left-topic-silenced-messages = empréstimos e devoluções que não enviam mensagem
 koha-left-topic-cities = cidades oferecidas para endereços
 koha-left-topic-quotes = citações do dia
@@ -2526,6 +2528,8 @@ choice-hold-by-volume-search = reserva, volume, volumes, tomo, parte, número, n
 choice-hold-item-in-kit = Um exemplar que está em um kit pode ser reservado sozinho? Com "Sim", a reserva espera até o exemplar ser tirado do kit.
 choice-hold-item-in-kit-search = reserva, kit, peça, peças, exemplar, caixa, sozinho
 choice-hold-item-in-kit-no-origin = O Koha não tem preferência para isto. Ele sempre aceita a reserva, e o exemplar não é separado enquanto está no kit.
+choice-item-limits = Um livro devolvido vai para a unidade que tem menos para o seu tamanho?
+choice-item-limits-search = rodízio, acervo flutuante, flutuação, limite, unidade, devolução, equilíbrio, UseLibraryFloatLimits
 choice-default-pickup = Com que unidade de retirada começa uma reserva feita pela equipe?
 choice-default-pickup-loggedinlibrary = A unidade onde a pessoa da equipe trabalha
 choice-default-pickup-homebranch = A unidade de origem do exemplar
@@ -2998,6 +3002,43 @@ choice-copy-terms-answers-search = empréstimo entre bibliotecas, cópia, termos
 choice-interlibrary-terms-no-origin = O Koha tem os termos de todos os tipos numa preferência só, e não uma para cada.
 choice-status-names = Que nomes próprios a biblioteca dá à situação de um pedido a outra biblioteca? Escreva um em cada linha. Para mostrar ao leitor, ponha uma barra vertical e o que ele lê: Na encadernação | Em preparo.
 choice-status-names-search = empréstimo entre bibliotecas, pedido, situação, nome, etiqueta
+choice-copies-wanted = O que precisa ser preenchido para pedir a cópia de um artigo, quando se pode pedir pelo título ou por um exemplar?
+choice-copies-wanted-search = artigo, cópia, obrigatório, campo, formulário, ArticleRequestsMandatoryFields
+choice-copies-wanted-title = Título
+choice-copies-wanted-author = Autor
+choice-copies-wanted-volume = Volume
+choice-copies-wanted-issue = Número
+choice-copies-wanted-date = Data
+choice-copies-wanted-pages = Páginas
+choice-copies-wanted-chapters = Capítulos
+choice-copies-wanted-of-title = O que precisa ser preenchido para pedir a cópia de um artigo, quando só se pode pedir pelo título?
+choice-copies-wanted-of-title-search = artigo, cópia, obrigatório, campo, título, ArticleRequestsMandatoryFieldsRecordOnly
+choice-copies-wanted-of-title-title = Título
+choice-copies-wanted-of-title-author = Autor
+choice-copies-wanted-of-title-volume = Volume
+choice-copies-wanted-of-title-issue = Número
+choice-copies-wanted-of-title-date = Data
+choice-copies-wanted-of-title-pages = Páginas
+choice-copies-wanted-of-title-chapters = Capítulos
+choice-copies-wanted-of-item = O que precisa ser preenchido para pedir a cópia de um artigo, quando é preciso escolher um exemplar?
+choice-copies-wanted-of-item-search = artigo, cópia, obrigatório, campo, exemplar, ArticleRequestsMandatoryFieldsItemOnly
+choice-copies-wanted-of-item-title = Título
+choice-copies-wanted-of-item-author = Autor
+choice-copies-wanted-of-item-volume = Volume
+choice-copies-wanted-of-item-issue = Número
+choice-copies-wanted-of-item-date = Data
+choice-copies-wanted-of-item-pages = Páginas
+choice-copies-wanted-of-item-chapters = Capítulos
+choice-copies-formats = Como a biblioteca faz as cópias de artigos?
+choice-copies-formats-search = artigo, cópia, papel, fotocópia, arquivo, digitalização, ArticleRequestsSupportedFormats
+choice-copies-formats-paper = Em papel
+choice-copies-formats-file = Em arquivo
+choice-copies-follow-host = Um artigo do catálogo que não tem exemplar leva à revista ou ao livro em que ele está, para pedir a cópia?
+choice-copies-follow-host-search = artigo, cópia, analítica, revista, ArticleRequestsOpacHostRedirection
+choice-copies-link = Nos resultados de uma busca, quem vê o link para pedir uma cópia?
+choice-copies-link-search = artigo, cópia, link, resultados, ArticleRequestsLinkControl
+choice-copies-link-calc = Quem pode pedir a cópia daquele título
+choice-copies-link-always = Todos, em qualquer título
 choice-status-names-no-origin = No Koha esses nomes são uma lista de valores autorizados, e não uma preferência.
 choice-preview-suggested-titles = { $titles ->
     [0] Nenhum título foi pedido ainda.
@@ -4120,6 +4161,11 @@ notices-text-ill-request-update = Notícia de um pedido a outra biblioteca
 notices-text-ill-request-cancel = Desistência de um pedido a outra biblioteca, para a biblioteca
 notices-text-ill-request-modified = Mensagem de um pedido mudada, para a biblioteca
 notices-text-ill-partner-req = Pedido a uma biblioteca parceira
+notices-text-ar-requested = Cópia de artigo pedida
+notices-text-ar-pending = Cópia de artigo aprovada
+notices-text-ar-processing = Cópia de artigo em preparo
+notices-text-ar-completed = Cópia de artigo pronta
+notices-text-ar-canceled = Cópia de artigo que não será feita
 notices-text-suggestion-accepted = Sugestão de aquisição aceita
 notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
@@ -4164,6 +4210,7 @@ notices-sample-title-2 = Rios do interior
 notices-sample-note = A página 32 está rasgada.
 notices-sample-news = A biblioteca parceira diz que chega na semana que vem.
 notices-sample-work = O sumário não corresponde às páginas do arquivo.
+notices-sample-copy-file = https://biblioteca.example/copias/12.pdf
 notices-sample-request-note = Qualquer edição serve.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Edição esgotada
@@ -6832,6 +6879,7 @@ network-hint = Cada número abre a sua lista. Atrasados são os exemplares a cam
 network-branch = Unidade
 network-to-pull = Reservas a separar
 network-unlisted = Enviados sem remessa
+network-rotating = A enviar pelo rodízio
 network-coming = A caminho de lá
 network-late = Atrasados
 network-page-title = Unidades lado a lado
@@ -6850,6 +6898,9 @@ transfer-reason-return-to-home = Volta à unidade de origem
 transfer-reason-return-to-holding = Volta para onde estava
 transfer-reason-reserve = Para uma reserva
 transfer-reason-cancel-reserve = Reserva com prazo vencido cancelada
+transfer-reason-next-stage = Acabaram os dias na etapa do rodízio
+transfer-reason-to-stage = Para a sua etapa no rodízio
+transfer-reason-item-limit = Para a unidade com menos exemplares para o seu limite
 transfer-error-barcode = Nenhum exemplar tem este código de barras.
 transfer-error-branch = Essa unidade não existe.
 transfer-error-same-branch = O exemplar já está nessa unidade.
@@ -6928,6 +6979,13 @@ transfer-limits-from-to = De / para
 transfer-limits-saved = Limites de transferência salvos.
 transfer-limits-no-policy = Ainda não há política de circulação, e os limites são definidos para cada política.
 transfer-limits-link = Limites de transferência
+item-limits-title = Para quantos exemplares é cada unidade
+item-limits-hint = Para um acervo que fica onde é devolvido. Quando um livro desta política é devolvido, ele vai para a unidade que tem menos em relação ao seu número. Deixe a unidade em branco para ela ficar de fora; escreva 0 para ela mandar embora o que recebe e não receber nada.
+item-limits-off = A biblioteca ainda não segue estes números. Ligue em Administração, nas regras entre unidades.
+item-limits-most = Exemplares
+item-limits-save = Salvar os números
+item-limits-saved = Números salvos.
+item-limits-refused = Nada foi salvo. Escreva números inteiros de 0 a { $most }, ou deixe o campo em branco.
 checkin-error-return-elsewhere = Nada foi devolvido: a biblioteca escolheu em quais unidades este exemplar é devolvido (Administração > Escolhas de política, “Regras entre unidades”), e esta não é uma delas.
 checkin-error-transfer-limit = Um limite de transferência impede que este exemplar volte a partir desta unidade; devolva-o onde ele deve ficar.
 checkin-error-returned-in-future = A data de devolução informada é posterior a agora. Informe o dia em que o exemplar voltou, ou deixe a data vazia para agora.
@@ -8300,6 +8358,28 @@ trail-article-changed = Agora { $name }. Preço: { $price }
 trail-sale-back = Voltar à venda
 trail-sale-made = Vendido por { $amount }
 trail-sale-refunded = { $amount } devolvidos: { $reason }
+trail-rotation-about = Rodízio { $name }
+trail-rotation-gone = Rodízio de número { $number }, que não existe mais
+trail-rotation-back = Voltar ao rodízio
+trail-rotation-added = Cadastrado como { $name }
+trail-rotation-changed = Alterado: { $name }
+trail-rotation-on = Ligado
+trail-rotation-off = Desligado
+trail-rotation-stages = { $count ->
+    [one] Ficou com uma etapa
+   *[other] Ficou com { $count } etapas
+}
+trail-rotation-removed = Rodízio apagado. Os exemplares ficaram onde estavam
+trail-rotation-items-added = { $count ->
+    [one] Um exemplar incluído
+   *[other] { $count } exemplares incluídos
+}
+trail-rotation-items-removed = { $count ->
+    [one] Um exemplar tirado do rodízio
+   *[other] { $count } exemplares tirados do rodízio
+}
+trail-rotation-longer = Um exemplar fica mais tempo na etapa, ou deixa de ficar
+trail-rotation-sent = Enviado pelo rodízio
 trail-partner-about = Biblioteca parceira { $name }
 trail-partner-gone = Biblioteca parceira de número { $number }, que não existe mais
 trail-partner-added = Cadastrada como { $name }
@@ -8541,6 +8621,7 @@ trail-circ-change-branch-group = Mudou um grupo de unidades
 trail-circ-change-branch-desk = Mudou um balcão da unidade
 trail-circ-set-pull-order = Mudou a ordem das unidades que separam
 trail-circ-set-transfer-limits = Limites de transferência alterados
+trail-circ-set-item-limits = Número de exemplares para cada unidade alterado
 trail-circ-set-loss-charge = Cobrança por exemplares perdidos alterada
 trail-circ-change-desk-status = Situação ao passar no balcão alterada
 trail-circ-change-shelf-rule = Localização ao passar no balcão alterada
@@ -8889,6 +8970,233 @@ articles-in-use = Em uso
 articles-price-asked = Perguntado a cada venda
 articles-price-hint = Deixe vazio para o preço ser perguntado a cada venda.
 articles-saved = Artigo salvo.
+
+# Cópias de artigos do próprio acervo (docs/specs/circulation/article-copies.md).
+copies-title = Cópias de artigos
+copies-hint = Cópias de artigos, capítulos e sumários que os leitores pediram, feitas do que está nas estantes da biblioteca. Abra uma para aprovar, fazer e entregar.
+copies-new = Pedir uma cópia
+copies-change = Corrigir o pedido
+copies-slip = Comprovante da cópia
+copies-tab-asked = A decidir
+copies-tab-to-make = A fazer
+copies-tab-making = Sendo feitas
+copies-tab-ended = Encerradas
+copies-search = Buscar nas cópias
+copies-search-hint = Por título, autor, revista ou livro, número do pedido ou carteirinha.
+copies-total = { $count ->
+    [one] { $count } cópia
+   *[other] { $count } cópias
+}
+copies-none = Não há cópia aqui.
+copies-none-found = Nenhuma cópia aqui corresponde. Olhe nas outras etapas, escolha todas as unidades ou busque com menos palavras.
+list-order-article-copies = A pedida primeiro vem primeiro; entre as encerradas, a última a encerrar.
+copies-what = Artigo ou capítulo
+copies-record = Revista ou livro
+copies-call-number = Número de chamada
+copies-barcode = Código de barras
+copies-about = Pedido número { $number } · { $format }
+copies-paper = Em papel
+copies-file = Em arquivo
+copies-format = Como você quer
+copies-only-as = Como é feita: { $format }
+copies-item = Qual exemplar
+copies-any-item = A biblioteca escolhe
+copies-title-of = Título do artigo ou capítulo
+copies-title-hint = Se ficar vazio, o pedido leva o título da revista ou do livro.
+copies-date = Data
+copies-chapters = Capítulos
+copies-contents = Só o sumário
+copies-yes = sim
+copies-of = De
+copies-fee = Custa { $amount }, cobrado na hora do pedido.
+copies-no-fee = Não custa nada.
+copies-go-on = Continuar
+copies-other-card = Outro leitor
+copies-from-record = A cópia é pedida a partir do registro da revista ou do livro. Encontre no catálogo e escolha "Pedir uma cópia" no cartão dele.
+copies-find-record = Encontrar no catálogo
+copies-past-limit = Fazer este pedido mesmo assim, acima do limite
+copies-again = Ainda não foi salvo: este leitor já tem um pedido aberto que parece ser do mesmo artigo, número { $number }. Se for outro, salve de novo para confirmar.
+copies-created = Cópia pedida.
+copies-state-asked = Aguardando a decisão da biblioteca
+copies-state-approved = Aprovada, a fazer
+copies-state-making = Sendo feita
+copies-state-ready = Entregue
+copies-state-refused = Recusada
+copies-state-cancelled = Cancelada
+copies-do-approve = Aprovar
+copies-do-make = Começar a fazer
+copies-do-deliver = Foi entregue
+copies-do-refuse = Recusar
+copies-do-cancel = Cancelar o pedido
+copies-was-approved = Aprovada. O leitor é avisado com os próximos avisos.
+copies-was-made = Sendo feita.
+copies-was-delivered = Entregue e encerrada.
+copies-was-ended = O pedido foi encerrado. O que foi cobrado por ele saiu da conta do leitor, e o que já estava pago virou crédito.
+copies-reason-hint = O leitor lê este motivo na mensagem e na conta dele. O que foi cobrado é devolvido.
+copies-files = Endereço de cada arquivo
+copies-files-hint = Um por linha, no máximo { $most }, começando com https://. O leitor lê os endereços na conta dele e na mensagem. O Elzevir não guarda o arquivo da cópia.
+copies-unsent = O que você digitou não foi registrado, porque alguém fez este passo antes. Copie se ainda precisar.
+copies-open-file = Abrir o arquivo { $number }
+copies-gave-up = Pedido cancelado. O que foi cobrado por ele foi devolvido.
+copies-own-title = Minhas cópias de artigos
+copies-own-hint = Diga qual parte você quer copiada. A biblioteca faz a cópia do que está nas estantes dela.
+copies-own-none = Você não pediu nenhuma cópia. Para pedir, abra a página da revista ou do livro no catálogo.
+copies-own-record = De: { $title }
+copies-own-again = Você já tem um pedido aberto que parece ser do mesmo artigo, número { $number }. Se for outro, envie de novo para confirmar.
+copies-refused-title = Não foi feito: este registro não está mais no catálogo. Encontre a revista ou o livro de novo.
+copies-refused-not-of-this = Nenhuma cópia pode ser pedida deste registro. Origem: a regra de circulação "Pedidos de artigo", para a categoria do leitor e a política de circulação deste exemplar. Próximo passo: fale com o balcão ou peça a quem cuida das regras para mudar.
+copies-refused-choose-item = Não foi salvo: aqui é preciso escolher um exemplar, como diz a regra de circulação. Escolha um da lista.
+copies-refused-title-alone = Não foi salvo: aqui a biblioteca escolhe o exemplar, como diz a regra de circulação. Deixe o exemplar vazio.
+copies-refused-not-this-item = Não foi salvo: este exemplar não pode ser copiado agora. Escolha outro da lista.
+copies-refused-limit = { $limit ->
+    [0] Nenhuma cópia pode ser pedida. Origem: a regra de circulação "Pedidos de artigo em aberto", que é 0 para esta categoria.
+    [one] O limite de { $limit } cópia foi atingido, contando os pedidos abertos e os entregues hoje. Origem: a regra de circulação "Pedidos de artigo em aberto". Próximo passo: espere uma ser entregue e peça de novo amanhã.
+   *[other] O limite de { $limit } cópias foi atingido, contando os pedidos abertos e os entregues hoje. Origem: a regra de circulação "Pedidos de artigo em aberto". Próximo passo: espere uma ser entregue e peça de novo amanhã.
+}
+copies-refused-fee = Ainda não foi enviado: o preço da cópia mudou depois que esta página abriu. { $fee } Envie de novo para continuar.
+copies-refused-way = Não foi salvo: a biblioteca não faz cópias assim: { $format }. Escolha outra forma.
+copies-refused-wanted = Não foi salvo: a biblioteca pede o campo "{ $field }". Preencha.
+copies-refused-file = Não foi feito: um dos endereços não é um endereço da web, é longo demais, ou há mais de { $most }. Escreva um por linha, começando com https://.
+copies-refused-ended = Não foi feito: este pedido está encerrado ({ $state }) e não muda mais. Peça outra cópia se ainda for preciso.
+copies-refused-expired = Não foi enviado: sua inscrição terminou em { $day }, e a biblioteca só aceita pedidos aqui de quem está com a inscrição em dia. Próximo passo: renove a inscrição.
+trail-copies-about = Cópia de { $name }
+trail-copies-gone = Cópia número { $name }
+trail-copies-asked = Pediu uma cópia para um leitor: { $title }
+trail-copies-own-asked = O leitor pediu uma cópia no catálogo: { $title }
+trail-copies-approved = Aprovou a cópia
+trail-copies-made = Começou a fazer a cópia
+trail-copies-delivered = Entregou a cópia
+trail-copies-refused = Recusou a cópia: { $reason }
+trail-copies-cancelled = Cancelou a cópia: { $reason }
+trail-copies-changed = Corrigiu o pedido
+trail-copies-commented = Acrescentou um comentário
+trail-copies-gave-up = O leitor cancelou o pedido no catálogo
+delete-block-open-copy = Ver o pedido
+
+# The rotations of items among branches (docs/specs/circulation/rotation.md).
+rotation-title = Rodízio do acervo
+rotation-hint = Um rodízio leva livros de unidade em unidade, com datas planejadas, para que um acervo pequeno seja novidade em cada uma.
+rotation-new = Cadastrar rodízio
+rotation-count = { $count ->
+    [0] Nenhum rodízio ainda
+    [one] Um rodízio
+   *[other] { $count } rodízios
+}
+rotation-name = Nome
+rotation-note = Nota para a equipe
+rotation-details = O que ele é
+rotation-starts-again = Depois da última etapa, recomeçar da primeira
+rotation-changes-home = Cada etapa passa a ser a unidade de origem do exemplar
+rotation-changes-home-hint = Desmarcado, o exemplar mantém a sua unidade de origem e as suas regras enquanto viaja.
+rotation-on = Ligado
+rotation-off = Desligado
+rotation-on-hint = Os exemplares são enviados quando acabam os dias de cada etapa.
+rotation-off-hint = Os exemplares não vão a lugar nenhum até ele ser ligado.
+rotation-switch-on = Ligar
+rotation-switch-off = Desligar
+rotation-stages = Etapas
+rotation-stage = Etapa
+rotation-stage-count = { $count ->
+    [one] { $count } etapa
+   *[other] { $count } etapas
+}
+rotation-stages-hint = Aonde os exemplares vão, nesta ordem, e por quantos dias ficam em cada lugar. Escreva outra ordem para mudar uma etapa de lugar.
+rotation-stage-place = Ordem
+rotation-stage-branch = Unidade
+rotation-stage-days = Dias
+rotation-stage-none = Nenhuma etapa
+rotation-stage-take-out = Tirar esta etapa
+rotation-stages-save = Salvar as etapas
+rotation-items = Exemplares
+rotation-items-count = { $count ->
+    [0] Nenhum exemplar neste rodízio ainda
+    [one] Um exemplar
+   *[other] { $count } exemplares
+}
+rotation-barcodes = Códigos de barras dos exemplares a incluir
+rotation-barcodes-hint = Um em cada linha. Eles começam na primeira etapa. Um exemplar de outro rodízio passa para este.
+rotation-add-items = Incluir os exemplares
+rotation-tick = Escolher
+rotation-leaves = Sai da etapa em
+rotation-not-arrived = Ainda não chegou
+rotation-demand = Muito procurado
+rotation-keep-longer = Manter por mais tempo
+rotation-longer = Fica os mesmos dias mais uma vez
+rotation-longer-undo = Não manter por mais tempo
+rotation-item-on-loan = Emprestado
+rotation-item-travels = A caminho
+rotation-item-elsewhere = Está em { $branch }
+rotation-remove-items = Tirar os escolhidos do rodízio
+rotation-pages = Páginas dos exemplares
+rotation-remove = Apagar o rodízio
+rotation-removing = { $count ->
+    [0] Nenhum exemplar está nele. Isto não pode ser desfeito.
+    [one] Um exemplar está nele, e fica onde está. Isto não pode ser desfeito.
+   *[other] { $count } exemplares estão nele, e ficam onde estão. Isto não pode ser desfeito.
+}
+rotation-remove-confirm = Apagar
+rotation-saved = Rodízio salvo.
+rotation-removed = Rodízio apagado.
+rotation-added = { $count ->
+    [0] Nenhum exemplar foi incluído.
+    [one] Um exemplar incluído.
+   *[other] { $count } exemplares incluídos.
+}
+rotation-unknown-barcodes = Nenhum exemplar tem estes códigos de barras: { $barcodes }. Confira e inclua de novo.
+rotation-taken-out = { $count ->
+    [0] Nenhum exemplar saiu do rodízio.
+    [one] Um exemplar saiu do rodízio.
+   *[other] { $count } exemplares saíram do rodízio.
+}
+rotation-kept = Salvo. O dia em que o exemplar sai está na lista.
+rotation-due-title = Exemplares a enviar pelo rodízio
+rotation-due-hint = Estes exemplares estão nas estantes da unidade, e o rodízio os pede em outro lugar. Desmarque os que você não achou e envie os outros.
+rotation-due-count = { $count ->
+    [0] Nenhum exemplar a enviar hoje
+    [one] Um exemplar a enviar
+   *[other] { $count } exemplares a enviar
+}
+rotation-stays = Fica aqui
+rotation-why-ended = O rodízio acabou para ele
+rotation-why-ended-home = O rodízio acabou para ele, e ele volta à sua unidade de origem
+rotation-barred = Um limite de transferência não deixa que ele vá para lá. Mude o limite, ou tire o exemplar do rodízio.
+rotation-send = Enviar os escolhidos
+rotation-sent = { $count ->
+    [0] Nenhum exemplar foi enviado.
+    [one] Um exemplar enviado.
+   *[other] { $count } exemplares enviados.
+}
+rotation-sent-stayed = { $count ->
+    [one] Um exemplar fica nesta unidade: a próxima etapa é aqui, ou o rodízio acabou para ele.
+   *[other] { $count } exemplares ficam nesta unidade: a próxima etapa é aqui, ou o rodízio acabou para eles.
+}
+rotation-sent-changed = { $count ->
+    [one] Um exemplar mudou enquanto a página estava aberta e ficou de fora.
+   *[other] { $count } exemplares mudaram enquanto a página estava aberta e ficaram de fora.
+}
+rotation-sent-held = { $count ->
+    [one] Um exemplar ficou de fora porque há uma reserva à espera dele. Faça a devolução para separá-lo.
+   *[other] { $count } exemplares ficaram de fora porque há reservas à espera deles. Faça a devolução para separá-los.
+}
+rotation-sent-barred = { $count ->
+    [one] Um exemplar ficou de fora porque um limite de transferência não o deixa ir.
+   *[other] { $count } exemplares ficaram de fora porque os limites de transferência não os deixam ir.
+}
+rotation-refused-bad-name = Nada foi salvo. O rodízio precisa de um nome de até { $most } caracteres.
+rotation-refused-name-taken = Nada foi salvo. Outro rodízio tem este nome. Escreva outro nome.
+rotation-refused-long-note = Nada foi salvo. A nota tem mais de { $most } caracteres. Deixe-a mais curta.
+rotation-refused-too-many = Nada foi salvo. A biblioteca já tem { $most } rodízios, o máximo permitido. Apague um antes.
+rotation-refused-unknown = O rodízio não foi encontrado. Volte à lista.
+rotation-refused-stale = Nada foi salvo. Alguém alterou este rodízio enquanto você estava aqui. Carregue a página de novo e faça a sua mudança sobre a da outra pessoa.
+rotation-refused-unknown-stage = Nada foi salvo. Uma etapa ou uma unidade não existe mais. Carregue a página de novo.
+rotation-refused-too-many-stages = Nada foi salvo. Um rodízio tem no máximo { $most } etapas.
+rotation-refused-bad-days = Nada foi salvo. Cada etapa precisa dos seus dias, de 1 a { $most }, e da sua ordem, em números inteiros.
+rotation-refused-stage-in-use = Nada foi salvo. A etapa em { $branch } tem exemplares: { $items }. Tire-os do rodízio, ou espere que saiam, e então tire a etapa.
+rotation-refused-no-stage = Nada foi feito. O rodízio ainda não tem etapa. Cadastre uma antes.
+rotation-refused-no-items = Nada foi feito. Nenhum exemplar foi escolhido.
+rotation-refused-too-many-items = Nada foi feito. No máximo { $most } exemplares de cada vez. Faça por partes.
+rotation-refused-not-on-it = Nada foi feito. O exemplar não está mais neste rodízio. Carregue a página de novo.
+rotation-refused-not-arrived = Nada foi feito. O exemplar ainda não chegou à primeira etapa, e os dias dele não começaram.
 
 ## Avisos de atraso por e-mail (docs/specs/circulacao/avisos.md)
 
@@ -9241,6 +9549,11 @@ notice-mobile-serial-alert = { $library }: chegou o fascículo { $issue } de { $
 notice-mobile-request-arrived = { $library }: chegou o livro que você pediu: { $title }. Venha retirar.
 notice-mobile-request-unavailable = { $library }: não conseguimos { $title }. Motivo: { $reason }
 notice-mobile-request-news = { $library }: sobre { $title }: { $message }
+notice-mobile-copy-asked = { $library }: recebemos o seu pedido de cópia de { $title }.
+notice-mobile-copy-approved = { $library }: a cópia de { $title } será feita.
+notice-mobile-copy-being-made = { $library }: a cópia de { $title } está em preparo.
+notice-mobile-copy-ready = { $library }: a cópia de { $title } está pronta. { $files }
+notice-mobile-copy-not-made = { $library }: a cópia de { $title } não será feita. Motivo: { $reason }
 notice-serial-alert-subject = Novo fascículo disponível: { $title }
 notice-serial-alert-body =
     Olá, { $name }.
@@ -9335,6 +9648,60 @@ notice-request-news-body =
     { $title }
 
     { $message }
+
+    { $library }
+notice-copy-asked-subject = Recebemos o seu pedido de cópia
+notice-copy-asked-body =
+    Olá, { $name }.
+
+    A biblioteca recebeu o seu pedido de cópia:
+
+    { $title }
+    Pedido número { $number }
+
+    { $library }
+notice-copy-approved-subject = Sua cópia será feita
+notice-copy-approved-body =
+    Olá, { $name }.
+
+    A biblioteca vai fazer a cópia que você pediu:
+
+    { $title }
+    Pedido número { $number }
+
+    { $library }
+notice-copy-being-made-subject = Sua cópia está em preparo
+notice-copy-being-made-body =
+    Olá, { $name }.
+
+    A biblioteca está fazendo a cópia que você pediu:
+
+    { $title }
+    Pedido número { $number }
+
+    { $library }
+notice-copy-ready-subject = Sua cópia está pronta
+notice-copy-ready-body =
+    Olá, { $name }.
+
+    A cópia que você pediu está pronta em { $library }:
+
+    { $title }
+    Pedido número { $number }
+
+    { $files }
+
+    { $library }
+notice-copy-not-made-subject = Sua cópia não será feita
+notice-copy-not-made-body =
+    Olá, { $name }.
+
+    A biblioteca não vai fazer a cópia que você pediu:
+
+    { $title }
+    Pedido número { $number }
+
+    Motivo: { $reason }
 
     { $library }
 notice-request-given-up-subject = O leitor não quer mais o pedido número { $number }
@@ -9562,6 +9929,7 @@ opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-sign-in-links = Sua entrada com o login da instituição
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-interlibrary-requests = Livros e cópias que a biblioteca pede a outras bibliotecas para você
+opac-privacy-kept-article-copies = Cópias de artigos que a biblioteca faz para você do próprio acervo
 opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
 opac-privacy-kept-page-problems = Problemas que você avisou nas páginas do site
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
@@ -12093,6 +12461,28 @@ studio-field-course-complementary = Complementar
 studio-field-course-any-edition = Serve qualquer edição
 studio-field-course-copies = Exemplares do título
 studio-field-course-aside = Exemplares do título separados para o período
+studio-entity-copy = Cópia de artigo
+studio-relation-copy-branch = Biblioteca da cópia
+studio-relation-copy-instance = Revista ou livro de onde se copia
+studio-relation-copy-item = Exemplar de onde se copia
+studio-field-copy-id = Número da cópia
+studio-field-copy-state = Situação da cópia
+studio-field-copy-format = Como a cópia é feita
+studio-field-copy-record = Revista ou livro do artigo
+studio-field-copy-title = Título do artigo ou capítulo
+studio-field-copy-author = Autor do artigo ou capítulo
+studio-field-copy-volume = Volume do artigo
+studio-field-copy-issue = Fascículo do artigo
+studio-field-copy-date = Data informada do artigo
+studio-field-copy-pages = Páginas a copiar
+studio-field-copy-chapters = Capítulos a copiar
+studio-field-copy-contents = Só o sumário
+studio-field-copy-asked-on = Cópia pedida em
+studio-field-copy-finished = Cópia encerrada
+studio-field-copy-finished-on = Cópia encerrada em
+studio-field-copy-days = Dias até a cópia ser entregue
+studio-field-copy-reason = Motivo da recusa ou do cancelamento da cópia
+studio-field-copy-on-opac = Cópia pedida pelo catálogo público
 studio-entity-ill-request = Pedido entre bibliotecas
 studio-entity-ill-ask = Consulta a uma biblioteca parceira
 studio-entity-ill-partner = Biblioteca parceira
@@ -12336,6 +12726,10 @@ studio-sql-scope = Uma consulta lê o acervo inteiro e junta as relações abaix
 studio-sql-values = Valores em dinheiro estão em centavos, sim é 1 e não é 0, dias são escritos como 2026-01-31, e os nomes de uma lista fixa são os termos do BIBFRAME. O dia da execução é :today.
 studio-sql-relations = O que uma consulta pode ler
 studio-sql-joining = Cada relação tem uma linha para cada coisa que ela nomeia. A coluna que leva a outra relação guarda o id da linha dela, como em JOIN work ON work.id = instance.work.
+studio-sql-relation-count = { $count ->
+    [one] { $count } relação
+   *[other] { $count } relações
+}
 studio-sql-leads-to = id de uma linha de
 studio-sql-source = Esta é a consulta da revisão { $revision }. Ao salvar, ela passa a ser a última.
 studio-sql-copied = Esta é a consulta de “{ $name }”, revisão { $revision }. Dê um nome próprio à cópia e salve.
@@ -15664,6 +16058,9 @@ staff-permission-sale_articles = Artigos à venda: cadastrar, alterar e arquivar
 staff-permission-refund_sales = Devolver o dinheiro de uma venda
 staff-permission-close_cash_of_others = Fechar o caixa de outra pessoa: contar o que outra pessoa abriu e dar o motivo de uma diferença grande
 staff-permission-cash_registers = Cuidar da lista de caixas
+staff-permission-rotation_plans = Rodízio do acervo: cadastrar, alterar e apagar rodízios
+staff-permission-rotation_items = Rodízio do acervo: incluir e retirar exemplares e mantê-los por mais tempo
+staff-permission-article_copies = Cópias de artigos: ver quem pediu, fazer e entregar
 staff-permission-course_reserves = Reserva de curso: cuidar dos cursos e períodos
 staff-permission-course_items_add = Reserva de curso: separar exemplares
 staff-permission-course_items_remove = Reserva de curso: tirar exemplares
@@ -15755,6 +16152,9 @@ staff-permission-about-sale_articles = Abre Artigos à venda, na Administração
 staff-permission-about-refund_sales = Mostra "Devolver dinheiro" na página de uma venda. O dinheiro sai de um caixa aberto.
 staff-permission-about-close_cash_of_others = Anda junto com o caixa. Para quem responde pelo dinheiro do balcão.
 staff-permission-about-cash_registers = Abre Caixas, na Administração: nomes, troco de costume, o padrão de cada unidade e o arquivamento.
+staff-permission-about-rotation_plans = Abre Rodízio do acervo, na Administração, com as etapas de cada rodízio. Enviar os livros fica com a permissão do balcão.
+staff-permission-about-rotation_items = Abre Rodízio do acervo, na Administração, para escolher os exemplares de cada rodízio.
+staff-permission-about-article_copies = Abre Cópias de artigos, na Circulação
 staff-permission-about-course_reserves = Abre Cursos, na Circulação: nomes, dias, professores e desligar um período.
 staff-permission-about-course_items_add = Separa exemplares para um curso e escolhe que política e que lugar eles têm nesse tempo.
 staff-permission-about-course_items_remove = Tira exemplares de um curso antes do último dia.
@@ -18594,6 +18994,23 @@ module-sales-off = { $articles ->
     [0] A página de vender e a lista de artigos saem. Nenhum artigo está em uso.
     [one] A página de vender e a lista de artigos saem. Um artigo em uso fica guardado, com todas as vendas, e volta com o módulo.
    *[other] A página de vender e a lista de artigos saem. Os { $articles } artigos em uso ficam guardados, com todas as vendas, e voltam com o módulo.
+}
+module-article-copies = Cópias de artigos
+module-article-copies-about = O leitor pede a cópia de um artigo, de um capítulo ou de um sumário de algo que está nas estantes da própria biblioteca, em papel ou em arquivo. As regras de circulação dizem quem pode pedir, de quê, quantas e quanto custa.
+module-article-copies-on = A Circulação ganha a lista das cópias pedidas, com uma permissão própria. Ninguém pode pedir até que uma regra de circulação diga o que pode ser copiado.
+module-article-copies-off = Saem a lista das cópias, os links para pedir uma e a página de cada leitor. O que foi pedido continua guardado.
+module-article-copies-way = Abrir as cópias
+module-article-copies-open = { $copies ->
+    [one] { $copies } cópia de artigo está em aberto. Entregue ou cancele, e então desligue.
+   *[other] { $copies } cópias de artigos estão em aberto. Entregue ou cancele todas, e então desligue.
+}
+module-rotation = Rodízio do acervo
+module-rotation-about = Leva livros de unidade em unidade, conforme um plano, por tantos dias em cada uma. É para uma biblioteca com mais de uma unidade.
+module-rotation-on = A Administração ganha os rodízios, com duas permissões, e a Circulação, a lista do que cada unidade envia. Nenhum livro se move até um rodízio ser ligado.
+module-rotation-off = { $items ->
+    [0] Os rodízios e a lista do que enviar saem. Nenhum exemplar está em um rodízio ligado.
+    [one] Os rodízios e a lista do que enviar saem. Um exemplar para onde está, e o plano dele fica guardado para quando o módulo voltar.
+   *[other] Os rodízios e a lista do que enviar saem. { $items } exemplares param onde estão, e os planos deles ficam guardados para quando o módulo voltar.
 }
 module-interlibrary-loan = Empréstimo entre bibliotecas
 module-interlibrary-loan-about = Guarda os pedidos de livros e cópias entre esta biblioteca e outras de fora, e as bibliotecas com que se fazem as trocas. As unidades da sua própria biblioteca não precisam dele.
@@ -23869,6 +24286,7 @@ item-batches-keep-host-or-part = É hospedeiro de partes ou parte de outro regis
 item-batches-keep-deposit = Tem um depósito no repositório digital
 item-batches-keep-linked = Outra descrição aponta para este registro
 item-batches-keep-order = Uma linha de pedido não cancelada compra este registro
+item-batches-keep-copy-asked = Um leitor espera a cópia de um artigo dele
 
 capture-photos-open = Ler fotografias
 capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.

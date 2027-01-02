@@ -269,6 +269,7 @@ pub mod reports;
 pub mod repository;
 pub mod restrictions;
 pub mod return_claims;
+pub mod rotations;
 pub mod routing_lists;
 pub mod sales;
 pub mod saved_searches;

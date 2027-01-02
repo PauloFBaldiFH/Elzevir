@@ -103,6 +103,7 @@ mod content_translation;
 mod contents;
 mod contents_shown;
 mod contextual_help;
+mod copies;
 mod copy_ports;
 mod cords;
 mod courses;
@@ -386,6 +387,7 @@ mod repository;
 mod repository_staff;
 mod return_claims;
 mod return_when;
+mod rotations;
 mod sales;
 mod saved_searches;
 mod screen_trail;
@@ -2836,6 +2838,8 @@ fn block_routes() -> Router<AppState> {
         .merge(desk_records::routes())
         .merge(cash::routes())
         .merge(sales::routes())
+        .merge(rotations::routes())
+        .merge(copies::routes())
         .merge(courses::routes())
         .merge(courses::portal::routes())
         .merge(interlibrary::routes().merge(online_collection::routes()))

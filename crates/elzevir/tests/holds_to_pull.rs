@@ -4,7 +4,8 @@
 //! (docs/specs/circulation/holds.md, items 20 to 22), and on-site checkout at the desk
 //! (docs/specs/circulation/checkout.md, items 19 to 22), and in-house use
 //! (docs/specs/circulation/check-in.md, items 10 to 13), and transfers between branches
-//! and their limits (docs/specs/circulation/transfers.md).
+//! and their limits (docs/specs/circulation/transfers.md), and the rotations
+//! (docs/specs/circulation/rotation.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -12,6 +13,7 @@
 )]
 
 mod after_post;
+mod rotation_pages;
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};

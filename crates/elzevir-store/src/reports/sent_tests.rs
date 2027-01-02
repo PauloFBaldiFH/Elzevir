@@ -28,7 +28,7 @@ fn sent() -> (tempfile::TempDir, Connection) {
             (2, 1, 2, 1, 'ReturnToHome', '2024-03-05T09:00:00-05:00', NULL),
             (3, 99, 1, 3, 'Reserve', '2024-03-05T10:00:00-05:00', '2024-03-06T09:00:00-05:00'),
             (4, 2, 3, 2, 'Manual', '2024-03-05T10:00:00-05:00', NULL),
-            (5, 3, 1, 2, 'StockrotationAdvance', '2024-03-07T10:00:00-05:00', NULL);
+            (5, 3, 1, 2, 'RecallCancellation', '2024-03-07T10:00:00-05:00', NULL);
          INSERT INTO notices (id, patron_id, kind, level, branch_id, transport, to_address,
                               status, day, created_at, sent_at, expires) VALUES
             (1, 1, 'OVERDUE', 2, 1, 'email', 'ada@example.org', 'sent', '2024-03-01',

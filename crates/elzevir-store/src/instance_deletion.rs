@@ -142,6 +142,12 @@ pub(crate) fn keeper(
              ORDER BY id LIMIT 1",
         )?
         .map(Keeper::Row),
+        // Koha deletes the request with the record, and its fee stays owed.
+        KeepRecord::CopyAsked => first(
+            "SELECT r.id FROM article_copies c JOIN interlibrary_requests r ON r.id = c.request_id
+             WHERE c.instance_id = ?1 AND r.finished_on IS NULL ORDER BY r.id LIMIT 1",
+        )?
+        .map(Keeper::Row),
         // The Instance's own statements go with it.
         KeepRecord::Linked => {
             named_by(connection, entity(EntityKind::Instance, instance.0), goes)?.map(Keeper::Block)

@@ -40,11 +40,8 @@ pub(super) fn state_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Request
 }
 
 pub(super) fn direction_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Direction> {
-    match row.get::<_, String>(column)?.as_str() {
-        "ours" => Ok(Direction::Ours),
-        "theirs" => Ok(Direction::Theirs),
-        other => Err(unknown(column, other)),
-    }
+    let name: String = row.get(column)?;
+    Direction::from_name(&name).ok_or_else(|| unknown(column, &name))
 }
 
 pub(super) fn kind_at(row: &Row<'_>, column: usize) -> rusqlite::Result<RequestKind> {
@@ -113,8 +110,9 @@ const NEXT: &str = concat!(
 /// Those of the words (`?1`, a JSON list), number (`?2`), card or the library's own name for
 /// where it is (`?3`), branch (`?4`) and
 /// branches of the account (`?5`) and batch (`?7`) asked for. The card finds only who the account sees
-/// (`?6`). With `?8`, those alone with news of a partner nobody saw.
-const FILTERED: &str = "(NOT EXISTS (SELECT 1 FROM json_each(?1) w
+/// (`?6`). With `?8`, those alone with news of a partner nobody saw. The copies from our own
+/// shelves have a queue of their own.
+const FILTERED: &str = "r.shelf = 0 AND (NOT EXISTS (SELECT 1 FROM json_each(?1) w
                          WHERE instr(r.searched, w.value) = 0)
          OR r.id = ?2
          OR r.label = ?3 COLLATE NOCASE
@@ -187,8 +185,8 @@ fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
     })
 }
 
-/// Who asked, by what the account may see (item 27).
-fn patron_at(row: &Row<'_>) -> rusqlite::Result<AskerSeen> {
+/// Who asked, by what the account may see (item 27): the columns 6 to 10 of [`ROW`].
+pub(super) fn patron_at(row: &Row<'_>) -> rusqlite::Result<AskerSeen> {
     let Some(id) = row.get::<_, Option<i64>>(6)? else {
         return Ok(AskerSeen::Forgotten);
     };
@@ -314,7 +312,7 @@ fn one(
     let seen = branches(&sight(connection, actor.0)?);
     let none = rusqlite::types::Null;
     let row = connection
-        .prepare_cached(&format!("{ROW} WHERE r.id = ?1"))?
+        .prepare_cached(&format!("{ROW} WHERE r.id = ?1 AND r.shelf = 0"))?
         .query_row(params![request.0, none, none, none, none, seen], row_at)
         .optional()?;
     let Some(row) = row else {
@@ -390,7 +388,10 @@ fn one(
 }
 
 /// Whether the patron who asked can be told (item 61).
-fn reach(connection: &Connection, request: RequestId) -> rusqlite::Result<Option<Reach>> {
+pub(super) fn reach(
+    connection: &Connection,
+    request: RequestId,
+) -> rusqlite::Result<Option<Reach>> {
     let patron: Option<i64> = connection
         .prepare_cached("SELECT patron_id FROM interlibrary_requests WHERE id = ?1")?
         .query_row([request.0], |row| row.get(0))?;
@@ -423,7 +424,10 @@ fn asks(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec<Ask
         .collect()
 }
 
-fn comments(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec<CommentMade>> {
+pub(super) fn comments(
+    connection: &Connection,
+    request: RequestId,
+) -> rusqlite::Result<Vec<CommentMade>> {
     connection
         .prepare_cached(
             "SELECT c.said_on, a.login, c.text, c.told
@@ -441,7 +445,7 @@ fn comments(connection: &Connection, request: RequestId) -> rusqlite::Result<Vec
         .collect()
 }
 
-fn patron_of_card(
+pub(super) fn patron_of_card(
     connection: &Connection,
     actor: StaffId,
     card: &str,
@@ -627,7 +631,7 @@ mod tests {
                  CREATE TABLE loans (item_id); CREATE TABLE returned_loans (item_id);",
             )
             .unwrap();
-        for direction in [Direction::Ours, Direction::Theirs] {
+        for direction in Direction::ALL {
             for state in RequestState::ALL {
                 let place: i64 = connection
                     .query_row(

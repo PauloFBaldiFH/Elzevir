@@ -1922,6 +1922,20 @@
     preference for it and always lets them confirm (Paulo, 2027-01-01). Neither has a
     key in the file. Their effect is in
     [self-service](../circulation/self-service.md), items 18 to 21.
+161. **The limits of Items by branch, in the group "Branches"** (evolution roadmap
+    item `W7-09`). Migration 520 adds `circulation.branches.item_limits` (Koha:
+    `UseLibraryFloatLimits`, `0`), empty at first. It has no key in the file. Its
+    effect is in [balancing the collection](../circulation/rotation.md), items 19
+    to 24.
+162. **The copies of articles on the OPAC** (evolution roadmap item `W7-11`).
+    Migration 521 adds the six choices of `opac.copies`: what the patron must
+    fill in, for a title, for an Item and for both (Koha:
+    `ArticleRequestsMandatoryFields`, `ArticleRequestsMandatoryFieldsRecordOnly`
+    and `ArticleRequestsMandatoryFieldsItemOnly`), the formats
+    (`ArticleRequestsSupportedFormats`), whether a part leads to its host
+    (`ArticleRequestsOpacHostRedirection`), and when the link shows
+    (`ArticleRequestsLinkControl`). None has a key in the file. Their effect is in
+    [article copies](../circulation/article-copies.md).
 
 ## 2. Koha origins
 

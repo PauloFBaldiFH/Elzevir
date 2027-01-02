@@ -44,7 +44,7 @@ pub(super) fn state(
 ) -> String {
     t.get(match (state, direction) {
         (RequestState::Asked, _) => "ill-state-asked",
-        (RequestState::Approved, Direction::Ours) => "ill-state-approved",
+        (RequestState::Approved, Direction::Ours | Direction::Shelf) => "ill-state-approved",
         (RequestState::Approved, Direction::Theirs) => "ill-state-to-send",
         (RequestState::Sent, _) => "ill-state-sent",
         (RequestState::Promised, _) => "ill-state-promised",
@@ -82,6 +82,8 @@ pub(super) const fn tab(next: Next) -> (&'static str, &'static str) {
 pub(super) const fn step(step: Step) -> (&'static str, &'static str) {
     match step {
         Step::Approve => ("aprovar", "ill-do-approve"),
+        // Only a copy from our own shelves is made, and its page is another.
+        Step::Make => ("fazer", "copies-do-make"),
         Step::Refuse => ("recusar", "ill-do-refuse"),
         Step::Ask => ("pedir", "ill-do-ask"),
         Step::PartnerAccepts => ("vai-enviar", "ill-do-accepts"),
@@ -97,7 +99,7 @@ pub(super) const fn step(step: Step) -> (&'static str, &'static str) {
 }
 
 /// Who asked; `names` when the account may read who a patron is.
-pub(super) fn asker(t: &I18n, asker: &AskerSeen, names: bool) -> String {
+pub(crate) fn asker(t: &I18n, asker: &AskerSeen, names: bool) -> String {
     match asker {
         AskerSeen::Patron { name, card, .. } if names => format!("{name} · {card}"),
         AskerSeen::Patron { .. } => t.get("ill-asker-hidden"),
@@ -108,7 +110,7 @@ pub(super) fn asker(t: &I18n, asker: &AskerSeen, names: bool) -> String {
 }
 
 /// The label of a field.
-pub(super) const fn field(field: RequestField) -> &'static str {
+pub(crate) const fn field(field: RequestField) -> &'static str {
     match field {
         RequestField::Title => "ill-work-title",
         RequestField::Author => "ill-author",
@@ -120,6 +122,7 @@ pub(super) const fn field(field: RequestField) -> &'static str {
         RequestField::Volume => "ill-volume",
         RequestField::Issue => "ill-issue",
         RequestField::Pages => "ill-pages-asked",
+        RequestField::Chapters => "copies-chapters",
         RequestField::Note => "ill-note",
         RequestField::Reference => "ill-reference",
         RequestField::Reason => "ill-reason",
@@ -128,7 +131,7 @@ pub(super) const fn field(field: RequestField) -> &'static str {
 }
 
 /// Why nothing was written, and what to do about it.
-pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) -> String {
+pub(crate) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) -> String {
     match refusal {
         RequestRefusal::Unknown => t.get("ill-refused-unknown"),
         RequestRefusal::Stale => t.get("ill-refused-stale"),
@@ -216,6 +219,7 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
         }
         RequestRefusal::TermsToAccept(_) => t.get("ill-refused-terms"),
         RequestRefusal::BadAmount => t.get("ill-refused-amount"),
+        RequestRefusal::Copy(_) => crate::copies::refusal(t, refusal),
         RequestRefusal::OverLimit(limit) => {
             let key = match (limit.of, limit.span) {
                 (LimitOf::Patron, LimitSpan::Open) => "ill-refused-limit-patron-open",
@@ -229,7 +233,7 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
 }
 
 /// When the terms were accepted, and with which answer (item 78).
-pub(super) fn terms_kept(t: &I18n, on: Date, answer: &str) -> String {
+pub(crate) fn terms_kept(t: &I18n, on: Date, answer: &str) -> String {
     let day = shown(t, on);
     if answer.is_empty() {
         t.get_with("ill-terms-kept", "day", &day)
@@ -239,7 +243,7 @@ pub(super) fn terms_kept(t: &I18n, on: Date, answer: &str) -> String {
 }
 
 /// What was charged, and what is left to pay (item 81).
-pub(super) fn charged(t: &I18n, key: &str, amount: Money, owed: Money) -> String {
+pub(crate) fn charged(t: &I18n, key: &str, amount: Money, owed: Money) -> String {
     let said = (money(t, amount), money(t, owed));
     t.get_texts(key, &[("amount", &said.0), ("owed", &said.1)])
 }

@@ -57,6 +57,10 @@ INSERT INTO account_lines (id, sale_id, debit_type, credit_type, amount, outstan
   VALUES (900, 1, 'SALE', NULL, 1250, 0, 1, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]'),
          (901, 1, NULL, 'PURCHASE', -1250, 0, 1, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
 INSERT INTO sale_lines (line_id, article_id, name, quantity, unit) VALUES (900, 1, 'Fictional bag', 1, 1250);
+-- A rotation between the two branches, with an Item that is due to leave.
+INSERT INTO rotations (id, name, starts_again, changes_home, is_on) VALUES (1, 'Fictional rotation', 1, 0, 1);
+INSERT INTO rotation_stages (id, rotation_id, position, branch_id, days) VALUES (1, 1, 1, 1, 10), (2, 1, 2, 2, 20);
+INSERT INTO rotation_items (item_id, stage_id, since) VALUES (129, 1, '2026-11-01');
 INSERT INTO courses (id, department, number, name) SELECT i, 'Letters', 'L' || i, 'Fictional course ' || i FROM n WHERE i <= 60;
 INSERT INTO course_offerings (id, course_id, first_day, last_day, term) SELECT i, i, '2026-08-01', '2099-12-20', 'Second term' FROM n WHERE i <= 60;
 INSERT INTO course_entries (id, offering_id, position, instance_id, title, had_record) VALUES (1, 1, 1, 1, 'Fictional reading', 1);
@@ -66,6 +70,11 @@ INSERT INTO partner_systems (partner_id, address, our_list, our_symbol, their_li
   VALUES (1, 'https://ill.example.org/iso18626', 'ISIL', 'XX-REQ', 'ISIL', 'XX-SUP', 'fictional', 'none');
 INSERT INTO interlibrary_requests (id, direction, kind, state, patron_id, partner_id, branch_id, title, searched, asked_on)
   SELECT i, 'ours', 'loan', 'approved', 1, 1, 1, 'Fictional work ' || i, 'fictional work ' || i, '2026-12-10' FROM n WHERE i <= 60;
+-- Copies of articles asked of the shelves of the library.
+INSERT INTO circulation_rules (kind, value) VALUES ('article_requests', 'yes');
+INSERT INTO interlibrary_requests (id, direction, kind, state, patron_id, branch_id, title, container, searched, asked_on, shelf)
+  SELECT 100 + i, 'ours', 'copy', 'asked', 1, 1, 'Fictional article ' || i, 'Fictional journal', 'fictional article ' || i || ' fictional journal', '2026-12-10', 1 FROM n WHERE i <= 60;
+INSERT INTO article_copies (request_id, instance_id, title, format) SELECT 100 + i, 1, 'Fictional journal', 'paper' FROM n WHERE i <= 60;
 INSERT INTO online_agreements (id, name, description, state, closed_because, intent, is_perpetual, note)
   SELECT i, 'Fictional agreement ' || i, '', 'active', '', 'review', 0, '' FROM n WHERE i <= 60;
 INSERT INTO online_agreement_periods (agreement_id, position, start_day, end_day, notice_day, note)

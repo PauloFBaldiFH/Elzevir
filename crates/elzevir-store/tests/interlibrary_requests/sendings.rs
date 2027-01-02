@@ -78,7 +78,7 @@ impl Library {
     }
 
     /// One of our books, with one Item at the central branch.
-    fn our_book(&self, id: i64) -> String {
+    pub(super) fn our_book(&self, id: i64) -> String {
         let policy = self.store.policies().unwrap().first().unwrap().0;
         let raw = self.raw();
         raw.execute_batch(&format!(

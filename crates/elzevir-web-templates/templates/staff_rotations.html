@@ -1,0 +1,17 @@
+{# The rotations of Items among branches (docs/specs/circulation/rotation.md, item 2). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("rotation-title") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<h1 tabindex="-1" autofocus>{{ t.get("rotation-title") }}</h1>
+<p class="form-hint">{{ t.get("rotation-hint") }}</p>
+{% if plans %}<p><a class="vendors-add" href="/equipe/admin/rodizios/novo">{{ t.get("rotation-new") }}</a></p>{% endif %}
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="muted"><span>{{ total }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-name") }}</span>{% endif %}</p>
+{% if !rows.is_empty() %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("rotation-name") }}</th><th scope="col">{{ t.get("rotation-stages") }}</th><th scope="col">{{ t.get("rotation-items") }}</th><th scope="col">{{ t.get("cash-state") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.stages }}</td><td>{{ row.items }}</td><td>{% if row.on %}{{ t.get("rotation-on") }}{% else %}{{ t.get("rotation-off") }}{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+</div>
+{% endblock %}

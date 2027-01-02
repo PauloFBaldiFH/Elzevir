@@ -395,6 +395,9 @@ pub struct OpacAccount<'a> {
     pub suggestions: Option<&'static str>,
     /// The page of what they asked of other libraries.
     pub interlibrary: Option<&'static str>,
+    /// The copies of articles they asked for, when there is any
+    /// (docs/specs/circulation/article-copies.md, item 21).
+    pub copies: Option<&'static str>,
     /// The page of their bookings, while the library takes them
     /// (docs/specs/circulation/bookings.md, item 28).
     pub bookings: Option<&'static str>,

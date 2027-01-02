@@ -441,6 +441,16 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "terms_on",
         "when the patron accepted the text",
     ),
+    (
+        "interlibrary_requests",
+        "shelf",
+        "tells the copies of our own shelves, which are rows of another entity",
+    ),
+    (
+        "article_copies",
+        "files",
+        "the addresses of the files, on the page of the copy",
+    ),
     ("partner_libraries", "row_version", "edit control"),
     ("partner_libraries", "contact", "whom to talk to there"),
     ("partner_libraries", "email", "whom to talk to there"),
@@ -750,7 +760,8 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
             .unwrap();
         for (name, is) in arm {
             let key = entity.key.contains(name);
-            let column = stored.get(*is).cloned().unwrap_or_else(|| Column {
+            let kept = stored.get(*is).cloned().or_else(|| of_the_request(db, is));
+            let column = kept.unwrap_or_else(|| Column {
                 // An expression that says its type says it at the end.
                 stored: written_type(is).to_owned(),
                 required: key
@@ -782,6 +793,17 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
     together
 }
 
+/// What a copy takes as it is from its request, which is always there: it goes with it.
+fn of_the_request(db: &Connection, is: &str) -> Option<Column> {
+    let column = (is.strip_prefix("(SELECT r."))?
+        .strip_suffix(" FROM interlibrary_requests r WHERE r.id = article_copies.request_id)")?;
+    let found = columns(db, "interlibrary_requests").remove(column)?;
+    Some(Column {
+        key: false,
+        ..found
+    })
+}
+
 /// Relations from a number a row keeps after what it names was deleted.
 const KEPT_NUMBERS: [(&str, &str); 8] = [
     ("loan", "item"),
@@ -795,7 +817,17 @@ const KEPT_NUMBERS: [(&str, &str); 8] = [
 ];
 
 /// Links that are in another table, with its column.
-const OF_ANOTHER: [(&str, &str, &str); 8] = [
+const OF_ANOTHER: [(&str, &str, &str); 10] = [
+    (
+        "(SELECT r.patron_id FROM interlibrary_requests r WHERE r.id = article_copies.request_id)",
+        "interlibrary_requests",
+        "patron_id",
+    ),
+    (
+        "(SELECT r.branch_id FROM interlibrary_requests r WHERE r.id = article_copies.request_id)",
+        "interlibrary_requests",
+        "branch_id",
+    ),
     (
         "(SELECT s.item_id FROM interlibrary_sendings s \
          WHERE s.request_id = interlibrary_requests.id)",

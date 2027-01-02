@@ -61,6 +61,9 @@ fn forget(connection: &Connection, requests: &[i64]) -> rusqlite::Result<()> {
             .prepare_cached("UPDATE interlibrary_messages SET note = '' WHERE request_id = ?1")?
             .execute([request])?;
         connection
+            .prepare_cached("UPDATE article_copies SET files = '' WHERE request_id = ?1")?
+            .execute([request])?;
+        connection
             .prepare_cached(
                 "UPDATE audit_log SET command = json_replace(command,
                      '$.Interlibrary.Request.Create.asker.Patron', NULL,
@@ -75,11 +78,21 @@ fn forget(connection: &Connection, requests: &[i64]) -> rusqlite::Result<()> {
                      '$.Interlibrary.Own.GiveUp.patron', NULL,
                      '$.Interlibrary.Own.Say.patron', NULL,
                      '$.Interlibrary.Own.Say.note', '',
+                     '$.Interlibrary.Copy.Ask.patron', NULL,
+                     '$.Interlibrary.Copy.Ask.asked.details.note', '',
+                     '$.Interlibrary.Copy.Take.step.Deliver.files', json('[]'),
+                     '$.Interlibrary.Copy.Change.details.note', '',
+                     '$.Interlibrary.Copy.Comment.text', '',
+                     '$.Interlibrary.Copy.GiveUp.patron', NULL,
                      '$.Circulation.ChargeRequest.request', NULL)
                  WHERE seq IN (SELECT audit_seq FROM audit_entities
-                               WHERE entity_kind = ?1 AND entity_id = ?2)",
+                               WHERE entity_kind IN (?1, ?2) AND entity_id = ?3)",
             )?
-            .execute(params![AuditEntity::InterlibraryRequest.number(), request])?;
+            .execute(params![
+                AuditEntity::InterlibraryRequest.number(),
+                AuditEntity::ArticleCopy.number(),
+                request
+            ])?;
         untie(connection, *request)?;
     }
     Ok(())

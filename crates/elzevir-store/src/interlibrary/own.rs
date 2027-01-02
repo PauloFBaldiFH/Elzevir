@@ -83,7 +83,8 @@ fn counted(
                                      AND NOT (state = 'asked' AND over_limit = 1)), 0),
                         coalesce(sum(substr(asked_on, 1, 4) = ?4
                                      AND state NOT IN (SELECT value FROM json_each(?3))), 0)
-                 FROM interlibrary_requests WHERE {whose} = ?1 AND direction = 'ours'"
+                 FROM interlibrary_requests WHERE {whose} = ?1 AND direction = 'ours'
+                     AND shelf = 0"
             ))?
             .query_row(params![id, open, undone, year], |row| {
                 Ok([row.get(0)?, row.get(1)?])
@@ -249,7 +250,7 @@ fn mine(
     connection
         .query_row_cached(
             "SELECT kind, state, cancel_asked_on IS NOT NULL FROM interlibrary_requests
-             WHERE id = ?1 AND patron_id = ?2",
+             WHERE id = ?1 AND patron_id = ?2 AND shelf = 0",
             params![request.0, patron.map(|patron| patron.0)],
             |row| Ok((kind_at(row, 0)?, state_at(row, 1)?, row.get(2)?)),
         )
@@ -333,7 +334,7 @@ const OWN: &str = concat!(
              ON a.id = c.line_id WHERE c.request_id = r.id),
         r.public_label
      FROM interlibrary_requests r JOIN branches b ON b.id = r.branch_id
-     WHERE r.patron_id = ?1
+     WHERE r.patron_id = ?1 AND r.shelf = 0
      ORDER BY r.finished_on IS NOT NULL, r.asked_on DESC, r.id DESC"
 );
 

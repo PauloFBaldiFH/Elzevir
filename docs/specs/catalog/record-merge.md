@@ -25,7 +25,7 @@
     |---|---|
     | Items | They move with everything that names them: loans, item-level holds, transfers, labels, statuses, order and serial links. An Item keeps its number, barcode and state |
     | Holds on the record | They move, and the queue is ordered again (item 6) |
-    | Subscriptions, order lines (cancelled ones too), purchase suggestions, titles of gifts and exchanges | They move |
+    | Subscriptions, order lines (cancelled ones too), purchase suggestions, titles of gifts and exchanges, requests for the copy of an article | They move |
     | Lists | Each place moves. In a list that has both, the kept one's place stays and the other goes with the absorbed record |
     | Covers | They go after the covers of the kept one. A cover link moves when the kept one has neither cover nor link |
     | The deposit in the repository | It moves with its files and its identifier |

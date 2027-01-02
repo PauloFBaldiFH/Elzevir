@@ -721,6 +721,7 @@ async fn page(
                     state.modules.has_interlibrary_loan(),
                     state.modules.has_recalls(),
                     state.modules.has_bookings(),
+                    state.modules.article_copies().is_some(),
                 ],
                 crate::circulation::now(state).date(),
             ),
@@ -877,7 +878,7 @@ fn groups(
     names: &Names,
     stored: &[CirculationRule],
     scope: &RuleScopeKey,
-    (typed, [interlibrary, recalls, bookings], today): (Option<&Typed>, [bool; 3], Date),
+    (typed, [interlibrary, recalls, bookings, copies], today): (Option<&Typed>, [bool; 4], Date),
 ) -> Vec<RuleGroupPart> {
     GROUPS
         .iter()
@@ -886,6 +887,7 @@ fn groups(
             "rules-group-interlibrary" => interlibrary,
             "rules-group-recalls" => recalls,
             "rules-group-bookings" => bookings,
+            "rules-group-articles" => copies,
             _ => true,
         })
         .map(|(label_key, members)| RuleGroupPart {

@@ -85,6 +85,7 @@ mod rental_fees;
 mod report_groups;
 mod restrictions;
 mod return_claims;
+mod rotations;
 mod rules;
 mod sales;
 mod search_filters;
@@ -145,6 +146,10 @@ pub use circulation::{
     CIRCULATION_PER_COMMAND, CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated,
     KohaHold, KohaHoldGroup, KohaHoldState, KohaItem, KohaLoan,
 };
+pub use rotations::{
+    KohaItemLimit, KohaRotatingItem, KohaRotation, KohaRotations, KohaRotationsBatch,
+    KohaRotationsMigrated, KohaStage, ROTATING_PER_COMMAND,
+};
 pub use sales::{
     KohaArticle, KohaSale, KohaSales, KohaSalesBatch, KohaSalesMigrated, KohaSoldItem,
     SALES_PER_COMMAND,
@@ -188,7 +193,7 @@ pub use guarantors::{
 pub use harvest_servers::HarvestServersRead;
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
 pub use interlibrary::{
-    KohaAsker, KohaInterlibrary, KohaInterlibraryBatch, KohaRequest, KohaRequestBatch,
+    KohaAsker, KohaCopy, KohaInterlibrary, KohaInterlibraryBatch, KohaRequest, KohaRequestBatch,
     KohaRequestComment, KohaRequestsMigrated, KohaTerms, REQUESTS_PER_COMMAND,
 };
 pub use invoice_files::{KohaInvoiceFile, KohaInvoiceFiles};
@@ -696,6 +701,9 @@ pub struct KohaPlan {
     pub overlay_rules: Option<elzevir_domain::overlay::OverlayRules>,
     /// The cash registers and their cash-ups (cash-register.md, items 44 and 45).
     pub cash: KohaCash,
+    /// The rotations of Items among branches, and the limits of Items by branch
+    /// (rotation.md, items 25 and 26).
+    pub rotations: KohaRotations,
     /// What the point of sale sold, and what it has to sell (sales.md, items 23 to 25).
     pub sales: KohaSales,
     /// The interlibrary loans (interlibrary-loan.md, items 85 to 92).
@@ -1145,7 +1153,7 @@ pub fn plan_with(
     Ok(plan)
 }
 
-/// The statuses of the Items, the kits they are in and the names of their places.
+/// The statuses of the Items, the kits and the rotations they are in and the names of their places.
 fn items(
     tables: &BTreeMap<Table, Vec<Row>>,
     (today, zone): (Date, &TimeZone),
@@ -1153,6 +1161,7 @@ fn items(
 ) {
     item_statuses::read(tables, zone, plan);
     kits::read(tables, today, plan);
+    rotations::read(tables, plan);
     place_names::read(tables, plan);
 }
 

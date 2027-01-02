@@ -7,6 +7,7 @@ use std::net::IpAddr;
 
 use elzevir_data::policy_choice::ChoiceKey;
 
+use crate::article_copies::{CopyFields, CopyFormats, CopyLink};
 use crate::author_facts::ShownFacts;
 use crate::hidden_notes::HiddenNotes;
 use crate::interlibrary::RequestKind;
@@ -265,6 +266,18 @@ pub struct OpacRow {
     pub copy_terms_answers: Option<String>,
     /// `opac.interlibrary.status_names`.
     pub status_names: Option<String>,
+    /// `opac.copies.copies_wanted` (Koha: `ArticleRequestsMandatoryFields`).
+    pub copies_wanted: Option<CopyFields>,
+    /// `opac.copies.copies_wanted_of_title` (Koha: `ArticleRequestsMandatoryFieldsRecordOnly`).
+    pub copies_wanted_of_title: Option<CopyFields>,
+    /// `opac.copies.copies_wanted_of_item` (Koha: `ArticleRequestsMandatoryFieldsItemOnly`).
+    pub copies_wanted_of_item: Option<CopyFields>,
+    /// `opac.copies.copies_formats` (Koha: `ArticleRequestsSupportedFormats`).
+    pub copies_formats: Option<CopyFormats>,
+    /// `opac.copies.copies_follow_host` (Koha: `ArticleRequestsOpacHostRedirection`).
+    pub copies_follow_host: Option<bool>,
+    /// `opac.copies.copies_link` (Koha: `ArticleRequestsLinkControl`).
+    pub copies_link: Option<CopyLink>,
     /// `opac.suggestions.others_suggestions` (Koha: `OPACViewOthersSuggestions`).
     pub others_suggestions: Option<bool>,
     /// `opac.suggestions.visitor_suggestions` (Koha: `AnonSuggestions`).
@@ -375,6 +388,12 @@ impl OpacRow {
         copy_terms: None,
         copy_terms_answers: None,
         status_names: None,
+        copies_wanted: None,
+        copies_wanted_of_title: None,
+        copies_wanted_of_item: None,
+        copies_formats: None,
+        copies_follow_host: None,
+        copies_link: None,
         others_suggestions: None,
         visitor_suggestions: None,
         new_suggestion_mail: None,
@@ -439,6 +458,12 @@ impl OpacRow {
             value,
             source: self.source(),
         })
+    }
+
+    /// The same, or `koha`, its default there.
+    fn saved_or<T>(&self, column: Option<T>, koha: T) -> Resolved<T> {
+        self.saved_as(column)
+            .unwrap_or_else(|| Resolved::koha_default(koha))
     }
 
     /// The place saved in `column`, or `koha`, its default there.
@@ -563,6 +588,12 @@ pub struct OpacPolicy {
     copy_terms: Resolved<String>,
     copy_terms_answers: Resolved<String>,
     status_names: Resolved<String>,
+    copies_wanted: Resolved<CopyFields>,
+    copies_wanted_of_title: Resolved<CopyFields>,
+    copies_wanted_of_item: Resolved<CopyFields>,
+    copies_formats: Resolved<CopyFormats>,
+    copies_follow_host: Resolved<bool>,
+    copies_link: Resolved<CopyLink>,
     others_suggestions: Resolved<bool>,
     visitor_suggestions: Resolved<bool>,
     new_suggestion_mail: Resolved<SuggestionMail>,
@@ -707,6 +738,13 @@ impl OpacPolicy {
             copy_terms: row.written(row.copy_terms.as_ref()),
             copy_terms_answers: row.written(row.copy_terms_answers.as_ref()),
             status_names: row.written(row.status_names.as_ref()),
+            copies_wanted: row.saved_or(row.copies_wanted, CopyFields::NONE),
+            copies_wanted_of_title: row.saved_or(row.copies_wanted_of_title, CopyFields::NONE),
+            copies_wanted_of_item: row.saved_or(row.copies_wanted_of_item, CopyFields::NONE),
+            copies_formats: row.saved_or(row.copies_formats, CopyFormats::PAPER),
+            copies_follow_host: row
+                .saved_or_koha(row.copies_follow_host, ChoiceKey::CopiesFollowHost),
+            copies_link: row.saved_or(row.copies_link, CopyLink::WhoMay),
             others_suggestions: row
                 .saved_or_koha(row.others_suggestions, ChoiceKey::OthersSuggestions),
             visitor_suggestions: row
@@ -1056,6 +1094,45 @@ impl OpacPolicy {
     #[must_use]
     pub fn labels(&self) -> Vec<Label> {
         labels(&self.status_names.value)
+    }
+
+    /// What has to be filled in to ask for a copy of an article, when the title or an Item may be
+    /// asked for (docs/specs/circulation/article-copies.md, item 10).
+    #[must_use]
+    pub const fn copies_wanted(&self) -> Resolved<CopyFields> {
+        self.copies_wanted
+    }
+
+    /// The same when the title alone may be asked for.
+    #[must_use]
+    pub const fn copies_wanted_of_title(&self) -> Resolved<CopyFields> {
+        self.copies_wanted_of_title
+    }
+
+    /// The same when an Item has to be chosen.
+    #[must_use]
+    pub const fn copies_wanted_of_item(&self) -> Resolved<CopyFields> {
+        self.copies_wanted_of_item
+    }
+
+    /// How the library makes copies of articles (docs/specs/circulation/article-copies.md, item 11).
+    #[must_use]
+    pub const fn copies_formats(&self) -> Resolved<CopyFormats> {
+        self.copies_formats
+    }
+
+    /// Whether a record with no Item leads to asking for a copy of what it is a part of
+    /// (docs/specs/circulation/article-copies.md, item 13).
+    #[must_use]
+    pub const fn copies_follow_host(&self) -> Resolved<bool> {
+        self.copies_follow_host
+    }
+
+    /// For whom the results of a search lead to asking for a copy
+    /// (docs/specs/circulation/article-copies.md, item 14).
+    #[must_use]
+    pub const fn copies_link(&self) -> Resolved<CopyLink> {
+        self.copies_link
     }
 
     /// The terms a request of `kind` accepts, when the library wrote them.

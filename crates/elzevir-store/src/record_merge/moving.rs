@@ -75,6 +75,10 @@ pub(super) fn to_kept(
         online_titles: moved(
             "UPDATE online_titles SET instance_id = ?2 WHERE instance_id = ?1 RETURNING id",
         )?,
+        article_copies: moved(
+            "UPDATE article_copies SET instance_id = ?2 WHERE instance_id = ?1
+             RETURNING request_id",
+        )?,
         list_entries: moved(
             "UPDATE record_list_entries SET instance_id = ?2
              WHERE instance_id = ?1
@@ -272,6 +276,11 @@ pub(super) fn to_absorbed(
         (
             "UPDATE online_titles SET instance_id = ?2 WHERE id = ?3 AND instance_id = ?1",
             &moved.online_titles,
+        ),
+        (
+            "UPDATE article_copies SET instance_id = ?2
+             WHERE request_id = ?3 AND instance_id = ?1",
+            &moved.article_copies,
         ),
         (
             // One the absorbed record has again, from its image, is not repeated.

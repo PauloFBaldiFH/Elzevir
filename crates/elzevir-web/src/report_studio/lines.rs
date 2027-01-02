@@ -18,6 +18,7 @@ use elzevir_app::reports::studio::Cell;
 use elzevir_app::transfers::TransferWhy;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::totals::Balance;
+use elzevir_domain::article_copies::{COPY_STATES, CopyFormat};
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
 use elzevir_domain::notice::Transport;
@@ -100,13 +101,7 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
             crate::notice_center::channel_name(t, channel)
         }),
         FixedList::NoticeState => all(&NoticeState::STORED, NoticeState::code, |state| {
-            t.get(match state {
-                NoticeState::ToSend => "notice-center-is-to-send",
-                NoticeState::ToPrint => "notice-center-is-to-print",
-                NoticeState::Sent => "notice-center-is-sent",
-                NoticeState::Failed => "notice-center-is-failed",
-                NoticeState::Settled => "notice-center-is-settled",
-            })
+            t.get(notice_state_key(state))
         }),
         FixedList::IssueState => all(&IssueState::ALL, IssueState::code, |state| {
             t.get(&format!("issue-state-{}", state.as_str()))
@@ -128,6 +123,12 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::RequestState => all(&RequestState::ALL, RequestState::code, |state| {
             t.get(&format!("studio-ill-state-{}", state.term()))
         }),
+        FixedList::CopyState => all(&COPY_STATES, RequestState::code, |state| {
+            t.get(crate::copies::state_key(state))
+        }),
+        FixedList::CopyFormat => all(&CopyFormat::ALL, CopyFormat::code, |format| {
+            t.get(crate::copies::format_key(format))
+        }),
         FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
             t.get(channel_key(channel))
         }),
@@ -140,6 +141,16 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::MonthOfYear => (1..13)
             .map(|month| (month, t.get(&format!("calendar-month-{month}"))))
             .collect(),
+    }
+}
+
+const fn notice_state_key(state: NoticeState) -> &'static str {
+    match state {
+        NoticeState::ToSend => "notice-center-is-to-send",
+        NoticeState::ToPrint => "notice-center-is-to-print",
+        NoticeState::Sent => "notice-center-is-sent",
+        NoticeState::Failed => "notice-center-is-failed",
+        NoticeState::Settled => "notice-center-is-settled",
     }
 }
 

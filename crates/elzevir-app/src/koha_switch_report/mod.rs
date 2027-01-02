@@ -65,6 +65,10 @@ pub enum SwitchStep {
     CashRegisters,
     /// The point of sale and its module (sales.md, item 25).
     Sales,
+    /// The rotations and their module (rotation.md, item 25).
+    Rotation,
+    /// The copies of articles (docs/specs/circulation/article-copies.md, item 27).
+    ArticleCopies,
     /// The interlibrary loans and their module (interlibrary-loan.md, item 92).
     InterlibraryLoan,
     /// The recalls and the days a recalled book waits (koha-circulation.md, items 24 to 29).
@@ -130,6 +134,7 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("TranslateNotices", SwitchStep::NoticeLanguages),
     ("UseCashRegisters", SwitchStep::CashRegisters),
     ("EnablePointOfSale", SwitchStep::Sales),
+    ("StockRotation", SwitchStep::Rotation),
     ("UseCourseReserves", SwitchStep::CourseReserves),
     ("UseRecalls", SwitchStep::Recalls),
     ("EnableBooking", SwitchStep::Bookings),
@@ -137,6 +142,7 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("BundleLostValue", SwitchStep::Kits),
     ("RecallsMaxPickUpDelay", SwitchStep::Recalls),
     ("ILLModule", SwitchStep::InterlibraryLoan),
+    ("ArticleRequests", SwitchStep::ArticleCopies),
     ("ILLPartnerCode", SwitchStep::InterlibraryLoan),
     ("ILLHiddenRequestStatuses", SwitchStep::InterlibraryLoan),
     ("ILLModuleDisclaimerByType", SwitchStep::InterlibraryLoan),

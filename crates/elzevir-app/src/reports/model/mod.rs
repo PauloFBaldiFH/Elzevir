@@ -7,6 +7,7 @@
 //! there.
 
 mod acquisitions;
+mod copies;
 mod courses;
 mod entities;
 mod interlibrary;
@@ -15,6 +16,7 @@ use std::collections::BTreeSet;
 
 use elzevir_data::module::Module;
 use elzevir_domain::acquisitions::order_line::LineStatus;
+use elzevir_domain::article_copies::{COPY_STATES, CopyFormat};
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind, WorkRelationKind};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
 use elzevir_domain::notice::Transport;
@@ -116,11 +118,13 @@ pub enum EntityId {
     InterlibraryAsk,
     /// A library outside this installation.
     PartnerLibrary,
+    /// One copy of an article asked of the library's own shelves.
+    ArticleCopy,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 40] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -160,6 +164,7 @@ impl EntityId {
         Self::InterlibraryRequest,
         Self::InterlibraryAsk,
         Self::PartnerLibrary,
+        Self::ArticleCopy,
     ];
 
     /// The declaration of this entity.
@@ -205,6 +210,7 @@ impl EntityId {
             Self::InterlibraryRequest => &interlibrary::INTERLIBRARY_REQUEST,
             Self::InterlibraryAsk => &interlibrary::INTERLIBRARY_ASK,
             Self::PartnerLibrary => &interlibrary::PARTNER_LIBRARY,
+            Self::ArticleCopy => &copies::ARTICLE_COPY,
         }
     }
 
@@ -219,6 +225,7 @@ impl EntityId {
             Self::InterlibraryRequest | Self::InterlibraryAsk | Self::PartnerLibrary => {
                 Some(Module::InterlibraryLoan)
             }
+            Self::ArticleCopy => Some(Module::ArticleCopies),
             _ => None,
         }
     }
@@ -431,6 +438,10 @@ pub enum FixedList {
     RequestKind,
     /// `elzevir_domain::interlibrary::RequestState`.
     RequestState,
+    /// `elzevir_domain::article_copies::COPY_STATES`.
+    CopyState,
+    /// `elzevir_domain::article_copies::CopyFormat`.
+    CopyFormat,
     /// The days of the week, from 0 for Sunday, as the calendar of the library numbers them.
     Weekday,
     /// The months of a year, from 1.
@@ -500,6 +511,12 @@ impl FixedList {
             Self::RequestState => (RequestState::ALL.iter())
                 .find(|state| state.code() == code)
                 .map(|state| state.term()),
+            Self::CopyState => (COPY_STATES.iter())
+                .find(|state| state.code() == code)
+                .map(|state| state.term()),
+            Self::CopyFormat => (CopyFormat::ALL.iter())
+                .find(|format| format.code() == code)
+                .map(|format| format.as_str()),
             Self::MovementKind => (MovementKind::ALL.iter())
                 .find(|kind| kind.code() == code)
                 .map(|kind| kind.term()),

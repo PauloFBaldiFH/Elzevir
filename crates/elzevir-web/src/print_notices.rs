@@ -433,7 +433,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
     };
     let placeholders = [
         "name", "library", "items", "date", "card", "amount", "lines", "title", "pickup",
-        "barcode", "note", "number", "reason", "message", "first", "last",
+        "barcode", "note", "number", "reason", "message", "first", "last", "files",
     ]
     .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders
@@ -446,7 +446,8 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
     }
 }
 
-/// The subject and the body of a message about a request to another library.
+/// The subject and the body of a message about a request to another library, or for a copy
+/// from our shelves.
 const fn request_keys(notice: RequestNotice) -> (&'static str, &'static str) {
     match notice {
         RequestNotice::Arrived => (
@@ -463,6 +464,16 @@ const fn request_keys(notice: RequestNotice) -> (&'static str, &'static str) {
             "notice-request-given-up-body",
         ),
         RequestNotice::NoteChanged => ("notice-request-note-subject", "notice-request-note-body"),
+        RequestNotice::CopyAsked => ("notice-copy-asked-subject", "notice-copy-asked-body"),
+        RequestNotice::CopyApproved => {
+            ("notice-copy-approved-subject", "notice-copy-approved-body")
+        }
+        RequestNotice::CopyBeingMade => (
+            "notice-copy-being-made-subject",
+            "notice-copy-being-made-body",
+        ),
+        RequestNotice::CopyReady => ("notice-copy-ready-subject", "notice-copy-ready-body"),
+        RequestNotice::CopyNotMade => ("notice-copy-not-made-subject", "notice-copy-not-made-body"),
     }
 }
 

@@ -405,6 +405,28 @@ const ITEM_BRANCH: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.branches.item_limits`.
+const ITEM_LIMITS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.item_limits",
+    domain: ChoiceDomain::Circulation,
+    column: "item_limits",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UseLibraryFloatLimits"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-item-limits",
+    search_words: "choice-item-limits-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.branches.loan_rules_of`.
 const LOAN_RULES_OF: ChoiceInfo = ChoiceInfo {
     key: "circulation.branches.loan_rules_of",
@@ -5058,6 +5080,149 @@ const OPAC_SEARCH_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `opac.copies.copies_follow_host`.
+const COPIES_FOLLOW_HOST: ChoiceInfo = ChoiceInfo {
+    key: "opac.copies.copies_follow_host",
+    domain: ChoiceDomain::Opac,
+    column: "copies_follow_host",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ArticleRequestsOpacHostRedirection"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-copies-follow-host",
+    search_words: "choice-copies-follow-host-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.copies.copies_formats`.
+const COPIES_FORMATS: ChoiceInfo = ChoiceInfo {
+    key: "opac.copies.copies_formats",
+    domain: ChoiceDomain::Opac,
+    column: "copies_formats",
+    value: ChoiceType::OptionSet {
+        values: &["paper", "file"],
+        koha_default: &["paper"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ArticleRequestsSupportedFormats"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-copies-formats",
+    search_words: "choice-copies-formats-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.copies.copies_link`.
+const COPIES_LINK: ChoiceInfo = ChoiceInfo {
+    key: "opac.copies.copies_link",
+    domain: ChoiceDomain::Opac,
+    column: "copies_link",
+    value: ChoiceType::Options {
+        values: &["calc", "always"],
+        koha_default: "calc",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ArticleRequestsLinkControl"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-copies-link",
+    search_words: "choice-copies-link-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.copies.copies_wanted`.
+const COPIES_WANTED: ChoiceInfo = ChoiceInfo {
+    key: "opac.copies.copies_wanted",
+    domain: ChoiceDomain::Opac,
+    column: "copies_wanted",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title", "author", "volume", "issue", "date", "pages", "chapters",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ArticleRequestsMandatoryFields"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-copies-wanted",
+    search_words: "choice-copies-wanted-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.copies.copies_wanted_of_item`.
+const COPIES_WANTED_OF_ITEM: ChoiceInfo = ChoiceInfo {
+    key: "opac.copies.copies_wanted_of_item",
+    domain: ChoiceDomain::Opac,
+    column: "copies_wanted_of_item",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title", "author", "volume", "issue", "date", "pages", "chapters",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ArticleRequestsMandatoryFieldsItemOnly"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-copies-wanted-of-item",
+    search_words: "choice-copies-wanted-of-item-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.copies.copies_wanted_of_title`.
+const COPIES_WANTED_OF_TITLE: ChoiceInfo = ChoiceInfo {
+    key: "opac.copies.copies_wanted_of_title",
+    domain: ChoiceDomain::Opac,
+    column: "copies_wanted_of_title",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "title", "author", "volume", "issue", "date", "pages", "chapters",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ArticleRequestsMandatoryFieldsRecordOnly"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-copies-wanted-of-title",
+    search_words: "choice-copies-wanted-of-title-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `opac.interlibrary.approved_at_once`.
 const APPROVED_AT_ONCE: ChoiceInfo = ChoiceInfo {
     key: "opac.interlibrary.approved_at_once",
@@ -7584,6 +7749,8 @@ pub enum ChoiceKey {
     HoldRulesOf,
     /// `circulation.branches.item_branch`.
     ItemBranch,
+    /// `circulation.branches.item_limits`.
+    ItemLimits,
     /// `circulation.branches.loan_rules_of`.
     LoanRulesOf,
     /// `circulation.branches.loss_rules_of`.
@@ -7994,6 +8161,18 @@ pub enum ChoiceKey {
     VirtualCardCode,
     /// `opac.catalog.opac_search_order`.
     OpacSearchOrder,
+    /// `opac.copies.copies_follow_host`.
+    CopiesFollowHost,
+    /// `opac.copies.copies_formats`.
+    CopiesFormats,
+    /// `opac.copies.copies_link`.
+    CopiesLink,
+    /// `opac.copies.copies_wanted`.
+    CopiesWanted,
+    /// `opac.copies.copies_wanted_of_item`.
+    CopiesWantedOfItem,
+    /// `opac.copies.copies_wanted_of_title`.
+    CopiesWantedOfTitle,
     /// `opac.interlibrary.approved_at_once`.
     ApprovedAtOnce,
     /// `opac.interlibrary.copy_terms`.
@@ -8206,7 +8385,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 316] = [
+    pub const ALL: [Self; 323] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8214,6 +8393,7 @@ impl ChoiceKey {
         Self::HoldOtherBranches,
         Self::HoldRulesOf,
         Self::ItemBranch,
+        Self::ItemLimits,
         Self::LoanRulesOf,
         Self::LossRulesOf,
         Self::OpacRenewalsFor,
@@ -8419,6 +8599,12 @@ impl ChoiceKey {
         Self::VirtualCard,
         Self::VirtualCardCode,
         Self::OpacSearchOrder,
+        Self::CopiesFollowHost,
+        Self::CopiesFormats,
+        Self::CopiesLink,
+        Self::CopiesWanted,
+        Self::CopiesWantedOfItem,
+        Self::CopiesWantedOfTitle,
         Self::ApprovedAtOnce,
         Self::CopyTerms,
         Self::CopyTermsAnswers,
@@ -8537,6 +8723,7 @@ impl ChoiceKey {
             Self::HoldOtherBranches => &HOLD_OTHER_BRANCHES,
             Self::HoldRulesOf => &HOLD_RULES_OF,
             Self::ItemBranch => &ITEM_BRANCH,
+            Self::ItemLimits => &ITEM_LIMITS,
             Self::LoanRulesOf => &LOAN_RULES_OF,
             Self::LossRulesOf => &LOSS_RULES_OF,
             Self::OpacRenewalsFor => &OPAC_RENEWALS_FOR,
@@ -8744,6 +8931,12 @@ impl ChoiceKey {
             Self::VirtualCard => &VIRTUAL_CARD,
             Self::VirtualCardCode => &VIRTUAL_CARD_CODE,
             Self::OpacSearchOrder => &OPAC_SEARCH_ORDER,
+            Self::CopiesFollowHost => &COPIES_FOLLOW_HOST,
+            Self::CopiesFormats => &COPIES_FORMATS,
+            Self::CopiesLink => &COPIES_LINK,
+            Self::CopiesWanted => &COPIES_WANTED,
+            Self::CopiesWantedOfItem => &COPIES_WANTED_OF_ITEM,
+            Self::CopiesWantedOfTitle => &COPIES_WANTED_OF_TITLE,
             Self::ApprovedAtOnce => &APPROVED_AT_ONCE,
             Self::CopyTerms => &COPY_TERMS,
             Self::CopyTermsAnswers => &COPY_TERMS_ANSWERS,

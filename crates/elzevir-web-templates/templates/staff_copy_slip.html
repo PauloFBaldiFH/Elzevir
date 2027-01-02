@@ -1,0 +1,16 @@
+{# The slip of a copy (docs/specs/circulation/article-copies.md, item 20). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("copies-slip") }}{% endblock %}
+{% block content %}
+<div class="hold-slip">
+<p class="print-hide"><a href="{{ back }}">{{ t.get("ill-back") }}</a> · {{ t.get("slip-print-hint") }}</p>
+<h1 tabindex="-1" autofocus>{{ t.get("copies-slip") }}</h1>
+<p>{{ about }}</p>
+<p class="hold-slip-patron"><strong>{{ asker }}</strong></p>
+<p><strong>{{ title }}</strong>{% if !author.is_empty() %}<br>{{ author }}{% endif %}</p>
+<dl class="hold-slip-item">
+{% for (label, value) in facts %}<dt>{{ label }}</dt><dd>{{ value }}</dd>
+{% endfor %}</dl>
+<p>{{ t.get_with("hold-slip-printed", "moment", printed) }}</p>
+</div>
+{% endblock %}

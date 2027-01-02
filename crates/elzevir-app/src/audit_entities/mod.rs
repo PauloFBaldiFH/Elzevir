@@ -130,6 +130,11 @@ pub enum AuditEntity {
     /// A provider of the institution's sign-in
     /// (docs/specs/operations/institutional-login.md, item 7).
     SignInProvider,
+    /// A rotation of Items among branches (docs/specs/circulation/rotation.md, item 17).
+    Rotation,
+    /// A copy of an article from our own shelves
+    /// (docs/specs/circulation/article-copies.md, item 23).
+    ArticleCopy,
     /// What the library sells (docs/specs/circulation/sales.md, item 22).
     SaleArticle,
     /// A sale (the same item).
@@ -167,7 +172,7 @@ pub const SELF_SERVICE: i64 = 13;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 44] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -208,6 +213,8 @@ impl AuditEntity {
         Self::OnlinePlatform,
         Self::OnlinePackage,
         Self::SignInProvider,
+        Self::Rotation,
+        Self::ArticleCopy,
         Self::SaleArticle,
         Self::Sale,
     ];
@@ -257,6 +264,8 @@ impl AuditEntity {
             Self::OnlinePlatform => 38,
             Self::OnlinePackage => 39,
             Self::SignInProvider => 40,
+            Self::Rotation => 43,
+            Self::ArticleCopy => 44,
             Self::SaleArticle => 41,
             Self::Sale => 42,
         }
@@ -511,6 +520,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::MigrateKohaLabelBatches(_)
         | WriteCommand::BringReportGroups(_)
         | WriteCommand::BringKohaCash(_)
+        | WriteCommand::BringKohaRotations(_)
         | WriteCommand::BringKohaSales(_)
         | WriteCommand::BringKohaInterlibrary(_)
         | WriteCommand::BringKohaOnline(_)
@@ -588,6 +598,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::Offline(_) => offline(output),
         WriteCommand::Cash(command) => cash(command, output),
+        WriteCommand::Rotation(command) => rotation(command, output),
         WriteCommand::Sales(command) => sales(command, output),
         WriteCommand::Courses(_) => course(output),
         WriteCommand::Interlibrary(_) => interlibrary(output),
@@ -1123,7 +1134,8 @@ fn interlibrary(output: &WriteOutput) -> Touched {
             InterlibraryOutput::Partner(_)
             | InterlibraryOutput::Request(_)
             | InterlibraryOutput::Heard(..)
-            | InterlibraryOutput::Ours(..),
+            | InterlibraryOutput::Ours(..)
+            | InterlibraryOutput::Copy(_),
         )
         | None => (Vec::new(), Vec::new()),
     };
@@ -1133,9 +1145,24 @@ fn interlibrary(output: &WriteOutput) -> Touched {
             (None, Some(request.0), None)
         }
         Some(InterlibraryOutput::Ours(request, item, _)) => (None, Some(request.0), Some(item.0)),
-        Some(InterlibraryOutput::Placed(..) | InterlibraryOutput::Batch(..)) | None => {
-            (None, None, None)
-        }
+        Some(
+            InterlibraryOutput::Placed(..)
+            | InterlibraryOutput::Batch(..)
+            | InterlibraryOutput::Copy(_),
+        )
+        | None => (None, None, None),
+    };
+    let copy = match output {
+        Some(InterlibraryOutput::Copy(copy)) => Some(copy.0),
+        Some(
+            InterlibraryOutput::Partner(_)
+            | InterlibraryOutput::Request(_)
+            | InterlibraryOutput::Heard(..)
+            | InterlibraryOutput::Ours(..)
+            | InterlibraryOutput::Placed(..)
+            | InterlibraryOutput::Batch(..),
+        )
+        | None => None,
     };
     Touches::default()
         .ids(
@@ -1146,9 +1173,34 @@ fn interlibrary(output: &WriteOutput) -> Touched {
             AuditEntity::InterlibraryBatch,
             batches.into_iter().map(|batch| batch.0),
         )
+        .maybe(AuditEntity::ArticleCopy, copy)
         .maybe(AuditEntity::PartnerLibrary, partner)
         .maybe(AuditEntity::InterlibraryRequest, request)
         .maybe(AuditEntity::Item, item)
+        .or(Untouched::Internal)
+}
+
+/// The rotation and its Items; those an Item was sent from too.
+fn rotation(command: &crate::rotations::RotationCommand, output: &WriteOutput) -> Touched {
+    use crate::rotations::RotationOutput;
+    let (rotations, items) = match as_variant!(output, WriteOutput::Rotation) {
+        Some(RotationOutput::Rotation(rotation)) => (vec![*rotation], Vec::new()),
+        Some(RotationOutput::Added { items, .. } | RotationOutput::Removed(items)) => {
+            (command.rotation().into_iter().collect(), items.clone())
+        }
+        Some(RotationOutput::Kept(item)) => (command.rotation().into_iter().collect(), vec![*item]),
+        Some(RotationOutput::Sent(sent)) => (
+            sent.rotations.clone(),
+            sent.sent.iter().chain(&sent.stayed).copied().collect(),
+        ),
+        None => (Vec::new(), Vec::new()),
+    };
+    Touches::default()
+        .ids(
+            AuditEntity::Rotation,
+            rotations.into_iter().map(|rotation| rotation.0),
+        )
+        .ids(AuditEntity::Item, items.into_iter().map(|item| item.0))
         .or(Untouched::Internal)
 }
 
@@ -1451,6 +1503,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .barcode(&request.barcode)
             .or(Untouched::Run),
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
+        CirculationCommand::SetItemLimits(change) => one(E::CirculationPolicy, change.policy.0),
         CirculationCommand::SetLossCharge(change) => rules_of(Some(change.policy)),
         CirculationCommand::ChangeDeskStatus(change) => rules_of(change.policy()),
         CirculationCommand::ChangeNoRenewal(change) => rules_of(change.policy()),

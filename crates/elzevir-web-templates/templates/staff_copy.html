@@ -1,0 +1,41 @@
+{# A copy of our own shelves, and its steps (docs/specs/circulation/article-copies.md, items 15 to 21). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries">
+<p class="back-link"><a href="/equipe/circulacao/copias">{{ t.get("copies-title") }}</a> · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a> · <a href="{{ url }}/comprovante">{{ t.get("copies-slip") }}</a>{% if let Some(change) = change %} · <a href="{{ change }}">{{ t.get("copies-change") }}</a>{% endif %}</p>
+<h1 tabindex="-1" autofocus>{{ title }}</h1>
+<p class="muted">{{ about }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<p><strong>{{ state }}</strong></p>
+{% if forgotten %}<p>{{ t.get("ill-forgotten-hint") }}</p>{% endif %}
+{% if !unsent.is_empty() %}<p><label>{{ t.get("copies-unsent") }} <textarea rows="3" readonly>{{ unsent }}</textarea></label></p>{% endif %}
+{% if !steps.is_empty() %}<section aria-labelledby="copies-steps"><h2 id="copies-steps">{{ t.get("ill-steps") }}</h2>
+{% if let Some(why) = unreached %}<p>{{ why }}</p>{% endif %}
+{% for step in steps %}<form method="post" action="{{ url }}" class="content-form"{% if step.asks != CopyAsks::Nothing %} data-warn-unsaved{% if (step.asks == CopyAsks::Reason && !reason.is_empty()) || (step.asks == CopyAsks::Files && !files.is_empty()) %}="typed"{% endif %}{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  {% if step.asks == CopyAsks::Reason %}<label>{{ t.get("ill-reason") }} <input type="text" name="motivo" value="{{ reason }}" maxlength="500" required autocomplete="off" aria-describedby="copies-{{ step.act }}-hint"></label>
+  <p class="muted" id="copies-{{ step.act }}-hint">{{ t.get("copies-reason-hint") }}</p>{% endif %}
+  {% if step.asks == CopyAsks::Files %}<label>{{ t.get("copies-files") }} <textarea name="arquivos" rows="3" aria-describedby="copies-files-hint">{{ files }}</textarea></label>
+  <p class="muted" id="copies-files-hint">{{ files_hint }}</p>{% endif %}
+  <div class="form-actions"><button type="submit" name="acao" value="{{ step.act }}"{% if !step.forward %} class="quiet"{% endif %}>{{ step.label }}</button></div>
+</form>
+{% endfor %}</section>{% endif %}
+<section aria-labelledby="copies-facts"><h2 id="copies-facts">{{ t.get("ill-facts") }}</h2>
+<dl class="account-facts">{% for fact in facts %}<dt>{{ fact.label }}</dt><dd>{% if let Some(href) = fact.href %}<a href="{{ href }}">{{ fact.value }}</a>{% else %}{{ fact.value }}{% endif %}</dd>{% endfor %}</dl>
+{% if !made.is_empty() %}<h3>{{ t.get("copies-files") }}</h3><ul>{% for file in made %}<li><a href="{{ file }}" rel="noopener noreferrer">{{ file }}</a></li>{% endfor %}</ul>{% endif %}
+{% for charge in charges %}<p>{{ charge }}</p>
+{% endfor %}{% if !patron_note.is_empty() %}<h3>{{ t.get("ill-patron-note") }}</h3><p class="ill-text">{{ patron_note }}</p>{% endif %}
+{% if let Some((said, text)) = terms %}<h3>{{ t.get("ill-terms") }}</h3><p>{{ said }}</p><details><summary>{{ t.get("ill-terms-read") }}</summary><p class="ill-text">{{ text }}</p></details>{% endif %}
+{% if !note.is_empty() %}<h3>{{ t.get("ill-note") }}</h3><p class="ill-text">{{ note }}</p>{% endif %}
+</section>
+<section aria-labelledby="copies-comments"><h2 id="copies-comments">{{ t.get("ill-comments") }}</h2>
+{% for comment in comments %}<div><p class="muted">{{ comment.when }}</p><p class="ill-text">{{ comment.text }}</p></div>{% endfor %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if !typed_comment.is_empty() %}="typed"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("ill-comment") }} <textarea name="texto" rows="3" maxlength="1000" required>{{ typed_comment }}</textarea></label>
+  <div class="form-actions"><button type="submit" name="acao" value="comentar" class="quiet">{{ t.get("ill-comment-add") }}</button></div>
+</form></section>
+</div>
+{% endblock %}

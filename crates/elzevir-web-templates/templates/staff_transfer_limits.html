@@ -23,5 +23,20 @@
 </table>
 <button type="submit">{{ t.get("registries-save") }}</button>
 </form>{% endif %}
+{% if item_limits.len() > 1 %}<section aria-labelledby="item-limits"><h2 id="item-limits">{{ t.get("item-limits-title") }}</h2>
+<p class="form-hint">{{ t.get("item-limits-hint") }}</p>
+{% if !follows_item_limits %}<p class="form-hint">{{ t.get("item-limits-off") }}</p>{% endif %}
+<form method="post" action="/equipe/circulacao/limites" data-warn-unsaved autocomplete="off">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="policy" value="{{ policy }}">
+<input type="hidden" name="read" value="{{ items_read }}">
+<table class="codes-table">
+<thead><tr><th scope="col">{{ t.get("network-branch") }}</th><th scope="col">{{ t.get("item-limits-most") }}</th></tr></thead>
+<tbody>
+{% for field in item_limits %}<tr><th scope="row"><label for="item-limit-{{ field.id }}">{{ field.name }}</label></th><td><input type="number" id="item-limit-{{ field.id }}" name="most-{{ field.id }}" value="{{ field.most }}" min="0" max="1000000"></td></tr>
+{% endfor %}</tbody>
+</table>
+<button type="submit" name="op" value="items">{{ t.get("item-limits-save") }}</button>
+</form></section>{% endif %}
 </div>
 {% endblock %}

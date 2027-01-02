@@ -2041,6 +2041,19 @@ pub(crate) fn add_own_device_columns(connection: &Connection) -> rusqlite::Resul
     add_missing(connection, &OWN_DEVICE_COLUMNS)
 }
 
+/// Whether a returned Item goes to the emptiest branch (migration 520;
+/// docs/specs/circulation/rotation.md, item 19), empty at first.
+const ITEM_LIMITS_COLUMNS: [(&str, &str); 1] = [(
+    "item_limits",
+    "ALTER TABLE circulation_settings ADD COLUMN item_limits INTEGER
+         CHECK (item_limits IN (0, 1))",
+)];
+
+/// Migration 520: adds the column of the choice above.
+pub(crate) fn add_item_limits_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ITEM_LIMITS_COLUMNS)
+}
+
 /// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [

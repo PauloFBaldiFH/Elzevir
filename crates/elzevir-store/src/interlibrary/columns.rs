@@ -22,6 +22,9 @@ const BATCHES_VERSION: i64 = 472;
 /// The migration of the systems of the partners (W6-03, part 14).
 const PARTNER_SYSTEMS_VERSION: i64 = 484;
 
+/// The migration of the copies from our own shelves (W7-11).
+const COPIES_VERSION: i64 = 534;
+
 /// Adds the columns of the migration `version`, when it is one of these.
 pub(crate) fn add(connection: &Connection, version: i64) -> rusqlite::Result<()> {
     match version {
@@ -30,8 +33,60 @@ pub(crate) fn add(connection: &Connection, version: i64) -> rusqlite::Result<()>
         LABELS_VERSION => add_label_columns(connection),
         BATCHES_VERSION => add_batch_column(connection),
         PARTNER_SYSTEMS_VERSION => add_system_number_column(connection),
+        COPIES_VERSION => add_copies_columns(connection),
         _ => Ok(()),
     }
+}
+
+/// Migration 534: that a request is for a copy from our own shelves, and what the library
+/// chooses about those (docs/specs/circulation/article-copies.md). `direction` lists its two
+/// values in a check, so the third is kept apart, in `shelf`.
+fn add_copies_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "interlibrary_requests",
+        &[(
+            "shelf",
+            "ALTER TABLE interlibrary_requests
+               ADD COLUMN shelf INTEGER NOT NULL DEFAULT 0 CHECK (shelf IN (0, 1))",
+        )],
+    )?;
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "copies_wanted",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN copies_wanted TEXT CHECK (length(copies_wanted) <= 64)",
+            ),
+            (
+                "copies_wanted_of_title",
+                "ALTER TABLE opac_account_settings ADD COLUMN copies_wanted_of_title TEXT
+                   CHECK (length(copies_wanted_of_title) <= 64)",
+            ),
+            (
+                "copies_wanted_of_item",
+                "ALTER TABLE opac_account_settings ADD COLUMN copies_wanted_of_item TEXT
+                   CHECK (length(copies_wanted_of_item) <= 64)",
+            ),
+            (
+                "copies_formats",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN copies_formats TEXT CHECK (length(copies_formats) <= 64)",
+            ),
+            (
+                "copies_follow_host",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN copies_follow_host INTEGER CHECK (copies_follow_host IN (0, 1))",
+            ),
+            (
+                "copies_link",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN copies_link TEXT CHECK (copies_link IN ('calc', 'always'))",
+            ),
+        ],
+    )
 }
 
 /// Migration 484: the number by which a partner's system was asked (interlibrary-loan.md, item 118).
