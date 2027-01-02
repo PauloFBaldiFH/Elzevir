@@ -618,7 +618,7 @@ fn the_source_is_the_one_the_operation_was_given() {
 }
 
 /// The names a Koha installation gives its preferences, as whole words; the ones that are
-/// also ordinary words say nothing about where they come from.
+/// also words of everybody say nothing about where they come from.
 fn koha_names(text: &str) -> Vec<&str> {
     text.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '-'))
         .filter(|word| {
@@ -630,8 +630,8 @@ fn koha_names(text: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Preference names that are ordinary English words.
-const ORDINARY_WORDS: [&str; 2] = ["suggestion", "template"];
+/// Preference names that are ordinary English words, or the name of a standard.
+const ORDINARY_WORDS: [&str; 3] = ["suggestion", "template", "EDIFACT"];
 
 /// No refusal names a Koha preference, whatever its value came from: a library that never
 /// used Koha does not know those names, and the screen of the choices does not ask by them

@@ -18,7 +18,7 @@ use elzevir_app::transfers::TransferWhy;
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::policy::CirculationPolicy;
-use elzevir_domain::rotation::{MoveReason, Next, Plan, StageId};
+use elzevir_domain::rotation::{MoveReason, Next, Plan, Stage, StageId};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -260,11 +260,7 @@ fn add_items(
     today: Date,
 ) -> Result<RotationOutput, Failed> {
     exists(db, rotation)?;
-    let first = plan::stages(db, rotation)
-        .map_err(storage)?
-        .first()
-        .copied()
-        .ok_or_else(|| refused(RotationRefusal::NoStage))?;
+    let first = first_stage(db, rotation)?;
     let (mut items, mut unknown) = (Vec::new(), Vec::new());
     for barcode in barcodes {
         let scanned = crate::policy::scanned_barcode(db, barcode).map_err(storage)?;
@@ -281,22 +277,59 @@ fn add_items(
         if on.is_some_and(|on| on.rotation == rotation) {
             continue;
         }
-        db.execute_cached(
-            "INSERT INTO rotation_items (item_id, stage_id, since)
-             SELECT i.id, ?2, CASE WHEN i.holding_branch = ?3
-                 AND NOT EXISTS (SELECT 1 FROM transfers t
-                                 WHERE t.item_id = i.id AND t.arrived_at IS NULL)
-                 THEN ?4 END
-             FROM items i WHERE i.id = ?1
-             ON CONFLICT (item_id) DO UPDATE
-             SET stage_id = excluded.stage_id, since = excluded.since, longer = 0",
-            params![item, first.id.0, first.branch.0, today.to_string()],
-        )
-        .map_err(storage)?;
+        place(db, item, &first, today)?;
     }
     items.sort_unstable();
     items.dedup();
     Ok(RotationOutput::Added { items, unknown })
+}
+
+/// The stage where a rotation begins.
+fn first_stage(db: &Connection, rotation: RotationId) -> Result<Stage, Failed> {
+    (plan::stages(db, rotation)
+        .map_err(storage)?
+        .first()
+        .copied())
+    .ok_or_else(|| refused(RotationRefusal::NoStage))
+}
+
+/// Puts an Item at the stage `first`, where it is from `today` when it is there now.
+fn place(db: &Connection, item: i64, first: &Stage, today: Date) -> Result<(), Failed> {
+    db.execute_cached(
+        "INSERT INTO rotation_items (item_id, stage_id, since)
+         SELECT i.id, ?2, CASE WHEN i.holding_branch = ?3
+             AND NOT EXISTS (SELECT 1 FROM transfers t
+                             WHERE t.item_id = i.id AND t.arrived_at IS NULL)
+             THEN ?4 END
+         FROM items i WHERE i.id = ?1
+         ON CONFLICT (item_id) DO UPDATE
+         SET stage_id = excluded.stage_id, since = excluded.since, longer = 0",
+        params![item, first.id.0, first.branch.0, today.to_string()],
+    )
+    .map_err(storage)?;
+    Ok(())
+}
+
+/// The rotation called `name`, when it has a stage.
+pub(crate) fn named(db: &Connection, name: &str) -> rusqlite::Result<Option<RotationId>> {
+    db.prepare_cached(
+        "SELECT r.id FROM rotations r WHERE r.name = ?1
+         AND EXISTS (SELECT 1 FROM rotation_stages s WHERE s.rotation_id = r.id)",
+    )?
+    .query_row([name], |row| row.get(0).map(RotationId))
+    .optional()
+}
+
+/// Puts an Item that was just made on `rotation`, at its first stage.
+///
+/// Koha: `Koha::StockRotationRota::add_item`
+pub(crate) fn start(
+    db: &Connection,
+    rotation: RotationId,
+    item: i64,
+    today: Date,
+) -> Result<(), Failed> {
+    place(db, item, &first_stage(db, rotation)?, today)
 }
 
 fn exists(db: &Connection, rotation: RotationId) -> Result<(), Failed> {

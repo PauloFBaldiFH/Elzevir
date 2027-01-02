@@ -3,6 +3,7 @@
 //! 16 and 24): the record search that starts a line, a line's page with its prices and
 //! form, and the rows a basket's page lists.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::Form;
@@ -12,6 +13,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::accounts::SendId;
 use elzevir_app::baskets::{BasketId, StoredBasket};
 use elzevir_app::catalog::NewRecord;
+use elzevir_app::edi::VendorSaid;
 use elzevir_app::order_line_items::{OrderItems, made_on_ordering};
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
@@ -155,6 +157,7 @@ pub(crate) fn line_sum(line: &StoredLine) -> LineSum {
 pub(crate) fn line_rows(
     t: &I18n,
     lines: &[StoredLine],
+    said: &BTreeMap<LineId, VendorSaid>,
     rounding: PriceRounding,
 ) -> Vec<OrderLineRow> {
     lines
@@ -167,6 +170,9 @@ pub(crate) fn line_rows(
             estimated: amount_text(t, line.prices.stored.estimated.included),
             total: balance_text(t, line_total(&line_sum(line), rounding).included),
             status: status_text(t, line.status),
+            vendor_said: (said.get(&line.id))
+                .map(|said| crate::edi::vendor_said(t, said))
+                .filter(|said| !said.is_empty()),
         })
         .collect()
 }

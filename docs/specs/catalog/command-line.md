@@ -49,7 +49,7 @@ Imports branch, item type, location, and collection names from Koha. See [code t
 
 ### Data directory lock
 
-10. Each role that opens the database (`serve`, `staff`, `import`, `export`, `export-authorities`) locks `DIR/elzevir.lock` with an exclusive system lock (`File::try_lock`) until it finishes. A second process in the same directory stops with "another Elzevir process is using DIR." This enforces one writer per database as designed. Import with the server running is deferred to import through the screen, which runs inside the server. The lock is released when the process ends, even on a crash.
+10. Each role that opens the database (`serve`, `staff`, `import`, `export`, `export-authorities`, `join-authorities`) locks `DIR/elzevir.lock` with an exclusive system lock (`File::try_lock`) until it finishes. A second process in the same directory stops with "another Elzevir process is using DIR." This enforces one writer per database as designed. Import with the server running is deferred to import through the screen, which runs inside the server. The lock is released when the process ends, even on a crash.
 
 ## 2. Origin in Koha
 

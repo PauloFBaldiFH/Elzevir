@@ -117,6 +117,7 @@ pub use self_service::{
 };
 mod article_copies;
 mod found_by;
+mod opac_authority;
 mod opac_authors;
 mod opac_cite;
 mod opac_lists;
@@ -136,6 +137,7 @@ mod staff_authority_in_work;
 mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
+mod staff_authority_page;
 mod staff_authority_unlink;
 mod staff_authority_unrecorded;
 mod staff_authority_unused;
@@ -210,12 +212,14 @@ mod staff_configuration;
 mod staff_discharge_class;
 mod staff_discharge_requests;
 mod staff_discharges;
+mod staff_edi;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_form_templates;
 mod staff_health;
 mod staff_hold_queue;
 mod staff_hold_slip;
+mod staff_home_delivery;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -340,6 +344,7 @@ pub use opac_account::{
     OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, PrivacyProof,
     RegistrationStep, RegistrationValues,
 };
+pub use opac_authority::{AuthorityTitle, AuthorityTitles, HeadingAround, OpacAuthority};
 pub use opac_authors::{AuthorBlock, AuthorFactLine};
 pub use opac_cite::{AddressCode, CitedReference, OpacCite};
 pub use opac_lists::{
@@ -419,6 +424,11 @@ pub use staff_authority_in_work::NameInWorkDialog;
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
+pub use staff_authority_page::{
+    AuthorityClassOption, AuthorityPageView, AuthorityRefusedView, AuthorityRelationChoice,
+    AuthorityRelationGroup, AuthorityRelationRow, AuthorityRelationsView, AuthorityTextField,
+    RecordLines, StoredAuthorityView,
+};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkEditionView, UnlinkWorkView};
 pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPage};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
@@ -523,6 +533,12 @@ pub use staff_detail_lines::{
 };
 pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDonor, StaffDonors};
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
+pub use staff_edi::{
+    EdiAlone, EdiApply, EdiChoice, EdiCodeRow, EdiCodesPage, EdiConnectionPage, EdiConnectionRow,
+    EdiConnectionsPage, EdiGroupOrders, EdiKept, EdiLineRow, EdiLink, EdiMessagePage,
+    EdiMessageRow, EdiMessagesPage, EdiOrderRow, EdiOrdersPart, EdiPick, EdiRuleRow, EdiRulesPage,
+    EdiServerPage, EdiTab,
+};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_form_templates::{
@@ -542,6 +558,10 @@ pub use staff_hold_queue::{
 };
 pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
+pub use staff_home_delivery::{
+    HomeDeliveryHelpersPage, HomeDeliveryPage, HomeDeliveryPatronPage, HomeHelperRow, HomePlan,
+    HomeService, HomeVisit, HomeVisitRow, HomeWaitingRow,
+};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
@@ -1963,6 +1983,9 @@ pub struct OpacResults<'a> {
     /// The headings to see, when the words are a variant form of them
     /// (docs/specs/opac/search-and-record.md, item 27).
     pub see: Vec<SeeLine>,
+    /// The page of the one author or subject the results are filtered by
+    /// (docs/specs/catalog/authorities.md, item 125).
+    pub about: Option<PlaceLine>,
     /// The branch or the group the search is kept to, with the way out of it
     /// (docs/specs/opac/branches.md, item 6).
     pub place: Option<PlaceLine>,
@@ -2638,6 +2661,37 @@ mod tests {
             include_str!("../templates/staff_sale.html"),
             include_str!("../templates/staff_sales.html"),
             include_str!("../templates/staff_sell.html"),
+        ];
+        let missing = missing_keys(&t, &templates);
+        assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The same for the pages of the books at home.
+    #[test]
+    fn every_key_of_home_delivery_exists() {
+        let t = I18n::english().unwrap();
+        let templates = [
+            include_str!("../templates/home_delivery_plan_fields.html"),
+            include_str!("../templates/home_delivery_visit_form.html"),
+            include_str!("../templates/staff_home_delivery.html"),
+            include_str!("../templates/staff_home_delivery_helpers.html"),
+            include_str!("../templates/staff_home_delivery_patron.html"),
+        ];
+        let missing = missing_keys(&t, &templates);
+        assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The same for the pages of EDIFACT.
+    #[test]
+    fn every_key_of_edifact_exists() {
+        let t = I18n::english().unwrap();
+        let templates = [
+            include_str!("../templates/staff_edi_codes.html"),
+            include_str!("../templates/staff_edi_connection.html"),
+            include_str!("../templates/staff_edi_connections.html"),
+            include_str!("../templates/staff_edi_message.html"),
+            include_str!("../templates/staff_edi_messages.html"),
+            include_str!("../templates/staff_edi_orders.html"),
         ];
         let missing = missing_keys(&t, &templates);
         assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");

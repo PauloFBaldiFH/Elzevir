@@ -21,8 +21,8 @@ use elzevir_app::vendors::{StoredVendor, VendorId, Vendors};
 use elzevir_domain::acquisitions::basket_group::{Delivery, GroupDraft, GroupRefusal};
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
-    BasketChoice, BasketFact, BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, I18n,
-    Notice, OrderSheetChoice, StaffBasketGroup, StaffBasketGroups,
+    BasketChoice, BasketFact, BasketGroupForm, BasketGroupRow, EdiGroupOrders, GroupActions,
+    GroupBasketLink, I18n, Notice, OrderSheetChoice, StaffBasketGroup, StaffBasketGroups,
 };
 use serde::Deserialize;
 
@@ -462,6 +462,7 @@ struct GroupView {
     baskets: Vec<GroupBasketLink>,
     actions: Option<GroupActions>,
     sheet: Option<OrderSheetChoice>,
+    edi: Option<EdiGroupOrders>,
 }
 
 fn group_response(state: &AppState, opened: &Opened, view: GroupView, refusal: bool) -> Response {
@@ -478,6 +479,7 @@ fn group_response(state: &AppState, opened: &Opened, view: GroupView, refusal: b
         baskets: view.baskets,
         actions: view.actions,
         sheet: view.sheet,
+        edi: view.edi,
         print_on_close: state.printer.is_some(),
     });
     if refusal && response.status() == StatusCode::OK {
@@ -509,6 +511,7 @@ async fn new_page(
         baskets: Vec::new(),
         actions: None,
         sheet: None,
+        edi: None,
         vendor,
     };
     group_response(state, opened, view, problem.is_some())
@@ -638,6 +641,7 @@ async fn group_page_of(
         delete: format!("{page}/apagar"),
     });
     let refusal = posted.is_some();
+    let edi = crate::edi::orders::of_group(state, &opened.session, &stored).await;
     let (id, closed) = (stored.id, stored.closed);
     let view = if closed {
         closed_view(
@@ -662,6 +666,7 @@ async fn group_page_of(
             baskets: Vec::new(),
             actions,
             sheet: None,
+            edi: None,
             vendor,
         })
     };
@@ -674,6 +679,7 @@ async fn group_page_of(
     match view.and_then(|view| {
         Ok(GroupView {
             sheet: sheet?,
+            edi: edi?,
             ..view
         })
     }) {
@@ -738,6 +744,7 @@ async fn closed_view(
             .collect(),
         actions,
         sheet: None,
+        edi: None,
         vendor,
     })
 }
@@ -807,6 +814,25 @@ pub(crate) async fn save(
         }
         Err(response) => *response,
     }
+}
+
+/// The page of `group` once something was done with it, or was not.
+pub(crate) async fn told(
+    state: &AppState,
+    opened: &Opened,
+    group: GroupId,
+    notice: Notice,
+) -> Response {
+    let refusal = notice.refused;
+    let stored = match stored_group(opened, group).await {
+        Ok(stored) => stored,
+        Err(response) => return *response,
+    };
+    let mut response = group_page_of(state, opened, stored, vec![notice], None).await;
+    if refusal && response.status() == StatusCode::OK {
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    response
 }
 
 /// The group's page again, with `posted` and `problem`.

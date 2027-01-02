@@ -1,3 +1,52 @@
+-- Undo migration 545 (the rules for MARC files of orders).
+DROP TABLE edi_order_rules;
+-- Undo migration 544 (the authority records set aside by a merge).
+DROP VIEW authority_record_keys;
+DROP TABLE authority_records_aside;
+-- Undo migration 543 (the servers of vendors).
+DROP TABLE edi_servers;
+-- Undo migration 542 (the files that come and go by themselves).
+DROP TABLE edi_faults;
+DROP INDEX edi_connections_by_folder;
+ALTER TABLE edi_connections DROP COLUMN folder;
+ALTER TABLE edi_connections DROP COLUMN applies_quotes;
+ALTER TABLE edi_connections DROP COLUMN applies_responses;
+ALTER TABLE edi_connections DROP COLUMN applies_invoices;
+ALTER TABLE edi_connections DROP COLUMN orders_quotes;
+ALTER TABLE edi_connections DROP COLUMN in_name_of;
+ALTER TABLE edi_orders DROP COLUMN by_itself;
+ALTER TABLE edi_orders DROP COLUMN sent_at;
+-- Undo migration 541 (what was made of quotes and invoices).
+DROP TABLE edi_outcomes;
+DROP TABLE order_line_vendor_refs;
+ALTER TABLE edi_connections DROP COLUMN marks_answers;
+ALTER TABLE edi_connections DROP COLUMN delivery_fund_id;
+-- Undo migration 540 (the orders by EDIFACT).
+DROP TABLE order_line_vendor_says;
+DROP TABLE edi_orders;
+ALTER TABLE edi_messages DROP COLUMN applied;
+ALTER TABLE edi_connections DROP COLUMN orders;
+ALTER TABLE edi_connections DROP COLUMN order_number;
+ALTER TABLE edi_connections DROP COLUMN copy_sequence;
+ALTER TABLE edi_connections DROP COLUMN copy_sublocation;
+-- Undo migration 539 (the books taken home).
+DROP TABLE home_delivery_visit_helpers;
+DROP TABLE home_delivery_visits;
+DROP TABLE home_delivery_helpers;
+DROP TABLE home_delivery_profiles;
+ALTER TABLE circulation_settings DROP COLUMN consent_months;
+ALTER TABLE circulation_settings DROP COLUMN past_visit_days;
+-- Undo migration 538 (the connections with vendors and their messages).
+DROP TABLE edi_messages;
+DROP TABLE edi_files;
+DROP TABLE edi_own_codes;
+DROP TABLE edi_connections;
+-- Undo migration 537 (the relations between authorities the library writes).
+DROP TABLE authority_own_relations;
+-- Undo migration 536 (the notes and facts of authorities).
+DROP TABLE authority_notes;
+DROP TABLE subject_notes;
+DROP TABLE agent_notes;
 -- Undo migration 535 (the places of publication of one edition).
 DROP TRIGGER authority_index_edition_place_moved;
 DROP TRIGGER authority_index_edition_place_removed;

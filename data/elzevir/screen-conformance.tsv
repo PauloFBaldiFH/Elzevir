@@ -73,6 +73,8 @@
 /equipe/leitores/{id}/reservas/{hold}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/conta/{line}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridade/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo/autoridade/{id}/ficha	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo/assunto/{id}/ficha	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/assunto/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doacoes/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doadores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -193,6 +195,7 @@
 /equipe/acervo/lixeira/{deletion}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/lixeira/{deletion}/para-sempre	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/autoridades	yes	yes	yes	n/a	yes	n/a	n/a	n/a	n/a	yes
+/equipe/acervo/autoridades/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/autoridades/duplicadas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridades/sem-registro	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridades/sem-uso	yes	yes	yes	n/a	yes	yes:crates/elzevir-web/tests/staff_catalog/unused_authorities.rs	yes	yes	yes	yes
@@ -214,6 +217,17 @@
 /equipe/aquisicao/doadores	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/cestas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/notas-fiscais	yes	yes	yes	n/a	yes	n/a	yes	yes	n/a	yes
+/equipe/aquisicao/edi	yes	yes	yes	n/a	yes	yes:crates/elzevir/tests/edi_pages/mod.rs	yes	yes	yes	yes
+/equipe/aquisicao/edi/mensagens/{message}	yes	yes	yes	n/a	yes:crates/elzevir/tests/edi_pages/mod.rs	yes	yes	yes	yes	yes
+/equipe/aquisicao/edi/mensagens/{message}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/aquisicao/edi/conexoes	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/aquisicao/edi/conexoes/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/aquisicao/edi/conexoes/{connection}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/aquisicao/edi/conexoes/{connection}/servidor	yes	yes	yes	n/a	n/a	yes	yes	yes:crates/elzevir/tests/edi_pages/servers.rs	yes	yes
+/equipe/aquisicao/edi/conexoes/{connection}/regras	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/aquisicao/edi/conexoes/{connection}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/aquisicao/edi/codigos	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/aquisicao/edi/codigos/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/pendencias	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/pedidos-atrasados	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/aquisicao/orcamentos	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
@@ -261,6 +275,11 @@
 /equipe/circulacao/remessas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/remessas/{id}	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/circulacao/transferencias	yes	yes	yes	yes	yes	yes	yes	yes	yes	yes
+/equipe/circulacao/entrega-em-casa	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
+/equipe/circulacao/entrega-em-casa/ajudantes	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/circulacao/entrega-em-casa/ajudantes/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/leitores/{id}/entrega-em-casa	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/leitores/{id}/entrega-em-casa/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/circulacao/rodizio	yes	yes	yes	n/a	yes:crates/elzevir/tests/rotation_pages/mod.rs	yes:crates/elzevir/tests/rotation_pages/mod.rs	yes	yes	yes	yes
 /equipe/admin/grupos-de-unidades	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
 /equipe/admin/balcoes	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes

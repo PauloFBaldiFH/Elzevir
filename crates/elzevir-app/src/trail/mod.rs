@@ -465,6 +465,12 @@ pub enum What {
     /// What was done at a cash register
     /// (docs/specs/circulation/cash-register.md, item 42).
     Cash(crate::cash::CashCommand),
+    /// What was done to a connection with a vendor or to a message of it
+    /// (docs/specs/acquisitions/edifact.md, item 35).
+    Edi(crate::edi::EdiCommand),
+    /// What was done to the service of books at home
+    /// (docs/specs/circulation/home-delivery.md, item 16).
+    HomeDelivery(crate::home_delivery::HomeDeliveryCommand),
     /// What was done to a rotation or to the Items on it
     /// (docs/specs/circulation/rotation.md, item 17).
     Rotation(crate::rotations::RotationCommand),
@@ -626,6 +632,15 @@ pub enum What {
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
     /// An authority was edited in its block.
     Authority(AuthorityEdited),
+    /// A relation of two authorities was written or removed, which the kind tells.
+    AuthorityRelated {
+        /// The heading of the one whose page it was.
+        one: String,
+        /// What the other is to it.
+        relation: elzevir_domain::authority_relation::AuthorityRelation,
+        /// The heading of the other.
+        other: String,
+    },
 }
 
 /// What was done to a set offered for harvest.
@@ -650,6 +665,8 @@ pub struct AuthorityEdited {
     pub terms: Option<Vec<String>>,
     /// Its own identifiers, none when it lost them all.
     pub identifiers: Option<Vec<String>>,
+    /// What the library wrote of it (authorities.md, item 114).
+    pub text: Option<crate::authority_page::AuthorityText>,
 }
 
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
@@ -671,6 +688,11 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
         return without_patron(entry);
     };
+    if let WriteCommand::Catalog(catalog) = &command
+        && let Some(line) = records::authority(catalog, earlier)
+    {
+        return line;
+    }
     match &command {
         WriteCommand::Circulation(circulation) => circulation_line(entry, circulation),
         WriteCommand::Offline(crate::offline::OfflineCommand::Apply(line)) => {
@@ -723,14 +745,6 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: marks.keep,
         },
-        WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(update)) => {
-            records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
-                .unwrap_or_else(|| done(None))
-        }
-        WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateSubject(update)) => {
-            records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
-                .unwrap_or_else(|| done(None))
-        }
         WriteCommand::Catalog(
             crate::catalog::CatalogCommand::CreateBranch { name }
             | crate::catalog::CatalogCommand::CreatePolicy { name },
@@ -804,6 +818,8 @@ fn of_a_module(command: &WriteCommand) -> Option<What> {
     match command {
         WriteCommand::Cash(command) => Some(What::Cash(command.clone())),
         WriteCommand::Rotation(command) => Some(What::Rotation(command.clone())),
+        WriteCommand::Edi(command) => Some(What::Edi(command.clone())),
+        WriteCommand::HomeDelivery(command) => Some(What::HomeDelivery(command.clone())),
         WriteCommand::Sales(command) => Some(What::Sales(command.clone())),
         WriteCommand::Courses(command) => Some(What::Courses(command.clone())),
         WriteCommand::Interlibrary(command) => Some(What::Interlibrary(command.clone())),

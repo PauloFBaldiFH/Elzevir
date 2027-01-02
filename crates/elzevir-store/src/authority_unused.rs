@@ -9,6 +9,7 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_domain::catalog::{AgentId, SubjectId};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::authority_records_aside::{self as records_aside, Record};
 use crate::catalog::refused;
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -19,14 +20,12 @@ struct Class {
     /// The unused ones without an authority record: id, kind, heading, version, source,
     /// variants.
     unused: &'static str,
-    /// How many unused ones an authority record keeps.
-    with_records: &'static str,
     /// `?1` the authority: its `row_version` and heading.
     row: &'static str,
     /// `?1` the authority: 1 when a Work or an Instance names it.
     in_use: &'static str,
-    /// `?1` the authority: 1 when an authority record keeps it.
-    recorded: &'static str,
+    /// `?1` the authority: 1 when the library related it to another.
+    related: &'static str,
     /// `?1` the authority; its variant forms go by `ON DELETE CASCADE`.
     delete: &'static str,
 }
@@ -37,13 +36,13 @@ const AGENT: Class = Class {
                     (SELECT count(*) FROM agent_variants v WHERE v.agent_id = a.id)
              FROM agents a
              WHERE NOT EXISTS (SELECT 1 FROM authority_uses u WHERE u.agent_id = a.id)
-               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)",
-    with_records: "SELECT count(*) FROM agents a
-                   WHERE NOT EXISTS (SELECT 1 FROM authority_uses u WHERE u.agent_id = a.id)
-                     AND EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)",
+               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)
+               AND NOT EXISTS (SELECT 1 FROM authority_own_relations r
+                               WHERE r.source_agent = a.id OR r.target_agent = a.id)",
     row: "SELECT row_version, heading FROM agents WHERE id = ?1",
     in_use: "SELECT 1 FROM authority_uses WHERE agent_id = ?1 LIMIT 1",
-    recorded: "SELECT 1 FROM authority_nodes WHERE agent_id = ?1",
+    related: "SELECT 1 FROM authority_own_relations
+              WHERE source_agent = ?1 OR target_agent = ?1 LIMIT 1",
     delete: "DELETE FROM agents WHERE id = ?1",
 };
 
@@ -53,15 +52,61 @@ const SUBJECT: Class = Class {
                     (SELECT count(*) FROM subject_variants v WHERE v.subject_id = s.id)
              FROM subjects s LEFT JOIN terms t ON t.id = s.thesaurus
              WHERE NOT EXISTS (SELECT 1 FROM subject_uses w WHERE w.subject_id = s.id)
-               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)",
-    with_records: "SELECT count(*) FROM subjects s
-                   WHERE NOT EXISTS (SELECT 1 FROM subject_uses w WHERE w.subject_id = s.id)
-                     AND EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)",
+               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)
+               AND NOT EXISTS (SELECT 1 FROM authority_own_relations r
+                               WHERE r.source_subject = s.id OR r.target_subject = s.id)",
     row: "SELECT row_version, heading FROM subjects WHERE id = ?1",
     in_use: "SELECT 1 FROM subject_uses WHERE subject_id = ?1 LIMIT 1",
-    recorded: "SELECT 1 FROM authority_nodes WHERE subject_id = ?1",
+    related: "SELECT 1 FROM authority_own_relations
+              WHERE source_subject = ?1 OR target_subject = ?1 LIMIT 1",
     delete: "DELETE FROM subjects WHERE id = ?1",
 };
+
+/// The records nothing names: agent, subject, agent's kind, subject's, heading, versions,
+/// source and variant forms (item 77).
+const RECORDED: &str = "SELECT n.agent_id, n.subject_id, a.kind, s.kind,
+        coalesce(a.heading, s.heading), a.row_version, s.row_version, t.code,
+        (SELECT count(*) FROM authority_variants v WHERE v.node_id = n.id)
+      FROM authority_nodes n JOIN subjects s ON s.id = n.subject_id
+      LEFT JOIN agents a ON a.id = n.agent_id LEFT JOIN terms t ON t.id = s.thesaurus
+      WHERE NOT EXISTS (SELECT 1 FROM authority_uses u WHERE u.agent_id = n.agent_id)
+        AND NOT EXISTS (SELECT 1 FROM subject_uses w WHERE w.subject_id = n.subject_id)
+        AND NOT EXISTS (SELECT 1 FROM authority_relations r
+                        WHERE r.target = n.id AND r.source <> n.id)
+        AND NOT EXISTS (SELECT 1 FROM authority_own_relations r
+                        WHERE r.source_agent = n.agent_id OR r.target_agent = n.agent_id
+                           OR r.source_subject = n.subject_id
+                           OR r.target_subject = n.subject_id)";
+
+fn recorded(connection: &Connection) -> Result<Vec<UnusedAuthority>, rusqlite::Error> {
+    connection
+        .prepare(RECORDED)?
+        .query_map([], |row| {
+            let agent: Option<i64> = row.get(0)?;
+            let (authority, kind, version) = match agent {
+                Some(id) => (
+                    LinkedAuthority::Agent(AgentId(id)),
+                    row.get(2)?,
+                    row.get(5)?,
+                ),
+                None => (
+                    LinkedAuthority::Subject(SubjectId(row.get(1)?)),
+                    row.get(3)?,
+                    row.get(6)?,
+                ),
+            };
+            let variants: i64 = row.get(8)?;
+            Ok(UnusedAuthority {
+                authority,
+                kind,
+                heading: row.get(4)?,
+                version,
+                source: row.get(7)?,
+                variants: u64::try_from(variants).unwrap_or_default(),
+            })
+        })?
+        .collect()
+}
 
 const fn class_of(authority: LinkedAuthority) -> (&'static Class, i64) {
     match authority {
@@ -70,8 +115,7 @@ const fn class_of(authority: LinkedAuthority) -> (&'static Class, i64) {
     }
 }
 
-/// The unused authorities, in no order, and how many an authority record keeps (items 23
-/// and 24).
+/// The unused authorities, in no order, and those that have a record (items 23, 24 and 77).
 pub(crate) fn unused(connection: &Connection) -> Result<UnusedAuthorities, rusqlite::Error> {
     let mut found = UnusedAuthorities::default();
     for (class, agent) in [(&AGENT, true), (&SUBJECT, false)] {
@@ -95,9 +139,8 @@ pub(crate) fn unused(connection: &Connection) -> Result<UnusedAuthorities, rusql
         for row in rows {
             found.rows.push(row?);
         }
-        let kept: i64 = connection.query_row(class.with_records, [], |row| row.get(0))?;
-        found.with_records += u64::try_from(kept).unwrap_or_default();
     }
+    found.recorded = recorded(connection)?;
     Ok(found)
 }
 
@@ -108,7 +151,34 @@ fn exists(connection: &Connection, sql: &str, id: i64) -> Result<bool, StoreErro
         .is_some())
 }
 
-/// Deletes every authority of `deletion`, or none (items 25 and 26).
+/// Why `authority` stays, when its version is the one read (items 25 and 78).
+fn kept_by(
+    connection: &Connection,
+    authority: LinkedAuthority,
+    with_records: bool,
+) -> Result<Option<CatalogRefusal>, StoreError> {
+    let (class, id) = class_of(authority);
+    let heading = || -> Result<String, StoreError> {
+        Ok(connection.query_row(class.row, params![id], |row| row.get(1))?)
+    };
+    if exists(connection, class.in_use, id)? {
+        return Ok(Some(CatalogRefusal::AuthorityInUse(heading()?)));
+    }
+    let record = Record::of(connection, authority)?;
+    if record.is_some() && !with_records {
+        return Ok(Some(CatalogRefusal::AuthorityHasRecord(heading()?)));
+    }
+    let led_here = match record {
+        Some(record) => records_aside::led_here(connection, record.node)?,
+        None => false,
+    };
+    if led_here || exists(connection, class.related, id)? {
+        return Ok(Some(CatalogRefusal::AuthorityHasRelations(heading()?)));
+    }
+    Ok(None)
+}
+
+/// Deletes every authority of `deletion`, or none (items 25, 26 and 78).
 pub(crate) fn delete_authorities(
     tx: &WriteTx<'_>,
     deletion: &AuthorityDeletion,
@@ -117,11 +187,11 @@ pub(crate) fn delete_authorities(
     // Every check runs before the first delete, so a refusal writes nothing.
     for deleted in &deletion.authorities {
         let (class, id) = class_of(deleted.authority);
-        let row: Option<(i64, String)> = connection
-            .query_row(class.row, params![id], |row| Ok((row.get(0)?, row.get(1)?)))
+        let current: Option<i64> = connection
+            .query_row(class.row, params![id], |row| row.get(0))
             .optional()
             .map_err(StoreError::from)?;
-        let Some((current, heading)) = row else {
+        let Some(current) = current else {
             return Err(refused(match deleted.authority {
                 LinkedAuthority::Agent(id) => CatalogRefusal::UnknownAgent(id),
                 LinkedAuthority::Subject(id) => CatalogRefusal::UnknownSubject(id),
@@ -133,34 +203,49 @@ pub(crate) fn delete_authorities(
                 current,
             }));
         }
-        if exists(connection, class.in_use, id)? {
-            return Err(refused(CatalogRefusal::AuthorityInUse(heading)));
-        }
-        if exists(connection, class.recorded, id)? {
-            return Err(refused(CatalogRefusal::AuthorityHasRecord(heading)));
+        for half in halves(connection, deleted.authority)? {
+            if let Some(why) = kept_by(connection, half, deletion.with_records)? {
+                return Err(refused(why));
+            }
         }
     }
     for deleted in &deletion.authorities {
-        let (class, id) = class_of(deleted.authority);
-        crate::authority_unmerge::forget(connection, deleted.authority)?;
-        // The redirects that led to it and its "Not the same" marks go with it (item 26).
-        connection
-            .execute(
-                "DELETE FROM authority_merges WHERE class = ?1 AND kept = ?2",
-                params![class.name, id],
-            )
-            .map_err(StoreError::from)?;
-        connection
-            .execute(
-                "DELETE FROM authority_distinct WHERE class = ?1 AND (low = ?2 OR high = ?2)",
-                params![class.name, id],
-            )
-            .map_err(StoreError::from)?;
-        connection
-            .execute(class.delete, params![id])
-            .map_err(StoreError::from)?;
+        let gone = halves(connection, deleted.authority)?;
+        if let Some(record) = Record::of(connection, deleted.authority).map_err(StoreError::from)? {
+            records_aside::remove(connection, record.node).map_err(StoreError::from)?;
+        }
+        for half in gone {
+            delete(connection, half)?;
+        }
     }
     Ok(CatalogOutput::AuthoritiesDeleted {
         count: deletion.authorities.len(),
     })
+}
+
+/// `authority` first, and the other one of the same record.
+fn halves(
+    connection: &Connection,
+    authority: LinkedAuthority,
+) -> Result<Vec<LinkedAuthority>, StoreError> {
+    let mut halves = vec![authority];
+    halves
+        .extend(Record::of(connection, authority)?.and_then(|record| record.other_half(authority)));
+    Ok(halves)
+}
+
+fn delete(connection: &Connection, authority: LinkedAuthority) -> Result<(), StoreError> {
+    let (class, id) = class_of(authority);
+    crate::authority_unmerge::forget(connection, authority)?;
+    // The redirects that led to it and its "Not the same" marks go with it (item 26).
+    connection.execute(
+        "DELETE FROM authority_merges WHERE class = ?1 AND kept = ?2",
+        params![class.name, id],
+    )?;
+    connection.execute(
+        "DELETE FROM authority_distinct WHERE class = ?1 AND (low = ?2 OR high = ?2)",
+        params![class.name, id],
+    )?;
+    connection.execute(class.delete, params![id])?;
+    Ok(())
 }

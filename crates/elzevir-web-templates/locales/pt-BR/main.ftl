@@ -2031,6 +2031,8 @@ koha-switch-step-sales = Lida pela troca para ligar o módulo Ponto de venda, qu
 koha-switch-step-desks = os balcões de cada biblioteca
 koha-switch-step-article-copies = as cópias de artigos, e se o módulo delas está ligado
 koha-switch-step-rotation = Lida pela troca para ligar o módulo Rodízio do acervo.
+koha-switch-step-home-delivery = Lida pela troca para ligar o módulo Entrega em casa.
+koha-switch-step-edi = Lida pela troca para as conexões com fornecedores por EDIFACT e o módulo delas.
 koha-switch-step-interlibrary = Lida na troca para trazer as bibliotecas parceiras e os pedidos, e ligar o módulo Empréstimo entre bibliotecas.
 koha-switch-step-course-reserves = Lida pela troca para ligar o módulo Reserva de curso.
 koha-switch-step-bookings = Lida pela troca para ligar o módulo Agendamentos, quando o Koha tinha o que agendar.
@@ -2393,7 +2395,6 @@ koha-left-topic-branches-reply-to = unidades com endereço próprio para as resp
 koha-left-topic-interlibrary-loans = mensagens que outros sistemas mandaram sobre empréstimos entre bibliotecas
 koha-left-topic-clubs = clubes de leitores
 koha-left-topic-curbside-pickups = retiradas na calçada
-koha-left-topic-housebound = leitores atendidos em casa
 koha-left-topic-electronic-resources = relatórios salvos sobre o uso dos recursos eletrônicos
 koha-left-topic-preservation = remessas e tratamentos de preservação
 koha-left-topic-rotating-collections = coleções rotativas
@@ -2405,7 +2406,6 @@ koha-left-topic-comments = comentários sobre títulos
 koha-left-topic-ratings = notas em estrelas
 koha-left-topic-catalog-concerns = respostas aos problemas apontados no catálogo
 koha-left-topic-problem-reports = problemas relatados no portal
-koha-left-topic-vendor-exchange = contas de EDIFACT e de troca de arquivos com fornecedores
 koha-left-topic-vendor-sites = sites e contas de fornecedores
 koha-left-topic-vendor-issues = ocorrências anotadas sobre fornecedores
 koha-left-topic-order-watchers = pessoas avisadas quando uma linha de pedido chega
@@ -2446,7 +2446,6 @@ koha-left-topic-search-history = buscas feitas
 koha-left-topic-last-borrowers = últimos leitores que levaram cada exemplar
 koha-left-topic-pseudonymized-circulation = eventos de circulação pseudonimizados
 koha-left-topic-patron-consents = consentimentos de leitores criados por um plugin
-koha-left-topic-vendor-messages = mensagens EDIFACT
 koha-left-topic-link-clicks = cliques em links do portal
 rules-error-unknown-branch = Essa unidade não existe mais.
 rules-error-unknown-category = Essa categoria de leitor não existe mais.
@@ -2616,6 +2615,7 @@ choice-hidden-records-networks = Quais computadores mostram os registros ocultos
 choice-hidden-records-networks-search = opac, portal, oculto, escondido, registro, computadores da biblioteca, rede, endereço, IP, arquivo, coleção restrita, OpacSuppressionByIPRange
 choice-author-information = O que o registro no OPAC conta de quem escreveu a obra, além do nome?
 choice-author-information-search = opac, portal, registro, autor, autora, identificador, ORCID, VIAF, ocupação, local de nascimento, endereço, e-mail, OPACAuthorIdentifiersAndInformation
+choice-author-information-biography = Vida ou história (as notas biográficas)
 choice-author-information-identifiers = Identificadores na web (ORCID, VIAF, ISNI, Wikidata)
 choice-author-information-activity = Área de atuação
 choice-author-information-occupation = Ocupação
@@ -2626,6 +2626,7 @@ choice-author-information-address = Endereço
 choice-author-information-email_address = E-mail
 choice-author-information-uri = Página na web
 opac-authors = Sobre os autores
+author-fact-biography = Vida ou história
 author-fact-identifiers = Identificadores
 author-fact-activity = Área de atuação
 author-fact-occupation = Ocupação
@@ -2947,7 +2948,7 @@ choice-import-keeps-missing-note = Notas
 choice-import-keeps-missing-online = Acesso on-line
 choice-import-keeps-missing-other = Todos os outros
 choice-import-fields-no-origin = O Koha guarda estas regras numa tabela própria, por etiqueta MARC: a vinda do Koha as lê nas quatro perguntas sobre importação.
-choice-authority-hierarchy = A árvore de termos mais amplos e mais específicos aparece, no bloco da autoridade e acima dos resultados do OPAC?
+choice-authority-hierarchy = A árvore de termos mais amplos e mais específicos aparece, no bloco da autoridade, na página dela no OPAC e acima dos resultados do OPAC?
 choice-authority-hierarchy-search = autoridade, assunto, tesauro, árvore, hierarquia, amplo, específico, relacionado, veja também, AuthDisplayHierarchy
 choice-related-terms-in-search = A busca também encontra um título pelos termos mais amplos, mais específicos e relacionados das autoridades dele?
 choice-related-terms-in-search-search = busca, encontrar, veja também, amplo, específico, relacionado, tesauro, assunto, autoridade, índice, IncludeSeeAlsoFromInSearches
@@ -3574,6 +3575,13 @@ choice-overdue-notice-of-search = rede, unidade, filial, biblioteca, aviso, atra
 choice-overdue-notice-of-cron = Da que emprestou o exemplar
 choice-overdue-notice-of-item-homebranch = Da unidade a que o exemplar pertence
 choice-overdue-notice-of-patron-homebranch = Da unidade do leitor, com tudo o que está atrasado em um aviso só
+choice-group-home-delivery = Entrega em casa
+choice-consent-months = Por quantos meses vale a concordância do leitor em receber livros em casa? No fim, o que a biblioteca guardou sobre isso é apagado, a não ser que o leitor tenha concordado de novo. No máximo 60, e 0 vale como 1.
+choice-consent-months-search = casa, domicílio, entrega, visita, consentimento, concordância, meses, privacidade, apagar
+choice-consent-months-no-origin = O Koha não tem preferência para isso: ele não pede concordância e guarda sem prazo.
+choice-past-visit-days = Por quantos dias uma visita à casa do leitor fica guardada depois de feita?
+choice-past-visit-days-search = casa, domicílio, entrega, visita, dias, privacidade, apagar
+choice-past-visit-days-no-origin = O Koha não tem preferência para isso: ele guarda todas as visitas sem prazo.
 choice-group-offline = Operações sem conexão
 choice-offline-oldest-days = Quantos dias pode ter uma linha do arquivo de um balcão sem conexão antes de esperar por uma pessoa? No máximo 365: um número maior vale 365.
 choice-offline-oldest-days-search = sem conexão, offline, arquivo, planilha, koc, dias, antiga, esperar
@@ -4748,6 +4756,7 @@ task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado
 task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
 task-off-covers = Desligada nesta biblioteca: nenhuma fonte externa de capas é consultada. Quem cuida do servidor escolhe as fontes na seção [covers] do elzevir.toml.
 task-off-harvests = Nenhum repositório está marcado para coletar todo dia. Quem cuida da lista de repositórios marca, em Acervo, Importar registros.
+task-off-edi-files = O módulo está desligado, ou nenhuma conexão tem pasta ou servidor nem aplica nada sozinha. Quem cuida das conexões escolhe, em Aquisição, EDIFACT, Conexões com fornecedores.
 task-off-backup = Sem dias escolhidos: a cópia só é feita quando alguém pede. Quem cuida do servidor escolhe os dias no painel do servidor, em Backup.
 task-off-remote-copy = Desligada: nenhuma cópia sai deste computador sozinha. Se o computador quebrar, as cópias que estão nele se perdem junto. Quem cuida do servidor escolhe o lugar no painel do servidor, em Backup.
 task-off-restore-rehearsal = Espera a primeira cópia de segurança feita neste servidor.
@@ -5148,6 +5157,8 @@ task-name-online-access = Acesso aos recursos eletrônicos
 task-about-online-access = Avisa a busca dos títulos assinados que passaram a abrir ou deixaram de abrir.
 task-name-embargoes = Fim dos embargos
 task-about-embargoes = Publica os depósitos cujo embargo terminou.
+task-name-edi-files = Arquivos de fornecedores por EDIFACT
+task-about-edi-files = Recebe o que está nas pastas dos fornecedores, aplica o que a biblioteca escolheu aplicar sozinho e põe os pedidos lá.
 task-name-bin-purge = Lixeira
 task-about-bin-purge = Apaga para sempre o que passou do prazo da lixeira.
 task-name-import-batches = Lotes de importação
@@ -8354,6 +8365,11 @@ trail-heading-set = Cabeçalho definido como { $became }
 trail-heading-changed = Cabeçalho alterado: { $was } → { $became }
 trail-search-terms = Termos só para a busca: { $values }
 trail-search-terms-none = Termos só para a busca retirados
+trail-authority-text = { $name }: { $values }
+trail-authority-text-none = Nenhuma forma variante e nenhuma nota escrita pela biblioteca
+trail-authority-related-broader = { $other } como termo mais geral de { $one }
+trail-authority-related-narrower = { $other } como termo mais específico de { $one }
+trail-authority-related-related = { $other } e { $one } como termos relacionados
 trail-identifiers = Identificadores em outras bases: { $values }
 trail-identifiers-none = Identificadores em outras bases retirados
 trail-agent-about = Autoridade de nome { $name }
@@ -8362,6 +8378,10 @@ trail-subject-about = Autoridade de assunto { $name }
 trail-subject-gone = Autoridade de assunto número { $number }, apagada ou fundida em outra
 trail-catalog-back = Voltar ao acervo
 trail-catalog-unlink-authority = Desvinculada de registros
+trail-catalog-make-authority = Autoridade criada
+trail-catalog-describe-authority = Formas variantes e notas da autoridade salvas
+trail-catalog-relate-authorities = Relação entre autoridades acrescentada
+trail-catalog-unrelate-authorities = Relação entre autoridades retirada
 trail-catalog-name-in-work = Nome corrigido só em uma obra
 trail-catalog-merge-authorities = Fundida com outra autoridade
 trail-catalog-undo-authority-merge = Desfez uma fusão de autoridades
@@ -8388,6 +8408,40 @@ trail-article-changed = Agora { $name }. Preço: { $price }
 trail-sale-back = Voltar à venda
 trail-sale-made = Vendido por { $amount }
 trail-sale-refunded = { $amount } devolvidos: { $reason }
+trail-edi-connection-about = Conexão { $name }
+trail-edi-connection-gone = Conexão número { $number }, que não existe mais
+trail-edi-connection-back = Voltar à conexão
+trail-edi-message-about = Mensagem { $name }
+trail-edi-message-gone = Mensagem número { $number }, que não existe mais
+trail-edi-message-back = Voltar à mensagem
+trail-edi-codes-back = Voltar aos códigos
+trail-edi-connected = Conexão acrescentada: { $name }
+trail-edi-changed-on = Alterada: { $name }, ligada
+trail-edi-changed-off = Alterada: { $name }, desligada
+trail-edi-removed = Conexão retirada
+trail-edi-server-set = Servidor do fornecedor salvo: { $address }
+trail-edi-key-confirmed = Chave do servidor confirmada: { $key }
+trail-edi-server-removed = Servidor do fornecedor retirado
+trail-edi-rule-set = Regra dos arquivos MARC salva: { $name }
+trail-edi-rule-removed = Regra dos arquivos MARC retirada
+trail-edi-own-codes = { $count ->
+    [one] Salvos com { $count } código
+   *[other] Salvos com { $count } códigos
+}
+trail-edi-received = Recebida no arquivo { $file }
+trail-edi-waits-again = Voltou a esperar
+trail-edi-done = Resolvida
+trail-edi-set-aside = Deixada de lado: { $reason }
+trail-edi-responded = Resposta aplicada aos pedidos
+trail-edi-ordered = Pedido por EDIFACT feito
+trail-edi-alone = { $what }, pelo próprio Elzevir
+trail-edi-exchanged = { $count ->
+    [0] Arquivos da pasta olhados
+    [one] { $count } pedido enviado ao fornecedor
+   *[other] { $count } pedidos enviados ao fornecedor
+}
+trail-edi-basket-made = Cesta feita a partir da cotação
+trail-edi-invoice-received = Recebimento feito pela nota fiscal
 trail-rotation-about = Rodízio { $name }
 trail-rotation-gone = Rodízio de número { $number }, que não existe mais
 trail-rotation-back = Voltar ao rodízio
@@ -9002,6 +9056,143 @@ articles-price-asked = Perguntado a cada venda
 articles-price-hint = Deixe vazio para o preço ser perguntado a cada venda.
 articles-saved = Artigo salvo.
 
+# Books taken to patrons at home (docs/specs/circulation/home-delivery.md).
+at-home-title = Entrega em casa
+at-home-hint = As visitas aos leitores que recebem livros em casa e quem ainda precisa de alguma coisa.
+at-home-from = De
+at-home-to = Até
+at-home-helper = Ajudante
+at-home-every-helper = Todos
+at-home-visits = Visitas
+at-home-visit-count = { $count ->
+    [0] Nenhuma visita
+    [one] { $count } visita
+   *[other] { $count } visitas
+}
+at-home-round-order = Por dia, parte do dia e nome
+at-home-when = Quando
+at-home-patron = Leitor
+at-home-reach = Endereço e telefone
+at-home-chooser = Escolhe os livros
+at-home-deliverer = Leva os livros
+at-home-nobody-yet = Ninguém ainda
+at-home-waiting = Para cuidar
+at-home-waiting-none = Todos têm visita marcada e concordância em vigor.
+at-home-waiting-order = A concordância que termina primeiro vem primeiro
+at-home-waiting-to-ask = Falta perguntar se concorda, até { $day }.
+at-home-waiting-ending = A concordância termina em { $day }.
+at-home-waiting-no-visit = Sem visita marcada. O próximo dia que serve é { $day }.
+at-home-waiting-expired = O cadastro na biblioteca venceu.
+at-home-of = Entrega em casa: { $name }
+at-home-record = Ficha do leitor
+at-home-record-link = Entrega em casa
+at-home-join-hint = Este leitor não recebe livros em casa.
+at-home-join = Começar o serviço
+at-home-agrees = O leitor concordou que a biblioteca guarde isto
+at-home-kept-for = { $months ->
+    [one] Só é guardado o que está nesta página, por { $months } mês a partir do dia em que o leitor concorda. Depois é apagado, a não ser que ele concorde de novo.
+   *[other] Só é guardado o que está nesta página, por { $months } meses a partir do dia em que o leitor concorda. Depois é apagado, a não ser que ele concorde de novo.
+}
+at-home-agreed-on = O leitor concordou em { $agreed }. O que está aqui fica guardado até { $until }.
+at-home-to-ask = Ninguém perguntou ao leitor ainda. Pergunte se ele concorda até { $day }, ou o serviço termina nesse dia.
+at-home-agreed = O leitor concordou
+at-home-agreed-again = O leitor concordou de novo
+at-home-plan = Do que o leitor gosta
+at-home-day = Dia da semana
+at-home-any-day = Qualquer dia
+at-home-weeks = De quantas em quantas semanas
+at-home-weeks-hint = De 1 a 52. Escreva 0 quando for só se o leitor pedir.
+at-home-materials = Tipos de material
+at-home-subjects = Assuntos
+at-home-authors = Autores
+at-home-note = Observação para quem vai lá
+at-home-note-hint = Não escreva por que o leitor recebe livros em casa, nem nada sobre a saúde dele.
+at-home-no-visits = Nenhuma visita guardada.
+at-home-visits-order = Primeiro as visitas marcadas, depois as que já passaram
+at-home-visit-new = Nova visita
+at-home-visit-day = Dia
+at-home-visit-part = Parte do dia
+at-home-part-morning = Manhã
+at-home-part-afternoon = Tarde
+at-home-part-evening = Noite
+at-home-visit-when = { $weekday }, { $day }, { $part }
+at-home-visit-helped = Escolhe: { $chooser }. Leva: { $deliverer }.
+at-home-visit-add = Marcar a visita
+at-home-visit-save = Salvar a visita
+at-home-visit-remove = Tirar a visita
+at-home-end = Encerrar o serviço
+at-home-ending = O que está nesta página e todas as visitas são apagados na hora e não voltam. A ficha do leitor fica como está.
+at-home-end-confirm = Encerrar e apagar
+at-home-joined = O leitor recebe livros em casa a partir de agora.
+at-home-saved = Salvo.
+at-home-agreement-kept = A concordância vale a partir de hoje.
+at-home-visit-added = Visita marcada.
+at-home-visit-removed = Visita tirada.
+at-home-ended = { $visits ->
+    [0] O serviço terminou, e o que estava guardado dele foi apagado.
+    [one] O serviço terminou, e o que estava guardado dele foi apagado, com { $visits } visita marcada.
+   *[other] O serviço terminou, e o que estava guardado dele foi apagado, com { $visits } visitas marcadas.
+}
+at-home-helpers = Quem leva livros aos leitores
+at-home-helpers-hint = Leitores da biblioteca que escolhem os livros, levam, ou as duas coisas. Uma carteirinha que já está aqui muda o que a pessoa faz.
+at-home-helper-card = Número da carteirinha
+at-home-chooses = Escolhe os livros
+at-home-delivers = Leva os livros
+at-home-helper-save = Salvar
+at-home-helper-count = { $count ->
+    [0] Ninguém ajuda ainda
+    [one] { $count } pessoa
+   *[other] { $count } pessoas
+}
+at-home-helpers-order = Por nome
+at-home-helps-in = O que faz
+at-home-visits-ahead = Visitas marcadas
+at-home-helper-remove = Tirar
+at-home-helper-saved = Salvo.
+at-home-helper-removed = { $visits ->
+    [0] A pessoa não ajuda mais.
+    [one] A pessoa não ajuda mais. { $visits } visita marcada precisa de outra pessoa.
+   *[other] A pessoa não ajuda mais. { $visits } visitas marcadas precisam de outra pessoa.
+}
+at-home-refused-days = Os dias não foram usados. Escreva o primeiro dia e depois o último, com no máximo { $most } dias entre eles.
+at-home-refused-not-agreed = Nada foi salvo. Pergunte ao leitor e marque que ele concordou.
+at-home-refused-bad-day = Nada foi salvo: esse não é um dia da semana. Escolha um da lista.
+at-home-refused-bad-weeks = Nada foi salvo. As semanas vão de 1 a { $most }, ou 0 quando for só se o leitor pedir.
+at-home-refused-bad-date = Nada foi salvo: não deu para ler o dia da visita. Escreva dia, mês e ano.
+at-home-refused-bad-part = Nada foi salvo: escolha a manhã, a tarde ou a noite.
+at-home-refused-text-too-long = Nada foi salvo. Cada texto tem no máximo { $most } caracteres.
+at-home-refused-unknown-patron = Ninguém tem esse número de carteirinha. Confira na ficha do leitor.
+at-home-refused-already-in = Este leitor já recebe livros em casa. Abra a página de novo para mudar.
+at-home-refused-not-in = Este leitor não recebe mais livros em casa.
+at-home-refused-stale = Nada foi salvo: outra pessoa mudou isto enquanto isso. Veja como está agora e faça de novo.
+at-home-refused-helps-in-nothing = Nada foi salvo. Marque se a pessoa escolhe os livros, leva, ou as duas coisas.
+at-home-refused-not-a-helper = Nada foi salvo: essa pessoa não faz isso. Mude o que ela faz na página de quem leva livros aos leitores.
+at-home-refused-ask-first = Nenhuma visita foi salva: ninguém perguntou ainda se o leitor concorda. Pergunte e marque a resposta acima.
+at-home-refused-too-old = { $days ->
+    [0] A visita não foi salva: a biblioteca não guarda visita que já passou, então o dia é hoje ou depois. O número está nas escolhas de Entrega em casa, na Administração.
+    [one] A visita não foi salva: uma visita que já passou fica guardada por { $days } dia. O número está nas escolhas de Entrega em casa, na Administração.
+   *[other] A visita não foi salva: uma visita que já passou fica guardada por { $days } dias. O número está nas escolhas de Entrega em casa, na Administração.
+}
+at-home-refused-after-the-end = A visita não foi salva: a concordância do leitor termina em { $day }. Pergunte se ele concorda de novo ou escolha um dia antes.
+at-home-refused-taken = A visita não foi salva: o leitor já tem uma nessa parte desse dia.
+at-home-refused-too-many-visits = A visita não foi salva: um leitor tem no máximo { $most } visitas marcadas.
+at-home-refused-unknown-visit = Essa visita não existe mais.
+trail-at-home-about = Entrega em casa: { $name }
+trail-at-home-gone = Entrega em casa do leitor número { $number }, que não existe mais
+trail-at-home-back = Voltar à entrega em casa
+trail-at-home-helpers-back = Voltar a quem leva livros aos leitores
+trail-home-joined = Começou a receber livros em casa, e concordou com isso
+trail-home-changed = Mudou o que o leitor gosta
+trail-home-agreed = O leitor concordou
+trail-home-ended = O serviço terminou
+trail-home-helps-in-both = Alguém escolhe e leva livros
+trail-home-chooses = Alguém escolhe livros
+trail-home-delivers = Alguém leva livros
+trail-home-stopped-helping = Alguém não ajuda mais
+trail-home-visit = Visita marcada: { $when }
+trail-home-visit-changed = Visita mudada: { $when }
+trail-home-visit-removed = Visita tirada
+
 # Cópias de artigos do próprio acervo (docs/specs/circulation/article-copies.md).
 copies-title = Cópias de artigos
 copies-hint = Cópias de artigos, capítulos e sumários que os leitores pediram, feitas do que está nas estantes da biblioteca. Abra uma para aprovar, fazer e entregar.
@@ -9103,6 +9294,538 @@ trail-copies-changed = Corrigiu o pedido
 trail-copies-commented = Acrescentou um comentário
 trail-copies-gave-up = O leitor cancelou o pedido no catálogo
 delete-block-open-copy = Ver o pedido
+
+# The messages of vendors by EDIFACT (docs/specs/acquisitions/edifact.md).
+edi-title = Mensagens dos fornecedores
+edi-hint = Cotações, respostas a pedidos e notas fiscais que os fornecedores mandam em arquivos EDIFACT, e arquivos MARC do que foi escolhido. Envie o arquivo que você recebeu: as mensagens dele esperam aqui até alguém cuidar de cada uma.
+edi-connections = Conexões com fornecedores
+edi-connections-hint = É pelo código daqui que uma mensagem encontra o seu fornecedor. Peça o código a ele, e pergunte quais mensagens ele manda.
+edi-own-codes = Códigos da biblioteca
+edi-own-codes-hint = Os códigos pelos quais os fornecedores conhecem a biblioteca. Preencha o da biblioteca inteira, o de cada unidade, ou os dois, como foi combinado com eles. A linha vazia fica sem código.
+edi-own-codes-saved = Códigos salvos.
+edi-own-codes-count = { $count ->
+    [one] { $count } linha
+   *[other] { $count } linhas
+}
+edi-whole-library = A biblioteca inteira
+edi-branch = Unidade
+edi-file = Arquivo do fornecedor
+edi-file-hint = Um arquivo EDIFACT ou MARC de até 8 MB. Enviar o mesmo arquivo de novo não guarda nada em dobro.
+edi-receive = Receber
+edi-standing = Situação
+edi-standing-waiting = Esperando
+edi-standing-done = Resolvidas
+edi-standing-set-aside = Deixadas de lado
+edi-standing-set-aside-for = Deixada de lado: { $reason }
+edi-document = Mensagem
+edi-vendor = Fornecedor
+edi-vendor-choose = Escolha o fornecedor
+edi-lines = Linhas
+edi-received-on = Recebida em
+edi-pages = Páginas de mensagens
+edi-message-count = { $count ->
+    [one] { $count } mensagem
+   *[other] { $count } mensagens
+}
+edi-line-count = { $count ->
+    [one] { $count } linha
+   *[other] { $count } linhas
+}
+edi-connection-count = { $count ->
+    [one] { $count } conexão
+   *[other] { $count } conexões
+}
+edi-connection-messages = { $count ->
+    [one] { $count } mensagem veio dela.
+   *[other] { $count } mensagens vieram dela.
+}
+edi-warnings = { $count ->
+    [one] { $count } ponto não confere
+   *[other] { $count } pontos não conferem
+}
+edi-received = { $count ->
+    [one] { $count } mensagem recebida. Ela espera abaixo.
+   *[other] { $count } mensagens recebidas. Elas esperam abaixo.
+}
+edi-is-test = Um teste
+edi-is-test-long = O fornecedor marcou esta mensagem como teste. Nada do que está nela vale.
+edi-for-another = Ela é para o código { $code }, que não é da biblioteca. Veja se ela veio para o lugar certo, ou acrescente o código.
+edi-kind = Tipo
+edi-kind-quote = Cotação
+edi-kind-response = Resposta a um pedido
+edi-kind-invoice = Nota fiscal
+edi-quote-number = Cotação { $number }
+edi-response-number = Resposta { $number }
+edi-invoice-number = Nota fiscal { $number }
+edi-given-by = Quem dá o código
+edi-given-by-ean = EAN (GS1)
+edi-given-by-san = SAN, do comércio de livros
+edi-given-by-vendor = O fornecedor
+edi-given-by-library = A biblioteca
+edi-description = Descrição
+edi-code = Código
+edi-code-hint = O código com que o fornecedor assina os arquivos dele: letras, números e sinais, sem espaço.
+edi-comes = Mensagens que vêm dela
+edi-on = Ligada
+edi-off = Desligada
+edi-connection-on = A conexão está ligada
+edi-connection-new = Nova conexão
+edi-connection-saved = Conexão salva.
+edi-connection-removed = Conexão retirada.
+edi-connection-remove = Retirar a conexão
+edi-connection-removing = Nenhuma mensagem veio dela nem foi por ela. O fornecedor continua cadastrado.
+edi-connection-remove-confirm = Retirar
+list-order-edi-codes = a biblioteca inteira, depois cada unidade de A a Z
+list-order-edi-connections = por fornecedor, de A a Z
+list-order-edi-lines = na ordem da mensagem
+edi-download = O arquivo como veio
+edi-troubles = Veja isto primeiro
+edi-not-applied = Nada aqui muda um pedido, um fundo ou um exemplar. Faça na cesta ou na nota fiscal o que a mensagem pede, e depois diga que ela foi resolvida.
+edi-to-apply = Embaixo de cada linha está o que aplicar a resposta faz no pedido. Confira, e aplique tudo de uma vez. O que uma linha não muda fica para fazer à mão.
+edi-was-applied = A resposta foi aplicada aos pedidos, e não se aplica de novo.
+edi-apply = Aplicar aos pedidos
+edi-see-basket = Ver a cesta
+edi-see-record = Ver o registro
+edi-see-invoice = Ver a nota fiscal
+edi-pick = Usar
+edi-pick-line = Usar a linha { $line }
+edi-asks = O que falta na mensagem
+edi-asks-hint = Vale para os exemplares em que a mensagem não diz isso, ou diz um código que a biblioteca não tem.
+edi-quote-to-apply = Embaixo de cada linha está o que ela vira. Desmarque as que a biblioteca não vai comprar e faça a cesta. Ela fica aberta para você conferir, e nada vai ainda para o fornecedor.
+edi-quote-was-applied = A cesta desta cotação foi feita, e não se faz de novo.
+edi-quote-who = Nada daqui foi pedido ainda. Quem faz pedidos faz a cesta desta cotação.
+edi-quote-make = Fazer a cesta
+edi-quote-record-found = No acervo: { $title }
+edi-quote-record-others = Mais de um registro tem este número. É usado o mais antigo.
+edi-quote-record-made = Não está no acervo: é criado um registro com o que a cotação diz do título.
+edi-quote-orders = Exemplares: { $copies }, pelo fundo { $fund }.
+edi-quote-namesake = O fornecedor já tem uma cesta chamada { $name }, de número { $basket }. Veja se esta cotação já foi pedida à mão.
+edi-quote-done = { $count ->
+    [one] A cesta foi feita, com uma linha.
+   *[other] A cesta foi feita, com { $count } linhas.
+}
+edi-quote-records-made = { $count ->
+    [0] Nenhum registro precisou ser criado.
+    [one] Um registro foi criado.
+   *[other] { $count } registros foram criados.
+}
+edi-invoice-to-apply = Embaixo de cada linha está a linha do pedido de que ela trata. Desmarque o que não chegou e receba. A nota fiscal é criada com estas linhas, e os exemplares delas são recebidos.
+edi-invoice-was-applied = Esta nota fiscal foi recebida, e não se recebe de novo. Para desfazer um recebimento, abra a nota fiscal.
+edi-invoice-who = Nada daqui foi recebido ainda. Quem recebe pedidos faz isso com esta nota fiscal.
+edi-invoice-receive = Receber
+edi-invoice-received-on = Dia em que os exemplares chegaram
+edi-invoice-order = Linha do pedido de { $title }. Exemplares que faltam chegar: { $waiting }.
+edi-invoice-namesake = O fornecedor já tem uma nota fiscal com este número. Veja se ela já foi recebida à mão.
+edi-invoice-barcode-taken = Outro exemplar tem o código de barras { $barcode }. Este é recebido sem ele.
+edi-invoice-done = { $count ->
+    [one] A nota fiscal foi criada, e um exemplar foi recebido.
+   *[other] A nota fiscal foi criada, e { $count } exemplares foram recebidos.
+}
+edi-invoice-holds = { $count ->
+    [one] Foi feita uma reserva para quem sugeriu a compra.
+   *[other] Foram feitas { $count } reservas para quem sugeriu as compras.
+}
+edi-unknown-codes = Códigos que a biblioteca não tem: { $codes }
+edi-line-no-title = Não pode ser pedida: não tem um número que esteja no acervo nem um título.
+edi-line-bad-record = Não pode ser pedida: o que ela diz do título não dá um registro. Faça o pedido à mão.
+edi-line-bad-quantity = Não pode ser usada: ela diz { $copies } exemplares.
+edi-line-copies-differ = Não pode ser usada: ela diz { $said } exemplares e descreve { $described }. Pergunte ao fornecedor qual é o certo.
+edi-line-no-fund = Falta o fundo. Escolha um acima.
+edi-line-no-branch = Falta a biblioteca de um exemplar. Escolha uma acima.
+edi-line-no-policy = Falta a política de circulação de um exemplar. Escolha uma acima.
+edi-line-no-order-line = Não pode ser recebida: não indica nenhuma linha de pedido da biblioteca.
+edi-line-two-order-lines = Não pode ser recebida pela mensagem: o número dela é o de uma linha pedida aqui e o de outra pedida no Koha. Receba os exemplares à mão, na cesta a que eles pertencem.
+edi-line-other-vendor = Não pode ser recebida: a linha do pedido é de outro fornecedor.
+edi-line-cancelled = Não pode ser recebida: a linha do pedido foi cancelada.
+edi-line-received = Não pode ser recebida: a linha do pedido já foi recebida inteira.
+edi-line-not-ordered = Não pode ser recebida: a cesta da linha do pedido ainda está aberta.
+edi-line-too-many = Não pode ser recebida: ela diz { $invoiced } exemplares, e faltam chegar { $waiting }.
+edi-line-no-price = Não pode ser recebida: ela não diz o preço. Receba-a à mão.
+edi-refused-not-a-quote = Nada foi feito. Esta mensagem não é uma cotação.
+edi-refused-not-an-invoice = Nada pode ser recebido por esta mensagem: ela é uma nota de crédito, cancela uma nota fiscal, ou não é uma nota fiscal. Faça à mão o que ela pede.
+edi-refused-unknown-fund = Nada foi salvo. O fundo não existe mais. Escolha outro.
+edi-refused-currency = A moeda da mensagem, { $currency }, não está entre as da biblioteca. Acrescente-a às moedas e depois volte aqui.
+edi-refused-line = Nada foi feito. Linha { $line }: { $why }
+edi-refused-basket = Nada foi feito. A cesta não pôde ser feita: { $why }
+edi-refused-invoice = Nada foi feito. A nota fiscal não pôde ser criada: { $why }
+edi-refused-before-order = o dia é anterior a { $day }, quando ela foi pedida. Diga o dia em que os exemplares chegaram.
+edi-orders-answer = Marcar os pedidos que respondem a uma cotação
+edi-orders-answer-hint = Alguns fornecedores pedem isso. O pedido passa a dizer que responde à cotação deles.
+edi-delivery-fund = Fundo que paga o frete
+edi-delivery-fund-none = Nenhum
+edi-delivery-hint = É debitado dele o frete que as notas fiscais desta conexão trazem.
+edi-alone = O que acontece sozinho
+edi-by-server = Os arquivos desta conexão vêm e vão pelo servidor do fornecedor, a cada hora.
+edi-server = Servidor do fornecedor
+edi-server-hint = Para o fornecedor que deixa as mensagens num servidor dele. A cada hora o Elzevir pega o que está lá e põe os pedidos. É isto ou a pasta, nunca os dois.
+edi-server-kind = Tipo de servidor
+edi-server-sftp = SFTP (cifrado)
+edi-server-ftp-passive = FTP, passivo
+edi-server-ftp-active = FTP, ativo
+edi-server-open = Prefira o SFTP. Pelo FTP, o login, a senha e todos os arquivos vão abertos, e quem estiver no caminho pode ler: use só quando o fornecedor não tiver outro. O passivo é o mais comum.
+edi-server-host = Endereço do servidor
+edi-server-port = Porta
+edi-server-port-hint = Deixe vazio para a de costume: 22 no SFTP e 21 no FTP.
+edi-server-user = Login da biblioteca lá
+edi-server-by = A biblioteca se identifica por
+edi-server-by-password = Senha
+edi-server-by-key = Chave privada (só no SFTP)
+edi-server-secret-hint = O que for digitado aqui não aparece de novo e não vai na cópia de segurança.
+edi-server-secret-kept = Já há uma salva: deixe vazio para mantê-la. Com outro endereço, porta ou login, é preciso digitar de novo.
+edi-server-password = Senha
+edi-server-key = Chave privada
+edi-server-key-hint = O texto inteiro do arquivo, de "BEGIN" a "END", de uma chave que não tenha senha própria.
+edi-server-takes = Diretório com o que o fornecedor manda
+edi-server-puts = Diretório para os pedidos
+edi-server-directory-hint = Como o fornecedor informar. Vazio é o lugar onde o servidor deixa a biblioteca entrar.
+edi-server-saved = Servidor salvo. Teste a conexão para ver se funciona.
+edi-server-removed = O servidor foi retirado da conexão.
+edi-server-try = Testar a conexão
+edi-server-try-hint = Entra com o que está salvo e olha os dois diretórios. Não pega nem põe nada.
+edi-server-works = { $count ->
+    [0] Funciona. Nenhum arquivo espera lá.
+    [one] Funciona. { $count } arquivo espera lá, para a próxima rodada.
+   *[other] Funciona. { $count } arquivos esperam lá, para a próxima rodada.
+}
+edi-server-remove = Retirar o servidor
+edi-server-removing = Os arquivos deixam de vir e ir por ele. As mensagens que vieram ficam, e a senha ou a chave salva é apagada.
+edi-key-new = Esta é a chave do servidor
+edi-key-first = Peça ao fornecedor a impressão digital da chave do servidor dele e compare. Nada vem nem vai enquanto ela não for confirmada.
+edi-key-another = Não é a que foi confirmada antes. O fornecedor pode ter trocado, ou pode ser outro computador no lugar. Pergunte ao fornecedor antes de confirmar. Até lá nada vem nem vai.
+edi-key-confirm = É a mesma: confirmar
+edi-key-confirmed = Chave confirmada:
+edi-key-was-confirmed = Chave confirmada. Teste a conexão de novo.
+edi-rules = Regras dos arquivos MARC
+edi-rules-hint = Um fornecedor que não usa EDIFACT pode mandar o que foi escolhido em um arquivo de registros MARC. Ele chega aqui como cotação, pela pasta ou pelo servidor desta conexão ou enviado à mão. A primeira regra que aceita o arquivo diz como a cesta dele é feita.
+edi-rules-no-quotes = Esta conexão não recebe cotações e, por isso, nenhum arquivo desses. Marque as cotações na conexão.
+edi-rule-count = { $count ->
+    [0] Nenhuma regra: o fundo é pedido em cada arquivo
+    [one] { $count } regra
+   *[other] { $count } regras
+}
+list-order-edi-rules = na ordem em que são tentadas
+edi-rule-takes = Arquivos que ela aceita
+edi-rule-takes-all = Todos
+edi-rule-takes-with = Com { $value } em { $field }
+edi-rule-takes-hint = Os arquivos cujo primeiro registro tem este valor neste campo. Deixe os dois vazios para ela aceitar todos.
+edi-rule-field = Campo e subcampo, como em 949$a
+edi-rule-value = Valor
+edi-rule-fund = Fundo dos exemplares que não dizem nenhum
+edi-rule-fund-none = Pedido em cada arquivo
+edi-rule-fund-hint = Vale pelo código: no próximo orçamento, é usado o fundo de mesmo código.
+edi-rule-name = Nome da cesta
+edi-rule-name-file = O do arquivo
+edi-rule-name-field = Campo do primeiro registro com o nome da cesta
+edi-rule-name-hint = Deixe vazio para usar o nome do arquivo. Um nome que o fornecedor repete faz o arquivo esperar por alguém.
+edi-rule-finds = Como um título é achado no acervo
+edi-rule-finds-isbn = Pelo ISBN
+edi-rule-finds-issn = Pelo ISSN
+edi-rule-finds-control = Pelo número do registro e por quem o dá
+edi-rule-finds-never = Não é: cada um vira um registro novo
+edi-rule-finds-hint = O registro achado não é mudado pelo arquivo.
+edi-rule-new = Nova regra
+edi-rule-change = Mudar a regra
+edi-rule-another = Fazer uma nova regra
+edi-rule-saved = Regra salva.
+edi-rule-remove = Retirar a regra
+edi-rule-removing = Os arquivos que chegaram e as cestas feitas deles ficam como estão.
+edi-rule-removed = Regra retirada.
+edi-rule = Regra
+edi-marc-file = Arquivo MARC { $name }
+edi-file-of = Conexão, para um arquivo MARC
+edi-file-says = O arquivo diz (EDIFACT)
+edi-file-of-hint = Um arquivo MARC não diz de que fornecedor é: escolha a conexão.
+edi-quote-no-rule = Nenhuma das regras da conexão aceita este arquivo. Crie uma, ou faça a cesta pelo que está aqui.
+edi-quote-price = Preço de um: { $price }
+edi-line-unreadable = Não pode ser pedido: o registro não pode ser lido. Peça o arquivo de novo ao fornecedor.
+edi-line-of-file = Não pode ser pedido. { $why }
+edi-line-barcode-taken = Não pode ser pedido: outro exemplar tem o código de barras { $barcode }. Fale com o fornecedor, ou peça à mão.
+edi-refused-field = Nada foi salvo. Escreva o campo com três algarismos, "$" e o subcampo, como em 949$a. Os campos abaixo de 010 não têm subcampos e não são usados.
+edi-refused-rule-value = Nada foi salvo. O campo e o valor andam juntos, e o valor tem até { $most } caracteres, em uma linha.
+edi-refused-unknown-rule = Nada foi feito. A regra não existe mais.
+edi-refused-too-many-rules = Nada foi salvo. Uma conexão aceita até { $most } regras. Retire uma que não é mais usada.
+edi-refused-marc-of-whom = Nada foi guardado. É um arquivo MARC, que não diz de que fornecedor é. Escolha a conexão e envie de novo.
+edi-refused-no-records = Nada foi guardado. O arquivo não tem nenhum registro MARC que possa ser lido. Peça o arquivo de novo ao fornecedor.
+edi-refused-too-many-records = Nada foi guardado. Um arquivo aceita até { $most } registros. Peça ao fornecedor para mandar em partes.
+edi-folder = Pasta dos arquivos desta conexão
+edi-folder-hint = Um nome com letras sem acento, números, "-" e "_". Dentro dela, no servidor, o que o fornecedor põe em "in" é recebido a cada hora, e os pedidos vão para "out". Deixe vazio para enviar e baixar os arquivos à mão.
+edi-folder-nowhere = Este servidor ainda não tem lugar para pastas: quem cuida dele diz onde ficam, em "edi_folder" do "elzevir.toml".
+edi-applies = Aplicar sozinho
+edi-applies-hint = Só o que não tem nada a conferir: tudo foi encontrado, nada falta e nada avisa. O resto espera uma pessoa, como sempre.
+edi-applies-for = É feito em nome de { $name }, com as permissões que essa pessoa tem. Quem salvar este formulário toma o lugar dela.
+edi-orders-quotes = Também fechar a cesta da cotação e fazer o pedido
+edi-orders-quotes-hint = Ninguém confere a cesta antes de o pedido ser feito.
+edi-faults = O que não deu para fazer na última rodada
+edi-fault-no-folder = A pasta não pôde ser aberta. Quem cuida do servidor confere se ela existe e se o Elzevir pode gravar nela.
+edi-fault-not-opened = { $file }: o arquivo não pôde ser aberto. Quem cuida da pasta ou do servidor confere as permissões do arquivo.
+edi-fault-too-large = { $file }: o arquivo é grande demais. Peça ao fornecedor que mande em partes.
+edi-fault-unreadable = { $file }: o arquivo não está inteiro, ou não é EDIFACT nem MARC. Ele é tentado de novo a cada hora. Se continuar aqui, peça outro ao fornecedor.
+edi-fault-not-kept = { $file }: uma mensagem do arquivo não foi guardada. Envie o arquivo na página das mensagens para ver por quê.
+edi-fault-not-moved = { $file }: as mensagens foram guardadas, mas o arquivo não pôde sair do lugar onde chegou. Quem cuida da pasta ou do servidor confere as permissões.
+edi-fault-not-written = { $file }: o pedido não pôde ser posto no lugar. Ele é tentado de novo a cada hora.
+edi-fault-may-not = Há mensagens para aplicar, e a pessoa em nome de quem isso é feito já não pode fazê-lo. Alguém que possa receber, pedir e cuidar das mensagens salva este formulário.
+edi-fault-silent = O servidor do fornecedor não responde, ou parou no meio. Confira o endereço e a porta, ou pergunte ao fornecedor. Ele é tentado de novo a cada hora.
+edi-fault-key = A chave do servidor do fornecedor não é uma que alguém confirmou, e nada foi dito a ele. Teste a conexão na página do servidor para ver a chave.
+edi-fault-user = O servidor do fornecedor não aceitou o login, a senha ou a chave. Confira com o fornecedor e digite de novo.
+edi-fault-no-files = O servidor do fornecedor deixou a biblioteca entrar, mas não mostra arquivos a ela. Peça ao fornecedor que abra os arquivos para este login.
+edi-fault-takes-from = O diretório com o que o fornecedor manda não foi encontrado no servidor dele. Confira o nome com o fornecedor.
+edi-fault-puts-in = O diretório para os pedidos não foi encontrado no servidor do fornecedor. Confira o nome com o fornecedor.
+edi-fault-too-many = O diretório no servidor do fornecedor tem mais de 5.000 arquivos. Peça ao fornecedor que tire os antigos.
+edi-fault-no-secret = A senha ou a chave do servidor do fornecedor não está neste computador. Digite de novo na página do servidor.
+edi-fate-cancels = Cancela a linha do pedido.
+edi-fate-says = O que o fornecedor diz fica guardado na linha do pedido.
+edi-fate-no-such-line = Não muda nada: não indica nenhuma linha de pedido da biblioteca.
+edi-fate-two-lines = Não muda nada: o número dela é o de uma linha pedida aqui e o de outra pedida no Koha. Veja nas cestas de qual das duas ela fala.
+edi-fate-other-vendor = Não muda nada: a linha do pedido é de outro fornecedor.
+edi-fate-cancelled-before = Não muda nada: a linha do pedido já está cancelada.
+edi-fate-received = Não muda nada: a linha do pedido já foi recebida.
+edi-applied = Resposta aplicada aos pedidos.
+edi-applied-cancelled = { $count ->
+    [one] { $count } linha de pedido cancelada.
+   *[other] { $count } linhas de pedido canceladas.
+}
+edi-applied-noted = { $count ->
+    [one] { $count } guarda o que o fornecedor disse dela.
+   *[other] { $count } guardam o que o fornecedor disse delas.
+}
+edi-applied-nothing = { $count ->
+    [one] { $count } linha da resposta não mudou nada.
+   *[other] { $count } linhas da resposta não mudaram nada.
+}
+edi-applied-copies-kept = { $count ->
+    [one] { $count } exemplar de linha cancelada está em uso e não foi apagado.
+   *[other] { $count } exemplares de linhas canceladas estão em uso e não foram apagados.
+}
+edi-vendor-said = O fornecedor disse: { $said }
+edi-deal-with = Foi resolvida
+edi-dealt-with = A mensagem foi resolvida.
+edi-take-back = Voltar a esperar
+edi-taken-back = A mensagem voltou a esperar.
+edi-set-aside = Ela não deve ser usada
+edi-reason = Por quê
+edi-set-aside-confirm = Deixar de lado
+edi-set-aside-done = A mensagem foi deixada de lado.
+edi-function = O que ela faz
+edi-function-cancels = Cancela outra que veio antes
+edi-function-amends = Aceita o pedido com mudanças: veja cada linha
+edi-function-changes = Altera outra que veio antes
+edi-function-again = Repete outra que veio antes
+edi-function-refuses = Recusa o pedido
+edi-function-accepts = Aceita o pedido
+edi-day = Data
+edi-order-number = Pedido da biblioteca
+edi-file-name = Arquivo
+edi-sender = Do código
+edi-recipient = Para o código
+edi-reference = Número do arquivo e da mensagem
+edi-line = Linha
+edi-line-title = Título
+edi-line-untitled = Sem título
+edi-line-copies = Exemplares
+edi-line-price = Preço de um
+edi-line-said = O que o fornecedor diz
+edi-order-line = Linha de pedido { $number }
+edi-available-on = Disponível em { $day }
+edi-copies-offered = Oferecidos: { $count }
+edi-copies-ordered = Pedidos: { $count }
+edi-copies-sent = Enviados: { $count }
+edi-copies-invoiced = Cobrados: { $count }
+edi-copies-to-come = Ainda por vir: { $count }
+edi-copies-other = Exemplares: { $count }
+edi-price-net = { $amount }, a pagar, sem imposto
+edi-price-gross = { $amount }, antes dos descontos, sem imposto
+edi-price-list = { $amount }, antes dos descontos, com imposto
+edi-price-all = { $amount }, a pagar, com imposto
+edi-price-other = { $amount }
+edi-action-cancelled = Cancelada
+edi-action-change = Pede uma alteração
+edi-action-none = Nada foi feito
+edi-action-accepted = Aceita
+edi-action-not-found = Não encontrada
+edi-action-accepted-changed = Aceita, com uma alteração
+edi-action-other = Feito conforme o código { $code }
+edi-answer-other = Código { $code }
+edi-answer-AB = A publicação foi abandonada
+edi-answer-AD = Peça direto à editora
+edi-answer-AU = O endereço da editora não é conhecido
+edi-answer-CS = Não se sabe se há
+edi-answer-FQ = Só se encontra no exterior
+edi-answer-HK = Brochura esgotada; há capa dura
+edi-answer-IB = Em estoque
+edi-answer-IP = Em catálogo, e em estoque na editora
+edi-answer-MD = Feito sob encomenda
+edi-answer-NK = O título não é conhecido
+edi-answer-NN = O fornecedor não vende este título
+edi-answer-NP = Ainda não publicado
+edi-answer-NQ = Não é mantido em estoque
+edi-answer-NS = Não é vendido separado
+edi-answer-OB = Sem estoque por enquanto
+edi-answer-OF = Esgotado neste formato; há outro
+edi-answer-OP = Esgotado
+edi-answer-OR = Esgotado; vem aí uma nova edição
+edi-answer-PK = Capa dura esgotada; há brochura
+edi-answer-PN = A editora fechou
+edi-answer-RE = Vai ser relançado
+edi-answer-RF = Procure outra editora ou distribuidora
+edi-answer-RM = Saldo da editora
+edi-answer-RP = Em reimpressão
+edi-answer-RR = Não pode ser vendido aqui
+edi-answer-SD = Vendido
+edi-answer-SN = Quem abastece o fornecedor não encontra
+edi-answer-SO = Não em conjunto; só um a um
+edi-answer-ST = Estoque em contagem; não por enquanto
+edi-answer-TO = Só por encomenda
+edi-answer-TU = Indisponível por enquanto
+edi-answer-UB = Quem abastece o fornecedor não consegue
+edi-answer-UC = Indisponível; estudam uma reimpressão
+edi-answer-100 = Linha do pedido aceita
+edi-answer-101 = Espera a sua resposta sobre o preço
+edi-answer-102 = Espera a sua resposta sobre o desconto
+edi-answer-103 = Espera: o pedido não chega ao valor mínimo
+edi-answer-104 = Espera um pedido firme
+edi-answer-110 = Aceita; vem outro produto no lugar
+edi-answer-200 = Linha do pedido não aceita
+edi-answer-201 = Não aceita: há dúvida sobre o preço
+edi-answer-202 = Não aceita: há dúvida sobre o desconto
+edi-answer-203 = Não aceita: o pedido não chega ao valor mínimo
+edi-answer-205 = Não aceita: a promoção citada não vale
+edi-answer-206 = Não aceita: a promoção citada acabou
+edi-answer-207 = Não aceita: a promoção citada não é para a biblioteca
+edi-answer-210 = Não aceita: outro produto é oferecido
+edi-answer-220 = O que faltava vir foi cancelado, sem motivo
+edi-answer-221 = O que faltava vir foi cancelado: o pedido venceu
+edi-answer-222 = O que faltava vir foi cancelado, como a biblioteca pediu
+edi-answer-223 = O que faltava vir foi cancelado: não há como conseguir
+edi-answer-300 = Passada a outro fornecedor
+edi-answer-301 = Passada ao setor de livros usados
+edi-answer-400 = Espera estoque
+edi-answer-401 = Pedida a quem abastece o fornecedor
+edi-answer-402 = Pedida no exterior
+edi-answer-403 = Espera o valor mínimo de um pedido
+edi-answer-404 = A caminho do fornecedor
+edi-answer-405 = O fornecedor recebeu o título errado e pediu de novo
+edi-answer-406 = O fornecedor recebeu a menos e pediu de novo
+edi-answer-407 = O fornecedor recebeu danificado e pediu de novo
+edi-answer-408 = O fornecedor recebeu com defeito e pediu de novo
+edi-answer-409 = Quem abastece o fornecedor perdeu o pedido; pedido de novo
+edi-answer-410 = Em preparo no fornecedor
+edi-answer-411 = Em preparo no fornecedor, que espera por você
+edi-answer-412 = Espera o que você disser
+edi-answer-500 = Parada: fale com o fornecedor
+edi-answer-800 = Já enviada
+edi-answer-900 = A linha do pedido não foi encontrada
+edi-answer-901 = Espera: o título mudou
+edi-answer-902 = Espera: vai demorar mais
+edi-answer-903 = Espera: o preço mudou
+edi-answer-999 = Espera: o fornecedor ainda não decidiu
+edi-left = { $number }: { $why }
+edi-left-unknown-sender = nenhuma conexão tem o código { $code }. Acrescente a conexão, ou corrija o código da que existe, e envie o arquivo de novo.
+edi-left-connection-off = a conexão { $connection } está desligada. Ligue a conexão e envie o arquivo de novo.
+edi-left-not-from-it = a conexão não aceita este tipo: { $kind }. Marque o tipo na conexão e envie o arquivo de novo.
+edi-left-other-kind = o tipo { $code } não é dos que uma biblioteca recebe.
+edi-left-came-before = já tinha vindo, em { $day }.
+edi-trouble-characters = O arquivo diz que está escrito em { $set }, que não é lido aqui. Os acentos podem estar errados.
+edi-trouble-messages = O arquivo diz que tem { $said } mensagens, e tem { $found }.
+edi-trouble-segments = A mensagem diz que tem { $said } partes, e tem { $found }. Pode faltar alguma coisa.
+edi-trouble-lines = A mensagem diz que tem { $said } linhas, e tem { $found }. Pode faltar alguma coisa.
+edi-trouble-reference = Ela começa com o número { $opened } e termina com { $closed }.
+edi-trouble-unreadable = Um valor não pode ser lido: { $text } ({ $what }).
+edi-trouble-unreadable-line = Na linha { $line }, um número não pode ser lido: { $text } ({ $what }).
+edi-refused-bad-description = Nada foi salvo. A descrição tem de 1 a { $most } caracteres, em uma linha.
+edi-refused-bad-code = Nada foi salvo. Um código tem de 1 a { $most } letras, números ou sinais, sem espaço e sem acento.
+edi-refused-no-kind = Nada foi salvo. Marque pelo menos um tipo de mensagem que vem do fornecedor.
+edi-refused-too-many-connections = Nada foi salvo. A biblioteca tem { $most } conexões, o máximo que pode haver. Retire uma que não é usada.
+edi-refused-code-taken = Nada foi salvo. A conexão { $connection } tem este código, e é por ele que uma mensagem encontra o fornecedor. Confira o código com o fornecedor.
+edi-refused-folder = Nada foi salvo. O nome da pasta tem até 50 letras sem acento, números, "-" ou "_". Tire os outros caracteres.
+edi-refused-folder-taken = Nada foi salvo. A conexão { $connection } tem esta pasta, e cada uma tem a sua. Escolha outro nome.
+edi-refused-folder-and-server = Nada foi salvo. Os arquivos de uma conexão vão por uma pasta ou pelo servidor do fornecedor, nunca pelos dois. Tire um deles primeiro.
+edi-refused-host = Nada foi salvo. O endereço é só o nome ou o número do servidor, como em "sftp.fornecedor.example", sem "sftp://" e sem diretórios.
+edi-refused-user = Nada foi salvo. Digite o login, com até { $most } caracteres.
+edi-refused-directory = Nada foi salvo. O nome de um diretório tem até { $most } caracteres, em uma linha.
+edi-refused-key-without-sftp = Nada foi salvo. A chave privada é só para SFTP. Escolha SFTP ou digite uma senha.
+edi-refused-secret = Nada foi salvo. A senha tem uma linha, e a chave privada vai inteira, de "BEGIN" a "END". Digite de novo.
+edi-refused-no-server = Nada foi feito. A conexão não tem servidor. Salve um primeiro.
+edi-refused-code-twice = Nada foi salvo. O código { $code } aparece duas vezes. Deixe-o em uma linha só.
+edi-refused-unknown-vendor = Nada foi salvo. Escolha o fornecedor. Se ele não está na lista, cadastre-o antes nos fornecedores.
+edi-refused-unknown-branch = Nada foi salvo. Uma das unidades não existe mais. Carregue a página de novo.
+edi-refused-unknown-connection = Nada foi salvo. A conexão não existe mais.
+edi-refused-stale = Nada foi salvo. Alguém mudou isto depois que você abriu a página. Carregue de novo e repita o que for preciso.
+edi-refused-has-messages = { $messages ->
+    [one] { $messages } mensagem veio por esta conexão ou foi por ela, por isso ela não é retirada. Desligue a conexão.
+   *[other] { $messages } mensagens vieram por esta conexão ou foram por ela, por isso ela não é retirada. Desligue a conexão.
+}
+edi-refused-file-too-large = Nada foi guardado. O arquivo tem mais de 8 MB. Peça ao fornecedor para mandar em partes.
+edi-refused-file-too-many-segments = Nada foi guardado. O arquivo é mais longo do que o que se lê de uma vez. Peça ao fornecedor para mandar em partes.
+edi-refused-file-segment-too-long = Nada foi guardado. A parte { $at } do arquivo é mais longa do que o padrão permite. Peça o arquivo de novo ao fornecedor.
+edi-refused-file-bad-marks = Nada foi guardado. A primeira linha do arquivo indica sinais que não podem ser usados. Peça o arquivo de novo ao fornecedor.
+edi-refused-file-not-edifact = Nada foi guardado. Este não é um arquivo EDIFACT nem MARC. Confira se você escolheu o arquivo certo.
+edi-refused-file-truncated = Nada foi guardado. O arquivo para antes do fim: falta uma parte. Peça o arquivo de novo ao fornecedor.
+edi-refused-file-out-of-place = Nada foi guardado. A parte { $at } do arquivo ({ $tag }) está fora do lugar. Peça o arquivo de novo ao fornecedor.
+edi-refused-too-many-messages = Nada foi guardado. Um arquivo traz no máximo { $most } mensagens. Peça ao fornecedor para mandar em partes.
+edi-refused-nothing-to-keep = Nada foi guardado. Cada mensagem ficou de fora:
+edi-refused-unknown-message = Nada foi salvo. A mensagem não existe mais.
+edi-refused-bad-reason = Nada foi salvo. Diga por quê, em 1 a { $most } caracteres.
+edi-refused-stands-so = Nada foi salvo. A mensagem já está nessa situação.
+edi-orders-by = Pedidos da biblioteca
+edi-orders-by-hint = O pedido é feito na página de uma cesta fechada. Comece com um teste e combine com o fornecedor quando os pedidos passam a valer.
+edi-orders-go = Pedidos por esta conexão
+edi-orders-go-no = Nenhum
+edi-orders-go-test = Como teste
+edi-orders-go-real = Para valer
+edi-order-number-is = Número do pedido
+edi-order-number-basket = O número da cesta
+edi-order-number-name = O nome da cesta
+edi-copy-sequence = Vai como sequência de cada exemplar (LSQ)
+edi-copy-sublocation = Vai como sublocalização de cada exemplar (LSL)
+edi-copy-hint = Preencha só se o fornecedor pedir, como pede quem entrega os livros prontos para a estante.
+edi-copy-nothing = Nada
+edi-copy-place-sublocation = A localização
+edi-copy-place-collection = A coleção
+edi-orders = Pedido por EDIFACT
+edi-orders-as-test = A conexão está em teste: o fornecedor não atende os pedidos.
+edi-orders-open = Para fazer o pedido, feche a cesta antes.
+edi-orders-changed = A cesta ou a conexão mudou depois do último pedido. Se você fizer outro, o fornecedor vai entender como um pedido novo: peça a ele para desconsiderar o anterior.
+edi-orders-another = Fazer outro pedido mesmo assim
+edi-orders-make = Fazer o pedido
+edi-orders-download = Baixe o arquivo e mande ao fornecedor do jeito combinado com ele. Nada é enviado daqui.
+edi-orders-made-on = Pedido { $number }, feito em { $moment }
+edi-order-waits = Espera ir para o fornecedor, na próxima rodada.
+edi-order-went = Foi para o fornecedor em { $moment }.
+edi-ordered = Pedido feito. Ele está nesta página, com o jeito de chegar ao fornecedor.
+edi-ordered-again = O pedido já tinha sido feito e nada mudou depois: é o que está na página.
+edi-ordered-unnumbered = { $count ->
+    [one] { $count } título não tem ISBN e vai pelo título e autor. Veja com o fornecedor se ele encontra.
+   *[other] { $count } títulos não têm ISBN e vão pelo título e autor. Veja com o fornecedor se ele encontra.
+}
+edi-refused-not-a-response = Nada foi aplicado. Esta mensagem não é a resposta a um pedido.
+edi-refused-is-test = Nada foi aplicado. O fornecedor marcou a mensagem como teste.
+edi-refused-applied = Nada foi salvo. A resposta já foi aplicada aos pedidos. O que for para desfazer se desfaz na cesta.
+edi-refused-not-waiting = Nada foi aplicado. A mensagem não espera mais. Faça com que volte a esperar antes.
+edi-refused-nothing-to-apply = Nada foi aplicado. Nenhuma linha da mensagem foi marcada, ou nenhuma muda um pedido. Marque pelo menos uma, ou diga que ela foi resolvida.
+edi-refused-basket-not-yours = Nada foi aplicado. Outra pessoa cuida da cesta número { $basket }. Peça a ela, ou a quem cuida de todas as cestas.
+edi-group-hint = Faz de uma vez o pedido de cada cesta do grupo, ou de nenhuma quando uma delas não puder.
+edi-group-changed = Uma cesta ou a conexão mudou depois do último pedido. Se você fizer outro, o fornecedor o entende como um pedido novo: peça que deixe o anterior de lado.
+edi-group-another = Fazer outro pedido do que mudou
+edi-group-make = Fazer os pedidos EDIFACT
+edi-group-ordered = { $count ->
+    [0] Os pedidos já tinham sido feitos e nada mudou depois.
+    [one] { $count } pedido feito. Ele está na página da cesta.
+   *[other] { $count } pedidos feitos. Cada um está na página da sua cesta.
+}
+edi-refused-unknown-group = Nenhum pedido foi feito. O grupo não existe mais.
+edi-refused-group-open = Nenhum pedido foi feito. Feche o grupo primeiro.
+edi-refused-of-basket = Cesta { $basket }: { $why }
+edi-refused-orders-taken = Nada foi salvo. Os pedidos deste fornecedor já vão pela conexão { $connection }. Tire dela primeiro.
+edi-refused-no-orders-connection = Nenhum pedido foi feito. Nenhuma conexão ligada leva os pedidos deste fornecedor. Veja as conexões com fornecedores.
+edi-refused-unknown-basket = Nenhum pedido foi feito. A cesta não existe mais.
+edi-refused-not-yours = Nenhum pedido foi feito. Outra pessoa cuida desta cesta. Peça a ela, ou a quem cuida de todas as cestas.
+edi-refused-basket-open = Nenhum pedido foi feito. A cesta está aberta. Feche a cesta antes.
+edi-refused-nothing-ordered = Nenhum pedido foi feito. Nenhum título da cesta está à espera de chegar.
+edi-refused-no-own-code = Nenhum pedido foi feito. Nem a unidade que paga a cesta nem a biblioteca inteira tem código. Preencha em Códigos da biblioteca.
+edi-refused-mixed-currencies = Nenhum pedido foi feito. A cesta tem preços em mais de uma moeda. Deixe cada moeda em uma cesta.
+edi-refused-name-too-long = Nenhum pedido foi feito. O número do pedido é o nome da cesta, e ele tem mais de { $most } caracteres. Encurte o nome.
+edi-refused-name-taken = Nenhum pedido foi feito. O número do pedido é o nome da cesta, e a cesta número { $basket }, do mesmo fornecedor, tem o mesmo nome. Mude um deles.
+edi-refused-order-changed = Nenhum pedido foi feito. A cesta ou a conexão mudou depois do último pedido. Confirme que você quer outro.
 
 # The rotations of items among branches (docs/specs/circulation/rotation.md).
 rotation-title = Rodízio do acervo
@@ -9960,6 +10683,9 @@ opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-sign-in-links = Sua entrada com o login da instituição
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-interlibrary-requests = Livros e cópias que a biblioteca pede a outras bibliotecas para você
+opac-privacy-kept-home-delivery = O que você contou à biblioteca para receber livros em casa
+opac-privacy-kept-home-delivery-visits = Visitas da biblioteca à sua casa
+opac-privacy-kept-home-delivery-helper = Que você ajuda a biblioteca a levar livros a outras pessoas
 opac-privacy-kept-article-copies = Cópias de artigos que a biblioteca faz para você do próprio acervo
 opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
 opac-privacy-kept-page-problems = Problemas que você avisou nas páginas do site
@@ -12709,6 +13435,7 @@ studio-field-line-tax = Imposto
 studio-field-received-on = Recebido em
 studio-field-cancelled-on = Cancelado em
 studio-field-cancel-reason = Motivo do cancelamento
+studio-field-vendor-said = O que o fornecedor disse
 studio-field-line-claimed-on = Última reclamação em
 studio-entity-invoice = Nota fiscal
 studio-field-invoice-id = Número do registro da nota fiscal
@@ -14576,6 +15303,21 @@ lone-works-found = { $count ->
 lone-works-more = Digite mais palavras para ver as outras.
 see-reference = Você buscou “{ $typed }”; veja
 see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
+opac-authority-more = Abrir a página
+opac-authority-more-label = Página de “{ $heading }”
+opac-authority-variants = Também aparece como
+opac-authority-scope = Quando é usado
+opac-authority-broader = Mais amplo
+opac-authority-narrower = Mais específico
+opac-authority-related = Relacionado
+opac-authority-by = Títulos com este nome entre os autores
+opac-authority-about = Títulos sobre este assunto
+opac-authority-of-genre = Títulos deste gênero ou forma
+opac-authority-titles = { $count ->
+    [one] 1 título
+   *[other] { $count } títulos
+}
+opac-authority-all = Ver todos
 see-broader = Mais amplo que “{ $typed }”:
 see-narrower = Mais específico que “{ $typed }”:
 see-related = Veja também, a partir de “{ $typed }”:
@@ -16092,6 +16834,9 @@ staff-permission-sale_articles = Artigos à venda: cadastrar, alterar e arquivar
 staff-permission-refund_sales = Devolver o dinheiro de uma venda
 staff-permission-close_cash_of_others = Fechar o caixa de outra pessoa: contar o que outra pessoa abriu e dar o motivo de uma diferença grande
 staff-permission-cash_registers = Cuidar da lista de caixas
+staff-permission-edi_connections = Mensagens dos fornecedores: cuidar das conexões e dos códigos da biblioteca
+staff-permission-edi_messages = Mensagens dos fornecedores: receber e dizer o que foi feito com cada uma
+staff-permission-home_delivery = Entrega em casa: ver e manter quem recebe livros em casa, quem leva e as visitas
 staff-permission-rotation_plans = Rodízio do acervo: cadastrar, alterar e apagar rodízios
 staff-permission-rotation_items = Rodízio do acervo: incluir e retirar exemplares e mantê-los por mais tempo
 staff-permission-article_copies = Cópias de artigos: ver quem pediu, fazer e entregar
@@ -16186,6 +16931,9 @@ staff-permission-about-sale_articles = Abre Artigos à venda, na Administração
 staff-permission-about-refund_sales = Mostra "Devolver dinheiro" na página de uma venda. O dinheiro sai de um caixa aberto.
 staff-permission-about-close_cash_of_others = Anda junto com o caixa. Para quem responde pelo dinheiro do balcão.
 staff-permission-about-cash_registers = Abre Caixas, na Administração: nomes, troco de costume, o padrão de cada unidade e o arquivamento.
+staff-permission-about-edi_connections = Abre Conexões com fornecedores, em Aquisição, com o código de cada fornecedor e os da biblioteca.
+staff-permission-about-edi_messages = Abre Mensagens dos fornecedores, em Aquisição, para enviar os arquivos que os fornecedores mandam e ler o que dizem. Pedidos, fundos e notas fiscais continuam com as permissões deles.
+staff-permission-about-home_delivery = Abre Entrega em casa, na Circulação, e a página sobre isso em cada leitor, com endereços e telefones. Quem recebe livros em casa muitas vezes recebe por causa da saúde, então dê só a quem trabalha com as visitas. Ninguém mais fica sabendo.
 staff-permission-about-rotation_plans = Abre Rodízio do acervo, na Administração, com as etapas de cada rodízio. Enviar os livros fica com a permissão do balcão.
 staff-permission-about-rotation_items = Abre Rodízio do acervo, na Administração, para escolher os exemplares de cada rodízio.
 staff-permission-about-article_copies = Abre Cópias de artigos, na Circulação
@@ -17217,6 +17965,11 @@ merge-both = { $count ->
 }
 merge-variant = “{ $removed }” vira forma variante de “{ $kept }”, e a busca por esse nome continua achando estes registros.
 merge-deleted = A autoridade que sai é apagada, e os links para ela levam à que fica.
+merge-two-records = As duas têm registro de autoridade. O registro da que sai é guardado à parte, e as formas variantes, os identificadores, as notas e as relações dele vão para a que fica. { $works ->
+    [0] A fusão pode ser desfeita.
+    [one] Esse registro também descreve uma autoridade que uma obra cita, e ela é fundida junto. A fusão pode ser desfeita.
+   *[other] Esse registro também descreve uma autoridade que { $works } obras citam, e ela é fundida junto. A fusão pode ser desfeita.
+}
 merge-swap = Inverter
 merge-swap-label = Manter esta e tirar a outra
 merge-confirm = Fundir
@@ -17225,7 +17978,6 @@ merge-failed = Não foi possível fundir as autoridades. Tente de novo.
 merge-not-found = Nenhuma autoridade da mesma classe começa assim.
 merge-error-itself = Escolha outra autoridade: esta é a mesma.
 merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa, tópico com tópico.
-merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
 merge-with-it = Fundir com ela…
 
 ## Fundir blocos do acervo (docs/specs/catalog/record-merge.md, seção 8)
@@ -17372,6 +18124,64 @@ authority-duplicates-distinct-label = Manter esta autoridade separada das outras
 authority-duplicates-pages = Páginas de grupos
 authority-duplicates-previous = Página anterior
 authority-duplicates-next = Próxima página
+authority-new-title = Nova autoridade
+authority-new-link = Nova autoridade
+authority-new-hint = A autoridade criada aqui é oferecida na hora de catalogar. Procure antes: duas autoridades para o mesmo nome dividem os registros.
+authority-page-link = Ficha da autoridade
+authority-page-back = Buscar autoridade
+authority-page-catalog = Ver no acervo
+authority-page-other = Abrir essa autoridade
+authority-page-class = Classe
+authority-page-thesaurus = Tesauro (só para assuntos, e opcional)
+authority-page-variants = Formas variantes
+authority-page-variants-hint = Outros nomes da mesma autoridade, um em cada linha. Quem busca por um deles acha os mesmos registros.
+authority-page-notes = Notas, uma em cada linha
+authority-note-source = De onde vem a informação
+authority-note-source-hint = O livro, o site ou a pessoa que confirmou o nome.
+authority-note-biography = Vida ou história
+authority-note-scope = Quando usar
+authority-note-scope-hint = O que a diferencia de outra parecida.
+authority-note-staff = Só para a equipe
+authority-note-staff-hint = Os leitores nunca veem.
+authority-page-facts = O que se sabe, um dado em cada linha
+authority-page-facts-hint = Só para pessoa, família, organização ou evento. Os leitores veem na página do registro, se a biblioteca mostra “Sobre os autores”.
+authority-page-save = Salvar
+authority-page-saved = Salvo.
+authority-page-record = Do registro importado
+authority-page-record-hint = Veio com o registro e fica guardado como veio. O que a biblioteca acrescenta vai nos campos acima.
+authority-page-error-class = Nada foi salvo: escolha a classe da autoridade.
+authority-page-error-thesaurus = Nada foi salvo: só assunto tem tesauro. Limpe esse campo ou escolha outra classe.
+authority-page-error-facts = Nada foi salvo: esta classe não tem “O que se sabe”. Limpe esses campos ou escolha outra classe.
+authority-page-error-taken = Nada foi salvo: “{ $heading }” já é uma autoridade desta classe. Use essa, ou funda as duas.
+authority-page-error-variant-taken = Nada foi salvo: “{ $heading }” é o nome de outra autoridade. Tire-o das formas variantes, ou funda as duas.
+authority-page-error-in-use = Nada foi salvo: uma Obra já usa “{ $heading }”. Corrija o nome no bloco da autoridade, no acervo, que diz o que a correção alcança.
+authority-page-error-stale = Nada foi salvo: alguém mudou esta autoridade enquanto isso. O que você digitou continua aqui; salve de novo para manter o seu.
+authority-page-error-variants = No máximo 100 formas, de até 2.000 caracteres cada uma.
+authority-page-error-note = Uma nota tem no máximo 2.000 caracteres. Divida em duas linhas.
+authority-page-error-fact = Cada linha tem no máximo 1.000 caracteres.
+authority-page-error-many = No máximo 100 linhas ao todo.
+authority-relations = Relações com outras autoridades
+authority-relations-none = Nenhuma por enquanto.
+authority-relation-broader = Termo mais geral
+authority-relation-narrower = Termo mais específico
+authority-relation-related = Termo relacionado
+authority-relation-record = do registro importado
+authority-relation-remove = Retirar
+authority-relation-remove-label = Retirar a relação com { $heading }
+authority-relation-kind = A outra autoridade é
+authority-relation-name = Nome da outra autoridade
+authority-relation-name-hint = O nome inteiro, como está na biblioteca. A relação aparece nas duas fichas.
+authority-relation-which = Qual delas?
+authority-relation-add = Acrescentar relação
+authority-relation-unknown = Nada foi salvo: nenhuma autoridade tem esse nome.
+authority-relation-many = Nada foi salvo ainda: mais de uma autoridade tem esse nome. Escolha uma abaixo.
+authority-relation-itself = Nada foi salvo: uma autoridade não tem relação com ela mesma.
+authority-relation-already = Nada foi salvo: as duas já têm uma relação ({ $relation }). Retire essa antes de escrever outra.
+authority-relation-circle = Nada foi salvo: fecharia um círculo, porque uma já está abaixo da outra: { $way }.
+authority-relation-gone = Nada foi retirado: essa relação não existe mais.
+authority-relation-too-many = Nada foi salvo: uma autoridade tem no máximo { $count } relações.
+authority-relation-stale = Nada foi salvo: alguém mudou esta autoridade enquanto isso. Confira as relações abaixo e envie de novo.
+unused-authorities-has-relations = “{ $heading }” é o termo mais geral, mais específico ou relacionado de outra autoridade. Retire antes a relação na ficha dela.
 authority-list-title = Buscar autoridade
 authority-list-filter = Início de um nome ou de uma forma variante
 authority-list-search = Buscar
@@ -17463,8 +18273,8 @@ unused-authorities-total = { $count ->
    *[other] { $count } autoridades sem uso
 }
 unused-authorities-records = { $count ->
-    [one] Mais uma tem registro de autoridade próprio e aguarda vinculação, por isso não aparece.
-   *[other] Mais { $count } têm registro de autoridade próprio e aguardam vinculação, por isso não aparecem.
+    [one] Mais uma tem registro de autoridade próprio, por isso não está nesta lista.
+   *[other] Mais { $count } têm registro de autoridade próprio, por isso não estão nesta lista.
 }
 unused-authorities-variants = { $count ->
     [one] 1 forma variante
@@ -17483,6 +18293,11 @@ unused-authorities-in-use = Uma obra agora cita “{ $heading }”. Nada foi apa
 unused-authorities-has-record = “{ $heading }” tem registro de autoridade próprio. Nada foi apagado.
 unused-authorities-outdated = A lista estava desatualizada. Nada foi apagado; ela foi recarregada.
 unused-authorities-nothing = Selecione ao menos uma autoridade para apagar.
+unused-records-title = Autoridades com registro que nenhuma obra cita
+unused-records-hint = Elas podem ser o arquivo de autoridades da biblioteca à espera dos cabeçalhos. Apagar uma delas apaga também o registro e não pode ser desfeito aqui; o arquivo de onde ela veio continua guardado e pode ser importado de novo.
+unused-records-link = Ver quais são
+unused-records-back = Autoridades sem registro
+unused-records-delete-label = Apagar esta autoridade e o registro dela
 tool-authority-linking = Ligar títulos a registros de autoridade
 authority-linking-title = Ligar títulos a registros de autoridade
 authority-linking-hint = Títulos do acervo que repetem a forma autorizada ou uma variante de um único registro de autoridade passam para a autoridade desse registro: as obras vão junto e o nome antigo fica como forma variante. Nada é gravado até você confirmar.
@@ -19038,6 +19853,24 @@ module-article-copies-open = { $copies ->
     [one] { $copies } cópia de artigo está em aberto. Entregue ou cancele, e então desligue.
    *[other] { $copies } cópias de artigos estão em aberto. Entregue ou cancele todas, e então desligue.
 }
+module-edi = Mensagens dos fornecedores (EDIFACT)
+module-edi-about = Lê as cotações, as respostas a pedidos e as notas fiscais que os fornecedores mandam em arquivos EDIFACT. É para a biblioteca cujo fornecedor trabalha com EDIFACT.
+module-edi-on = Aquisição ganha as mensagens e as conexões com fornecedores, com duas permissões. Nenhuma mensagem muda um pedido sozinha.
+module-edi-off = As mensagens e as conexões saem das telas. O que foi recebido continua guardado.
+module-edi-waiting = { $messages ->
+    [one] { $messages } mensagem espera. Diga o que foi feito com ela antes de desligar o módulo.
+   *[other] { $messages } mensagens esperam. Diga o que foi feito com cada uma antes de desligar o módulo.
+}
+module-edi-way = Ver as mensagens que esperam
+module-home-delivery = Entrega em casa
+module-home-delivery-about = Leva livros aos leitores que não podem vir: quando gostam de ser visitados, o que gostam de ler, quem leva os livros e as visitas. Guarda só o necessário, com a concordância do leitor e por tempo limitado.
+module-home-delivery-on = A Circulação ganha as visitas e quem leva os livros, e cada leitor uma página sobre isso, tudo com uma permissão própria que ninguém tem no começo.
+module-home-delivery-off = As visitas e as páginas sobre elas saem das telas.
+module-home-delivery-used = { $patrons ->
+    [one] { $patrons } leitor recebe livros em casa. Encerre o serviço de cada um antes de desligar.
+   *[other] { $patrons } leitores recebem livros em casa. Encerre o serviço de cada um antes de desligar.
+}
+module-home-delivery-way = Ver quem recebe livros em casa
 module-rotation = Rodízio do acervo
 module-rotation-about = Leva livros de unidade em unidade, conforme um plano, por tantos dias em cada uma. É para uma biblioteca com mais de uma unidade.
 module-rotation-on = A Administração ganha os rodízios, com duas permissões, e a Circulação, a lista do que cada unidade envia. Nenhum livro se move até um rodízio ser ligado.
@@ -21849,6 +22682,10 @@ vendor-error-in-use = { $count ->
 vendor-error-has-baskets = { $count ->
     [one] { $count } cesta usa este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
    *[other] { $count } cestas usam este fornecedor, por isso ele não pode ser apagado. Torne-o inativo.
+}
+vendor-error-has-edi = { $count ->
+    [one] { $count } conexão para mensagens é com este fornecedor, por isso ele não pode ser apagado. Retire a conexão antes, ou marque o fornecedor como inativo.
+   *[other] { $count } conexões para mensagens são com este fornecedor, por isso ele não pode ser apagado. Retire as conexões antes, ou marque o fornecedor como inativo.
 }
 vendor-error-has-online = { $count ->
     [one] { $count } acordo, plataforma ou pacote do acervo online usa este fornecedor, por isso ele não pode ser apagado. Tire-o de lá antes.

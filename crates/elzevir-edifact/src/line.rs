@@ -232,6 +232,8 @@ pub struct Line {
     pub references: Vec<(String, String)>,
     /// What is added to its price or taken from it.
     pub charges: Vec<Charge>,
+    /// The rate of its tax, in percent.
+    pub tax_rate: Option<Amount>,
 }
 
 impl Line {
@@ -262,6 +264,7 @@ impl Line {
             prices: Vec::new(),
             references: Vec::new(),
             charges: Vec::new(),
+            tax_rate: None,
         };
         for segment in segments.iter().skip(1) {
             line.take(segment, warnings);
@@ -296,6 +299,21 @@ impl Line {
                 }
             }
             "DTM" => self.dates.extend(pair()),
+            // Koha: `tax_rate`, the first one; a rate of zero may be said by its letter.
+            "TAX" if segment.at(0, 0) == Some("7") && self.tax_rate.is_none() => {
+                let text = segment.at(4, 3).unwrap_or_default();
+                self.tax_rate = match (text, segment.at(5, 0)) {
+                    ("", Some("Z" | "E")) => Some(Amount(0)),
+                    ("", _) => None,
+                    (text, _) => {
+                        let rate = Amount::read(text);
+                        if rate.is_none() {
+                            warnings.push(self.unreadable(segment, "7", text));
+                        }
+                        rate
+                    }
+                };
+            }
             "RFF" => self.references.extend(pair()),
             "GIR" => self.copy(segment),
             "FTX" => self.notes.push(note(segment)),

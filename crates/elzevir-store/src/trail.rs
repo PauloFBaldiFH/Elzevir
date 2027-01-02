@@ -264,6 +264,12 @@ impl TrailReader for ElzevirStore {
                 "SELECT title FROM interlibrary_requests WHERE id = ?1 AND shelf = 1"
             }
             AuditEntity::Rotation => "SELECT name FROM rotations WHERE id = ?1",
+            AuditEntity::EdiConnection => "SELECT description FROM edi_connections WHERE id = ?1",
+            AuditEntity::HomeDelivery => {
+                "SELECT trim(coalesce(preferred_name, first_name, '') || ' ' || surname)
+                 FROM patrons WHERE id = ?1"
+            }
+            AuditEntity::EdiMessage => "SELECT number FROM edi_messages WHERE id = ?1",
             AuditEntity::SaleArticle => "SELECT name FROM sale_articles WHERE id = ?1",
             AuditEntity::Sale => "SELECT CAST(id AS TEXT) FROM sales WHERE id = ?1",
             AuditEntity::Course => "SELECT name FROM courses WHERE id = ?1",

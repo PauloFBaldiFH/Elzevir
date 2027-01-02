@@ -10,6 +10,7 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
+use elzevir_app::author_facts::FactKind;
 use elzevir_app::authorities::AuthorityReader;
 use elzevir_app::authority_duplicates::groups;
 use elzevir_app::authority_export::{
@@ -17,6 +18,8 @@ use elzevir_app::authority_export::{
     AuthorityRecordSource, AuthoritySelection, DEFAULT_AGENCY, StoredAuthority, export_authorities,
 };
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
+use elzevir_app::authority_own_relations::{AuthorityRelating, HeadedAuthority};
+use elzevir_app::authority_page::{AuthorityDescription, AuthorityNote, AuthorityText};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{
     AgentChange, AgentUpdate, AuthorityLink, CatalogCommand, CatalogOutput, NamePart,
@@ -29,6 +32,7 @@ use elzevir_app::import::authority::koha::{
 use elzevir_app::import::authority::{self, Plan};
 use elzevir_app::import::{ImportOptions, import_marcxml};
 use elzevir_app::rdf::{IriBase, MADSRDF, Node, Object, RdfFormat, read_turtle};
+use elzevir_domain::authority_note::AuthorityNoteKind;
 use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, NamePartKind, SubjectId, SubjectKind,
@@ -446,6 +450,167 @@ fn the_file_goes_into_an_empty_library_and_comes_out_the_same() {
         // … and, from there, the same file, byte by byte.
         assert_eq!(second.export(format).0, file);
     }
+}
+
+/// What the library wrote of an imported person, of one of its own and of a topic.
+fn write_notes(library: &Library) {
+    let note = |kind, text: &str| AuthorityNote {
+        kind,
+        text: text.to_owned(),
+    };
+    let agent = |name| LinkedAuthority::Agent(AgentId(library.id("agents", name)));
+    let topic = LinkedAuthority::Subject(SubjectId(library.id("subjects", "Poesia -- Bahia")));
+    for (authority, variant, notes) in [
+        (
+            agent("Nogueira, Iara, 1950-"),
+            "Nogueira, Iarinha",
+            vec![note(AuthorityNoteKind::Staff, "Conferir a data")],
+        ),
+        (
+            agent("Alves, Lia"),
+            "Alves, L.",
+            vec![
+                note(AuthorityNoteKind::Source, "Capa do livro fictício"),
+                note(AuthorityNoteKind::Biography, "Escreveu para crianças."),
+                note(AuthorityNoteKind::Fact(FactKind::Occupation), "Escritora"),
+                note(
+                    AuthorityNoteKind::Fact(FactKind::BirthPlace),
+                    "Vila Fictícia",
+                ),
+            ],
+        ),
+        (
+            topic,
+            "Poemas baianos",
+            vec![note(AuthorityNoteKind::Scope, "Só os do estado.")],
+        ),
+    ] {
+        let version = library.store.authority_page(authority).unwrap();
+        library
+            .submit(WriteCommand::Catalog(CatalogCommand::DescribeAuthority(
+                Box::new(AuthorityDescription {
+                    authority,
+                    version: version.unwrap().version,
+                    heading: None,
+                    text: AuthorityText {
+                        variants: vec![variant.to_owned()],
+                        notes,
+                    },
+                }),
+            )))
+            .unwrap();
+    }
+}
+
+/// The notes written here go in the file and come back (authorities.md, items 115 and 116),
+/// and an imported record keeps what it came with.
+#[test]
+fn what_the_library_wrote_goes_out_beside_the_record_and_comes_back() {
+    let library = furnished();
+    let before = library.records();
+    write_notes(&library);
+    let after = library.records();
+    // The record's own fields are all there, as received.
+    for line in before[0].lines() {
+        assert!(after[0].lines().any(|kept| kept == line), "{line}");
+    }
+    assert!(
+        after[0].contains("400 $a Nogueira, Iarinha"),
+        "{}",
+        after[0]
+    );
+    assert!(after[0].contains("667 $a Conferir a data"), "{}", after[0]);
+    let lia = after
+        .iter()
+        .find(|record| record.contains("100 $a Alves, Lia"))
+        .unwrap();
+    for line in [
+        "400 $a Alves, L.",
+        "670 $a Capa do livro fictício",
+        "678 $a Escreveu para crianças.",
+        "374 $a Escritora",
+        "370 $a Vila Fictícia",
+    ] {
+        assert!(lia.contains(line), "{line} in {lia}");
+    }
+
+    for (format, reader) in [
+        (AuthorityFormat::Iso2709, r#""reader":"iso""#),
+        (AuthorityFormat::MarcXml, r#""reader":"marcxml""#),
+    ] {
+        let (file, report) = library.export(format.clone());
+        assert!(report.failures.is_empty());
+        let second = Library::new();
+        second.import("elzevir", reader, &file).unwrap();
+        assert_eq!(second.export(format).0, file);
+        // There it is the record that says it.
+        let id = second.id("agents", "Alves, Lia");
+        let authority = LinkedAuthority::Agent(AgentId(id));
+        let page = second.store.authority_page(authority).unwrap();
+        let record = page.unwrap().record.unwrap();
+        assert_eq!(record.variants, ["Alves, L."]);
+        assert_eq!(record.notes.len(), 4, "{:?}", record.notes);
+    }
+}
+
+/// A relation written here is in the two records, the imported one and the one made here,
+/// and comes back (authorities.md, item 124).
+#[test]
+fn a_relation_written_here_goes_out_in_both_records_and_comes_back() {
+    let library = furnished();
+    let agent = |name: &str| LinkedAuthority::Agent(AgentId(library.id("agents", name)));
+    let topic = LinkedAuthority::Subject(SubjectId(library.id("subjects", "Poesia -- Bahia")));
+    let imported = agent("Prado, Tomé");
+    let headed = |authority, heading: &str| HeadedAuthority {
+        authority,
+        heading: heading.to_owned(),
+    };
+    for (one, relation, other) in [
+        (topic, AuthorityRelation::Related, imported),
+        (imported, AuthorityRelation::Broader, agent("Alves, Lia")),
+    ] {
+        let page = library.store.authority_page(one).unwrap();
+        library
+            .submit(WriteCommand::Catalog(CatalogCommand::RelateAuthorities(
+                Box::new(AuthorityRelating {
+                    one: headed(one, "um"),
+                    version: page.unwrap().version,
+                    relation,
+                    other: headed(other, "outro"),
+                    remove: false,
+                }),
+            )))
+            .unwrap();
+    }
+    let records = library.records();
+    let of = |name: &str| {
+        let record = records.iter().find(|record| record.contains(name));
+        record.unwrap().clone()
+    };
+    let prado = of("100 $a Prado, Tomé");
+    assert!(
+        prado.contains("500 $w g $a Alves, Lia $0 (Elzevir)agent-6"),
+        "{prado}"
+    );
+    assert!(
+        prado.contains("550 $a Poesia $z Bahia $0 (Elzevir)subject-8"),
+        "{prado}"
+    );
+    assert!(of("100 $a Alves, Lia").contains("500 $w h $a Prado, Tomé $0 (XX-Lib)9"));
+    assert!(of("150 $a Poesia").contains("500 $a Prado, Tomé $0 (XX-Lib)9"));
+
+    let (file, report) = library.export(AuthorityFormat::Iso2709);
+    assert!(report.failures.is_empty());
+    let second = Library::new();
+    second
+        .import("elzevir", r#""reader":"iso""#, &file)
+        .unwrap();
+    assert_eq!(second.export(AuthorityFormat::Iso2709).0, file);
+    let lia = LinkedAuthority::Agent(AgentId(second.id("agents", "Alves, Lia")));
+    let relations = second.store.authority_relations(lia).unwrap();
+    assert_eq!(relations.len(), 1);
+    assert_eq!(relations[0].relation, AuthorityRelation::Narrower);
+    assert!(!relations[0].own, "there the record says it");
 }
 
 #[test]

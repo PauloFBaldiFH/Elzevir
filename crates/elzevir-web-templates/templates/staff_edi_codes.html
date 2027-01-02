@@ -1,0 +1,22 @@
+{# The codes vendors know the library by (docs/specs/acquisitions/edifact.md, item 28). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("edi-own-codes") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/aquisicao/edi/conexoes">{{ t.get("edi-connections") }}</a> · <a href="/equipe/aquisicao/edi/codigos/historico">{{ t.get("trail-patron-title") }}</a></p>
+<h1 tabindex="-1" autofocus>{{ t.get("edi-own-codes") }}</h1>
+<p class="form-hint" id="edi-own-codes-hint">{{ t.get("edi-own-codes-hint") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<form method="post" action="/equipe/aquisicao/edi/codigos" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="lido" value="{{ read }}">
+  <p class="muted"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-edi-codes") }}</span></p>
+  <div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("edi-branch") }}</th><th scope="col">{{ t.get("edi-code") }}</th><th scope="col">{{ t.get("edi-given-by") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row">{{ row.branch }}<input type="hidden" name="unidade" value="{{ row.id }}"></th><td><input type="text" name="codigo" value="{{ row.code }}" maxlength="35" aria-label="{{ t.get("edi-code") }}: {{ row.branch }}"></td><td><select name="dado_por" aria-label="{{ t.get("edi-given-by") }}: {{ row.branch }}">{% for one in row.given_by %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></td></tr>
+  {% endfor %}</tbody>
+  </table></div>
+  <div class="form-actions"><button type="submit">{{ t.get("cash-registers-save") }}</button></div>
+</form>
+</div>
+{% endblock %}

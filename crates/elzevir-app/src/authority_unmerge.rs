@@ -6,6 +6,8 @@
 use elzevir_domain::catalog::WorkId;
 use serde::{Deserialize, Serialize};
 
+use crate::authority_own_relations::OwnRelation;
+use crate::authority_page::AuthorityNote;
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::AuthorityLink;
 
@@ -174,6 +176,24 @@ pub struct Joined<T> {
     pub after: Vec<T>,
 }
 
+// Written by hand, so that a list of anything has one.
+impl<T> Default for Joined<T> {
+    fn default() -> Self {
+        Self {
+            before: Vec::new(),
+            after: Vec::new(),
+        }
+    }
+}
+
+impl<T> Joined<T> {
+    /// Whether the merge found nothing and left nothing.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.before.is_empty() && self.after.is_empty()
+    }
+}
+
 impl<T: Clone + PartialEq> Joined<T> {
     /// What the merge added.
     #[must_use]
@@ -205,7 +225,7 @@ impl<T: Clone + PartialEq> Joined<T> {
 }
 
 /// The format of the manifest this build writes.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 /// What a merge of two authorities keeps, but for the links of the Works (item 56).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -222,14 +242,33 @@ pub struct AuthorityManifest {
     pub search_terms: Joined<String>,
     /// The identifiers of the one kept that are its own.
     pub identifiers: Joined<AuthorityLink>,
+    /// The notes and facts the library wrote of the one kept.
+    #[serde(default, skip_serializing_if = "Joined::is_empty")]
+    pub notes: Joined<AuthorityNote>,
+    /// The relations the library wrote of the one kept.
+    #[serde(default, skip_serializing_if = "Joined::is_empty")]
+    pub relations: Joined<OwnRelation>,
     /// The identifiers taken from the authority record of either, which its original says.
     pub withdrawn: Vec<AuthorityLink>,
     /// The authority record that moved, by its number.
     pub record: Option<i64>,
+    /// The authority record that was set aside, when both had one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aside: Option<RecordAside>,
     /// The authorities whose addresses led to the one removed.
     pub led_here: Vec<i64>,
     /// The authorities marked as not the same as the one removed.
     pub distinct: Vec<i64>,
+}
+
+/// The record of the authority removed, when the one kept had another (item 70).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordAside {
+    /// The row that keeps it.
+    pub row: i64,
+    /// The other authority of the same record, which the same entry merged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<LinkedAuthority>,
 }
 
 /// An authority as its row had it, which goes back to the same database.
@@ -251,6 +290,12 @@ pub struct RemovedAuthority {
     pub search_terms: Vec<String>,
     /// The identifiers of its own, in order.
     pub identifiers: Vec<AuthorityLink>,
+    /// The notes and facts the library wrote of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<AuthorityNote>,
+    /// The relations the library wrote of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relations: Vec<OwnRelation>,
     /// What only a subject has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<RemovedSubject>,

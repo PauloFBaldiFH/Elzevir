@@ -10,6 +10,8 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
 use elzevir_app::cash::CashDesk;
 use elzevir_app::courses::CourseDesk;
+use elzevir_app::edi::{Edi, EdiServers};
+use elzevir_app::home_delivery::HomeDelivery;
 use elzevir_app::interlibrary::batches::Batches;
 use elzevir_app::interlibrary::copies::ArticleCopies;
 use elzevir_app::interlibrary::own::OwnRequests;
@@ -44,6 +46,9 @@ pub(crate) struct Modules {
     cash: Option<crate::cash::Drawers>,
     sales: Option<Arc<dyn SalesDesk>>,
     rotations: Option<Arc<dyn Rotations>>,
+    edi: Option<Arc<dyn Edi>>,
+    edi_servers: Option<Arc<dyn EdiServers>>,
+    home_delivery: Option<Arc<dyn HomeDelivery>>,
     copies: Option<Arc<dyn ArticleCopies>>,
     courses: Option<Arc<dyn CourseDesk>>,
     reading_lists: Option<Arc<dyn ReadingLists>>,
@@ -91,6 +96,23 @@ impl Modules {
     pub(crate) fn sales(&self) -> Option<&Arc<dyn SalesDesk>> {
         let on = self.switches.is_on(Module::Sales);
         self.sales.as_ref().filter(|_| on)
+    }
+
+    /// EDIFACT with vendors.
+    pub(crate) fn edi(&self) -> Option<&Arc<dyn Edi>> {
+        let on = self.switches.is_on(Module::Edi);
+        self.edi.as_ref().filter(|_| on)
+    }
+
+    /// Where the servers of those vendors are kept, while the module is on.
+    pub(crate) fn edi_servers(&self) -> Option<&Arc<dyn EdiServers>> {
+        self.edi_servers.as_ref().filter(|_| self.edi().is_some())
+    }
+
+    /// Books taken to patrons at home.
+    pub(crate) fn home_delivery(&self) -> Option<&Arc<dyn HomeDelivery>> {
+        let on = self.switches.is_on(Module::HomeDelivery);
+        self.home_delivery.as_ref().filter(|_| on)
     }
 
     /// The rotations of Items among branches.
@@ -282,6 +304,29 @@ impl AppState {
     #[must_use]
     pub fn with_sales_desk(mut self, port: Arc<dyn SalesDesk>) -> Self {
         self.modules.sales = Some(port);
+        self
+    }
+
+    /// Lets the staff receive the messages of vendors by EDIFACT
+    /// (docs/specs/acquisitions/edifact.md, item 23).
+    #[must_use]
+    pub fn with_edi(mut self, port: Arc<dyn Edi>) -> Self {
+        self.modules.edi = Some(port);
+        self
+    }
+
+    /// Lets the staff say the servers of those vendors (the same document, item 91).
+    #[must_use]
+    pub fn with_edi_servers(mut self, port: Arc<dyn EdiServers>) -> Self {
+        self.modules.edi_servers = Some(port);
+        self
+    }
+
+    /// Lets the staff take books to patrons at home
+    /// (docs/specs/circulation/home-delivery.md, item 1).
+    #[must_use]
+    pub fn with_home_delivery(mut self, port: Arc<dyn HomeDelivery>) -> Self {
+        self.modules.home_delivery = Some(port);
         self
     }
 

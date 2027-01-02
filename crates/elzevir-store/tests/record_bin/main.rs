@@ -8,6 +8,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod authority_records_merge;
 mod authority_unmerge;
 mod batches;
 mod block;

@@ -391,24 +391,33 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
 }
 
 /// Makes a backup now: by the server when it runs, or else here.
+/// The backup of an institution whose server is stopped, with its identifier.
+pub(crate) fn of_stopped(
+    settings: &crate::server_config::Settings,
+) -> Result<(String, PathBuf), String> {
+    let directory = &settings.data_dir;
+    let _lock = lock(directory)?;
+    crate::as_owner::work(directory)?;
+    make_directory(&directory.join("backups"))?;
+    let output = artifact(directory, &archive::identifier()?)?;
+    let config =
+        crate::server_config::snapshot(settings).map_err(|_| "cannot snapshot configuration")?;
+    let manifest = archive::create(directory, &config, &output, None)?;
+    // Listed like a backup of the running server, so the panel and the retention see it.
+    crate::local_artifacts::record(directory, &manifest.id)?;
+    Ok((manifest.id, output))
+}
+
 fn now(target: Target) -> Result<(), String> {
     let settings = crate::server_config::ServeArgs::for_status(target.config, target.data_dir)
         .resolve()
         .map_err(|error| error.to_string())?;
     let directory = &settings.data_dir;
     if crate::status::inspect(directory).state == "stopped" {
-        let _lock = lock(directory)?;
-        crate::as_owner::work(directory)?;
-        make_directory(&directory.join("backups"))?;
-        let output = artifact(directory, &archive::identifier()?)?;
-        let config = crate::server_config::snapshot(&settings)
-            .map_err(|_| "cannot snapshot configuration")?;
-        let manifest = archive::create(directory, &config, &output, None)?;
-        // Listed like a backup of the running server, so the panel and the retention see it.
-        crate::local_artifacts::record(directory, &manifest.id)?;
+        let (id, output) = of_stopped(&settings)?;
         println!(
             "{}",
-            serde_json::json!({"id":manifest.id,"path":output,"state":"completed"})
+            serde_json::json!({"id":id,"path":output,"state":"completed"})
         );
     } else {
         let info = crate::runtime_info::read(&directory.join(crate::runtime_info::NAME))?;

@@ -2054,6 +2054,26 @@ pub(crate) fn add_item_limits_column(connection: &Connection) -> rusqlite::Resul
     add_missing(connection, &ITEM_LIMITS_COLUMNS)
 }
 
+/// For how long the library keeps what it knows of the books it takes home (migration 539;
+/// docs/specs/circulation/home-delivery.md, items 5 and 12), empty at first.
+const HOME_DELIVERY_COLUMNS: [(&str, &str); 2] = [
+    (
+        "consent_months",
+        "ALTER TABLE circulation_settings ADD COLUMN consent_months INTEGER
+             CHECK (consent_months BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "past_visit_days",
+        "ALTER TABLE circulation_settings ADD COLUMN past_visit_days INTEGER
+             CHECK (past_visit_days BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 539: adds the columns of the choices above.
+pub(crate) fn add_home_delivery_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOME_DELIVERY_COLUMNS)
+}
+
 /// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [

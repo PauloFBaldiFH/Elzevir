@@ -29,6 +29,9 @@ pub const PARTNER_CODES: &str = "partner-codes";
 /// Name of the folder with the secrets of the institution's sign-in
 /// (docs/specs/operations/institutional-login.md, item 6).
 pub const SIGN_IN_SECRETS: &str = "sign-in-secrets";
+/// Name of the folder with what opens the servers of vendors
+/// (docs/specs/acquisitions/edifact.md, item 92).
+pub const EDI_SECRETS: &str = "edi-secrets";
 const MAX_FILE: u64 = 8 * 1024;
 const MAX_KEY: usize = 4096;
 /// A shorter key would give away too much of itself.
@@ -108,6 +111,8 @@ pub enum Secrets {
     PartnerCodes,
     /// The secrets of the providers of the institution's sign-in.
     SignInSecrets,
+    /// The passwords and the keys of the servers of vendors.
+    VendorServers,
 }
 
 impl Secrets {
@@ -117,6 +122,7 @@ impl Secrets {
             Self::ServerPasswords => SERVER_PASSWORDS,
             Self::PartnerCodes => PARTNER_CODES,
             Self::SignInSecrets => SIGN_IN_SECRETS,
+            Self::VendorServers => EDI_SECRETS,
         }
     }
 }
@@ -158,6 +164,7 @@ impl KeyFile {
                 Secrets::ServerPasswords => password_of,
                 Secrets::PartnerCodes => code_of,
                 Secrets::SignInSecrets => sign_in_secret_of,
+                Secrets::VendorServers => vendor_secret_of,
             },
         }
     }
@@ -335,6 +342,14 @@ fn code_of(typed: &str) -> Option<&str> {
 /// The rule of [`elzevir_app::sign_in_providers::ClientSecret`].
 fn sign_in_secret_of(typed: &str) -> Option<&str> {
     elzevir_app::sign_in_providers::ClientSecret::new(typed).map(|_| typed.trim())
+}
+
+/// The rule of [`elzevir_app::edi::ServerSecret`], of a password or of a key.
+fn vendor_secret_of(typed: &str) -> Option<&str> {
+    use elzevir_app::edi::{SecretKind, ServerSecret};
+    (SecretKind::ALL.into_iter())
+        .any(|kind| ServerSecret::new(kind, typed).is_some())
+        .then_some(typed)
 }
 
 fn key_of(typed: &str) -> Option<&str> {

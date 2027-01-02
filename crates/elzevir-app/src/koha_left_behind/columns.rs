@@ -60,16 +60,7 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
     (
         "aqorders",
         StaysThere,
-        &[
-            "freight",
-            "budgetdate",
-            "sort1_authcat",
-            "sort2_authcat",
-            "line_item_id",
-            "suppliers_reference_number",
-            "suppliers_reference_qualifier",
-            "suppliers_report",
-        ],
+        &["freight", "budgetdate", "sort1_authcat", "sort2_authcat"],
     ),
     ("aqorders_items", OfKoha, &["timestamp"]),
     ("authorised_values", StaysThere, &["imageurl"]),
@@ -220,6 +211,30 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
         OfKoha,
         &["hold_cancellation_request_id"],
     ),
+    // How the patron came to the service may tell why; the library reads it in Koha
+    // (home-delivery.md, item 18).
+    ("edifact_ean", StaysThere, &["description"]),
+    ("edifact_messages", OfKoha, &["vendor_id"]),
+    ("file_transports", OfKoha, &["status", "debug"]),
+    (
+        "file_transports",
+        StaysThere,
+        &["name", "password", "key_file"],
+    ),
+    (
+        "marc_order_accounts",
+        OfKoha,
+        &[
+            "overlay_action",
+            "nomatch_action",
+            "item_action",
+            "parse_items",
+            "record_type",
+            "encoding",
+        ],
+    ),
+    ("vendor_edi_accounts", OfKoha, &["last_activity"]),
+    ("housebound_profile", StaysThere, &["referral"]),
     (
         "identity_provider_domains",
         OfKoha,

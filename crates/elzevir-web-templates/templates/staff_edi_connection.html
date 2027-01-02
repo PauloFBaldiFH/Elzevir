@@ -1,0 +1,52 @@
+{# A connection with a vendor (docs/specs/acquisitions/edifact.md, items 25 to 27). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/aquisicao/edi/conexoes">{{ t.get("edi-connections") }}</a>{% if kept.is_some() %} · <a href="{{ action }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}</p>
+<h1 tabindex="-1">{{ heading }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if !alone.faults.is_empty() %}<section class="codes-alert codes-refused" aria-labelledby="edi-faults"><h2 id="edi-faults">{{ t.get("edi-faults") }}</h2>
+<ul>{% for fault in alone.faults %}<li>{{ fault }}</li>{% endfor %}</ul></section>{% endif %}
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(kept) = kept %}<input type="hidden" name="versao" value="{{ kept.row_version }}">{% endif %}
+  <label>{{ t.get("edi-description") }} <input type="text" name="descricao" value="{{ description }}" maxlength="100" required autofocus></label>
+  <label>{{ t.get("edi-vendor") }} <select name="fornecedor" required><option value="">{{ t.get("edi-vendor-choose") }}</option>{% for vendor in vendors %}<option value="{{ vendor.id }}"{% if vendor.selected %} selected{% endif %}>{{ vendor.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("edi-code") }} <input type="text" name="codigo" value="{{ code }}" maxlength="35" required aria-describedby="edi-code-hint"></label>
+  <p class="form-hint" id="edi-code-hint">{{ t.get("edi-code-hint") }}</p>
+  <label>{{ t.get("edi-given-by") }} <select name="dado_por">{% for one in given_by %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <fieldset><legend>{{ t.get("edi-comes") }}</legend>{% for kind in kinds %}<label><input type="checkbox" name="vem" value="{{ kind.value }}"{% if kind.selected %} checked{% endif %}> {{ kind.name }}</label>{% endfor %}</fieldset>
+  <fieldset><legend>{{ t.get("edi-orders-by") }}</legend>
+  <p class="form-hint">{{ t.get("edi-orders-by-hint") }}</p>
+  <label>{{ t.get("edi-orders-go") }} <select name="pedidos">{% for one in orders %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("edi-order-number-is") }} <select name="numero">{% for one in numbers %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("edi-copy-sequence") }} <select name="sequencia" aria-describedby="edi-copy-hint">{% for one in sequences %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("edi-copy-sublocation") }} <select name="sublocal" aria-describedby="edi-copy-hint">{% for one in sublocations %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <p class="form-hint" id="edi-copy-hint">{{ t.get("edi-copy-hint") }}</p>
+  <label><input type="checkbox" name="respondem" value="1"{% if marks_answers %} checked{% endif %} aria-describedby="edi-answers-hint"> {{ t.get("edi-orders-answer") }}</label>
+  <p class="form-hint" id="edi-answers-hint">{{ t.get("edi-orders-answer-hint") }}</p></fieldset>
+  <label>{{ t.get("edi-delivery-fund") }} <select name="frete" aria-describedby="edi-delivery-hint"><option value="">{{ t.get("edi-delivery-fund-none") }}</option>{% for group in funds %}<optgroup label="{{ group.budget }}">{% for one in group.choices %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+  <p class="form-hint" id="edi-delivery-hint">{{ t.get("edi-delivery-hint") }}</p>
+  <fieldset><legend>{{ t.get("edi-alone") }}</legend>
+  <label>{{ t.get("edi-folder") }} <input type="text" name="pasta" value="{{ alone.folder }}" maxlength="50" pattern="[A-Za-z0-9_\-]+" aria-describedby="edi-folder-hint"></label>
+  <p class="form-hint" id="edi-folder-hint">{{ t.get("edi-folder-hint") }}{% if alone.nowhere %} {{ t.get("edi-folder-nowhere") }}{% endif %}</p>
+  {% if let Some(server) = alone.server %}<p>{% if alone.by_server %}{{ t.get("edi-by-server") }} {% endif %}<a href="{{ server }}">{{ t.get("edi-server") }}</a></p>{% endif %}
+  {% if let Some(rules) = alone.rules %}<p><a href="{{ rules }}">{{ t.get("edi-rules") }}</a></p>{% endif %}
+  <fieldset><legend>{{ t.get("edi-applies") }}</legend><p class="form-hint" id="edi-applies-hint">{{ t.get("edi-applies-hint") }}{% if !alone.in_name_of.is_empty() %} {{ alone.in_name_of }}{% endif %}</p>
+  {% for kind in alone.applies %}<label><input type="checkbox" name="aplica" value="{{ kind.value }}"{% if kind.selected %} checked{% endif %} aria-describedby="edi-applies-hint"> {{ kind.name }}</label>{% endfor %}
+  <label><input type="checkbox" name="encomenda" value="1"{% if alone.orders %} checked{% endif %} aria-describedby="edi-orders-quotes-hint"> {{ t.get("edi-orders-quotes") }}</label>
+  <p class="form-hint" id="edi-orders-quotes-hint">{{ t.get("edi-orders-quotes-hint") }}</p></fieldset></fieldset>
+  <label><input type="checkbox" name="ligada" value="1"{% if on %} checked{% endif %}> {{ t.get("edi-connection-on") }}</label>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("cash-registers-save") }}</button></div>
+</form>
+{% if let Some(kept) = kept %}<p class="muted">{{ kept.messages }}</p>
+{% if kept.removable %}<details><summary>{{ t.get("edi-connection-remove") }}</summary>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ kept.row_version }}">
+  <p>{{ t.get("edi-connection-removing") }}</p>
+  <button type="submit" name="acao" value="remover" class="danger">{{ t.get("edi-connection-remove-confirm") }}</button>
+</form></details>{% endif %}{% endif %}
+</div>
+{% endblock %}

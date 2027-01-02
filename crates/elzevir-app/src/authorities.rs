@@ -125,6 +125,20 @@ pub trait AuthorityReader: Send + Sync {
         Ok(crate::authority_relatives::Relatives::default())
     }
 
+    /// What a reader may be told of `authority` (authorities.md, item 127); `None` when there
+    /// is none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn public_authority(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<crate::authority_public::PublicAuthority>, CatalogReadError> {
+        let _ = authority;
+        Ok(None)
+    }
+
     /// The uses the records of these authorities say their headings are appropriate for
     /// (authorities.md, items 81 to 84), without those whose record says none.
     ///
@@ -182,6 +196,17 @@ pub trait AuthorityReader: Send + Sync {
         pair: crate::authority_merge::MergedPair,
     ) -> Result<usize, CatalogReadError>;
 
+    /// What the merge of `pair` does to their records when both have one (authority-merge.md,
+    /// items 70 to 75).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn two_records(
+        &self,
+        pair: crate::authority_merge::MergedPair,
+    ) -> Result<Option<crate::authority_merge::TwoRecords>, CatalogReadError>;
+
     /// The authority a merge kept for `removed`, following later merges, or `None` when
     /// no merge removed it (authority-merge.md, item 7).
     ///
@@ -236,6 +261,37 @@ pub trait AuthorityReader: Send + Sync {
     ///
     /// When storage fails.
     fn unused(&self) -> Result<crate::authority_unused::UnusedAuthorities, CatalogReadError>;
+
+    /// An authority as its own page shows it; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_page(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<crate::authority_page::AuthorityPage>, CatalogReadError>;
+
+    /// The relations of an authority: broader, narrower and related, each by heading.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_relations(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Vec<crate::authority_own_relations::ShownRelation>, CatalogReadError>;
+
+    /// The authorities with this whole name or variant form, case and accents ignored, up
+    /// to [`crate::authority_own_relations::MAX_NAMED`].
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authorities_named(
+        &self,
+        name: &str,
+    ) -> Result<Vec<crate::authority_own_relations::NamedAuthority>, CatalogReadError>;
 
     /// How many authority records the library has, and how many headings its Works use
     /// that no record names (authority-merge.md, item 50).

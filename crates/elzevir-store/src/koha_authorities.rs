@@ -61,7 +61,7 @@ fn refused() -> Failure {
 
 fn node(c: &Connection, origin: &str, key: &ControlKey) -> Result<Option<i64>, Failure> {
     Ok(c.query_row(
-        "SELECT id FROM authority_nodes WHERE origin=?1 AND agency=?2 AND external_id=?3",
+        "SELECT node FROM authority_record_keys WHERE origin=?1 AND agency=?2 AND external_id=?3",
         params![origin, key.agency, key.number],
         |r| r.get(0),
     )

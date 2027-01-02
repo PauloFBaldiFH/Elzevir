@@ -306,6 +306,63 @@
       "permissions": []
     },
     {
+      "key": "edi",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "edi/"
+      ],
+      "routes": [
+        "/equipe/aquisicao/edi",
+        "/equipe/aquisicao/edi/mensagens/{message}",
+        "/equipe/aquisicao/edi/mensagens/{message}/arquivo",
+        "/equipe/aquisicao/edi/mensagens/{message}/historico",
+        "/equipe/aquisicao/edi/conexoes",
+        "/equipe/aquisicao/edi/conexoes/nova",
+        "/equipe/aquisicao/edi/conexoes/{connection}",
+        "/equipe/aquisicao/edi/conexoes/{connection}/regras",
+        "/equipe/aquisicao/edi/conexoes/{connection}/servidor",
+        "/equipe/aquisicao/edi/conexoes/{connection}/historico",
+        "/equipe/aquisicao/edi/codigos",
+        "/equipe/aquisicao/edi/codigos/historico",
+        "/equipe/aquisicao/cestas/{id}/edifact",
+        "/equipe/aquisicao/cestas/{id}/edifact/{order}",
+        "/equipe/aquisicao/grupos/{id}/edifact"
+      ],
+      "commands": [
+        "edi."
+      ],
+      "choices": [],
+      "permissions": [
+        "edi_connections",
+        "edi_messages"
+      ]
+    },
+    {
+      "key": "home_delivery",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "home_delivery/"
+      ],
+      "routes": [
+        "/equipe/circulacao/entrega-em-casa",
+        "/equipe/circulacao/entrega-em-casa/ajudantes",
+        "/equipe/circulacao/entrega-em-casa/ajudantes/historico",
+        "/equipe/leitores/{id}/entrega-em-casa",
+        "/equipe/leitores/{id}/entrega-em-casa/historico"
+      ],
+      "commands": [
+        "home_delivery."
+      ],
+      "choices": [
+        "circulation.home_delivery."
+      ],
+      "permissions": [
+        "home_delivery"
+      ]
+    },
+    {
       "key": "rotation",
       "starts_on": false,
       "hub": null,

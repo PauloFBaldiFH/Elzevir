@@ -987,9 +987,8 @@
       "nota": "The form has the field \"Contained in\" with the button that finds the host (parts-and-host.md, item 21)."
     },
     "EDIFACT": {
-      "destino": "planejada",
-      "item": "W7-07",
-      "nota": "Messages with vendors are a module of its own, off by default, at the boundary of Acquisitions (ADR 0045)."
+      "destino": "interface",
+      "nota": "The module of EDIFACT is turned on under Administration > Modules (docs/specs/acquisitions/edifact.md, item 23). The switch reads the preference, brings the connections, the codes and the messages, and leaves the module as Koha had it."
     },
     "EdifactInvoiceImport": {
       "destino": "regra",
@@ -999,12 +998,12 @@
     "EdifactLSL": {
       "destino": "regra",
       "item": "W7-07",
-      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045)."
+      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045). The switch gives what Koha had to every connection (docs/specs/acquisitions/edifact.md, item 101)."
     },
     "EdifactLSQ": {
       "destino": "regra",
       "item": "W7-07",
-      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045)."
+      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045). The switch gives what Koha had to every connection (docs/specs/acquisitions/edifact.md, item 101)."
     },
     "ElasticsearchBoostFieldMatch": {
       "destino": "plataforma",
@@ -1420,9 +1419,8 @@
       "nota": "`circulation.branches.item_branch` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, items 2 and 3), set under Administration."
     },
     "HouseboundModule": {
-      "destino": "planejada",
-      "item": "W7-12",
-      "nota": "Home delivery comes with its own permission and with care for data that may reveal a health condition."
+      "destino": "interface",
+      "nota": "The module of home delivery is turned on under Administration > Modules (docs/specs/circulation/home-delivery.md, item 1). The switch reads the preference, brings who is in the service, who helps and the visits, and turns the module on when Koha had it on."
     },
     "HTML5MediaEnabled": {
       "destino": "fixo",
@@ -1793,9 +1791,8 @@
       "nota": "See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept."
     },
     "MarcOrderingAutomation": {
-      "destino": "planejada",
-      "item": "W7-08",
-      "nota": "A file of orders fetched by itself enters by the same collection as the vendor's messages and by the order file import that exists (orders.md)."
+      "destino": "interface",
+      "nota": "It shows the page of the accounts in Koha. Here the files come by the connection of the vendor, under the module of EDIFACT, and its rules are on a page of their own (docs/specs/acquisitions/order-files.md). The switch brings the accounts as rules, and turns the module on when there is one."
     },
     "MARCOrgCode": {
       "destino": "escolha",

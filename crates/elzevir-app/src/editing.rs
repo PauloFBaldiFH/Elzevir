@@ -127,6 +127,12 @@ pub enum Edit {
     Distinct(Box<crate::authority_duplicates::DistinctAuthorities>),
     /// Unused authorities deleted (docs/specs/catalog/authority-merge.md, item 25).
     DeleteUnused(Box<crate::authority_unused::AuthorityDeletion>),
+    /// An authority made (docs/specs/catalog/authorities.md, item 105).
+    MakeAuthority(Box<crate::authority_page::NewAuthority>),
+    /// What the library writes of an authority (the same, item 106).
+    DescribeAuthority(Box<crate::authority_page::AuthorityDescription>),
+    /// Writes or removes a relation between two authorities.
+    RelateAuthorities(Box<crate::authority_own_relations::AuthorityRelating>),
     /// Headings linked to authority records (docs/specs/catalog/authority-merge.md, item
     /// 32).
     LinkToRecords(Box<crate::authority_linking::RecordLinking>),
@@ -193,6 +199,9 @@ impl From<Edit> for CatalogCommand {
             Edit::Merge(merge) => Self::MergeAuthorities(merge),
             Edit::Distinct(marked) => Self::MarkDistinct(marked),
             Edit::DeleteUnused(deletion) => Self::DeleteAuthorities(deletion),
+            Edit::MakeAuthority(new) => Self::MakeAuthority(new),
+            Edit::DescribeAuthority(description) => Self::DescribeAuthority(description),
+            Edit::RelateAuthorities(relating) => Self::RelateAuthorities(relating),
             Edit::LinkToRecords(linking) => Self::LinkToRecords(linking),
             Edit::UndoAuthorityMerge(undo) => Self::UndoAuthorityMerge(undo),
             Edit::HubToSeries(change) => Self::HubToSeries(change),

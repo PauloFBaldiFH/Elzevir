@@ -25,6 +25,8 @@ tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tower.workspace = true
+# What is typed as the secret of the server of a vendor.
+zeroize = "1"
 
 [dev-dependencies]
 http-body-util.workspace = true

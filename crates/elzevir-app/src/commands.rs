@@ -141,6 +141,12 @@ pub enum WriteCommand {
     BringKohaCash(Box<crate::koha_migration::KohaCashRegister>),
     /// Adds the rotations of Koha and its limits of Items (rotation.md, items 25 and 26).
     BringKohaRotations(Box<crate::koha_migration::KohaRotationsBatch>),
+    /// The housebound patrons of Koha (home-delivery.md, items 18 to 20).
+    BringKohaHomeDelivery(Box<crate::koha_migration::KohaHomeBatch>),
+    /// The EDIFACT accounts of Koha (edifact.md, items 100 to 104).
+    BringKohaEdi(Box<crate::koha_migration::KohaEdiBatch>),
+    /// The messages of vendors that Koha received (the same spec, item 107).
+    BringKohaEdiFiles(Vec<crate::koha_migration::KohaEdiFile>),
     /// Adds articles and sales of Koha's point of sale (sales.md, items 23 and 24).
     BringKohaSales(Box<crate::koha_migration::KohaSalesBatch>),
     /// Adds partner libraries of Koha, or requests to them (interlibrary-loan.md, section 10).
@@ -268,6 +274,12 @@ pub enum WriteCommand {
     /// Changes the cash registers or their sessions
     /// (docs/specs/circulation/cash-register.md).
     Cash(crate::cash::CashCommand),
+    /// Changes the connections with vendors or the messages that came from them
+    /// (docs/specs/acquisitions/edifact.md).
+    Edi(crate::edi::EdiCommand),
+    /// Changes the service of books at home
+    /// (docs/specs/circulation/home-delivery.md).
+    HomeDelivery(crate::home_delivery::HomeDeliveryCommand),
     /// Changes the rotations or the Items on them, or sends those that are due
     /// (docs/specs/circulation/rotation.md).
     Rotation(crate::rotations::RotationCommand),
@@ -697,6 +709,12 @@ pub enum WriteOutput {
     KohaCashBrought(crate::koha_migration::KohaCashMigrated),
     /// What bringing the rotations of Koha did.
     KohaRotationsBrought(crate::koha_migration::KohaRotationsMigrated),
+    /// What came of the housebound patrons of Koha.
+    KohaHomeDeliveryBrought(crate::koha_migration::KohaHomeMigrated),
+    /// What came of the EDIFACT accounts of Koha.
+    KohaEdiBrought(crate::koha_migration::KohaEdiMigrated),
+    /// What came of its messages of vendors.
+    KohaEdiFilesBrought(crate::koha_migration::KohaEdiFilesMigrated),
     /// What bringing articles and sales of Koha did.
     KohaSalesBrought(crate::koha_migration::KohaSalesMigrated),
     /// What bringing partners and requests of Koha did.
@@ -820,6 +838,10 @@ pub enum WriteOutput {
     Offline(crate::offline::OfflineOutput),
     /// A cash register or a session of one was changed.
     Cash(crate::cash::CashOutput),
+    /// A connection with a vendor was changed, or a message received or changed.
+    Edi(crate::edi::EdiOutput),
+    /// The service of books at home was changed.
+    HomeDelivery(crate::home_delivery::HomeDeliveryOutput),
     /// A rotation or its Items were changed, or Items were sent.
     Rotation(crate::rotations::RotationOutput),
     /// An article was changed, or a sale was made or given back.
@@ -1050,6 +1072,12 @@ pub enum WriteRefusal {
     /// A cash register or a session of one was not changed.
     #[error(transparent)]
     Cash(#[from] crate::cash::CashRefusal),
+    /// A change of a connection with a vendor or of a message was refused.
+    #[error(transparent)]
+    Edi(#[from] crate::edi::EdiRefusal),
+    /// A change of the service of books at home was refused.
+    #[error(transparent)]
+    HomeDelivery(#[from] crate::home_delivery::HomeDeliveryRefusal),
     /// A change of a rotation or of its Items was refused.
     #[error(transparent)]
     Rotation(#[from] crate::rotations::RotationRefusal),
@@ -1325,6 +1353,12 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::MergeAuthorities(_) => "catalog.merge_authorities",
         CatalogCommand::MarkDistinct(_) => "catalog.mark_distinct_authorities",
         CatalogCommand::DeleteAuthorities(_) => "catalog.delete_authorities",
+        CatalogCommand::MakeAuthority(_) => "catalog.make_authority",
+        CatalogCommand::DescribeAuthority(_) => "catalog.describe_authority",
+        CatalogCommand::RelateAuthorities(relating) if relating.remove => {
+            "catalog.unrelate_authorities"
+        }
+        CatalogCommand::RelateAuthorities(_) => "catalog.relate_authorities",
         CatalogCommand::LinkToRecords(_) => "catalog.link_to_authority_records",
         CatalogCommand::UndoAuthorityMerge(_) => "catalog.undo_authority_merge",
         CatalogCommand::HubToSeries(_) => "catalog.hub_to_series",
@@ -1419,6 +1453,9 @@ impl WriteCommand {
             Self::BringReportGroups(shelves) => Some(shelves.len()),
             Self::BringKohaCash(register) => Some(register.cash_ups.len()),
             Self::BringKohaRotations(batch) => Some(batch.len()),
+            Self::BringKohaHomeDelivery(batch) => Some(batch.len()),
+            Self::BringKohaEdi(batch) => Some(batch.len()),
+            Self::BringKohaEdiFiles(files) => Some(files.len()),
             Self::BringKohaSales(batch) => Some(batch.articles.len() + batch.sales.len()),
             // Requests name patrons: only their count is written.
             Self::BringKohaInterlibrary(batch) => Some(batch.len()),
@@ -1653,6 +1690,9 @@ impl WriteCommand {
             Self::BringReportGroups(_) => "reports.bring_groups",
             Self::BringKohaCash(_) => "koha.bring_cash",
             Self::BringKohaRotations(_) => "koha.bring_rotations",
+            Self::BringKohaHomeDelivery(_) => "koha.bring_home_delivery",
+            Self::BringKohaEdi(_) => "koha.bring_edi",
+            Self::BringKohaEdiFiles(_) => "koha.bring_edi_files",
             Self::BringKohaSales(_) => "koha.bring_sales",
             Self::BringKohaInterlibrary(_) => "koha.bring_interlibrary",
             Self::BringKohaOnline(_) => "koha.bring_online",
@@ -1695,6 +1735,8 @@ impl WriteCommand {
             Self::Offline(command) => command.kind(),
             Self::Cash(command) => command.kind(),
             Self::Rotation(command) => command.kind(),
+            Self::Edi(command) => command.kind(),
+            Self::HomeDelivery(command) => command.kind(),
             Self::Sales(command) => command.kind(),
             Self::Courses(command) => command.kind(),
             Self::Interlibrary(command) => command.kind(),
@@ -1852,6 +1894,8 @@ impl WriteCommand {
             Self::Offline(_) => Permission::OfflineOperations,
             Self::Cash(command) => command.permission(),
             Self::Rotation(command) => command.permission(),
+            Self::Edi(command) => command.permission(),
+            Self::HomeDelivery(command) => command.permission(),
             Self::Sales(command) => command.permission(),
             Self::Courses(command) => command.permission(),
             Self::Interlibrary(command) => command.permission(),
@@ -1882,6 +1926,9 @@ impl WriteCommand {
             | Self::RestoreLeftoversRemoved(_)
             | Self::BringKohaCash(_)
             | Self::BringKohaRotations(_)
+            | Self::BringKohaHomeDelivery(_)
+            | Self::BringKohaEdi(_)
+            | Self::BringKohaEdiFiles(_)
             | Self::BringKohaSales(_)
             | Self::BringKohaInterlibrary(_)
             | Self::BringKohaOnline(_)
@@ -2040,7 +2087,17 @@ impl WriteCommand {
             // Koha: `order_manage_all` passes where `order_manage` is missing, as
             // `CanUserManageBasket` lets it; the writer then checks the basket itself
             // (orders.md, item 4).
-            Self::Baskets(_) | Self::OrderLines(_) => takes_orders(granted),
+            Self::Baskets(_)
+            | Self::OrderLines(_)
+            | Self::Edi(
+                crate::edi::EdiCommand::Order { .. } | crate::edi::EdiCommand::OrderGroup { .. },
+            ) => takes_orders(granted),
+            // Only the server says how a round went (edifact.md, item 83), and what it does in
+            // the name of somebody takes what that person needs (item 88).
+            Self::Edi(crate::edi::EdiCommand::Exchanged { .. }) => false,
+            Self::Edi(crate::edi::EdiCommand::Alone(command)) => {
+                Self::Edi((**command).clone()).allowed(granted)
+            }
             // The same for an expected date changed from the late list (late-orders.md,
             // item 6).
             Self::LateOrders(command) if command.changes_a_delivery_date() => takes_orders(granted),

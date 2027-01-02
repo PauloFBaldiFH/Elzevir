@@ -741,6 +741,16 @@ pub trait OrderLines: Send + Sync {
         id: LineId,
     ) -> Result<Option<crate::order_cancellations::LineCancelled>, LinesError>;
 
+    /// What the vendor last said of each line of basket `id` by EDIFACT
+    /// (docs/specs/acquisitions/edifact.md, item 53).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn vendor_said(
+        &self,
+        id: BasketId,
+    ) -> Result<std::collections::BTreeMap<LineId, crate::edi::VendorSaid>, LinesError>;
+
     /// Where line `id` came from and went to by a move (item 20).
     ///
     /// # Errors

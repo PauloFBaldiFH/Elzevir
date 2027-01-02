@@ -211,6 +211,12 @@ pub enum CatalogCommand {
     /// Deletes agents and subjects that no Work names and no authority record keeps, all
     /// or nothing (docs/specs/catalog/authority-merge.md, items 25 and 26).
     DeleteAuthorities(Box<crate::authority_unused::AuthorityDeletion>),
+    /// Makes an authority no Work names yet (docs/specs/catalog/authorities.md, item 105).
+    MakeAuthority(Box<crate::authority_page::NewAuthority>),
+    /// Replaces what the library writes of an authority (the same, item 106).
+    DescribeAuthority(Box<crate::authority_page::AuthorityDescription>),
+    /// Writes or removes a relation between two authorities.
+    RelateAuthorities(Box<crate::authority_own_relations::AuthorityRelating>),
     /// Merges catalog headings into the authorities that independent authority records
     /// name, all or nothing (docs/specs/catalog/authority-merge.md, items 31 and 32).
     LinkToRecords(Box<crate::authority_linking::RecordLinking>),
@@ -1292,6 +1298,13 @@ pub enum CatalogOutput {
     MarkedDistinct,
     /// The records were told apart, or the pair may be one again.
     ToldApart,
+    /// An authority was made, or what the library writes of it changed.
+    AuthorityWritten {
+        /// The authority.
+        authority: crate::authority_unlink::LinkedAuthority,
+        /// Its version now.
+        row_version: i64,
+    },
     /// Unused authorities were deleted; no Work changed.
     AuthoritiesDeleted {
         /// How many.
@@ -1654,6 +1667,34 @@ pub enum CatalogRefusal {
         /// The subject that has it.
         other: SubjectId,
     },
+    /// A variant form written is the name of another authority of the same class: they are
+    /// two, or they are to be merged (docs/specs/catalog/authorities.md, item 107).
+    #[error("`{heading}` is the name of another authority")]
+    VariantIsAnAuthority {
+        /// The variant form.
+        heading: String,
+        /// The authority with that name.
+        other: crate::authority_unlink::LinkedAuthority,
+    },
+    /// An authority was to be related to itself.
+    #[error("an authority is not related to itself")]
+    RelatedToItself,
+    /// The two authorities have a relation already, and have only one
+    /// (docs/specs/catalog/authorities.md, item 121).
+    #[error("the two authorities are related already")]
+    AlreadyRelated(elzevir_domain::authority_relation::AuthorityRelation),
+    /// The relation would put an authority above itself: the way from it back to it.
+    #[error("that closes a circle: {}", .0.join(" > "))]
+    RelationCircle(Vec<String>),
+    /// The library wrote no such relation of the two.
+    #[error("the two authorities have no such relation")]
+    NotRelated,
+    /// The authority has as many relations as the library may write.
+    #[error("an authority has at most {0} relations")]
+    TooManyRelations(usize),
+    /// An authority to delete orders others (item 122).
+    #[error("`{0}` has relations with other authorities")]
+    AuthorityHasRelations(String),
     /// The order of a title was asked to start where none of its words does.
     #[error("no word of the title starts after {0} characters")]
     NotAWordOfTheTitle(u8),
@@ -1699,9 +1740,6 @@ pub enum CatalogRefusal {
     /// A merge named authorities of different kinds.
     #[error("only authorities of the same kind can be merged")]
     MergeKindDiffers,
-    /// Both authorities of a merge have an independent authority record.
-    #[error("both authorities have an authority record")]
-    MergeBothHaveRecords,
     /// A Work names an authority sent to be deleted, by its heading.
     #[error("`{0}` is in use by a work")]
     AuthorityInUse(String),

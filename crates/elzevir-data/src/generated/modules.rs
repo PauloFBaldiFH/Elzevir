@@ -28,6 +28,10 @@ pub enum Module {
     StaffApi,
     /// `self_service`.
     SelfService,
+    /// `edi`.
+    Edi,
+    /// `home_delivery`.
+    HomeDelivery,
     /// `rotation`.
     Rotation,
     /// `article_copies`.
@@ -282,6 +286,48 @@ impl Module {
                 choices: &["circulation.self_service."],
                 permissions: &[],
             },
+            Self::Edi => &ModuleInfo {
+                module: Self::Edi,
+                key: "edi",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/aquisicao/edi",
+                    "/equipe/aquisicao/edi/mensagens/{message}",
+                    "/equipe/aquisicao/edi/mensagens/{message}/arquivo",
+                    "/equipe/aquisicao/edi/mensagens/{message}/historico",
+                    "/equipe/aquisicao/edi/conexoes",
+                    "/equipe/aquisicao/edi/conexoes/nova",
+                    "/equipe/aquisicao/edi/conexoes/{connection}",
+                    "/equipe/aquisicao/edi/conexoes/{connection}/regras",
+                    "/equipe/aquisicao/edi/conexoes/{connection}/servidor",
+                    "/equipe/aquisicao/edi/conexoes/{connection}/historico",
+                    "/equipe/aquisicao/edi/codigos",
+                    "/equipe/aquisicao/edi/codigos/historico",
+                    "/equipe/aquisicao/cestas/{id}/edifact",
+                    "/equipe/aquisicao/cestas/{id}/edifact/{order}",
+                    "/equipe/aquisicao/grupos/{id}/edifact",
+                ],
+                commands: &["edi."],
+                choices: &[],
+                permissions: &["edi_connections", "edi_messages"],
+            },
+            Self::HomeDelivery => &ModuleInfo {
+                module: Self::HomeDelivery,
+                key: "home_delivery",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/entrega-em-casa",
+                    "/equipe/circulacao/entrega-em-casa/ajudantes",
+                    "/equipe/circulacao/entrega-em-casa/ajudantes/historico",
+                    "/equipe/leitores/{id}/entrega-em-casa",
+                    "/equipe/leitores/{id}/entrega-em-casa/historico",
+                ],
+                commands: &["home_delivery."],
+                choices: &["circulation.home_delivery."],
+                permissions: &["home_delivery"],
+            },
             Self::Rotation => &ModuleInfo {
                 module: Self::Rotation,
                 key: "rotation",
@@ -374,6 +420,8 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::Bookings.info(),
     *Module::StaffApi.info(),
     *Module::SelfService.info(),
+    *Module::Edi.info(),
+    *Module::HomeDelivery.info(),
     *Module::Rotation.info(),
     *Module::ArticleCopies.info(),
     *Module::Sales.info(),

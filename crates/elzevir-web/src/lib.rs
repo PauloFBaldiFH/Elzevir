@@ -29,6 +29,8 @@ mod authority_in_work;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
+mod authority_page;
+mod authority_relations;
 mod authority_routes;
 mod authority_station;
 mod authority_unlink;
@@ -133,6 +135,7 @@ mod draft_comparing;
 mod draft_station;
 mod due_notices;
 mod duplicates;
+mod edi;
 mod editing;
 mod enrolment_ending;
 mod enrolment_fee;
@@ -165,6 +168,7 @@ mod hold_slip;
 mod hold_volume_form;
 mod holds_to_pull;
 mod home_carousel;
+mod home_delivery;
 mod host_choice;
 mod host_field;
 mod host_parts;
@@ -252,6 +256,7 @@ mod online_collection;
 mod opac;
 mod opac_account;
 mod opac_any_edition;
+mod opac_authority;
 mod opac_authors;
 mod opac_closed;
 mod opac_discharges;
@@ -393,6 +398,7 @@ mod saved_searches;
 mod screen_trail;
 mod screens;
 mod search_feed;
+mod search_slots;
 mod second_factor;
 mod security;
 mod see_references;
@@ -445,12 +451,11 @@ mod vendors;
 mod visitor_suggestions;
 mod waiting_holds;
 mod waiting_registrations;
+mod web_config;
 mod what_changed;
 mod work_move;
 
-use elzevir_domain::call_number::AuthorTable;
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
 
 use askama::Template;
 use axum::Router;
@@ -466,6 +471,7 @@ pub use access::{
     restrict_access,
 };
 pub use catalog::StaffPorts;
+pub use edi::{Applied, apply_messages};
 pub use importing::harvest_message;
 pub use institutional_login::InstitutionalLogin;
 pub use oai::{OaiEvent, OaiRepository};
@@ -484,112 +490,7 @@ pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision
 pub use short_notices::{cut_to, short_notice_text};
 pub use sru::{SruEvent, SruServer};
 pub use staff_report::mistakes_text;
-
-/// Web settings.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WebConfig {
-    /// Mark cookies `Secure`. Off only for plain-HTTP development and tests.
-    pub secure_cookies: bool,
-    /// How long a staff session lasts without use.
-    pub session_idle: Duration,
-    /// Where the IRIs of the BIBFRAME export start; the requested host's `/bibframe` when
-    /// `None` (bibframe-completo.md, item 28b).
-    pub iri_base: Option<String>,
-    /// The address readers reach the server at, which the staff's MARC downloads write a
-    /// deposit's `856` with; the requested host when `None`
-    /// (docs/specs/repository/deposit.md, item 26).
-    pub public_address: Option<String>,
-    /// The address the staff open Elzevir at, which the institution's sign-in sends the
-    /// browser back to (docs/specs/operations/institutional-login.md, item 8).
-    pub staff_address: Option<String>,
-    /// The library's author table, which the item grid's suggested call number reads
-    /// (docs/specs/catalog/call-number.md); no suggestion without one.
-    pub author_table: Option<Arc<AuthorTable>>,
-    /// The library's time zone, where "today" of a work list begins
-    /// (docs/specs/catalog/facets.md, item 16).
-    pub time_zone: jiff::tz::TimeZone,
-    /// For how many days a returned loan keeps its patron, when the library set a period;
-    /// the reading history page shows nothing older
-    /// (docs/specs/circulation/lgpd.md, items 12 and 21).
-    pub reading_history_days: Option<u32>,
-    /// Days after the enrolment expired after which a patron is anonymized; the Privacy
-    /// page says so (docs/specs/opac/patron-account.md, item 66).
-    pub anonymize_expired_days: Option<u32>,
-    /// Days after their last change after which purchase suggestions no longer pending are
-    /// deleted; the Privacy page says so (item 66).
-    pub suggestions_days: Option<u32>,
-    /// The address of the library's privacy policy (docs/specs/opac/privacy-policy-consent.md,
-    /// item 1); without one no patron is asked to accept it.
-    pub policy_url: Option<String>,
-    /// The library gets a hidden copy of the notices sent by e-mail; the Privacy page says so
-    /// (docs/specs/circulation/notices.md, item 18e).
-    pub notices_copied: bool,
-    /// Whether the notices go out by e-mail: without a mail server they wait
-    /// (docs/specs/circulation/notices.md, items 18f and 47).
-    pub notice_mail: NoticeMail,
-    /// Whether an Item made without a barcode is numbered automatically
-    /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
-    pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
-    /// What the server's file says for each of its keys, for the page that shows how the
-    /// library is configured (docs/specs/operations/library-configuration.md).
-    pub file_says: elzevir_app::file_keys::FileSays,
-    /// What receiving and undoing a receipt do to the Items' status
-    /// (docs/specs/acquisitions/receiving.md, items 16 and 20).
-    pub receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
-    /// Which fields and subfields of a MARC file's records give their lines and Items
-    /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
-    /// `MarcItemFieldsToOrder`).
-    pub marc_order: elzevir_app::order_file::MarcOrderMapping,
-    /// The OPAC's public address, which invitation links to lists and links that change a
-    /// password point to (docs/specs/opac/lists.md, item 21); `None` when the file has none.
-    pub list_sharing: Option<String>,
-    /// The librarian named under the catalog card (docs/specs/catalog/catalog-card.md,
-    /// item 19); `None` when the library names nobody.
-    pub cataloguer: Option<elzevir_app::citation::Cataloguer>,
-    /// The country and area code a typed mobile number is completed with
-    /// (docs/specs/circulation/message-preferences.md, item 14).
-    pub numbers: elzevir_domain::mobile_number::NumberDefaults,
-    /// The hosts the reader's browser may load covers from: those of the outside cover
-    /// sources that are on (docs/specs/catalog/covers.md, item 12).
-    pub cover_hosts: Vec<&'static str>,
-    /// The outside sources whose addresses count for the home carousel: Google Books and
-    /// Amazon when they are on (docs/specs/opac/cover-carousel.md, item 4).
-    pub cover_links: Vec<elzevir_app::cover_lookup::LinkSource>,
-    /// The outside cover sources that are on, which the appearance page compares with
-    /// all of them (docs/specs/catalog/covers.md, item 36).
-    pub cover_sources: Vec<elzevir_app::cover_lookup::OutsideSource>,
-}
-
-impl Default for WebConfig {
-    fn default() -> Self {
-        Self {
-            secure_cookies: true,
-            session_idle: Duration::from_hours(8),
-            iri_base: None,
-            public_address: None,
-            staff_address: None,
-            author_table: None,
-            time_zone: jiff::tz::TimeZone::UTC,
-            reading_history_days: None,
-            anonymize_expired_days: None,
-            suggestions_days: None,
-            policy_url: None,
-            notices_copied: false,
-            notice_mail: NoticeMail::Off,
-            auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
-            file_says: elzevir_app::file_keys::FileSays::default(),
-            receipt_item_statuses:
-                elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
-            marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
-            list_sharing: None,
-            cataloguer: None,
-            numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
-            cover_hosts: Vec::new(),
-            cover_links: Vec::new(),
-            cover_sources: Vec::new(),
-        }
-    }
-}
+pub use web_config::WebConfig;
 
 /// The numbered batches a page lists and undoes, each `None` until its port is connected.
 #[derive(Clone, Default)]
@@ -871,18 +772,6 @@ struct Shared {
     config: WebConfig,
 }
 
-/// Searches that may read their page and count their facets at once: one and a half per
-/// core, rounded up. More of them at once only hold more memory while they take turns on
-/// the same cores. With exactly one per core a fifth of the processor stayed idle, since
-/// part of each request (rendering, the reply) runs outside its turn, and fewer pages
-/// were answered per second. The blocking pool's default (two threads per core) is
-/// larger than this, so pages that do not search are not left waiting behind the
-/// searches (docs/performance/2026-12-otimizacao.md, step 1).
-fn search_slots(cores: usize) -> usize {
-    let cores = cores.max(1);
-    cores.saturating_add(cores.div_ceil(2))
-}
-
 impl Shared {
     /// The part every request shares, with empty sessions and caches.
     fn new(
@@ -905,7 +794,7 @@ impl Shared {
             report_slots: Arc::new(tokio::sync::Semaphore::new(REPORT_PLACES)),
             kept_numbers: Arc::default(),
             public_report_slot: Arc::new(tokio::sync::Semaphore::new(1)),
-            search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
+            search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots::search_slots(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ))),
             patron_addresses: patron_login::Addresses::default(),
@@ -2722,6 +2611,7 @@ fn content_routes() -> Router<AppState> {
         .merge(title_elsewhere::routes())
         .merge(search_feed::routes())
         .merge(cite_page::routes())
+        .merge(opac_authority::routes())
         .route(
             "/equipe/conteudo",
             get(contents::list).post(contents::create),
@@ -2840,6 +2730,8 @@ fn block_routes() -> Router<AppState> {
         .merge(cash::routes())
         .merge(sales::routes())
         .merge(rotations::routes())
+        .merge(edi::routes())
+        .merge(home_delivery::routes())
         .merge(copies::routes())
         .merge(courses::routes())
         .merge(courses::portal::routes())
@@ -2976,20 +2868,5 @@ fn render(page: &impl Template) -> Response {
     match page.render() {
         Ok(html) => Html(html).into_response(),
         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response(),
-    }
-}
-
-#[cfg(test)]
-mod search_slot_tests {
-    use super::search_slots;
-
-    #[test]
-    fn three_searches_for_every_two_cores_rounded_up() {
-        assert_eq!(search_slots(0), 2);
-        assert_eq!(search_slots(1), 2);
-        assert_eq!(search_slots(2), 3);
-        assert_eq!(search_slots(4), 6);
-        assert_eq!(search_slots(16), 24);
-        assert_eq!(search_slots(usize::MAX), usize::MAX);
     }
 }

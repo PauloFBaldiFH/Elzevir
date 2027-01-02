@@ -119,6 +119,18 @@ pub(crate) fn cancel(
     manager: Option<&Manager>,
     asked: &LineCancel,
 ) -> Checked<Cancellation> {
+    let reason = asked.reason;
+    let reason = move |db: &Connection| reason.map(|id| reason_name(db, id)).transpose();
+    cancel_for(tx, manager, asked, reason)
+}
+
+/// Cancels the line `asked` names as [`cancel`] does, for the reason `reason` gives in words.
+pub(crate) fn cancel_for(
+    tx: &WriteTx<'_>,
+    manager: Option<&Manager>,
+    asked: &LineCancel,
+    reason: impl FnOnce(&Connection) -> Checked<Option<String>>,
+) -> Checked<Cancellation> {
     let (id, row_version) = (asked.id, asked.row_version);
     let connection = tx.connection();
     let line = to_cancel(connection, id)?;
@@ -132,10 +144,7 @@ pub(crate) fn cancel(
     if line.status == LineStatus::Complete.as_str() {
         return Err(refused(LineChangeRefusal::CancelReceived));
     }
-    let reason = asked
-        .reason
-        .map(|reason| reason_name(connection, reason))
-        .transpose()?;
+    let reason = reason(connection)?;
     // Marked first, so the record's other lines are counted without this one.
     mark(connection, id, &asked.at, reason.as_deref())?;
     let items = crate::order_line_items::of_line(connection, id)?;

@@ -83,6 +83,14 @@ pub enum OrderItems {
         /// The copies.
         copies: FileCopies,
     },
+    /// As [`Self::Checked`], with each copy's own fields, as a vendor's message says them
+    /// (docs/specs/acquisitions/edifact.md, items 63 and 74): one Item per entry, in order.
+    Each {
+        /// The library's default moment (`[acquisitions] create_items`).
+        library: ItemsMade,
+        /// The copies; none when the line makes no Items now.
+        copies: Vec<LineCopies>,
+    },
 }
 
 /// The copies a MARC file gives a line (item 15; Koha: `MarcItemFieldsToOrder`), each

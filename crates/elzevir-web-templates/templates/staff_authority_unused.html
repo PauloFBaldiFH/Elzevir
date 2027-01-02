@@ -1,11 +1,12 @@
 {% extends "staff_base.html" %}
-{% block title %}{{ t.get("unused-authorities-title") }}{% endblock %}
+{% block title %}{% if records %}{{ t.get("unused-records-title") }}{% else %}{{ t.get("unused-authorities-title") }}{% endif %}{% endblock %}
 {% block content %}
 <div class="patrons authority-unused">
-<h1>{{ t.get("unused-authorities-title") }}</h1>
-<p class="form-hint">{{ t.get("unused-authorities-hint") }}</p>
+<h1>{% if records %}{{ t.get("unused-records-title") }}{% else %}{{ t.get("unused-authorities-title") }}{% endif %}</h1>
+<p class="form-hint">{% if records %}{{ t.get("unused-records-hint") }}{% else %}{{ t.get("unused-authorities-hint") }}{% endif %}</p>
+{% if records %}<p><a href="/equipe/acervo/autoridades/sem-uso">{{ t.get("unused-records-back") }}</a></p>{% endif %}
 {% if let Some(notice) = notice %}{% match notice %}{% when UnusedNotice::Done(text) %}<p class="codes-alert codes-saved" role="status">{{ text }}</p>{% when UnusedNotice::Refused(text) %}<p class="form-error" role="alert">{{ text }}</p>{% endmatch %}{% endif %}
-{% if let Some(text) = self.records_text() %}<p class="muted">{{ text }}</p>{% endif %}
+{% if let Some(text) = self.records_text() %}<p class="muted">{{ text }} <a href="/equipe/acervo/autoridades/sem-uso?registro=sim">{{ t.get("unused-records-link") }}</a></p>{% endif %}
 {% if rows.is_empty() %}
 <p class="muted">{{ t.get("unused-authorities-none") }}</p>
 {% else %}
@@ -14,10 +15,11 @@
   {% for row in rows %}
   <li class="unused-authority">
     <label class="unused-name"><input type="checkbox" name="key" value="{{ row.key }}" form="unused-selected" aria-label="{{ self.select_label(row) }}"> <svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.icon }}"></use></svg> <span class="move-title">{{ row.heading }}</span> <span class="muted">· {{ row.detail }}</span></label>
+    <a class="quiet" href="{{ row.page }}">{{ t.get("authority-page-link") }}</a>
     <form method="post" action="/equipe/acervo/autoridades/sem-uso">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="pagina" value="{{ page }}">
-      <button type="submit" class="quiet" name="one" value="{{ row.key }}" title="{{ t.get("unused-authorities-delete-label") }}">{{ t.get("unused-authorities-delete") }}</button>
+      <input type="hidden" name="pagina" value="{{ page }}">{% if records %}<input type="hidden" name="registro" value="sim">{% endif %}
+      <button type="submit" class="quiet" name="one" value="{{ row.key }}" title="{% if records %}{{ t.get("unused-records-delete-label") }}{% else %}{{ t.get("unused-authorities-delete-label") }}{% endif %}">{{ t.get("unused-authorities-delete") }}</button>
     </form>
   </li>
   {% endfor %}
@@ -25,10 +27,10 @@
 {# The checkboxes belong to this form; Enter on one does not send it (elzevir-staff.js). #}
 <form id="unused-selected" method="post" action="/equipe/acervo/autoridades/sem-uso" class="form-actions" data-no-enter>
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="pagina" value="{{ page }}">
+  <input type="hidden" name="pagina" value="{{ page }}">{% if records %}<input type="hidden" name="registro" value="sim">{% endif %}
   <button type="submit">{{ t.get("unused-authorities-delete-selected") }}</button>
 </form>
-<nav class="duplicate-pages" aria-label="{{ t.get("unused-authorities-pages") }}">{% if let Some(previous) = self.previous() %}<a href="/equipe/acervo/autoridades/sem-uso?pagina={{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if more %}<a href="/equipe/acervo/autoridades/sem-uso?pagina={{ page + 1 }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+<nav class="duplicate-pages" aria-label="{{ t.get("unused-authorities-pages") }}">{% if let Some(previous) = self.previous() %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = self.next() %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
 {% endif %}
 </div>
 {% endblock %}

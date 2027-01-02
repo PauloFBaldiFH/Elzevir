@@ -5,7 +5,8 @@
 //! (docs/specs/circulation/checkout.md, items 19 to 22), and in-house use
 //! (docs/specs/circulation/check-in.md, items 10 to 13), and transfers between branches
 //! and their limits (docs/specs/circulation/transfers.md), and the rotations
-//! (docs/specs/circulation/rotation.md).
+//! (docs/specs/circulation/rotation.md), and the messages of vendors
+//! (docs/specs/acquisitions/edifact.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -13,6 +14,9 @@
 )]
 
 mod after_post;
+mod edi_pages;
+/// Books taken to patrons at home (docs/specs/circulation/home-delivery.md).
+mod home_delivery_pages;
 mod rotation_pages;
 
 use std::io::{Read, Write};

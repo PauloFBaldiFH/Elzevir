@@ -14,12 +14,23 @@ use super::{
     NEWCOMERS_VERSION, ON_SITE_LOANS_VERSION, ON_SITE_USE_VERSION, OPENING_HOURS_VERSION,
     OVERLAY_VERSION, PATRON_TEMPLATE_VERSION, PREVIOUS_LOAN_VERSION, READING_LISTS_VERSION,
     RECALLS_VERSION, RECEIPT_NUMBERS_VERSION, REGISTRATION_MAILS_VERSION,
-    RENEWAL_EXCEPTIONS_VERSION, RENTAL_FEES_VERSION, ROTATIONS_VERSION, SECOND_FACTOR_VERSION,
-    SELF_SERVICE_VERSION, SENSITIVE_FIELDS_VERSION, SUBMISSIONS_VERSION, SUBSCRIPTION_COPY_VERSION,
+    RENEWAL_EXCEPTIONS_VERSION, RENTAL_FEES_VERSION, SECOND_FACTOR_VERSION, SELF_SERVICE_VERSION,
+    SENSITIVE_FIELDS_VERSION, SUBMISSIONS_VERSION, SUBSCRIPTION_COPY_VERSION,
     SYSTEM_ACCOUNTS_VERSION, TERMINAL_CHOICES_VERSION, VOLUME_HOLDS_VERSION,
     YOUNGER_THAN_AUDIENCE_VERSION,
 };
 use crate::StoreError;
+
+/// The migration of the orders by EDIFACT.
+const EDI_ORDERS_VERSION: i64 = 540;
+/// The migration of what is made of the quotes and the invoices of vendors.
+const EDI_QUOTES_VERSION: i64 = 541;
+/// Migration of the EDIFACT files that come and go by themselves.
+const EDI_FILES_VERSION: i64 = 542;
+/// The migration of the books taken home, and of how long the library keeps what it knows.
+const HOME_DELIVERY_VERSION: i64 = 539;
+/// The migration of the rotations, and of the choice of limiting the Items of each branch.
+const ROTATIONS_VERSION: i64 = 533;
 
 /// The columns of the choices about the fees of holds and loans, and of the payment methods.
 pub(super) fn add(connection: &Connection, version: i64) -> Result<(), StoreError> {
@@ -90,6 +101,10 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         KIT_ITEMS_VERSION => crate::circulation_columns::add_hold_item_in_kit_column(connection)?,
         SELF_SERVICE_VERSION => crate::circulation_columns::add_own_device_columns(connection)?,
         ROTATIONS_VERSION => crate::circulation_columns::add_item_limits_column(connection)?,
+        EDI_ORDERS_VERSION => crate::edi::orders::add_columns(connection)?,
+        EDI_FILES_VERSION => crate::edi::exchange::add_columns(connection)?,
+        EDI_QUOTES_VERSION => crate::edi::orders::add_quote_columns(connection)?,
+        HOME_DELIVERY_VERSION => crate::circulation_columns::add_home_delivery_columns(connection)?,
         RECALLS_VERSION => {
             crate::recalls::add_columns(connection)?;
             crate::circulation_columns::add_recall_column(connection)?;

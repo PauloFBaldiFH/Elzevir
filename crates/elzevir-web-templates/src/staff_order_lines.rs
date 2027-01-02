@@ -28,6 +28,8 @@ pub struct OrderLineRow {
     pub total: String,
     /// Where it stands.
     pub status: String,
+    /// What the vendor last said of it by EDIFACT.
+    pub vendor_said: Option<String>,
 }
 
 /// The sums of a group of a basket's lines.

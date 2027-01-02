@@ -43,6 +43,45 @@ async fn the_list_reads_by_heading_and_names_what_a_record_keeps() {
 }
 
 #[tokio::test]
+async fn those_with_a_record_have_a_list_of_their_own_that_deletes_the_record_too() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let recorded = format!("{LIST}?registro=sim");
+    let bare = body(send(&app, get(LIST, Some(&ana), None)).await).await;
+    assert!(bare.contains(&format!(r#"<a href="{recorded}">See them</a>"#)));
+    assert!(!bare.contains("Dantas, Eva"));
+
+    let page = body(send(&app, get(&recorded, Some(&ana), None)).await).await;
+    assert!(page.contains("Authorities with a record that no Work names"));
+    assert!(page.contains("cannot be undone here"));
+    assert!(page.contains("One unused authority"));
+    assert!(page.contains("Dantas, Eva") && !page.contains("Pomares"));
+    assert!(page.contains(&format!(
+        r#"<a href="{LIST}">Authorities without a record</a>"#
+    )));
+    assert_eq!(
+        page.matches(r#"<input type="hidden" name="registro" value="sim">"#)
+            .count(),
+        2
+    );
+
+    let token = list_token(&page);
+    let form = format!("csrf={token}&registro=sim&pagina=1&one=a9.1");
+    let done = send(&app, post_form(LIST, Some(&ana), &form)).await;
+    assert_eq!(done.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        done.headers()["location"],
+        format!("{LIST}?registro=sim&pagina=1&excluidas=1")
+    );
+    assert!(matches!(
+        editor.0.lock().unwrap().last(),
+        Some((_, Edit::DeleteUnused(deletion)))
+            if deletion.with_records && deletion.authorities[0].heading == "Dantas, Eva"
+    ));
+}
+
+#[tokio::test]
 async fn the_authorities_hub_counts_the_list_as_it_opens() {
     let app = app();
     let ana = signed_in(&app).await;

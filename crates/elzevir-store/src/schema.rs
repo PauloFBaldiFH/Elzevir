@@ -1957,6 +1957,30 @@ const MIGRATIONS: &[&str] = &[
     include_str!("article_copies.sql"),
     // 535: the places of publication of one edition (authorities.md, items 98 to 104).
     include_str!("instance_places.sql"),
+    // 536: the notes and facts of authorities (authorities.md, items 105 to 117).
+    include_str!("authority_notes.sql"),
+    // 537: the relations between authorities the library writes (authorities.md, items 118
+    // to 124).
+    include_str!("authority_own_relations.sql"),
+    // 538: the connections with vendors, the codes of the library and the messages received
+    // (edifact.md, items 25 to 34).
+    include_str!("edi.sql"),
+    // 539: who gets books at home, who helps, and the visits (home-delivery.md, items 3 to 12).
+    include_str!("home_delivery.sql"),
+    // 540: the orders by EDIFACT (edifact.md, items 37 to 48), with `edi::orders::add_columns`.
+    include_str!("edi_orders.sql"),
+    // 541: what was made of quotes and invoices by EDIFACT (edifact.md, items 58 to 77), with
+    // `edi::orders::add_quote_columns`.
+    include_str!("edi_quotes.sql"),
+    // 542: the files that come and go by themselves, and the messages applied so (edifact.md,
+    // items 78 to 90), with `edi::exchange::add_columns`.
+    include_str!("edi_files.sql"),
+    // 543: the servers where the files of vendors come and go (edifact.md, items 91 to 98).
+    include_str!("edi_servers.sql"),
+    // 544: the authority records that a merge set aside (authority-merge.md, items 70 to 76).
+    include_str!("authority_records_aside.sql"),
+    // 545: the rules for the MARC files of orders (order-files.md, items 7 to 9).
+    include_str!("edi_order_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2329,8 +2353,6 @@ const KIT_ITEMS_VERSION: i64 = 519;
 const SELF_SERVICE_VERSION: i64 = 524;
 /// The migration of the sales, which makes the patron of an account line optional.
 const SALES_VERSION: i64 = 528;
-/// The migration of the rotations, and of the choice of limiting the Items of each branch.
-const ROTATIONS_VERSION: i64 = 533;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.

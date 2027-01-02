@@ -36,6 +36,9 @@ pub struct AuthorityMergeDialog<'a> {
     pub problem: Option<&'static str>,
     /// How many Works name both.
     pub both: u64,
+    /// When both have an authority record (item 75), how many Works name the other authority
+    /// of the record set aside.
+    pub other_half: Option<u64>,
     /// The dialog that keeps the authority removed here instead, and what it chooses.
     pub swap: Option<MergeSwap>,
 }
@@ -87,6 +90,13 @@ impl AuthorityMergeDialog<'_> {
     #[must_use]
     pub fn both_text(&self) -> String {
         self.t.get_numbers("merge-both", &[("count", self.both)])
+    }
+
+    /// What happens to the two records, when both have one (item 75).
+    #[must_use]
+    pub fn records_text(&self) -> Option<String> {
+        self.other_half
+            .map(|works| self.t.get_numbers("merge-two-records", &[("works", works)]))
     }
 
     /// The heading removed becomes a variant of the one kept (item 5).

@@ -7,6 +7,8 @@
 pub struct AuthorBlock {
     /// Their heading.
     pub heading: String,
+    /// Their page (authorities.md, item 125).
+    pub url: String,
     /// What is told of them, one line for each kind.
     pub facts: Vec<AuthorFactLine>,
 }

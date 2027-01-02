@@ -1,0 +1,45 @@
+{# A message of a vendor (docs/specs/acquisitions/edifact.md, items 33 to 36 and 49 to 52). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/aquisicao/edi">{{ t.get("edi-title") }}</a> · <a href="{{ action }}/historico">{{ t.get("trail-patron-title") }}</a> · <a href="{{ action }}/arquivo">{{ t.get("edi-download") }}</a></p>
+<h1 tabindex="-1" autofocus>{{ heading }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if !troubles.is_empty() %}<section aria-labelledby="edi-troubles" class="codes-alert codes-refused"><h2 id="edi-troubles">{{ t.get("edi-troubles") }}</h2>
+<ul>{% for trouble in troubles %}<li>{{ trouble }}</li>{% endfor %}</ul></section>{% endif %}
+<dl class="card-summary">{% for (name, value) in facts %}<div class="summary-row"><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+<p class="form-hint">{{ hint }}{% if let Some(made) = made %} <a href="{{ made.href }}">{{ made.name }}</a>{% endif %}</p>
+{% if let Some(apply) = apply %}<form method="post" action="{{ action }}" id="edi-apply-form" class="content-form" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  {% if apply.asks() %}<fieldset><legend>{{ t.get("edi-asks") }}</legend>
+  <p class="form-hint">{{ t.get("edi-asks-hint") }}</p>
+  {% if !apply.funds.is_empty() %}<label>{{ t.get("suggestion-cost-fund") }} <select name="fundo"><option value="">{{ t.get("order-line-choose-fund") }}</option>{% for group in apply.funds %}<optgroup label="{{ group.budget }}">{% for one in group.choices %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>{% endif %}
+  {% if !apply.branches.is_empty() %}<label>{{ t.get("receive-items-branch") }} <select name="unidade"><option value="">{{ t.get("receive-items-choose") }}</option>{% for one in apply.branches %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>{% endif %}
+  {% if !apply.policies.is_empty() %}<label>{{ t.get("receive-items-policy") }} <select name="politica"><option value="">{{ t.get("receive-items-choose") }}</option>{% for one in apply.policies %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>{% endif %}
+  </fieldset>{% endif %}
+  {% if let Some(day) = apply.day %}<label>{{ t.get("edi-invoice-received-on") }} <input type="date" name="dia" value="{{ day }}" max="{{ apply.today }}" required></label>{% endif %}
+  <div class="form-actions"><button type="submit" name="acao" value="{{ apply.act }}">{{ apply.button }}</button></div>
+</form>{% endif %}
+{% if acts %}<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  {% if waits %}<button type="submit" name="acao" value="feito"{% if apply.is_some() %} class="quiet"{% endif %}>{{ t.get("edi-deal-with") }}</button>{% else %}<button type="submit" name="acao" value="voltar" class="quiet">{{ t.get("edi-take-back") }}</button>{% endif %}
+</form>
+{% if waits %}<details{% if warns %} open{% endif %}><summary>{{ t.get("edi-set-aside") }}</summary>
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <label>{{ t.get("edi-reason") }} <textarea name="motivo" rows="2" maxlength="500" required>{{ reason }}</textarea></label>
+  <div class="form-actions"><button type="submit" name="acao" value="separar">{{ t.get("edi-set-aside-confirm") }}</button></div>
+</form></details>{% endif %}{% endif %}
+<section aria-labelledby="edi-message-lines"><h2 id="edi-message-lines">{{ t.get("edi-lines") }}</h2>
+<p class="muted"><span>{{ total }}</span>{% if !lines.is_empty() %} · <span data-order>{{ t.get("list-order-edi-lines") }}</span>{% endif %}</p>
+{% if !lines.is_empty() %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr>{% if self.picks() %}<th scope="col">{{ t.get("edi-pick") }}</th>{% endif %}<th scope="col">{{ t.get("edi-line") }}</th><th scope="col">{{ t.get("edi-line-title") }}</th><th scope="col">{{ t.get("edi-line-copies") }}</th><th scope="col">{{ t.get("edi-line-price") }}</th><th scope="col">{{ t.get("edi-line-said") }}</th></tr></thead>
+  <tbody>{% for line in lines %}<tr>{% if self.picks() %}<td>{% if let Some(pick) = line.pick %}<input type="checkbox" form="edi-apply-form" name="linha" value="{{ pick.at }}"{% if pick.on %} checked{% endif %} aria-label="{{ t.get_with("edi-pick-line", "line", line.number) }}">{% endif %}</td>{% endif %}<td>{{ line.number }}</td><th scope="row">{{ line.title }}{% if !line.author.is_empty() %}<div class="muted">{{ line.author }}</div>{% endif %}{% for product in line.products %}<div class="muted">{{ product }}</div>{% endfor %}{% if let Some(order) = line.order_line %}<div class="muted">{{ order }}</div>{% endif %}</th><td>{% for copies in line.copies %}<div>{{ copies }}</div>{% endfor %}</td><td>{{ line.price }}</td><td>{% for said in line.said %}<div>{{ said }}</div>{% endfor %}{% for fate in line.fates %}<div class="muted">{{ fate }}</div>{% endfor %}{% if let Some(link) = line.link %}<div><a href="{{ link.href }}">{{ link.name }}</a></div>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}</section>
+</div>
+{% endblock %}

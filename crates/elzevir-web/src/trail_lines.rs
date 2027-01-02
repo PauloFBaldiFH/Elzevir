@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::authority_page::AuthorityText;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
@@ -18,6 +19,7 @@ use elzevir_app::trail::{
     ReadHow, ServerPart, TrailEntry, TrailReader, VendorPart, What, describe,
 };
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::authority_note::AuthorityNoteKind;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::policy::PolicyLevel;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
@@ -368,6 +370,8 @@ impl<'a> Words<'a> {
                 self.of_batch(number, undone),
             ),
             What::Cash(command) => (crate::cash::logged(t, &command), Vec::new()),
+            What::Edi(command) => (crate::edi::logged(t, &command), Vec::new()),
+            What::HomeDelivery(command) => (crate::home_delivery::logged(t, &command), Vec::new()),
             What::Rotation(command) => (crate::rotations::logged(t, &command), Vec::new()),
             What::Sales(command) => (crate::sales::logged(t, &command), Vec::new()),
             What::Interlibrary(command) => {
@@ -423,6 +427,15 @@ impl<'a> Words<'a> {
                 fields,
             } => (delivered(t, &to, outcome, &fields), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
+            What::AuthorityRelated {
+                one,
+                relation,
+                other,
+            } => {
+                let sentence = format!("trail-authority-related-{}", relation.name());
+                let names = [("one", one.as_str()), ("other", other.as_str())];
+                (t.get_texts(&sentence, &names), Vec::new())
+            }
         }
     }
 
@@ -923,5 +936,42 @@ fn authority_edited(t: &I18n, edited: &AuthorityEdited) -> String {
             });
         }
     }
+    if let Some(text) = &edited.text {
+        said.extend(authority_text(t, text));
+    }
     said.join(". ")
+}
+
+/// What the library wrote of an authority: each field with what it holds
+/// (authorities.md, item 114).
+fn authority_text(t: &I18n, text: &AuthorityText) -> Vec<String> {
+    let line = |label: &str, values: &[&str]| {
+        (!values.is_empty()).then(|| {
+            let values = values.join("; ");
+            let name = t.get(label);
+            t.get_texts(
+                "trail-authority-text",
+                &[("name", &name), ("values", &values)],
+            )
+        })
+    };
+    let variants: Vec<&str> = text.variants.iter().map(String::as_str).collect();
+    let notes = AuthorityNoteKind::ALL.into_iter().filter_map(|kind| {
+        let written: Vec<&str> = text
+            .notes
+            .iter()
+            .filter(|note| note.kind == kind)
+            .map(|note| note.text.as_str())
+            .collect();
+        line(&crate::authority_page::note_keys(kind).0, &written)
+    });
+    let said: Vec<String> = line("authority-page-variants", &variants)
+        .into_iter()
+        .chain(notes)
+        .collect();
+    if said.is_empty() {
+        vec![t.get("trail-authority-text-none")]
+    } else {
+        said
+    }
 }

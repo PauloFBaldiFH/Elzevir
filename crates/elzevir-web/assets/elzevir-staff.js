@@ -2524,3 +2524,18 @@ document.addEventListener("invalid", (event) => {
   select.addEventListener("change", () => { if (!typing) redraw(); });
   select.addEventListener("focusout", redraw);
 })();
+
+// A form with something typed and not saved asks before the page is left
+// (docs/specs/catalog/authorities.md, item 110). One shown again with a refusal still holds
+// what was typed.
+(() => {
+  const form = document.querySelector("form[data-leave-warning]");
+  if (!(form instanceof HTMLFormElement)) return;
+  let typed = form.dataset.leaveWarning === "typed";
+  form.addEventListener("input", () => { typed = true; });
+  form.addEventListener("submit", () => { typed = false; });
+  window.addEventListener("beforeunload", (event) => {
+    if (typed) event.preventDefault();
+  });
+  form.querySelector('[aria-invalid="true"]')?.focus();
+})();

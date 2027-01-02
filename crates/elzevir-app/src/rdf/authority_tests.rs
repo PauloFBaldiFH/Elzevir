@@ -52,6 +52,7 @@ fn made(form: NewSubject) -> StoredAuthority {
         links: Vec::new(),
         local_links: BTreeMap::new(),
         sources: Vec::new(),
+        notes: Vec::new(),
         original: Original::Missing,
     }
 }

@@ -6,6 +6,8 @@
 /// A kind of fact about who contributes to a Work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FactKind {
+    /// The life of a person, or the history of an organization: a biographical note.
+    History,
     /// A web address that names the person elsewhere: ORCID, VIAF, ISNI, Wikidata.
     Identifiers,
     /// What they work on.
@@ -28,7 +30,8 @@ pub enum FactKind {
 
 impl FactKind {
     /// Every kind, in the order the OPAC shows them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
+        Self::History,
         Self::Identifiers,
         Self::Activity,
         Self::Occupation,
@@ -44,6 +47,7 @@ impl FactKind {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
+            Self::History => "biography",
             Self::Identifiers => "identifiers",
             Self::Activity => "activity",
             Self::Occupation => "occupation",

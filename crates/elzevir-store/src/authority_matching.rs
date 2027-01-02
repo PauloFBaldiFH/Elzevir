@@ -45,7 +45,8 @@ pub(crate) fn resolve(
     };
     let mut by_key = c
         .prepare_cached(&format!(
-            "{COLUMNS} WHERE n.origin=?1 AND n.agency=?2 AND n.external_id=?3"
+            "{COLUMNS} JOIN authority_record_keys k ON k.node=n.id
+             WHERE k.origin=?1 AND k.agency=?2 AND k.external_id=?3"
         ))
         .map_err(StoreError::from)?;
     let mut by_identifier = c

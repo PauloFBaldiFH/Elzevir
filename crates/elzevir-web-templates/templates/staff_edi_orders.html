@@ -1,0 +1,17 @@
+{# The orders of a basket by EDIFACT (docs/specs/acquisitions/edifact.md, items 39 to 47). #}
+<section class="basket-edi" aria-labelledby="basket-edi-title">
+  <h2 id="basket-edi-title">{{ t.get("edi-orders") }}</h2>
+  {% if edi.test %}<p class="form-hint">{{ t.get("edi-orders-as-test") }}</p>{% endif %}
+  {% if !edi.made.is_empty() %}<ul class="basket-edi-orders">
+  {% for order in edi.made %}<li><a href="{{ order.href }}">{{ order.name }}</a>{% if order.test %} <span class="tag">{{ t.get("edi-is-test") }}</span>{% endif %}{% if !order.goes.is_empty() %} {{ order.goes }}{% endif %}</li>{% endfor %}
+  </ul>
+  {% if edi.by_hand() %}<p class="form-hint">{{ t.get("edi-orders-download") }}</p>{% endif %}{% endif %}
+  {% if edi.open %}<p class="form-hint">{{ t.get("edi-orders-open") }}</p>{% endif %}
+  {% if let Some(action) = edi.action %}{% if edi.made.is_empty() || edi.changed %}
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if edi.changed %}<p class="form-hint">{{ t.get("edi-orders-changed") }}</p>
+    <label class="currency-check"><input type="checkbox" name="outro" value="1" required><span>{{ t.get("edi-orders-another") }}</span></label>{% endif %}
+    <div class="currency-buttons"><button type="submit">{{ t.get("edi-orders-make") }}</button></div>
+  </form>{% endif %}{% endif %}
+</section>

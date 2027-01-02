@@ -586,6 +586,7 @@ fn private_input(resolved: &Path, include_secrets: bool) -> bool {
         elzevir::ai_key::SERVER_PASSWORDS,
         elzevir::ai_key::PARTNER_CODES,
         elzevir::ai_key::SIGN_IN_SECRETS,
+        elzevir::ai_key::EDI_SECRETS,
         crate::second_factor_key::FILE,
     ];
     let secrets = [
@@ -1435,8 +1436,9 @@ mod account_certificate_tests {
             Secrets::ServerPasswords,
             Secrets::PartnerCodes,
             Secrets::SignInSecrets,
+            Secrets::VendorServers,
         ];
-        let [own, password, code, sign_in] = all.map(|secrets| {
+        let [own, password, code, sign_in, vendor] = all.map(|secrets| {
             let name = KeyFile::draw(directory.path(), secrets).unwrap();
             KeyFile::own(directory.path(), secrets, &name)
                 .stage(
@@ -1468,12 +1470,14 @@ mod account_certificate_tests {
                 .iter()
                 .any(|e| e.name.contains("server-passwords")
                     || e.name.contains("partner-codes")
-                    || e.name.contains("sign-in-secrets"))
+                    || e.name.contains("sign-in-secrets")
+                    || e.name.contains("edi-secrets"))
         );
         assert!(!allowed("ai-key.json"));
         assert!(!allowed(&format!("server-passwords/{password}.json")));
         assert!(!allowed(&format!("partner-codes/{code}.json")));
         assert!(!allowed(&format!("sign-in-secrets/{sign_in}.json")));
+        assert!(!allowed(&format!("edi-secrets/{vendor}.json")));
         // Not even when the configuration calls it the author table.
         std::fs::remove_file(&output).unwrap();
         for file in [
@@ -1482,6 +1486,7 @@ mod account_certificate_tests {
             format!("server-passwords/{password}.json"),
             format!("partner-codes/{code}.json"),
             format!("sign-in-secrets/{sign_in}.json"),
+            format!("edi-secrets/{vendor}.json"),
         ] {
             std::fs::write(
                 directory.path().join("elzevir.toml"),

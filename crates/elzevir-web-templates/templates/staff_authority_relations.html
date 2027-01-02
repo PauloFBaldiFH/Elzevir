@@ -1,0 +1,39 @@
+<section class="authority-relations" id="relacoes" aria-labelledby="authority-relations">
+  <h2 id="authority-relations">{{ t.get("authority-relations") }}</h2>
+  {% if let Some(text) = relations.refused %}<p class="form-error" role="alert">{{ text }}{% if let Some(make) = relations.make %} <a href="{{ make }}">{{ t.get("authority-new-link") }}</a>{% endif %}</p>{% endif %}
+  {% if relations.groups.is_empty() %}<p class="muted">{{ t.get("authority-relations-none") }}</p>{% endif %}
+  {% for group in relations.groups %}
+  <h3>{{ group.label }}</h3>
+  <ul class="authority-relation-list">
+    {% for row in group.rows %}
+    <li><a href="{{ row.href }}">{{ row.heading }}</a>{% if let Some(key) = row.key %}
+      <form method="post" action="{{ relations.action }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="version" value="{{ version }}">
+        <input type="hidden" name="relacao" value="{{ group.kind }}">
+        <button type="submit" class="quiet" name="retirar" value="{{ key }}" aria-label="{{ row.remove }}">{{ t.get("authority-relation-remove") }}</button>
+      </form>{% else %} <span class="muted">· {{ t.get("authority-relation-record") }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+  <form method="post" action="{{ relations.action }}" class="authority-relation-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="version" value="{{ version }}">
+    <p class="authority-field">
+      <label for="relation-kind">{{ t.get("authority-relation-kind") }}</label>
+      <select id="relation-kind" name="relacao">{% for kind in relations.kinds %}<option value="{{ kind.value }}"{% if kind.chosen %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select>
+    </p>
+    <p class="authority-field">
+      <label for="relation-name">{{ t.get("authority-relation-name") }}</label>
+      <span class="form-hint" id="relation-name-hint">{{ t.get("authority-relation-name-hint") }}</span>
+      <input id="relation-name" name="nome" value="{{ relations.name }}" maxlength="2000" autocomplete="off" required aria-describedby="relation-name-hint"{% if relations.refused.is_some() %} autofocus{% endif %}>
+    </p>
+    {% if !relations.choices.is_empty() %}
+    <fieldset>
+      <legend>{{ t.get("authority-relation-which") }}</legend>
+      {% for choice in relations.choices %}<label class="authority-choice"><input type="radio" name="qual" value="{{ choice.key }}"> {{ choice.label }}</label>{% endfor %}
+    </fieldset>
+    {% endif %}
+    <p class="form-actions"><button type="submit">{{ t.get("authority-relation-add") }}</button></p>
+  </form>
+</section>

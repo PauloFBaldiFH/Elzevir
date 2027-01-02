@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{BasketChoice, BasketFact, I18n, Notice, OrderSheetChoice};
+use crate::{BasketChoice, BasketFact, EdiGroupOrders, I18n, Notice, OrderSheetChoice};
 
 /// One group on a vendor's groups page.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -125,6 +125,8 @@ pub struct StaffBasketGroup<'a> {
     /// The form that writes a closed group's lines to a spreadsheet (order-sheets.md,
     /// item 9).
     pub sheet: Option<OrderSheetChoice>,
+    /// The orders of a closed group by EDIFACT (edifact.md, item 99).
+    pub edi: Option<EdiGroupOrders>,
     /// Whether closing may go on to the order's PDF, a printer being connected.
     pub print_on_close: bool,
 }

@@ -42,7 +42,8 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
         // Optional authority content participates only once present, keeping historical I1 fixtures stable.
         if (table.starts_with("authority_")
             || table.starts_with("instance_contribution")
-            || table.starts_with("instance_place"))
+            || table.starts_with("instance_place")
+            || matches!(table.as_str(), "agent_notes" | "subject_notes"))
             && !connection.query_row(
                 &format!(
                     "SELECT EXISTS(SELECT 1 FROM \"{}\")",
@@ -149,7 +150,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests', 'patron_erasure_requests', 'patron_policy_answers', 'patron_search_keepers', 'patron_searches',
                             'board_notes', 'contents', 'content_images', 'content_versions', 'content_translations', 'missed_searches', 'missed_search_noise', 'record_reports', 'page_problems', 'appearance', 'library_style', 'library_style_versions', 'page_former_slugs',
                             'item_status_names', 'return_claims', 'patron_discharges', 'hold_cancellation_reasons', 'hold_cancellation_requests',
-                            'instance_datestamps', 'sip_terminals', 'self_service_stations', 'sale_articles', 'sale_article_branches', 'sales', 'sale_lines', 'rotations', 'rotation_stages', 'rotation_items', 'item_limits', 'self_service_acts', 'self_service_several', 'sip_terminal_entry', 'sip_sort_rules', 'oai_sets', 'module_settings', 'oai_set_records', 'oai_sets_read', 'harvest_sources', 'harvest_runs', 'harvest_records', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
+                            'instance_datestamps', 'sip_terminals', 'self_service_stations', 'edi_connections', 'edi_own_codes', 'edi_files', 'edi_messages', 'edi_orders', 'order_line_vendor_says', 'order_line_vendor_refs', 'edi_outcomes', 'edi_faults', 'edi_servers', 'edi_order_rules', 'home_delivery_profiles', 'home_delivery_helpers', 'home_delivery_visits', 'home_delivery_visit_helpers', 'sale_articles', 'sale_article_branches', 'sales', 'sale_lines', 'rotations', 'rotation_stages', 'rotation_items', 'item_limits', 'self_service_acts', 'self_service_several', 'sip_terminal_entry', 'sip_sort_rules', 'oai_sets', 'module_settings', 'oai_set_records', 'oai_sets_read', 'harvest_sources', 'harvest_runs', 'harvest_records', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center', 'ai_own_keys',
                             'source_servers', 'source_server_fields', 'source_server_logins', 'source_server_own_network', 'source_server_marks', 'source_server_entry', 'source_server_health', 'source_server_days', 'server_discovery', 'discovered_servers', 'lone_work_changes',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',

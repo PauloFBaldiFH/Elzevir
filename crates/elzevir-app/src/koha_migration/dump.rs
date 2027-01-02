@@ -26,8 +26,8 @@ const MAX_COVER_IMAGES_BYTES: usize = 512 * 1024 * 1024;
 /// Most bytes of one file of an invoice, `misc_files.file_content`: more than the packet
 /// of Koha's database takes by default (purchase-documents.md, item 12).
 const MAX_INVOICE_FILE_BYTES: usize = 64 * 1024 * 1024;
-/// Most bytes of the files of invoices, of the documents of agreements, and of the reports
-/// of usage read from one dump, all together. The bytes past it are left out and counted,
+/// Most bytes of the files of invoices, of the documents of agreements, of the reports of
+/// usage and of the messages of vendors read from one dump, all together. The bytes past it are left out and counted,
 /// and the switch goes on.
 const MAX_INVOICE_FILES_BYTES: usize = 512 * 1024 * 1024;
 
@@ -447,6 +447,22 @@ pub(super) enum Table {
     RotationStages,
     /// `stockrotationitems` (the same item).
     RotationItems,
+    /// `housebound_profile` (home-delivery.md, item 18).
+    HomeProfiles,
+    /// `housebound_role` (the same item).
+    HomeHelpers,
+    /// `housebound_visit` (the same item).
+    HomeVisits,
+    /// `vendor_edi_accounts` (edifact.md, item 100).
+    EdiAccounts,
+    /// `edifact_ean` (item 103).
+    OwnEdiCodes,
+    /// `file_transports` (item 104).
+    FileServers,
+    /// `marc_order_accounts` (order-files.md, item 13).
+    MarcOrderAccounts,
+    /// `edifact_messages` (item 107).
+    EdiMessages,
     /// `library_float_limits` (rotation.md, item 26).
     ItemLimits,
     /// `account_debit_types_branches`, which sell each article (sales.md, item 23).
@@ -886,6 +902,10 @@ const ORDER_LINES: &[&str] = &[
     "uncertainprice",
     "order_internalnote",
     "order_vendornote",
+    "suppliers_report",
+    "suppliers_reference_number",
+    "suppliers_reference_qualifier",
+    "line_item_id",
     "estimated_delivery_date",
     "datecancellationprinted",
     "cancellationreason",
@@ -1049,6 +1069,11 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "OAI-PMH:HarvestEmailReport",
     "UseBranchTransferLimits",
     "StockRotation",
+    "HouseboundModule",
+    "EDIFACT",
+    "EdifactInvoiceImport",
+    "EdifactLSL",
+    "EdifactLSQ",
     "BranchTransferLimitsType",
     "StaticHoldsQueueWeight",
     "ChildNeedsGuarantor",
@@ -1203,6 +1228,33 @@ impl Table {
             ],
             Self::RotationItems => &["itemnumber_id", "stage_id", "indemand", "fresh"],
             Self::ItemLimits => &["branchcode", "itemtype", "float_limit"],
+            Self::HomeProfiles => &[
+                "borrowernumber",
+                "day",
+                "frequency",
+                "fav_itemtypes",
+                "fav_subjects",
+                "fav_authors",
+                "notes",
+            ],
+            Self::HomeHelpers => &[
+                "borrowernumber_id",
+                "housebound_chooser",
+                "housebound_deliverer",
+            ],
+            Self::EdiAccounts => EDI_ACCOUNTS,
+            Self::OwnEdiCodes => &["ee_id", "branchcode", "ean", "id_code_qualifier"],
+            Self::FileServers => FILE_SERVERS,
+            Self::MarcOrderAccounts => MARC_ORDER_ACCOUNTS,
+            Self::EdiMessages => EDI_MESSAGES,
+            Self::HomeVisits => &[
+                "id",
+                "borrowernumber",
+                "appointment_date",
+                "day_segment",
+                "chooser_brwnumber",
+                "deliverer_brwnumber",
+            ],
             Self::OverlayRules => &[
                 "id", "tag", "module", "filter", "add", "append", "remove", "delete",
             ],
@@ -1658,9 +1710,12 @@ impl Table {
     const fn key(self) -> &'static str {
         match self {
             Self::Desks => "desk_id",
+            Self::OwnEdiCodes => "ee_id",
+            Self::FileServers => "file_transport_id",
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
             Self::Borrowers
+            | Self::HomeProfiles
             | Self::Debarments
             | Self::Messages
             | Self::PolicyAnswers
@@ -1692,6 +1747,7 @@ impl Table {
             Self::Rotations => "rota_id",
             Self::RotationStages => "stage_id",
             Self::RotationItems => "itemnumber_id",
+            Self::HomeHelpers => "borrowernumber_id",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
             Self::CoverImages => "imagenumber",
@@ -1768,10 +1824,72 @@ impl Table {
             | Self::BranchGroups
             | Self::OverlayRules
             | Self::ArticleRequests
+            | Self::HomeVisits
+            | Self::EdiAccounts
+            | Self::MarcOrderAccounts
+            | Self::EdiMessages
             | Self::Tickets => "id",
         }
     }
 }
+
+/// The columns of `vendor_edi_accounts` the migration reads (edifact.md, item 101).
+const EDI_ACCOUNTS: &[&str] = &[
+    "id",
+    "description",
+    "vendor_id",
+    "san",
+    "standard",
+    "id_code_qualifier",
+    "quotes_enabled",
+    "invoices_enabled",
+    "orders_enabled",
+    "responses_enabled",
+    "auto_orders",
+    "shipment_budget",
+    "plugin",
+    "file_transport_id",
+    "po_is_basketname",
+];
+
+/// Those of `marc_order_accounts` (order-files.md, item 13).
+const MARC_ORDER_ACCOUNTS: &[&str] = &[
+    "id",
+    "description",
+    "vendor_id",
+    "budget_id",
+    "download_directory",
+    "matcher_id",
+    "match_field",
+    "match_value",
+    "basket_name_field",
+];
+
+/// Those of `edifact_messages` (item 107).
+const EDI_MESSAGES: &[&str] = &[
+    "id",
+    "message_type",
+    "transfer_date",
+    "edi_acct",
+    "status",
+    "basketno",
+    "raw_msg",
+    "filename",
+    "deleted",
+];
+
+/// Those of `file_transports` (item 104): never the password nor the key.
+const FILE_SERVERS: &[&str] = &[
+    "file_transport_id",
+    "host",
+    "port",
+    "transport",
+    "passive",
+    "user_name",
+    "auth_mode",
+    "download_directory",
+    "upload_directory",
+];
 
 /// The columns of `borrowers` the migration reads.
 const BORROWER_COLUMNS: &[&str] = &[
@@ -1896,7 +2014,7 @@ impl KohaTables {
     fn spare(&mut self, cells: &mut Row) {
         for (_, value) in cells
             .iter_mut()
-            .filter(|(column, _)| *column == "file_content")
+            .filter(|(column, _)| ["file_content", "raw_msg"].contains(column))
         {
             let kept = self
                 .invoice_files
@@ -1908,6 +2026,15 @@ impl KohaTables {
             }
         }
     }
+}
+
+/// Whether the row of `systempreferences` is of a preference the switch reads.
+fn is_read_preference(cells: &Row) -> bool {
+    cells.iter().any(|(column, value)| {
+        *column == "variable"
+            && (value.as_deref())
+                .is_some_and(|name| READ_PREFERENCES.iter().any(|read| read.as_bytes() == name))
+    })
 }
 
 /// Whether the value of an additional field is said to be of something other than a basket or
@@ -1978,6 +2105,14 @@ fn module_table(name: &str) -> Option<Table> {
         "stockrotationstages" => Some(Table::RotationStages),
         "stockrotationitems" => Some(Table::RotationItems),
         "library_float_limits" => Some(Table::ItemLimits),
+        "housebound_profile" => Some(Table::HomeProfiles),
+        "housebound_role" => Some(Table::HomeHelpers),
+        "housebound_visit" => Some(Table::HomeVisits),
+        "vendor_edi_accounts" => Some(Table::EdiAccounts),
+        "edifact_ean" => Some(Table::OwnEdiCodes),
+        "file_transports" => Some(Table::FileServers),
+        "marc_order_accounts" => Some(Table::MarcOrderAccounts),
+        "edifact_messages" => Some(Table::EdiMessages),
         "bookings" => Some(Table::Bookings),
         "item_bundles" => Some(Table::ItemBundles),
         "item_groups" => Some(Table::ItemGroups),
@@ -2116,7 +2251,7 @@ impl Target for KohaTables {
         match column {
             "content" => MAX_CONTENT_HTML_BYTES,
             "imagefile" => MAX_COVER_IMAGE_BYTES,
-            "file_content" => MAX_INVOICE_FILE_BYTES,
+            "file_content" | "raw_msg" => MAX_INVOICE_FILE_BYTES,
             _ => MAX_SQL_VALUE_BYTES,
         }
     }
@@ -2140,14 +2275,7 @@ impl Target for KohaTables {
             return Ok(());
         }
         // Of `systempreferences` only the transfer limits' come.
-        if table == Table::Preferences
-            && !cells.iter().any(|(column, value)| {
-                *column == "variable"
-                    && value.as_deref().is_some_and(|name| {
-                        READ_PREFERENCES.iter().any(|read| read.as_bytes() == name)
-                    })
-            })
-        {
+        if table == Table::Preferences && !is_read_preference(&cells) {
             return Ok(());
         }
         // Of `letter` only the acquisitions modules' and that of a cancelled hold come: the
@@ -2200,7 +2328,10 @@ impl Target for KohaTables {
         }
         if matches!(
             table,
-            Table::InvoiceFiles | Table::OnlineDocuments | Table::OnlineCounterFiles
+            Table::InvoiceFiles
+                | Table::OnlineDocuments
+                | Table::OnlineCounterFiles
+                | Table::EdiMessages
         ) {
             self.spare(&mut cells);
         }

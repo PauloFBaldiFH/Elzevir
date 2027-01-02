@@ -10,9 +10,11 @@ use elzevir_app::authority_export::{
     AuthorityLinkOut, AuthorityPosition, AuthorityRecordSource, AuthoritySelection, DEFAULT_AGENCY,
     Original, StoredAuthority,
 };
+use elzevir_app::authority_page::AuthorityNote;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{AuthorityLink, CatalogReadError, NewSubject};
 use elzevir_app::import::authority::{ControlKey, original_record};
+use elzevir_domain::authority_note::AuthorityNoteKind;
 use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AgentId, AgentKind, AuthorityLinkKind, SubjectId, SubjectKind};
 use elzevir_marc::{Field, Record};
@@ -20,6 +22,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::catalog::{ReadFailure, name_parts_of_column, subdivisions_of_column};
 use crate::{ElzevirStore, StoreError};
+use crate::{authority_notes, authority_own_relations};
 
 /// The kind a subject has when it names an agent of the kind before it (the stable codes
 /// of `AgentKind` and `SubjectKind`).
@@ -410,7 +413,7 @@ impl<'c> Batch<'c> {
             key,
             variants: distinct(&form, variants),
             form,
-            links: self.links(row.id)?,
+            links: self.all_links(row)?,
             local_links,
             sources: self
                 .c
@@ -419,8 +422,40 @@ impl<'c> Batch<'c> {
                 )?
                 .query_map([row.id], |row| row.get(0))?
                 .collect::<Result<_, _>>()?,
+            notes: self.notes(
+                Some(row.id),
+                row.agent.as_ref().map(|agent| agent.0),
+                Some(row.subject),
+            )?,
             original,
         })
+    }
+
+    /// The notes and facts of an authority: those its record came with, but for the
+    /// sources, and then those the library wrote (authorities.md, item 115).
+    fn notes(
+        &self,
+        node: Option<i64>,
+        agent: Option<i64>,
+        subject: Option<i64>,
+    ) -> Result<Vec<AuthorityNote>, ReadFailure> {
+        let mut notes = match node {
+            Some(node) => authority_notes::of_record(self.c, node)?,
+            None => Vec::new(),
+        };
+        notes.retain(|note| note.kind != AuthorityNoteKind::Source);
+        let linked = [
+            agent.map(|id| LinkedAuthority::Agent(AgentId(id))),
+            subject.map(|id| LinkedAuthority::Subject(SubjectId(id))),
+        ];
+        for authority in linked.into_iter().flatten() {
+            for note in authority_notes::of(self.c, authority)? {
+                if !notes.contains(&note) {
+                    notes.push(note);
+                }
+            }
+        }
+        Ok(notes)
     }
 
     /// The first record with `key`, of any installation (item 10).
@@ -430,7 +465,7 @@ impl<'c> Batch<'c> {
             let id: Option<i64> = self
                 .c
                 .prepare_cached(
-                    "SELECT id FROM authority_nodes
+                    "SELECT node FROM authority_record_keys
                      WHERE origin = ?1 AND agency = ?2 AND external_id = ?3",
                 )?
                 .query_row(params![origin, key.agency, key.number], |row| row.get(0))
@@ -495,6 +530,109 @@ impl<'c> Batch<'c> {
             .into_iter()
             .map(|heading| plain(kind, heading))
             .collect())
+    }
+
+    /// The links of a record: its own, and those the library wrote.
+    fn all_links(&self, row: &NodeRow) -> Result<Vec<AuthorityLinkOut>, ReadFailure> {
+        let mut links = self.links(row.id)?;
+        for link in self.written_links(&[row.entity()])? {
+            if !links.iter().any(|held| held.target == link.target) {
+                links.push(link);
+            }
+        }
+        Ok(links)
+    }
+
+    /// The relations the library wrote of an authority, each once (authorities.md, item
+    /// 124).
+    fn written_links(
+        &self,
+        authority: &[LinkedAuthority],
+    ) -> Result<Vec<AuthorityLinkOut>, ReadFailure> {
+        let mut links: Vec<AuthorityLinkOut> = Vec::new();
+        for one in authority {
+            for relation in authority_own_relations::of(self.c, *one)? {
+                let (entity, target, form) = self.target(relation.other)?;
+                if !links.iter().any(|held| held.target == target) {
+                    links.push(AuthorityLinkOut {
+                        field: 0,
+                        entity,
+                        target,
+                        form,
+                        changed: false,
+                        relation: relation.relation,
+                    });
+                }
+            }
+        }
+        Ok(links)
+    }
+
+    /// The authority `other` as the file has it: the key it goes out with and its heading.
+    fn target(
+        &self,
+        other: LinkedAuthority,
+    ) -> Result<(LinkedAuthority, ControlKey, NewSubject), ReadFailure> {
+        let (column, id) = match other {
+            LinkedAuthority::Agent(id) => ("agent_id", id.0),
+            LinkedAuthority::Subject(id) => ("subject_id", id.0),
+        };
+        let record = self
+            .c
+            .prepare_cached(&format!(
+                "SELECT {NODE_COLUMNS} FROM authority_nodes n {NODE_TABLES} WHERE n.{column} = ?1"
+            ))?
+            .query_row([id], NodeRow::read)
+            .optional()?;
+        if let Some(record) = record {
+            let key = self.record_key(record.id, &record.key)?;
+            return Ok((record.entity(), key, record.form()?));
+        }
+        // A subject that goes out with the agent of its name has that one's key (item 8).
+        let agent = match other {
+            LinkedAuthority::Agent(id) => Some(id.0),
+            LinkedAuthority::Subject(id) => self
+                .c
+                .prepare_cached(&format!(
+                    "SELECT ({}) FROM subjects s WHERE s.id = ?1",
+                    agent_of_subject()
+                ))?
+                .query_row([id.0], |row| row.get(0))?,
+        };
+        let named = |row: &Row<'_>| {
+            Ok((
+                row.get::<_, u8>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+            ))
+        };
+        let (sql, id) = match agent {
+            Some(agent) => (
+                "SELECT kind, heading, name_parts, '' FROM agents WHERE id = ?1",
+                agent,
+            ),
+            None => (
+                "SELECT kind, heading, name_parts, subdivisions FROM subjects WHERE id = ?1",
+                id,
+            ),
+        };
+        let (kind, heading, name_parts, subdivisions) =
+            self.c.prepare_cached(sql)?.query_row([id], named)?;
+        let (entity, name, kind) = if agent.is_some() {
+            let entity = LinkedAuthority::Agent(AgentId(id));
+            (entity, "agent", kind_of_agent(kind)?)
+        } else {
+            let entity = LinkedAuthority::Subject(SubjectId(id));
+            (entity, "subject", subject_kind(kind)?)
+        };
+        let form = Named {
+            kind,
+            heading,
+            name_parts,
+        };
+        let key = self.free_key(format!("{name}-{id}"))?;
+        Ok((entity, key, form.form(None, &subdivisions)?))
     }
 
     /// The links of a record to other authorities, each with its target as it is now.
@@ -630,7 +768,7 @@ impl<'c> Batch<'c> {
         let id = self
             .c
             .prepare_cached(
-                "SELECT id FROM authority_nodes
+                "SELECT node FROM authority_record_keys
                  WHERE origin = ?1 AND agency = ?2 AND external_id = ?3",
             )?
             .query_row(params![origin, agency, number], |row| row.get(0))
@@ -716,6 +854,11 @@ impl<'c> Batch<'c> {
             if let Some(subject) = subject {
                 variants.extend(self.gained(kind, "subject", subject)?);
             }
+            let entities: Vec<LinkedAuthority> = [LinkedAuthority::Agent(AgentId(id))]
+                .into_iter()
+                .chain(subject.map(|id| LinkedAuthority::Subject(SubjectId(id))))
+                .collect();
+            let links = self.written_links(&entities)?;
             found.push(made_here(
                 (
                     AuthorityPosition::Agent(id),
@@ -723,7 +866,7 @@ impl<'c> Batch<'c> {
                 ),
                 self.free_key(format!("agent-{id}"))?,
                 form,
-                variants,
+                (variants, self.notes(None, Some(id), subject)?, links),
             ));
         }
         Ok(())
@@ -784,7 +927,11 @@ impl<'c> Batch<'c> {
                 ),
                 self.free_key(format!("subject-{id}"))?,
                 form,
-                variants,
+                (
+                    variants,
+                    self.notes(None, None, Some(id))?,
+                    self.written_links(&[LinkedAuthority::Subject(SubjectId(id))])?,
+                ),
             ));
         }
         Ok(())
@@ -874,7 +1021,7 @@ fn made_here(
     (position, entity): (AuthorityPosition, LinkedAuthority),
     key: ControlKey,
     form: NewSubject,
-    variants: Vec<NewSubject>,
+    (variants, notes, links): (Vec<NewSubject>, Vec<AuthorityNote>, Vec<AuthorityLinkOut>),
 ) -> StoredAuthority {
     StoredAuthority {
         position,
@@ -884,9 +1031,10 @@ fn made_here(
         withdrawn: Vec::new(),
         variants: distinct(&form, variants),
         form,
-        links: Vec::new(),
+        links,
         local_links: BTreeMap::new(),
         sources: Vec::new(),
+        notes,
         original: Original::Missing,
     }
 }

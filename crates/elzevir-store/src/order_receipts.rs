@@ -44,7 +44,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::catalog::record_changed;
 use crate::invoices::{Checked, refused, storage};
 use crate::next_id::next_id;
-use crate::order_line_items::make_received;
+use crate::order_line_items::{make_each, make_received};
 use crate::suggestion_worklist::set_status;
 use crate::titles_to_catalog::{Arrival, announce_first_copy};
 use crate::{CommandFailed, WriteTx, order_line_branches};
@@ -141,13 +141,19 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
     };
     let received = split.unwrap_or(receipt.line);
     if let (Some(copies), Some(instance)) = (made, line.instance) {
-        make_received(
-            connection,
-            received,
-            instance,
-            copies,
-            (&came, receipt.copies),
-        )
+        match copies {
+            Made::Same(copies) => make_received(
+                connection,
+                received,
+                instance,
+                copies,
+                (&came, receipt.copies),
+            ),
+            Made::Each(each) if each.len() == usize::from(receipt.copies) => {
+                make_each(connection, received, instance, (each, 0))
+            }
+            Made::Each(_) => Err(refused(InvoiceChangeRefusal::Items(ItemsRefusal::Missing))),
+        }
         .map_err(items_refused)?;
     }
     receive_items(tx, receipt, &priced, received, &ticked)?;
@@ -465,18 +471,40 @@ fn split(
             params![child.0, receipt.line.0],
         )
         .map_err(storage)?;
+    // What the vendor calls the line is of both (docs/specs/acquisitions/edifact.md, item 66).
+    connection
+        .execute(
+            "INSERT INTO order_line_vendor_refs (line_id, qualifier, number, product)
+             SELECT ?1, qualifier, number, product FROM order_line_vendor_refs
+             WHERE line_id = ?2",
+            params![child.0, receipt.line.0],
+        )
+        .map_err(storage)?;
     keep_receipt(connection, child, receipt, priced)?;
     Ok(child)
+}
+
+/// The fields of the Items a receipt makes.
+#[derive(Clone, Copy)]
+enum Made<'a> {
+    /// The same for every copy.
+    Same(&'a LineCopies),
+    /// Each its own (edifact.md, item 74).
+    Each(&'a [LineCopies]),
 }
 
 /// The fields of the Items a receipt makes (item 17): `made`'s copies when the line's
 /// basket, or else the library, makes Items on receiving and the line pays for no
 /// subscription (Koha's receipt form hides the Items for one). Fields given when it does
 /// not, or none when it does, are refused; [`OrderItems::Unchecked`] makes none.
-fn made_now<'a>(line: &Line, made: &'a OrderItems) -> Checked<Option<&'a LineCopies>> {
+fn made_now<'a>(line: &Line, made: &'a OrderItems) -> Checked<Option<Made<'a>>> {
     let (library, copies) = match made {
         OrderItems::Unchecked => return Ok(None),
-        OrderItems::Checked { library, copies } => (*library, copies.as_ref()),
+        OrderItems::Checked { library, copies } => (*library, copies.as_ref().map(Made::Same)),
+        OrderItems::Each { library, copies } => {
+            let some = (!copies.is_empty()).then_some(copies.as_slice());
+            (*library, some.map(Made::Each))
+        }
         // A file's copies come only with the line ordered.
         OrderItems::File { .. } => {
             return Err(refused(InvoiceChangeRefusal::Items(ItemsRefusal::NotNow)));
@@ -498,7 +526,7 @@ fn made_now<'a>(line: &Line, made: &'a OrderItems) -> Checked<Option<&'a LineCop
 fn branches_that_came(
     connection: &Connection,
     receipt: &LineReceipt,
-    made: Option<&LineCopies>,
+    made: Option<Made<'_>>,
     ticked: &BTreeSet<ItemId>,
 ) -> Checked<Distribution> {
     if !ticked.is_empty() {
@@ -515,6 +543,14 @@ fn branches_that_came(
     };
     let Some(made) = made else {
         return Ok(said);
+    };
+    let made = match made {
+        Made::Same(made) => made,
+        Made::Each(each) => {
+            return Ok(each.iter().fold(Distribution::default(), |all, copy| {
+                all.with(&Distribution::of_one(copy.fields.home_branch))
+            }));
+        }
     };
     let others = BranchCopies {
         branch: made.fields.home_branch,

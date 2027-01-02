@@ -28,6 +28,7 @@ use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 
+use crate::authority_own_relations::AuthorityRelating;
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
@@ -132,6 +133,12 @@ pub enum AuditEntity {
     SignInProvider,
     /// A rotation of Items among branches (docs/specs/circulation/rotation.md, item 17).
     Rotation,
+    /// A connection with a vendor (docs/specs/acquisitions/edifact.md, item 35).
+    EdiConnection,
+    /// A message of a vendor (the same item).
+    EdiMessage,
+    /// A patron who gets books at home (docs/specs/circulation/home-delivery.md, item 16).
+    HomeDelivery,
     /// A copy of an article from our own shelves
     /// (docs/specs/circulation/article-copies.md, item 23).
     ArticleCopy,
@@ -169,10 +176,14 @@ pub const HARVEST_SOURCES: i64 = 11;
 pub const FORM_TEMPLATES: i64 = 12;
 /// The id of the self-service stations as an [`AuditEntity::Settings`] entity.
 pub const SELF_SERVICE: i64 = 13;
+/// The id of the codes vendors know the library by as an [`AuditEntity::Settings`] entity.
+pub const EDI_OWN_CODES: i64 = 14;
+/// The id of who takes books to patrons at home as an [`AuditEntity::Settings`] entity.
+pub const HOME_DELIVERY_HELPERS: i64 = 15;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 47] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -217,6 +228,9 @@ impl AuditEntity {
         Self::ArticleCopy,
         Self::SaleArticle,
         Self::Sale,
+        Self::EdiConnection,
+        Self::EdiMessage,
+        Self::HomeDelivery,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -268,6 +282,9 @@ impl AuditEntity {
             Self::ArticleCopy => 44,
             Self::SaleArticle => 41,
             Self::Sale => 42,
+            Self::EdiConnection => 45,
+            Self::EdiMessage => 46,
+            Self::HomeDelivery => 47,
         }
     }
 
@@ -521,6 +538,9 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::BringReportGroups(_)
         | WriteCommand::BringKohaCash(_)
         | WriteCommand::BringKohaRotations(_)
+        | WriteCommand::BringKohaHomeDelivery(_)
+        | WriteCommand::BringKohaEdi(_)
+        | WriteCommand::BringKohaEdiFiles(_)
         | WriteCommand::BringKohaSales(_)
         | WriteCommand::BringKohaInterlibrary(_)
         | WriteCommand::BringKohaOnline(_)
@@ -599,6 +619,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Offline(_) => offline(output),
         WriteCommand::Cash(command) => cash(command, output),
         WriteCommand::Rotation(command) => rotation(command, output),
+        WriteCommand::Edi(_) => edi(output),
+        WriteCommand::HomeDelivery(_) => home_delivery(output),
         WriteCommand::Sales(command) => sales(command, output),
         WriteCommand::Courses(_) => course(output),
         WriteCommand::Interlibrary(_) => interlibrary(output),
@@ -820,6 +842,9 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
             .fold(records, |touches, deleted| {
                 touches.authority(&deleted.authority)
             }),
+        CatalogCommand::MakeAuthority(_) => made(records, output),
+        CatalogCommand::DescribeAuthority(description) => records.authority(&description.authority),
+        CatalogCommand::RelateAuthorities(relating) => related(records, relating),
         CatalogCommand::LinkToRecords(linking) => linked(records, linking),
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
@@ -831,6 +856,21 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
+}
+
+/// The two authorities of a relation: both say it (authorities.md, item 120).
+fn related(records: Touches, relating: &AuthorityRelating) -> Touches {
+    records
+        .authority(&relating.one.authority)
+        .authority(&relating.other.authority)
+}
+
+/// The authority made, which only the answer names.
+fn made(records: Touches, output: &CatalogOutput) -> Touches {
+    if let CatalogOutput::AuthorityWritten { authority, .. } = output {
+        return records.authority(authority);
+    }
+    records
 }
 
 /// The two authorities of a merge that was undone: the one that came back may have another
@@ -1178,6 +1218,75 @@ fn interlibrary(output: &WriteOutput) -> Touched {
         .maybe(AuditEntity::InterlibraryRequest, request)
         .maybe(AuditEntity::Item, item)
         .or(Untouched::Internal)
+}
+
+/// The patron in the service, or the list of who helps. A service that ended says nothing of
+/// whose it was (docs/specs/circulation/home-delivery.md, item 16).
+fn home_delivery(output: &WriteOutput) -> Touched {
+    use crate::home_delivery::HomeDeliveryOutput as Out;
+    match as_variant!(output, WriteOutput::HomeDelivery) {
+        Some(Out::Service(patron)) => one(AuditEntity::HomeDelivery, patron.0),
+        Some(Out::Helps(_) | Out::HelpsNoMore { .. }) => {
+            one(AuditEntity::Settings, HOME_DELIVERY_HELPERS)
+        }
+        Some(Out::Ended { .. }) | None => Touched::Nothing(Untouched::Internal),
+    }
+}
+
+/// The connection, or the messages kept of a file.
+fn edi(output: &WriteOutput) -> Touched {
+    use crate::edi::EdiOutput;
+    match as_variant!(output, WriteOutput::Edi) {
+        Some(EdiOutput::Connection(connection)) => one(AuditEntity::EdiConnection, connection.0),
+        Some(EdiOutput::OwnCodes) => one(AuditEntity::Settings, EDI_OWN_CODES),
+        Some(EdiOutput::Received { kept, .. }) => Touches::default()
+            .ids(
+                AuditEntity::EdiMessage,
+                kept.iter().map(|message| message.0),
+            )
+            .or(Untouched::Internal),
+        Some(EdiOutput::Message(message)) => one(AuditEntity::EdiMessage, message.0),
+        Some(EdiOutput::Responded {
+            message, baskets, ..
+        }) => Touches::default()
+            .ids(AuditEntity::EdiMessage, [message.0])
+            .ids(AuditEntity::Basket, baskets.iter().map(|basket| basket.0))
+            .or(Untouched::Internal),
+        Some(EdiOutput::GroupOrdered(made)) => Touches::default()
+            .ids(AuditEntity::Basket, made.iter().map(|one| one.basket.0))
+            .or(Untouched::Internal),
+        Some(EdiOutput::BasketMade {
+            message,
+            basket,
+            lines,
+            records,
+            made: _,
+        }) => Touches::default()
+            .id(AuditEntity::EdiMessage, message.0)
+            .id(AuditEntity::Basket, basket.0)
+            .ids(AuditEntity::OrderLine, lines.iter().map(|line| line.0))
+            .ids(
+                AuditEntity::Instance,
+                records.iter().map(|instance| instance.0),
+            )
+            .or(Untouched::Internal),
+        Some(EdiOutput::InvoiceMade {
+            message,
+            invoice,
+            lines,
+            copies: _,
+            items,
+            holds,
+        }) => Touches::default()
+            .id(AuditEntity::EdiMessage, message.0)
+            .id(AuditEntity::Invoice, invoice.0)
+            .ids(AuditEntity::OrderLine, lines.iter().map(|line| line.0))
+            .ids(AuditEntity::Item, items.iter().map(|item| item.0))
+            .ids(AuditEntity::Hold, holds.iter().map(|hold| hold.0))
+            .or(Untouched::Internal),
+        Some(EdiOutput::Ordered { basket, .. }) => one(AuditEntity::Basket, basket.0),
+        None => Touched::Nothing(Untouched::Internal),
+    }
 }
 
 /// The rotation and its Items; those an Item was sent from too.

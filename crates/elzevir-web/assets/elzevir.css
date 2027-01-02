@@ -1656,6 +1656,18 @@ a.card-works { text-decoration: none; }
 .unused-name .badge-icon { width: 16px; height: 16px; flex: none; align-self: center; color: var(--auth-accent); }
 .unused-authority form { margin: 0 0 0 auto; }
 .unused-authority form button { min-height: 0; padding: 4px 10px; font-size: 0.85rem; }
+/* The page of an authority (authorities.md, items 105 to 111): a label, its hint and one
+   thing on each line. */
+.authority-page-form { display: grid; gap: 14px; max-width: 46rem; }
+.authority-page-form fieldset { display: grid; gap: 12px; }
+.authority-field { display: grid; gap: 4px; margin: 0; min-width: 0; }
+.authority-field textarea, .authority-field input { width: 100%; box-sizing: border-box; }
+.authority-page dd { overflow-wrap: anywhere; }
+.authority-relation-list { list-style: none; margin: 4px 0 12px; padding: 0; }
+.authority-relation-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 0; overflow-wrap: anywhere; }
+.authority-relation-list form { margin: 0; }
+.authority-relation-form { display: grid; gap: 12px; max-width: 30rem; }
+.authority-choice { display: block; padding: 4px 0; }
 /* The list of authorities of the top bar's Authorities scope (authorities.md, items 36
    to 39): a tab per class, then the rows as the unused authorities list draws them. */
 .authority-tabs { display: flex; gap: 16px; margin: 8px 0; }
@@ -2561,6 +2573,10 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .account-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0 0 16px; }
 .account-facts dt { color: var(--elzevir-color-muted); }
 .account-facts dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+/* A name has several of a kind (docs/specs/catalog/authorities.md, item 127). */
+.opac-authority dd { grid-column: 2; }
+.opac-authority-titles { padding-inline-start: 1.25rem; }
+.opac-authority-titles li { padding-block: .25rem; overflow-wrap: anywhere; }
 .virtual-card { max-width: 32rem; margin-inline: auto; }
 .card-code { display: block; width: 100%; height: 8rem; }
 .card-code-square { width: min(100%, 18rem); height: auto; margin-inline: auto; }
@@ -4224,7 +4240,7 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .browse-pages a[rel="next"] { margin-left: auto; }
 
 /* "Did you mean …?" under a search that found nothing (advanced-search.md, item 60). */
-.see-reference { margin: 0 0 .5rem; overflow-wrap: break-word; }
+.see-reference, .authority-line { margin: 0 0 .5rem; overflow-wrap: break-word; }
 .see-reference a { font-weight: 600; }
 .search-place { margin: 0 0 .5rem; overflow-wrap: break-word; }
 .search-place a { font-weight: 600; }

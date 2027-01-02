@@ -3,11 +3,13 @@
 //! (docs/specs/catalog/authority-merge.md, items 55 to 64; ADR 0026, level 3).
 
 use elzevir_app::authority_merge::MergedPair;
+use elzevir_app::authority_own_relations::OwnRelation;
+use elzevir_app::authority_page::AuthorityNote;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::authority_unmerge::{
     AuthoritiesApart, AuthorityManifest, AuthorityUnmergeRefusal, FORMAT, Joined,
-    KeptAuthorityMerge, Names, RemovedAuthority, RemovedSubject, UndoAuthorityMerge, WorkLink,
-    links_apart,
+    KeptAuthorityMerge, Names, RecordAside, RemovedAuthority, RemovedSubject, UndoAuthorityMerge,
+    WorkLink, links_apart,
 };
 use elzevir_app::catalog::{AuthorityLink, CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
@@ -18,7 +20,8 @@ use crate::cached::CachedStatements;
 use crate::catalog::refused;
 use crate::edition_contributions;
 use crate::{
-    CommandFailed, StoreError, WriteTx, authority_own_identifiers, authority_search_terms,
+    CommandFailed, StoreError, WriteTx, authority_notes, authority_own_identifiers,
+    authority_own_relations, authority_search_terms,
 };
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -286,10 +289,13 @@ impl Keeping {
             variants: joined(had.variants),
             search_terms: joined(had.search_terms),
             identifiers: joined(had.identifiers),
+            notes: joined(had.notes),
+            relations: joined(had.relations),
             withdrawn,
             record: connection
                 .query_row_cached(class.record, params![removed], |row| row.get(0))
                 .optional()?,
+            aside: None,
             led_here: numbers(
                 "SELECT removed FROM authority_merges WHERE class = ?1 AND kept = ?2
                  ORDER BY removed",
@@ -311,6 +317,13 @@ impl Keeping {
             merge: connection.last_insert_rowid(),
             manifest,
         })
+    }
+
+    /// The record of the one removed is set aside in `row`, and the same entry merges
+    /// `with`, the other authority it describes (authority-merge.md, items 70 and 71).
+    pub(crate) fn record_aside(&mut self, row: i64, with: Option<LinkedAuthority>) {
+        self.manifest.record = None;
+        self.manifest.aside = Some(RecordAside { row, with });
     }
 
     /// The links of `work` now.
@@ -393,6 +406,8 @@ impl Keeping {
         self.manifest.variants.after = left.variants;
         self.manifest.search_terms.after = left.search_terms;
         self.manifest.identifiers.after = left.identifiers;
+        self.manifest.notes.after = left.notes;
+        self.manifest.relations.after = left.relations;
         write_manifest(connection, self.merge, &self.manifest)
     }
 }
@@ -425,6 +440,8 @@ fn removed_row(
             variants: Vec::new(),
             search_terms: Vec::new(),
             identifiers: Vec::new(),
+            notes: Vec::new(),
+            relations: Vec::new(),
             subject: subject
                 .then(|| {
                     Ok::<_, rusqlite::Error>(RemovedSubject {
@@ -440,6 +457,8 @@ fn removed_row(
     authority.variants = lists.variants;
     authority.search_terms = lists.search_terms;
     authority.identifiers = lists.identifiers;
+    authority.notes = lists.notes;
+    authority.relations = lists.relations;
     Ok(authority)
 }
 
@@ -576,46 +595,121 @@ fn stopped(refusal: AuthorityUnmergeRefusal) -> CommandFailed<WriteRefusal> {
 /// `catalog.undo_authority_merge` (item 57).
 pub(crate) fn undo(tx: &WriteTx<'_>, command: UndoAuthorityMerge) -> Checked<CatalogOutput> {
     let connection = tx.connection();
-    let (class, removed) = class_of(command.removed);
-    let merge = read(connection, class, command.merge, removed)?
-        .ok_or_else(|| stopped(AuthorityUnmergeRefusal::Unknown))?;
-    if let Some(refusal) = in_the_way(connection, class, &merge)? {
-        return Err(stopped(refusal));
+    let asked = Undoing::read(connection, command.merge, command.removed)?;
+    let Some(aside) = asked.merge.manifest.aside else {
+        // Read before the record goes back, which is where the identifiers are.
+        let now = Lists::of(connection, asked.class, asked.merge.kept)?;
+        let back = bring_back(connection, asked.class, asked.removed, &asked.merge)?;
+        return Ok(CatalogOutput::AuthoritiesApart(
+            asked.take_apart(tx, back, &now)?,
+        ));
+    };
+    // The record comes back whole, with both authorities it describes (item 74).
+    let mut halves = vec![asked];
+    if let Some(with) = aside.with {
+        halves.push(Undoing::read(connection, command.merge, with)?);
     }
-    // Read before the record goes back, which is where the identifiers are.
-    let now = Lists::of(connection, class, merge.kept)?;
-    let back = bring_back(connection, class, removed, &merge)?;
-    give_back_lists(connection, class, back, &merge, &now)?;
-    let (works, mut left) = give_back_links(connection, &class.of_work, back, &merge)?;
-    let mut works: Vec<WorkId> = works.into_iter().map(WorkId).collect();
-    let (editions, editions_left) = give_back_links(connection, class.of_edition, back, &merge)?;
-    left += editions_left;
-    lead_back(connection, class, removed, back, &merge)?;
-    close(tx, back, &merge)?;
-
-    let mut touched = named_in(connection, class, back)?;
-    touched.extend(named_in(connection, class, merge.kept)?);
-    touched.sort_by_key(|work| work.0);
-    touched.dedup();
-    crate::authority_merge::works_changed(tx, &touched)?;
-    let mut named = edition_contributions::naming(connection, (class.linked)(back))?;
-    named.extend(edition_contributions::naming(
-        connection,
-        (class.linked)(merge.kept),
-    )?);
-    edition_contributions::changed(tx, named.iter(), &touched)?;
-    for edition in editions {
-        let work = edition_contributions::work_of(connection, InstanceId(edition))?;
-        if !works.contains(&work) {
-            works.push(work);
+    let (mut subject, mut agent) = (None, None);
+    let mut back = Vec::with_capacity(halves.len());
+    for half in &halves {
+        let number = bring_back(connection, half.class, half.removed, &half.merge)?;
+        let version = half.merge.manifest.removed.row_version + 1;
+        match (half.class.linked)(number) {
+            LinkedAuthority::Agent(id) => agent = Some((id, version)),
+            LinkedAuthority::Subject(id) => subject = Some((id, version)),
+        }
+        back.push(number);
+    }
+    let subject = subject.ok_or_else(|| stopped(AuthorityUnmergeRefusal::Unknown))?;
+    crate::authority_records_aside::bring_back(connection, aside.row, subject, agent)?;
+    let mut done: Option<AuthoritiesApart> = None;
+    for (half, back) in halves.into_iter().zip(back) {
+        let now = Lists::of(connection, half.class, half.merge.kept)?;
+        let apart = half.take_apart(tx, back, &now)?;
+        if let Some(done) = &mut done {
+            done.left += apart.left;
+            for work in apart.works {
+                if !done.works.contains(&work) {
+                    done.works.push(work);
+                }
+            }
+        } else {
+            done = Some(apart);
         }
     }
-    Ok(CatalogOutput::AuthoritiesApart(AuthoritiesApart {
-        back: (class.linked)(back),
-        kept: (class.linked)(merge.kept),
-        works,
-        left,
-    }))
+    done.map(CatalogOutput::AuthoritiesApart)
+        .ok_or_else(|| stopped(AuthorityUnmergeRefusal::Unknown))
+}
+
+/// A merge about to be undone, which nothing stands in the way of.
+struct Undoing {
+    class: &'static Class,
+    removed: i64,
+    merge: Merge,
+}
+
+impl Undoing {
+    fn read(connection: &Connection, entry: i64, authority: LinkedAuthority) -> Checked<Self> {
+        let (class, removed) = class_of(authority);
+        let merge = read(connection, class, entry, removed)?
+            .ok_or_else(|| stopped(AuthorityUnmergeRefusal::Unknown))?;
+        if let Some(refusal) = in_the_way(connection, class, &merge)? {
+            return Err(stopped(refusal));
+        }
+        Ok(Self {
+            class,
+            removed,
+            merge,
+        })
+    }
+
+    /// Each of the two has its own again: the one that came back as `back`, and the one
+    /// kept, whose lists are `now`.
+    fn take_apart(
+        self,
+        tx: &WriteTx<'_>,
+        back: i64,
+        now: &Lists,
+    ) -> Result<AuthoritiesApart, StoreError> {
+        let connection = tx.connection();
+        let Self {
+            class,
+            removed,
+            merge,
+        } = self;
+        give_back_lists(connection, class, back, &merge, now)?;
+        let (works, mut left) = give_back_links(connection, &class.of_work, back, &merge)?;
+        let mut works: Vec<WorkId> = works.into_iter().map(WorkId).collect();
+        let (editions, editions_left) =
+            give_back_links(connection, class.of_edition, back, &merge)?;
+        left += editions_left;
+        lead_back(connection, class, removed, back, &merge)?;
+        close(tx, back, &merge)?;
+
+        let mut touched = named_in(connection, class, back)?;
+        touched.extend(named_in(connection, class, merge.kept)?);
+        touched.sort_by_key(|work| work.0);
+        touched.dedup();
+        crate::authority_merge::works_changed(tx, &touched)?;
+        let mut named = edition_contributions::naming(connection, (class.linked)(back))?;
+        named.extend(edition_contributions::naming(
+            connection,
+            (class.linked)(merge.kept),
+        )?);
+        edition_contributions::changed(tx, named.iter(), &touched)?;
+        for edition in editions {
+            let work = edition_contributions::work_of(connection, InstanceId(edition))?;
+            if !works.contains(&work) {
+                works.push(work);
+            }
+        }
+        Ok(AuthoritiesApart {
+            back: (class.linked)(back),
+            kept: (class.linked)(merge.kept),
+            works,
+            left,
+        })
+    }
 }
 
 /// Why the merge stays, when it does (item 60).
@@ -751,6 +845,8 @@ struct Lists {
     variants: Vec<String>,
     search_terms: Vec<String>,
     identifiers: Vec<AuthorityLink>,
+    notes: Vec<AuthorityNote>,
+    relations: Vec<OwnRelation>,
 }
 
 impl Lists {
@@ -760,6 +856,8 @@ impl Lists {
             variants: variants(connection, class, id)?,
             search_terms: authority_search_terms::of(connection, authority)?,
             identifiers: authority_own_identifiers::of(connection, authority)?,
+            notes: authority_notes::of(connection, authority)?,
+            relations: authority_own_relations::of(connection, authority)?,
         })
     }
 }
@@ -801,6 +899,8 @@ fn give_back_lists(
         variants: Vec::new(),
         search_terms: Vec::new(),
         identifiers: Vec::new(),
+        notes: Vec::new(),
+        relations: Vec::new(),
     };
     for (_, AuthorityManifest { removed, .. }) in &others {
         brought.variants.push(removed.heading.clone());
@@ -809,6 +909,8 @@ fn give_back_lists(
             .search_terms
             .extend_from_slice(&removed.search_terms);
         brought.identifiers.extend_from_slice(&removed.identifiers);
+        brought.notes.extend_from_slice(&removed.notes);
+        brought.relations.extend_from_slice(&removed.relations);
     }
     let forms = manifest.variants.apart(&now.variants, &brought.variants);
     write_variants(connection, class, merge.kept, &forms)?;
@@ -819,6 +921,14 @@ fn give_back_lists(
     let terms = terms.apart(&now.search_terms, &brought.search_terms);
     authority_search_terms::give_back(connection, removed, was.search_terms.clone())?;
     authority_search_terms::give_back(connection, kept, terms)?;
+
+    let notes = manifest.notes.apart(&now.notes, &brought.notes);
+    authority_notes::write(connection, removed, &was.notes)?;
+    authority_notes::write(connection, kept, &notes)?;
+
+    let relations = (manifest.relations).apart(&now.relations, &brought.relations);
+    authority_own_relations::write(connection, kept, &relations)?;
+    authority_own_relations::write(connection, removed, &was.relations)?;
 
     let own = &manifest.identifiers;
     let links = own.apart(&now.identifiers, &brought.identifiers);
@@ -831,7 +941,11 @@ fn give_back_lists(
     for authority in [removed, kept] {
         authority_own_identifiers::never_withdrawn(connection, authority, &others_own)?;
     }
+    let in_step = crate::authority_records_aside::in_step(connection, kept)?.unwrap_or_default();
     connection.execute_cached(class.bump, params![merge.kept])?;
+    if in_step {
+        crate::authority_records_aside::keep_in_step(connection, kept)?;
+    }
 
     // To the later merges, what this one had added was the kept one's own.
     for (id, manifest) in others.iter_mut().filter(|(id, _)| *id > merge.id) {
@@ -839,6 +953,8 @@ fn give_back_lists(
         manifest.variants.forget(&undone.variants.added());
         manifest.search_terms.forget(&undone.search_terms.added());
         manifest.identifiers.forget(&own.added());
+        manifest.notes.forget(&undone.notes.added());
+        manifest.relations.forget(&undone.relations.added());
         manifest.withdrawn.extend_from_slice(&undone.withdrawn);
         write_manifest(connection, *id, manifest)?;
     }

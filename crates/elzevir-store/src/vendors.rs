@@ -164,6 +164,10 @@ fn delete(
     if count > 0 {
         return Err(refused(VendorChangeRefusal::HasOnline { count }));
     }
+    let count = crate::edi::connections_of_vendor(connection, id).map_err(storage)?;
+    if count > 0 {
+        return Err(refused(VendorChangeRefusal::HasEdi { count }));
+    }
     // The contacts and contracts go with it, by the foreign key (item 7). Its Koha number
     // and its contracts' go too, so a vendor or contract that later takes the same row
     // number is not taken for it (items 13 and 25.6).

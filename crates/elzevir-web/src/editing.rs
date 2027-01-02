@@ -1004,7 +1004,6 @@ pub(crate) const fn field_refusal(
         CatalogRefusal::AlreadyLinked(_) => ("link", "link-error-already-linked"),
         CatalogRefusal::MergeIntoItself => ("para", "merge-error-itself"),
         CatalogRefusal::MergeKindDiffers => ("para", "merge-error-kind"),
-        CatalogRefusal::MergeBothHaveRecords => ("para", "merge-error-records"),
         _ => return None,
     })
 }

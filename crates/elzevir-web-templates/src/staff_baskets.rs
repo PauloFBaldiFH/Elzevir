@@ -196,6 +196,9 @@ pub struct StaffBasket<'a> {
     /// Where "Send order" posts, for staff who may manage a basket with lines when the
     /// library has a mail server (item 8).
     pub send_order: Option<String>,
+    /// Its orders by EDIFACT, when a connection takes them (docs/specs/acquisitions/edifact.md,
+    /// item 39).
+    pub edi: Option<crate::EdiOrdersPart>,
     /// The basket's History, once it exists (docs/specs/catalog/history.md, section 8).
     pub history: Option<String>,
     /// Its documents, once it exists (docs/specs/acquisitions/purchase-documents.md).

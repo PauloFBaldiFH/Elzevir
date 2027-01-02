@@ -1,0 +1,25 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/edifact_accounts.pl
+# transport	case	the columns of file_transports, but the id
+transport	password	auth_mode='password' debug='0' download_directory='/saida/' host='edi.example.org' key_file=NULL name='Ficticio password' passive='1' password=closed port='22' status=NULL transport='sftp' upload_directory='/entrada/' user_name='biblioteca'
+transport	key	auth_mode='key_file' debug='0' download_directory=NULL host='edi.example.org' key_file=closed name='Ficticio key' passive='1' password=NULL port='2222' status=NULL transport='sftp' upload_directory=NULL user_name='biblioteca'
+transport	passive	auth_mode='password' debug='0' download_directory='' host='edi.example.org' key_file=NULL name='Ficticio passive' passive='1' password=closed port='21' status=NULL transport='ftp' upload_directory='' user_name='biblioteca'
+transport	active	auth_mode='password' debug='0' download_directory=NULL host='edi.example.org' key_file=NULL name='Ficticio active' passive='0' password=closed port='21' status=NULL transport='ftp' upload_directory=NULL user_name='biblioteca'
+transport	nobody	auth_mode='noauth' debug='0' download_directory=NULL host='edi.example.org' key_file=NULL name='Ficticio nobody' passive='1' password=NULL port='22' status=NULL transport='ftp' upload_directory=NULL user_name=NULL
+transport	local	auth_mode='noauth' debug='0' download_directory='/tmp/saida/' host='localhost' key_file=NULL name='Ficticio local' passive='1' password=NULL port='22' status=NULL transport='local' upload_directory='/tmp/entrada/' user_name=NULL
+# account	case	the columns of vendor_edi_accounts, but the id
+account	whole	auto_orders='1' description='Conta whole' file_transport_id=password id_code_qualifier='14' invoices_enabled='1' last_activity=NULL orders_enabled='1' plugin='' po_is_basketname='1' quotes_enabled='1' responses_enabled='1' san='5012340000001' shipment_budget=NULL standard='BIC' vendor_id=um
+account	whole, with the fund	auto_orders='1' description='Conta whole' file_transport_id=password id_code_qualifier='14' invoices_enabled='1' last_activity=NULL orders_enabled='1' plugin='' po_is_basketname='1' quotes_enabled='1' responses_enabled='1' san='5012340000001' shipment_budget=FICTFRETE standard='BIC' vendor_id=um
+account	second of the vendor	auto_orders='0' description='Conta second of the vendor' file_transport_id=key id_code_qualifier='14' invoices_enabled='1' last_activity=NULL orders_enabled='1' plugin='' po_is_basketname='0' quotes_enabled='0' responses_enabled='0' san='5012340000002' shipment_budget=NULL standard='EUR' vendor_id=um
+account	same code	auto_orders='0' description='Conta same code' file_transport_id=passive id_code_qualifier='14' invoices_enabled='0' last_activity=NULL orders_enabled='0' plugin='' po_is_basketname='0' quotes_enabled='1' responses_enabled='0' san='5012340000001' shipment_budget=NULL standard='EUR' vendor_id=dois
+account	nothing ticked	auto_orders='0' description='Conta nothing ticked' file_transport_id=NULL id_code_qualifier='31B' invoices_enabled='0' last_activity=NULL orders_enabled='0' plugin='' po_is_basketname='0' quotes_enabled='0' responses_enabled='0' san='1234567' shipment_budget=NULL standard='EUR' vendor_id=dois
+account	no code	auto_orders='0' description='Conta no code' file_transport_id=NULL id_code_qualifier='14' invoices_enabled='0' last_activity=NULL orders_enabled='0' plugin='' po_is_basketname='0' quotes_enabled='1' responses_enabled='0' san='' shipment_budget=NULL standard='EUR' vendor_id=tres
+account	of a folder	auto_orders='0' description='' file_transport_id=local id_code_qualifier='91' invoices_enabled='0' last_activity=NULL orders_enabled='0' plugin='' po_is_basketname='0' quotes_enabled='1' responses_enabled='0' san='FICT3' shipment_budget=NULL standard='EUR' vendor_id=tres
+# code	case	the columns of edifact_ean, but the id
+code	of all	branchcode=NULL description='Todas' ean='7890000000001' id_code_qualifier='14'
+code	of a branch	branchcode='FICTEDA' description='' ean='7890000000002' id_code_qualifier='14'
+code	second of the branch	branchcode='FICTEDA' description='' ean='7890000000003' id_code_qualifier='14'
+code	the same again	branchcode='FICTEDB' description='' ean='7890000000001' id_code_qualifier='92'
+# taken	what	case
+taken	the account of the order of a vendor with two	whole
+taken	the account of an invoice with the code of two	whole
+# left	vendor_edi_accounts=0	file_transports=0	edifact_ean=0

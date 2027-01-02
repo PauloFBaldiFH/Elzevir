@@ -14,6 +14,7 @@ use elzevir_domain::catalog::SubjectKind;
 use elzevir_marc::{MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, Record, WriteError};
 use jiff::civil::Date;
 
+use crate::authority_page::AuthorityNote;
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{AuthorityLink, CatalogReadError, NewSubject};
 use crate::export::ExportError;
@@ -60,7 +61,7 @@ pub enum Original {
 /// A link from one authority to another: a "see also", or a broader or narrower term.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorityLinkOut {
-    /// The one-based position of its `5XX` in the original.
+    /// The one-based position of its `5XX` in the original; 0 when the library wrote it.
     pub field: usize,
     /// The agent the target names, or its subject.
     pub entity: LinkedAuthority,
@@ -101,6 +102,9 @@ pub struct StoredAuthority {
     pub local_links: BTreeMap<String, ControlKey>,
     /// The sources of its record.
     pub sources: Vec<String>,
+    /// The notes and facts of its record, then those the library wrote (authorities.md,
+    /// item 115).
+    pub notes: Vec<AuthorityNote>,
     /// The record it came as.
     pub original: Original,
 }

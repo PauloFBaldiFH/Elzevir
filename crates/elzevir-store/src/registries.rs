@@ -57,6 +57,7 @@ const BRANCHES: Table = Table {
                  + (SELECT count(*) FROM self_service_stations WHERE branch_id = ?1)
                  + (SELECT count(*) FROM sales WHERE branch_id = ?1)
                  + (SELECT count(*) FROM rotation_stages WHERE branch_id = ?1)
+                 + (SELECT count(*) FROM edi_own_codes WHERE branch_id = ?1)
                  + (SELECT count(*) FROM item_limits WHERE branch_id = ?1)
                  + (SELECT count(*) FROM sale_article_branches WHERE branch_id = ?1)
                  + (SELECT count(*) FROM sip_sort_rules

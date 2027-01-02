@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of authorities that no Work names, with Delete
-//! (docs/specs/catalog/authority-merge.md, items 23 to 27).
+//! (docs/specs/catalog/authority-merge.md, items 23 to 27 and 77).
 
 use askama::Template;
 
@@ -22,7 +22,9 @@ pub struct UnusedAuthoritiesPage<'a> {
     pub total: usize,
     /// Whether a later page exists.
     pub more: bool,
-    /// How many unused authorities an authority record keeps, left out (item 24).
+    /// Whether these are the ones with an authority record (item 77).
+    pub records: bool,
+    /// How many unused authorities an authority record keeps (item 24).
     pub with_records: u64,
     /// What the last delete did or why it was refused, in the screen's language.
     pub notice: Option<UnusedNotice>,
@@ -46,6 +48,8 @@ pub struct UnusedAuthorityView {
     pub heading: String,
     /// Its class, vocabulary and variant forms, such as "Subject · lcsh · 2 variant forms".
     pub detail: String,
+    /// The page of the authority (docs/specs/catalog/authorities.md, item 106).
+    pub page: String,
     /// How the form names it with the version read, such as `a12.3`.
     pub key: String,
 }
@@ -63,7 +67,7 @@ impl UnusedAuthoritiesPage<'_> {
     /// The sentence on authorities left out because a record keeps them, if any.
     #[must_use]
     pub fn records_text(&self) -> Option<String> {
-        (self.with_records > 0).then(|| {
+        (!self.records && self.with_records > 0).then(|| {
             self.t.get_numbers(
                 "unused-authorities-records",
                 &[("count", self.with_records)],
@@ -71,10 +75,22 @@ impl UnusedAuthoritiesPage<'_> {
         })
     }
 
-    /// The previous page, if any.
+    /// The path of page `page` of this list.
+    fn path(&self, page: usize) -> String {
+        let records = if self.records { "registro=sim&" } else { "" };
+        format!("/equipe/acervo/autoridades/sem-uso?{records}pagina={page}")
+    }
+
+    /// The path of the previous page, if any.
     #[must_use]
-    pub fn previous(&self) -> Option<usize> {
-        (self.page > 1).then(|| self.page - 1)
+    pub fn previous(&self) -> Option<String> {
+        (self.page > 1).then(|| self.path(self.page - 1))
+    }
+
+    /// The path of the next page, if any.
+    #[must_use]
+    pub fn next(&self) -> Option<String> {
+        self.more.then(|| self.path(self.page + 1))
     }
 
     /// The checkbox's label for one row.

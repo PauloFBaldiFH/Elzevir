@@ -11,6 +11,7 @@ mod addresses;
 mod admin;
 mod age_run;
 mod as_owner;
+mod authority_accents_cli;
 mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
@@ -39,6 +40,8 @@ mod diagnostics;
 mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
+mod edi_run;
+mod edi_servers;
 mod embargo_run;
 mod export_output;
 mod failure_log;
@@ -74,8 +77,10 @@ mod koha_courses_cli;
 mod koha_covers_cli;
 mod koha_currencies_cli;
 mod koha_dump_id;
+mod koha_edi_cli;
 mod koha_guarantors_cli;
 mod koha_harvest_servers_cli;
+mod koha_home_delivery_cli;
 mod koha_interlibrary_cli;
 mod koha_invoice_files_cli;
 mod koha_invoices_cli;
@@ -197,6 +202,7 @@ mod tray;
 mod update;
 mod update_journal;
 mod update_recovery;
+mod vendor_files;
 mod verify_cli;
 mod version_started;
 mod z3950_server;
@@ -311,6 +317,9 @@ enum Command {
     Export(catalog_cli::ExportArgs),
     /// Exports the authority file as MARC21 authority records (ISO 2709 or MARCXML).
     ExportAuthorities(authority_export_cli::ExportAuthoritiesArgs),
+    /// Joins the names and subjects written twice because of the form of their accents, after
+    /// showing the list and making a backup
+    JoinAuthorities(authority_accents_cli::JoinAuthoritiesArgs),
     /// Names branches, item types, locations and collections as a Koha names them.
     KohaCodes(koha_codes::KohaCodesArgs),
     /// Asks the library's servers of records (SRU and Z39.50), to check them before cataloguing.
@@ -481,6 +490,7 @@ fn main() -> ExitCode {
         Command::ImportModel { tsv } => import_batch_cli::model(tsv),
         Command::StartingServers(args) => starting_servers_cli::run(args),
         Command::Export(args) => catalog_cli::export(&args).map(|code| ending = code),
+        Command::JoinAuthorities(args) => authority_accents_cli::run(args),
         Command::ExportAuthorities(args) => {
             authority_export_cli::run(&args).map(|code| ending = code)
         }
@@ -1138,6 +1148,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         },
         auto_barcode: loaded.auto_barcode,
         file_says: loaded.file_says.clone(),
+        edi_folder: loaded.edi_folder.is_some(),
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
         list_sharing: loaded.list_sharing.clone(),
@@ -1231,6 +1242,8 @@ fn with_sign_in(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) -> 
     let line = sign_in_line::WebLine::new()
         .inspect_err(|error| eprintln!("elzevir: no provider of sign-in is asked: {error}"));
     let providers = provider_directory::Directory::new(Arc::clone(store) as _, data_dir.to_owned());
+    let servers = edi_servers::Servers::new(Arc::clone(store), data_dir.to_owned()).swept();
+    let state = state.with_edi_servers(Arc::new(servers));
     let codes =
         elzevir_identity::codes::Codes::new(Box::new(second_factor_key::KeyFile::of(data_dir)));
     let state = state.with_second_factor(elzevir_web::SecondFactorLogin {
@@ -1273,6 +1286,8 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_cash_desk(Arc::clone(store) as _)
         .with_sales_desk(Arc::clone(store) as _)
         .with_rotations(Arc::clone(store) as _)
+        .with_edi(Arc::clone(store) as _)
+        .with_home_delivery(Arc::clone(store) as _)
         .with_article_copies(Arc::clone(store) as _)
         .with_self_service(elzevir_web::SelfServiceDesk::new(
             Arc::clone(store) as _,
@@ -1632,6 +1647,8 @@ struct Background {
     covers: covers_config::CoverSettings,
     /// How long a staged import batch stays.
     import_retention: import_config::ImportRetention,
+    /// Where the folders of vendors are (docs/specs/acquisitions/edifact.md, item 78).
+    edi_folder: Option<PathBuf>,
 }
 
 impl From<&config::Loaded> for Background {
@@ -1653,6 +1670,7 @@ impl From<&config::Loaded> for Background {
             registration: loaded.self_registration.clone(),
             covers: loaded.covers.clone(),
             import_retention: loaded.import_retention,
+            edi_folder: loaded.edi_folder.clone(),
         }
     }
 }
@@ -1680,6 +1698,7 @@ impl Background {
             data_dir: data_dir.to_owned(),
             import_retention: self.import_retention,
             covers: self.covers.clone(),
+            edi_folder: self.edi_folder.clone(),
         };
         // Before this start leaves anything recorded with a date that may be wrong.
         let clock = clock_watch::Clock::open(Arc::clone(store), instance.to_owned());

@@ -3182,7 +3182,7 @@
     {
       "key": "opac.portal.author_information",
       "type": "option_set",
-      "options": ["identifiers", "activity", "occupation", "associated_group", "place_of_birth", "place_of_death", "address", "email_address", "uri"],
+      "options": ["biography", "identifiers", "activity", "occupation", "associated_group", "place_of_birth", "place_of_death", "address", "email_address", "uri"],
       "koha_default": "",
       "exceptions": [],
       "koha_origin": ["OPACAuthorIdentifiersAndInformation"],
@@ -4265,6 +4265,38 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.home_delivery.consent_months",
+      "type": "whole_number",
+      "koha_default": "12",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-consent-months-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-home-delivery",
+      "question": "choice-consent-months",
+      "search_words": "choice-consent-months-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.home_delivery.past_visit_days",
+      "type": "whole_number",
+      "koha_default": "30",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-past-visit-days-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-home-delivery",
+      "question": "choice-past-visit-days",
+      "search_words": "choice-past-visit-days-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.offline.offline_oldest_days",
       "type": "whole_number",
       "koha_default": "30",
@@ -5164,7 +5196,7 @@
       "search_words": "choice-authority-hierarchy-search",
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
-      "consumers": ["catalog"]
+      "consumers": ["catalog", "opac"]
     },
     {
       "key": "technical.cataloging.related_terms_in_search",

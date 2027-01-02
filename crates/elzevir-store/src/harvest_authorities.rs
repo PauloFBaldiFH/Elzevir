@@ -22,7 +22,7 @@ impl KnownAuthorities for ReadPool {
         let before: Option<String> = self
             .read(|c| {
                 c.prepare_cached(
-                    "SELECT projection FROM authority_nodes
+                    "SELECT projection FROM authority_record_keys
                      WHERE origin = ?1 AND agency = ?2 AND external_id = ?3",
                 )?
                 .query_row(params![origin, key.agency, key.number], |row| row.get(0))
@@ -42,8 +42,9 @@ impl KnownAuthorities for ReadPool {
         let code: Option<i64> = self
             .read(|c| {
                 c.prepare_cached(
-                    "SELECT s.kind FROM authority_nodes n JOIN subjects s ON s.id = n.subject_id
-                     WHERE n.origin = ?1 AND n.agency = ?2 AND n.external_id = ?3",
+                    "SELECT s.kind FROM authority_record_keys k
+                     JOIN authority_nodes n ON n.id = k.node JOIN subjects s ON s.id = n.subject_id
+                     WHERE k.origin = ?1 AND k.agency = ?2 AND k.external_id = ?3",
                 )?
                 .query_row(params![origin, key.agency, key.number], |row| row.get(0))
                 .optional()

@@ -42,6 +42,19 @@ impl Amount {
             .checked_add(i64::from(up))?;
         Some(Self(if negative { -millionths } else { millionths }))
     }
+
+    /// As an order writes it: two decimal places, and more when it has them (item 44).
+    #[must_use]
+    pub fn written(self) -> String {
+        let (whole, rest) = (
+            self.0.unsigned_abs() / 1_000_000,
+            self.0.unsigned_abs() % 1_000_000,
+        );
+        let places = format!("{rest:06}");
+        let places = format!("{:0<2}", places.trim_end_matches('0'));
+        let sign = if self.0 < 0 { "-" } else { "" };
+        format!("{sign}{whole}.{places}")
+    }
 }
 
 #[cfg(test)]
@@ -82,6 +95,19 @@ mod tests {
             "9223372036855",
         ] {
             assert_eq!(Amount::read(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn an_amount_is_written_with_two_places_at_least() {
+        for (millionths, text) in [
+            (25_500_000, "25.50"),
+            (0, "0.00"),
+            (1_005_000, "1.005"),
+            (-3_000_001, "-3.000001"),
+        ] {
+            assert_eq!(Amount(millionths).written(), text);
+            assert_eq!(Amount::read(text), Some(Amount(millionths)));
         }
     }
 }

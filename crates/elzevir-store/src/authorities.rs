@@ -281,8 +281,12 @@ fn check_reach(
     let Some(read) = read else {
         return Ok(());
     };
-    let current =
-        crate::authority_impact::works(connection, authority).map_err(StoreError::from)?;
+    let current = crate::authority_impact::works(
+        connection,
+        authority,
+        elzevir_app::authority_impact::ImpactScope::Correction,
+    )
+    .map_err(StoreError::from)?;
     if current == read {
         Ok(())
     } else {
@@ -346,7 +350,7 @@ pub(crate) fn renamed(
 /// Every Work `works` and every Instance `records` (constants selecting ids by `?1`) name get
 /// a new version, and the Instances are reindexed: open forms are refused
 /// instead of writing the old heading back, and the OPAC cache by version renders again.
-fn records_changed(
+pub(crate) fn records_changed(
     tx: &WriteTx<'_>,
     (works, records): (&'static str, &'static str),
     id: i64,
@@ -769,6 +773,33 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn authority_page(
+        &self,
+        authority: LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_page::AuthorityPage>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_page::page(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn authority_relations(
+        &self,
+        authority: LinkedAuthority,
+    ) -> Result<Vec<elzevir_app::authority_own_relations::ShownRelation>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_own_relations::shown(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn authorities_named(
+        &self,
+        name: &str,
+    ) -> Result<Vec<elzevir_app::authority_own_relations::NamedAuthority>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_own_relations::named(c, name))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
         self.until_changed(&self.unused_authorities, crate::authority_unused::unused)
     }
@@ -829,6 +860,15 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }
 
+    fn public_authority(
+        &self,
+        authority: LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_public::PublicAuthority>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_page::public(c, authority))
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
     fn impact(
         &self,
         authority: LinkedAuthority,
@@ -845,6 +885,15 @@ impl AuthorityReader for ElzevirStore {
     ) -> Result<usize, CatalogReadError> {
         self.readers()
             .read(|c| crate::authority_merge::named_by_both(c, pair))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn two_records(
+        &self,
+        pair: elzevir_app::authority_merge::MergedPair,
+    ) -> Result<Option<elzevir_app::authority_merge::TwoRecords>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_records_aside::two_records(c, pair))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
