@@ -62,6 +62,9 @@ pub enum CirculationCommand {
     /// Postpones the loans due on days the branch closed after lending
     /// (docs/specs/circulation/calendar.md, items 21 to 24).
     PostponeDues(crate::calendar::PostponeDues),
+    /// Gives a new due date to a loan whose stored one cannot be read
+    /// (docs/specs/operations/tasks.md, item 19a).
+    GiveDueDate(crate::unread_loans::GiveDueDate),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
     Checkout(CheckoutRequest),
     /// The same checkout asked by a self-service terminal, whose own choices say what happens
@@ -439,6 +442,7 @@ impl CirculationCommand {
             Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
             Self::PostponeDues(_) => "circ.postpone_dues",
+            Self::GiveDueDate(_) => "circ.give_due_date",
             Self::Checkout(_) | Self::CheckoutAtTerminal(_) => "circ.checkout",
             Self::UndoCheckout(_) => "circ.undo_checkout",
             Self::Checkin(_) => "circ.checkin",
@@ -819,6 +823,8 @@ pub enum CirculationOutput {
     },
     /// The Items whose loans were postponed.
     DuesPostponed(Vec<elzevir_domain::catalog::ItemId>),
+    /// A loan whose due date could not be read is now due then.
+    DueDateGiven(Zoned),
     /// An Item was lent.
     CheckedOut(CheckedOut),
     /// A checkout was undone.
@@ -1233,6 +1239,9 @@ pub enum CirculationRefusal {
     /// A patron's note about a loan was not saved or marked.
     #[error(transparent)]
     LoanNote(#[from] crate::loan_notes::LoanNoteRefusal),
+    /// A loan did not get a new due date.
+    #[error(transparent)]
+    GiveDueDate(#[from] crate::unread_loans::GiveDueDateRefusal),
 }
 
 impl CirculationRefusal {
@@ -1305,6 +1314,7 @@ impl CirculationRefusal {
             Self::Shipment(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),
+            Self::GiveDueDate(refusal) => refusal.message_key(),
         }
     }
 }

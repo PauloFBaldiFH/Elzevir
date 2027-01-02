@@ -116,6 +116,7 @@ fn decide(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::PostponeDues(asked) => {
             crate::postponed_dues::apply(connection, asked, &policy)
         }
+        CirculationCommand::GiveDueDate(asked) => crate::unread_loans::apply(connection, asked),
         CirculationCommand::Checkout(request) => {
             loans::checkout(connection, (request, tx.actor()), &policy)
         }

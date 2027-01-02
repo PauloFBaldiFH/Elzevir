@@ -439,6 +439,12 @@ pub enum What {
         /// Which hold: the History of a hold it passed shows the line too.
         hold: i64,
     },
+    /// A loan whose due date could not be read got another
+    /// (docs/specs/operations/tasks.md, item 19a).
+    DueDateGiven {
+        /// The day it is due.
+        day: jiff::civil::Date,
+    },
     /// A patron moved their own hold to another pickup branch
     /// (docs/specs/opac/patron-account.md, item 25b).
     HoldPickup {
@@ -1348,6 +1354,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
                 on: *seen,
             }
         }
+        CirculationCommand::GiveDueDate(asked) => What::DueDateGiven { day: asked.day },
         CirculationCommand::ChangeHoldPickup(change) => What::HoldPickup {
             branch: change.pickup.0,
         },
