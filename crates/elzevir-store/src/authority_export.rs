@@ -812,6 +812,11 @@ impl<'c> Batch<'c> {
              SELECT i.kind, i.value FROM work_subjects w
              JOIN subject_identifiers i ON i.work_id = w.work_id AND i.subject = w.position
              WHERE w.subject_id = ?2
+             UNION
+             SELECT i.kind, i.value FROM instance_places p
+             JOIN instance_place_identifiers i ON i.instance_id = p.instance_id
+                                              AND i.place = p.position
+             WHERE p.subject_id = ?2
              UNION SELECT kind, value FROM agent_own_identifiers WHERE agent_id = ?1
              UNION SELECT kind, value FROM subject_own_identifiers WHERE subject_id = ?2
              ORDER BY 1, 2 LIMIT ?3",

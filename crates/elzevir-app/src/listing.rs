@@ -276,6 +276,8 @@ pub struct FamilyInstance {
     /// Who contributed to this edition alone, in order; only the staff canvas shows them
     /// (authorities.md, item 93).
     pub agents: Vec<ShownAgent>,
+    /// Its places of publication (item 101), on the same canvas.
+    pub places: Vec<ShownSubject>,
     /// Its Items, in creation order.
     pub items: Vec<ItemView>,
     /// How many more it has in other branches, where only the Items of one were asked for
@@ -643,6 +645,8 @@ pub struct InstanceRow {
     pub title: String,
     /// Who contributed to it alone ([`FamilyInstance::agents`]).
     pub agents: Vec<ShownAgent>,
+    /// Its places of publication ([`FamilyInstance::places`]).
+    pub places: Vec<ShownSubject>,
     /// Edition statement.
     pub edition: Option<String>,
     /// Place of publication.
@@ -951,6 +955,7 @@ fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
         version: instance.version,
         matched,
         agents: instance.agents,
+        places: instance.places,
         title: instance.title,
         edition: instance.edition,
         place: instance.place,
@@ -1122,6 +1127,7 @@ mod tests {
         let instance = FamilyInstance {
             opac_hidden: false,
             agents: Vec::new(),
+            places: Vec::new(),
             elsewhere: 0,
             hidden_by_rule: false,
             id: InstanceId(1),
@@ -1190,6 +1196,7 @@ mod tests {
         let instance = FamilyInstance {
             opac_hidden: false,
             agents: Vec::new(),
+            places: Vec::new(),
             elsewhere: 0,
             hidden_by_rule: false,
             id: InstanceId(1),
@@ -1224,6 +1231,7 @@ mod tests {
         let instance = FamilyInstance {
             opac_hidden: false,
             agents: Vec::new(),
+            places: Vec::new(),
             elsewhere: 0,
             hidden_by_rule: false,
             id: InstanceId(1),
@@ -1531,6 +1539,7 @@ mod tests {
                     .map(|id| FamilyInstance {
                         opac_hidden: false,
                         agents: Vec::new(),
+                        places: Vec::new(),
                         elsewhere: 0,
                         hidden_by_rule: false,
                         id: InstanceId(*id),

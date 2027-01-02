@@ -10,10 +10,12 @@ use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{Description, Statement, Value};
 use elzevir_marc::{Field, Limits, NoteBlock, Record, RecordRef};
 
+use super::edition_links::goes;
 use super::{
-    ExportFailure, RecordFormat, RecordSource, stored_record, to_unimarc, unchanged, written_record,
+    ExportFailure, RecordFormat, RecordSource, StoredRecord, stored_record, to_unimarc, unchanged,
+    written_record,
 };
-use crate::catalog::{CatalogReadError, NewContribution, NewRecord};
+use crate::catalog::{CatalogReadError, NewContribution, NewRecord, NewSubject};
 use crate::hosts::own_control_number;
 use crate::marc_mapping::marc_to_bibframe;
 
@@ -26,9 +28,11 @@ pub struct LeftOut {
     pub instance: Description,
     /// Contributors of the Work whose role did not go, in order.
     pub roles: Vec<NewContribution>,
-    /// The contributors of this Instance alone, whom MARC does not have yet
-    /// (authorities.md, item 97).
+    /// The contributors of this Instance alone whom the format does not have yet
+    /// (authorities.md, items 97 and 102).
     pub edition_contributions: Vec<NewContribution>,
+    /// Its places of publication, in UNIMARC; MARC 21 has them in `751`.
+    pub edition_places: Vec<NewSubject>,
     /// Links to other Works of this catalog, which are numbers of this catalog alone.
     pub relations: usize,
     /// Whether it goes with no number of its own (item 13a). It is no loss of what the record
@@ -46,6 +50,7 @@ impl LeftOut {
             && self.instance.statements.is_empty()
             && self.roles.is_empty()
             && self.edition_contributions.is_empty()
+            && self.edition_places.is_empty()
             && self.relations == 0
     }
 }
@@ -69,9 +74,27 @@ pub fn left_out_of<S: RecordSource + ?Sized>(
     let Some(stored) = stored_record(source, instance)? else {
         return Ok(None);
     };
+    Ok(Some(of_stored(&stored, format, limits)?))
+}
+
+/// [`left_out`] with what the links of the Instance itself lose.
+pub(super) fn of_stored(
+    stored: &StoredRecord,
+    format: RecordFormat,
+    limits: &Limits,
+) -> Result<LeftOut, ExportFailure> {
     let mut left = left_out(&stored.record, format, limits)?;
-    left.edition_contributions = stored.edition_contributions;
-    Ok(Some(left))
+    let unimarc = matches!(format, RecordFormat::Unimarc | RecordFormat::UnimarcXml);
+    left.edition_contributions = stored
+        .edition_contributions
+        .iter()
+        .filter(|contribution| unimarc || !goes(contribution))
+        .cloned()
+        .collect();
+    if unimarc {
+        left.edition_places.clone_from(&stored.edition_places);
+    }
+    Ok(left)
 }
 
 /// What an export of several records leaves out.
@@ -158,6 +181,7 @@ pub fn left_out(
             .cloned()
             .collect(),
         edition_contributions: Vec::new(),
+        edition_places: Vec::new(),
         relations: record.relations.len(),
         unnumbered,
     })

@@ -85,6 +85,10 @@ pub enum Relation {
     About,
     /// A subject, to a Work about it.
     SubjectOf,
+    /// An Instance, to the authority of its place of publication.
+    PublishedIn,
+    /// A place, to an Instance published there.
+    PlaceOfPublicationOf,
     /// A Work, to one of its Instances.
     HasInstance,
     /// An Instance, to its Work.

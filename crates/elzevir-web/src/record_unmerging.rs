@@ -166,6 +166,7 @@ const fn instance_part(part: InstancePart) -> &'static str {
         InstancePart::Identifiers => "staff-fields-identifiers",
         InstancePart::Notes => "undo-merge-part-notes",
         InstancePart::Contributions => "staff-fields-contributions",
+        InstancePart::Places => "link-role-place",
         InstancePart::Description => "undo-merge-part-description",
     }
 }

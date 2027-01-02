@@ -40,7 +40,9 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
     let mut hash = Fnv(FNV_OFFSET);
     for table in tables(connection)? {
         // Optional authority content participates only once present, keeping historical I1 fixtures stable.
-        if (table.starts_with("authority_") || table.starts_with("instance_contribution"))
+        if (table.starts_with("authority_")
+            || table.starts_with("instance_contribution")
+            || table.starts_with("instance_place"))
             && !connection.query_row(
                 &format!(
                     "SELECT EXISTS(SELECT 1 FROM \"{}\")",

@@ -332,7 +332,7 @@ fn subject_known(
             "SELECT 1 FROM subjects s LEFT JOIN terms t ON t.id = s.thesaurus
              WHERE s.kind = ?1 AND s.heading = ?2 AND t.code IS ?3 AND NOT s.uncontrolled
                AND (s.id = ?4 OR s.identity = '' OR EXISTS (
-                 SELECT 1 FROM work_subjects w WHERE w.work_id = ?5 AND w.subject_id = s.id))",
+                 SELECT 1 FROM subject_uses w WHERE w.work_id = ?5 AND w.subject_id = s.id))",
         )?
         .exists(params![
             subject.kind.code(),

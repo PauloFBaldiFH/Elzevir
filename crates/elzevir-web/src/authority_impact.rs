@@ -44,6 +44,7 @@ pub(crate) fn note(
                 }
                 ImpactRoleName::ContributorWithoutRole => t.get_numbers("impact-no-role", &[works]),
                 ImpactRoleName::Subject => t.get_numbers("impact-subject", &[works]),
+                ImpactRoleName::PlaceOfPublication => t.get_numbers("impact-place", &[works]),
             }
         })
         .collect();
@@ -82,6 +83,7 @@ fn line(t: &I18n, work: &ImpactWork) -> ImpactLine {
         ImpactRoleName::Contributor(name) => concepts::relator(t, name),
         ImpactRoleName::ContributorWithoutRole => t.get("unlink-as-contributor"),
         ImpactRoleName::Subject => t.get("unlink-as-subject"),
+        ImpactRoleName::PlaceOfPublication => t.get("link-role-place"),
     });
     ImpactLine {
         title: work.title.clone(),

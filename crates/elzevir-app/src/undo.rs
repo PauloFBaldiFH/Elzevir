@@ -345,6 +345,8 @@ pub enum InstancePart {
     Notes,
     /// The contributors of this Instance only (authorities.md, item 90).
     Contributions,
+    /// Its places of publication (item 100).
+    Places,
     /// The classes and statements.
     Description,
 }
@@ -498,6 +500,13 @@ pub fn instance_parts(one: &InstanceImage, other: &InstanceImage) -> Vec<Instanc
                 .iter()
                 .map(contribution_key)
                 .eq(other.contributions.iter().map(contribution_key)),
+        ),
+        (
+            InstancePart::Places,
+            !one.places
+                .iter()
+                .map(subject_key)
+                .eq(other.places.iter().map(subject_key)),
         ),
         (
             InstancePart::Description,

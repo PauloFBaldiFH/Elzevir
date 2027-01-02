@@ -414,6 +414,9 @@ pub struct InstanceImage {
     /// Its own contributors, in order; none is a main entry (authorities.md, item 91).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contributions: Vec<ContributionImage>,
+    /// Its places of publication, in order (authorities.md, item 100).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<SubjectImage>,
     /// Its classes and statements.
     pub description: Description,
     /// Whether the model already read the linking entries of its source record when the

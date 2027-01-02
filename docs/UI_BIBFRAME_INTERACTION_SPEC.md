@@ -276,7 +276,7 @@ The sketch shows things the current schema (migration 4) does not yet store. Eac
 
 | Gap | Proposal | MARC |
 |---|---|---|
-| Edition contributors (illustrator, translator) | **done**, but for MARC ([authorities](specs/catalog/authorities.md), items 90 to 97): `instance_contributions` (like `contributions`, linked to the Instance) | 700/710 with `$4`, separated from Work contributions by role rule in 1.6 |
+| Edition contributors (illustrator, translator) | **done**; in MARC, the publisher, the printer and the distributor only ([authorities](specs/catalog/authorities.md), items 90 to 103): `instance_contributions` (like `contributions`, linked to the Instance) | 700/710 with `$4`, separated from Work contributions by role rule in 1.6 |
 | Tags ("adult," "fiction") | `Tag` vocabulary in `terms` + `work_tags` | local 690 or Elzevir only (decide with Paulo) |
 | Audience | **done** (task 2.1): `works.audience`, in the OPAC | 521 |
 | Notes | **done** (task 2.1): `instance_notes` (general, contents, local), in the index and OPAC | 500, 505, 590 |
@@ -286,7 +286,7 @@ The sketch shows things the current schema (migration 4) does not yet store. Eac
 | On loan (yellow) | `loans` (Phase 3) | 952 `$q` in Koha, calculated |
 | Profile-specific fields (scale, ISMN, duration…) | columns or typed `extra`, one at a time, with round-trip testing | 255, 024, 306… |
 | External authority identifier (VIAF, LCNAF, BN) | `agent_identifiers (agent_id, source, value)` and the equivalent for `subjects`, unique per source | `$0`/`$1` in 1XX/6XX/7XX, and 024 in authority records |
-| Place of publication as authority | optional `instances.place_id → subjects` link (Place), keeping imprint text | 264 `$a` with `$0` |
+| Place of publication as authority | `instance_places` link (Place), keeping imprint text | 751 `$a` with `$0` and `$4 pup` (264 has no `$0`) |
 | Origin of an approved draft | `source_records.origin` (`marc_file`, `z3950:<servidor>`, `sru:<servidor>`, `ai:<modelo>`), plus the per-field mark in `audit_log` for AI | — |
 | Patron record | `patrons` (Phase 3), with CPF stored in full and shown masked. No "reading profile" field, and history only with consent | — |
 

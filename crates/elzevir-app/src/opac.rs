@@ -541,6 +541,7 @@ pub fn family<L: CatalogListing + ?Sized>(
             // Who contributed to one edition is on the staff canvas only (authorities.md,
             // item 93).
             instance.agents.clear();
+            instance.places.clear();
         }
         for instance in &mut work.instances {
             instance

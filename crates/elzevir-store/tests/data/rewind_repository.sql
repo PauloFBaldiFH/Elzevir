@@ -1,3 +1,11 @@
+-- Undo migration 535 (the places of publication of one edition).
+DROP TRIGGER authority_index_edition_place_moved;
+DROP TRIGGER authority_index_edition_place_removed;
+DROP TRIGGER authority_index_edition_place_changed;
+DROP TRIGGER authority_index_edition_place_added;
+DROP VIEW subject_uses;
+DROP TABLE instance_place_identifiers;
+DROP TABLE instance_places;
 -- Undo migration 534 (the copies of articles from our own shelves).
 DROP TABLE koha_article_copy_keys;
 DROP TABLE article_copies;

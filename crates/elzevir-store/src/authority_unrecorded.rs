@@ -15,7 +15,7 @@ const COUNT: &str = "SELECT
        AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id))
     + (SELECT count(*) FROM subjects s
        WHERE s.uncontrolled = 0
-         AND EXISTS (SELECT 1 FROM work_subjects w WHERE w.subject_id = s.id)
+         AND EXISTS (SELECT 1 FROM subject_uses w WHERE w.subject_id = s.id)
          AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id))";
 
 /// One page: class (0 agent, 1 subject), id, kind, heading, vocabulary, Works. The most used
@@ -27,7 +27,7 @@ const PAGE: &str =
      GROUP BY a.id
      UNION ALL
      SELECT 1, s.id, s.kind, s.heading, t.code, count(DISTINCT w.work_id)
-     FROM work_subjects w JOIN subjects s ON s.id = w.subject_id
+     FROM subject_uses w JOIN subjects s ON s.id = w.subject_id
      LEFT JOIN terms t ON t.id = s.thesaurus
      WHERE s.uncontrolled = 0
        AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)

@@ -158,7 +158,7 @@ fn subjects(
              AND subjects.uncontrolled = 0
            ORDER BY subjects.heading COLLATE NOCASE, subjects.kind LIMIT ?2)
          SELECT id, heading, kind, thesaurus, identity,
-                (SELECT count(DISTINCT work_id) FROM work_subjects WHERE subject_id = found.id) AS works,
+                (SELECT count(DISTINCT work_id) FROM subject_uses WHERE subject_id = found.id) AS works,
                 subdivisions
          FROM found ORDER BY heading COLLATE NOCASE, works DESC, kind, id",
     )?;
@@ -169,7 +169,7 @@ fn subjects(
 fn subjects_by_id(c: &Connection, ids: &str) -> Result<Vec<SubjectSuggestion>, ReadFailure> {
     let mut statement = c.prepare_cached(
         "SELECT subjects.id, subjects.heading, subjects.kind, terms.code, subjects.identity,
-                (SELECT count(DISTINCT work_id) FROM work_subjects
+                (SELECT count(DISTINCT work_id) FROM subject_uses
                  WHERE subject_id = subjects.id),
                 subjects.subdivisions
          FROM subjects LEFT JOIN terms ON terms.id = subjects.thesaurus

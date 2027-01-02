@@ -210,6 +210,9 @@ pub fn union(
                 == (other.agent.id, &other.role, &other.role_term)
         },
     );
+    add(&mut merged.places, &absorbed.places, |one, other| {
+        one.id == other.id
+    });
     // What it said of itself it says of the one that stays.
     let of_itself = renamed(
         &absorbed.description,
@@ -582,6 +585,7 @@ mod tests {
             identifiers: Vec::new(),
             notes: Vec::new(),
             contributions: Vec::new(),
+            places: Vec::new(),
             description: Description::default(),
             linking_entries_read: true,
             match_keys: Vec::new(),

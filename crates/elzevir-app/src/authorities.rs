@@ -419,10 +419,28 @@ pub enum LinkRoleName {
     Contribution,
     /// Contributor of one of its Instances only.
     EditionContribution,
+    /// Who published one of its Instances (item 98).
+    Publisher,
+    /// Who printed it.
+    Printer,
+    /// Who distributes it.
+    Distributor,
     /// Subject of the Work.
     Subject,
     /// Place of publication of one of its Instances.
     Place,
+}
+
+impl LinkRoleName {
+    /// The relator a role of the publication says by itself (item 98).
+    const fn relator(self) -> Option<&'static str> {
+        match self {
+            Self::Publisher => Some("pbl"),
+            Self::Printer => Some("prt"),
+            Self::Distributor => Some("dst"),
+            Self::Contribution | Self::EditionContribution | Self::Subject | Self::Place => None,
+        }
+    }
 }
 
 /// The link of `request` to `work`, validated by role: a contributor must be an agent,
@@ -460,61 +478,40 @@ pub fn link_request(
             message_key: "link-error-identifier",
         });
     }
-    if identifier.is_some() && request.role == LinkRoleName::Place {
-        errors.push(FieldError {
-            field: "link",
-            message_key: "link-error-identifier-place",
-        });
-    }
-    let role = match (request.role, request.kind.agent()) {
-        (LinkRoleName::Contribution, Some(kind)) => Some(AuthorityRole::Contribution {
+    let relator = request.role.relator().map(str::to_owned);
+    let relator = relator.or_else(|| code(request.relator));
+    let (agent, place) = (
+        request.kind.agent().ok_or("link-error-not-an-agent"),
+        request.kind == SubjectKind::Place,
+    );
+    let role = match request.role {
+        LinkRoleName::Contribution => agent.map(|kind| AuthorityRole::Contribution {
             kind,
             heading,
-            relator: code(request.relator),
+            relator,
             identifier,
         }),
-        (LinkRoleName::EditionContribution, Some(kind)) => {
-            if instance.is_none() {
-                errors.push(FieldError {
-                    field: "link",
-                    message_key: "link-error-no-edition",
-                });
-            }
-            instance.map(|instance| AuthorityRole::EditionContribution {
-                instance,
+        LinkRoleName::EditionContribution
+        | LinkRoleName::Publisher
+        | LinkRoleName::Printer
+        | LinkRoleName::Distributor => agent.and_then(|kind| {
+            Ok(AuthorityRole::EditionContribution {
+                instance: instance.ok_or("link-error-no-edition")?,
                 kind,
                 heading,
-                relator: code(request.relator),
+                relator,
                 identifier,
             })
-        }
-        (LinkRoleName::Contribution | LinkRoleName::EditionContribution, None) => {
-            errors.push(FieldError {
-                field: "link",
-                message_key: "link-error-not-an-agent",
-            });
-            None
-        }
-        (LinkRoleName::Place, _) => match (request.kind, instance) {
-            (SubjectKind::Place, Some(instance)) => {
-                Some(AuthorityRole::PublicationPlace { instance, heading })
+        }),
+        LinkRoleName::Place if !place => Err("link-error-not-a-place"),
+        LinkRoleName::Place => instance.ok_or("link-error-no-instance").map(|instance| {
+            AuthorityRole::PublicationPlace {
+                instance,
+                heading,
+                identifier,
             }
-            (SubjectKind::Place, None) => {
-                errors.push(FieldError {
-                    field: "link",
-                    message_key: "link-error-no-instance",
-                });
-                None
-            }
-            _ => {
-                errors.push(FieldError {
-                    field: "link",
-                    message_key: "link-error-not-a-place",
-                });
-                None
-            }
-        },
-        (LinkRoleName::Subject, _) => Some(AuthorityRole::Subject {
+        }),
+        LinkRoleName::Subject => Ok(AuthorityRole::Subject {
             kind: request.kind,
             heading,
             thesaurus: code(request.thesaurus),
@@ -522,8 +519,15 @@ pub fn link_request(
         }),
     };
     match role {
-        Some(role) if errors.is_empty() => Ok(WorkAuthority { work, role }),
-        _ => Err(errors),
+        Ok(role) if errors.is_empty() => Ok(WorkAuthority { work, role }),
+        Ok(_) => Err(errors),
+        Err(message_key) => {
+            errors.push(FieldError {
+                field: "link",
+                message_key,
+            });
+            Err(errors)
+        }
     }
 }
 
@@ -592,6 +596,32 @@ mod tests {
             keys,
             ["edit-error-heading-empty", "link-error-not-an-agent"]
         );
+    }
+
+    #[test]
+    fn who_publishes_prints_or_distributes_is_a_contributor_of_the_edition() {
+        for (role, relator) in [
+            (LinkRoleName::Publisher, "pbl"),
+            (LinkRoleName::Printer, "prt"),
+            (LinkRoleName::Distributor, "dst"),
+        ] {
+            let asked = request(SubjectKind::Organization, "Casa Exemplo", role);
+            let link = link_request(WorkId(7), Some(InstanceId(3)), asked).unwrap();
+            assert_eq!(
+                link.role,
+                AuthorityRole::EditionContribution {
+                    instance: InstanceId(3),
+                    kind: AgentKind::Organization,
+                    heading: "Casa Exemplo".to_owned(),
+                    relator: Some(relator.to_owned()),
+                    identifier: None,
+                }
+            );
+            let none = request(SubjectKind::Organization, "Casa Exemplo", role);
+            assert!(link_request(WorkId(7), None, none).is_err());
+            let place = request(SubjectKind::Place, "Curitiba (PR)", role);
+            assert!(link_request(WorkId(7), Some(InstanceId(3)), place).is_err());
+        }
     }
 
     #[test]

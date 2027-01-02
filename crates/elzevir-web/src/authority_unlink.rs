@@ -159,17 +159,24 @@ pub(crate) fn view(t: &I18n, subject: bool, work: UnlinkingWork) -> UnlinkWorkVi
         main: work.main,
         instances: u64::try_from(work.instances).unwrap_or(u64::MAX),
         named: work.named,
-        editions: work.editions.into_iter().map(|it| edition(t, it)).collect(),
+        editions: work
+            .editions
+            .into_iter()
+            .map(|it| edition(t, subject, it))
+            .collect(),
     }
 }
 
-/// An edition that names the agent: what tells it apart, and the roles (item 95).
-pub(crate) fn edition(t: &I18n, edition: UnlinkingEdition) -> UnlinkEditionView {
+/// An edition that names the authority: what tells it apart, and the roles; a subject is
+/// its place of publication (items 95 and 101).
+pub(crate) fn edition(t: &I18n, subject: bool, edition: UnlinkingEdition) -> UnlinkEditionView {
     let told: Vec<String> = [edition.edition, edition.date]
         .into_iter()
         .flatten()
         .collect();
-    let roles = if edition.roles.is_empty() {
+    let roles = if subject {
+        t.get("link-role-place")
+    } else if edition.roles.is_empty() {
         t.get("unlink-as-contributor")
     } else {
         let roles = edition.roles.iter().map(|role| concepts::relator(t, role));

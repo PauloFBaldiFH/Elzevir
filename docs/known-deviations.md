@@ -1532,3 +1532,16 @@ date: 2027-01-01
 ```
 
 In Koha, a patron who owes more than `noissuescharge` and borrows by themselves in the OPAC is told of the debt and lends the book to themselves by pressing "Confirm". Here the loan is refused and the patron goes to the desk, as at a self-check terminal and at a station, where nobody confirms it either. The library may let them confirm, as in Koha, with the choice `circulation.self_service.own_device_with_debt`, off at first ([self-service](specs/circulation/self-service.md), item 20).
+
+## DEV-0114: A publisher and a place linked to an authority leave in fields of their own
+
+```deviation
+id: DEV-0114
+area: marc
+koha: C4::Biblio::LinkBibHeadingsToAuthorities, C4::Heading::MARC21
+scenarios: crates/elzevir-app/tests/data/koha-edition-links-oracle.tsv, crates/elzevir-app/src/export/edition_links.rs
+decided_by: Paulo
+date: 2027-01-01
+```
+
+In Koha, the place and the publisher of `264` are text alone: no authority is linked to them, and a place in `751` is kept but neither linked nor shown on the record page (recorded case `O11`). In Elzevir the library may link the publisher, the printer, the distributor and the places of an edition to authorities, beside the text. In MARC 21 the text leaves in `264` as it is, and the links leave in added entries: `710`, `700` or `711` with `$4 pbl`, `prt` or `dst`, and `751` with `$4 pup`, each with its `$0` ([authorities](specs/catalog/authorities.md), item 102). Koha reads the record with no loss; it shows the `710` among the contributors, with its relator. A record without links leaves as before.

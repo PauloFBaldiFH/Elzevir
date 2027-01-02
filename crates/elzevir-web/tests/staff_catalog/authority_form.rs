@@ -143,18 +143,13 @@ async fn the_authority_form_links_the_approved_identifier() {
             json,
         )
     };
-    let placed = body(
-        send(
-            &app,
-            post(r#"{"changes": [{"Link": {"kind": "place", "heading": "Rio", "role": "place", "relator": null, "thesaurus": null, "identifier": "(XX-Ex)sh1"}}]}"#),
-        )
-        .await,
+    // So does that of a place of publication (item 100).
+    let placed = send(
+        &app,
+        post(r#"{"changes": [{"Link": {"kind": "place", "heading": "Rio", "role": "place", "relator": null, "thesaurus": null, "identifier": "(XX-Ex)sh1"}}]}"#),
     )
     .await;
-    assert!(
-        placed.contains(r#""key":"link-error-identifier-place""#),
-        "{placed}"
-    );
+    assert_eq!(body(placed).await, r#"{"version":2}"#);
     let linked = send(
         &app,
         post(r#"{"changes": [{"Link": {"kind": "person", "heading": "Portinari, Candido, 1903-1962", "role": "contribution", "relator": null, "thesaurus": null, "identifier": "(XX-Ex)n  00000003"}}]}"#),

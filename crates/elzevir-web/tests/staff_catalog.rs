@@ -111,6 +111,15 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     })
                     .into_iter()
                     .collect(),
+                // Where it was published, linked (authorities.md, item 101).
+                places: (n == 3)
+                    .then(|| elzevir_app::listing::ShownSubject {
+                        id: elzevir_domain::catalog::SubjectId(7),
+                        kind: elzevir_domain::catalog::SubjectKind::Place,
+                        heading: "Cidade Fictícia".to_owned(),
+                    })
+                    .into_iter()
+                    .collect(),
                 elsewhere: 0,
                 hidden_by_rule: false,
                 id: InstanceId(n * 10),
@@ -167,6 +176,7 @@ fn stored(instance: i64) -> StoredRecord {
         instance: InstanceId(instance),
         work: WorkId(instance),
         edition_contributions: Vec::new(),
+        edition_places: Vec::new(),
         record: NewRecord {
             work_title: "Dom Casmurro".to_owned(),
             work_description: {
@@ -2442,22 +2452,6 @@ async fn a_place_of_publication_goes_to_the_instance_in_focus() {
     )
     .await;
     assert_eq!(body(placed).await, r#"{"version":2}"#);
-
-    // An Instance that states another place keeps it; the refusal quotes what it says.
-    let stated = send(
-        &app,
-        post_json(
-            "/equipe/acervo/obra/3/autoridades?instancia=30",
-            Some(&ana),
-            Some(&token),
-            r#"{"changes": [{"Link": {"kind": "place", "heading": "Curitiba (PR)", "role": "place", "relator": null, "thesaurus": null}}]}"#,
-        ),
-    )
-    .await;
-    assert_eq!(stated.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    let stated = body(stated).await;
-    assert!(stated.contains(r#""field":"link","key":"link-error-place-stated""#));
-    assert!(stated.contains("São Paulo ; Rio de Janeiro"), "{stated}");
 }
 
 /// Items 90 and 93: the panel gives the authority to the edition asked, and the canvas
@@ -2469,7 +2463,14 @@ async fn a_contributor_of_one_edition_goes_to_the_instance_asked() {
     let ana = signed_in(&app).await;
     let token = page_token(&app, &ana).await;
     let page = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(page.contains(r#"data-parent="w3 a3" data-cord-label="edition|illustrator""#));
+    // The place where it was published is tied to it as well (item 101).
+    let cords = page.split("data-cord-label=\"").skip(1);
+    let labels: Vec<&str> = cords.filter_map(|rest| rest.split('"').next()).collect();
+    assert!(
+        labels.contains(&"edition|illustrator|place of publication"),
+        "{labels:?}"
+    );
+    assert!(page.contains("Cidade Fictícia"));
     assert!(page.contains("/equipe/acervo/autoridade/3/desvincular"));
 
     let link = |address: &str, kind: &str| {

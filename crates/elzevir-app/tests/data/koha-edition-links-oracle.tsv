@@ -1,0 +1,10 @@
+# Koha 26.05.06 on the oracle, 2027-01-01: a fictional MARC21 record imported by C4::ImportBatch,
+# then C4::Biblio::LinkBibHeadingsToAuthorities with C4::Linker::Default, and ModBiblio.
+# AutoCreateAuthorities = 1, LinkerRelink = 1, LinkerKeepStale = 0, AutoLinkBiblios = 0. Zebra.
+# The authorities of the two names (110 and 151) were in Koha before. The type GEOGR_NAME, which
+# the instance does not have, was given in memory. All was deleted at the end.
+# scenario	field	as sent	$9 after the import	$9 after the linker	label on the record page
+O11	264	_1 $a Exemplopolis : $b Cia. do Exemplo, $c 2020	none	none	Publisher
+O11	651	_7 $a Exemplopolis Ficticia (XX)	none	the authority	Subject(s)
+O11	710	2_ $a Companhia do Exemplo Ficticia $0 (XX-Ex)n1 $4 pbl	none	the authority	Contributor(s), with [pbl]
+O11	751	__ $a Exemplopolis Ficticia (XX) $0 (XX-Ex)sh1 $4 pup	none	none	not shown

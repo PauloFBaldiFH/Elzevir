@@ -29,7 +29,7 @@
     |---|---|
     | Hub | Classes and statements |
     | Work | Title, with the word it starts at in order, which its Hub and its Instances of the same title follow; classification; summary; audience; languages; contributions; subjects; relations to other Works; its Hub ([moving](moving.md), item 38); classes and statements |
-    | Instance | Title, with the word it starts at; edition; place; publisher; date; extent; series; the OPAC flag; identifiers; notes; contributors of the edition alone; classes and statements |
+    | Instance | Title, with the word it starts at; edition; place; publisher; date; extent; series; the OPAC flag; identifiers; notes; contributors of the edition alone; places of publication linked to their authorities; classes and statements |
     | Item | Barcode; accession number; home branch with shelving place and collection; holding branch; policy; call number; copy number; price; replacement price; classes and statements |
 
     A part the save left alone is not written, so what circulation did meanwhile stays: a loan, a status, the date the Item was last seen. The holding branch goes back only if the Item is still where the save put it; if the desk has moved it since, it stays where it is.

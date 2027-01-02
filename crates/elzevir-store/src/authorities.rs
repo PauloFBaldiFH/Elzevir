@@ -432,8 +432,26 @@ pub(crate) fn link_authority(
                 row_version,
             });
         }
-        AuthorityRole::PublicationPlace { instance, heading } => {
-            return publication_place(tx, link.work, *instance, heading);
+        AuthorityRole::PublicationPlace {
+            instance,
+            heading,
+            identifier,
+        } => {
+            let place = NewSubject {
+                kind: SubjectKind::Place,
+                heading: heading.clone(),
+                thesaurus: None,
+                uncontrolled: false,
+                subdivisions: Vec::new(),
+                name_parts: Vec::new(),
+                identifiers: authority_record(identifier.as_deref()),
+                authority: None,
+            };
+            let row_version = crate::edition_places::link(tx, work, *instance, &place)?;
+            return Ok(CatalogOutput::InstanceUpdated {
+                instance: *instance,
+                row_version,
+            });
         }
     }
     let row_version = bump(
@@ -546,52 +564,6 @@ fn authority_record(identifier: Option<&str>) -> Vec<AuthorityLink> {
         })
         .into_iter()
         .collect()
-}
-
-/// The place of publication of `instance`, which must be of `work`; only the Instance's
-/// record changes. The text of the publication is never replaced: an Instance that states
-/// another place is refused (docs/specs/catalog/authorities.md, item 15).
-fn publication_place(
-    tx: &WriteTx<'_>,
-    work: WorkId,
-    instance: InstanceId,
-    heading: &str,
-) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
-    let connection = tx.connection();
-    let place: Option<Option<String>> = connection
-        .query_row(
-            "SELECT place FROM instances WHERE id = ?1 AND work_id = ?2",
-            params![instance.0, work.0],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(StoreError::from)?;
-    let Some(place) = place else {
-        return Err(refused(CatalogRefusal::UnknownInstance(instance)));
-    };
-    if place.as_deref() == Some(heading) {
-        return Err(refused(CatalogRefusal::AlreadyLinked(heading.to_owned())));
-    }
-    if let Some(stated) = place.filter(|stated| !stated.trim().is_empty()) {
-        return Err(refused(CatalogRefusal::PlaceAlreadyStated(stated)));
-    }
-    connection
-        .execute(
-            "UPDATE instances SET place = ?2 WHERE id = ?1",
-            params![instance.0, heading],
-        )
-        .map_err(StoreError::from)?;
-    record_changed(tx, instance)?;
-    let row_version = version(
-        connection,
-        "SELECT row_version FROM instances WHERE id = ?1",
-        instance.0,
-    )?
-    .unwrap_or_default();
-    Ok(CatalogOutput::InstanceUpdated {
-        instance,
-        row_version,
-    })
 }
 
 fn exists_with(
@@ -719,10 +691,12 @@ impl AuthorityReader for ElzevirStore {
             .read(|c| {
                 c.query_row(
                     "SELECT s.kind, s.heading, t.code, s.row_version,
-                            (SELECT count(DISTINCT work_id) FROM work_subjects
+                            (SELECT count(DISTINCT work_id) FROM subject_uses
                              WHERE subject_id = s.id),
-                            (SELECT count(*) FROM instances WHERE work_id IN
-                                (SELECT work_id FROM work_subjects WHERE subject_id = s.id))
+                            (SELECT count(DISTINCT i.id) FROM subject_uses u
+                             JOIN instances i ON i.work_id = u.work_id
+                                             AND coalesce(u.instance_id, i.id) = i.id
+                             WHERE u.subject_id = s.id)
                      FROM subjects s LEFT JOIN terms t ON t.id = s.thesaurus
                      WHERE s.id = ?1",
                     params![id.0],
@@ -761,7 +735,11 @@ impl AuthorityReader for ElzevirStore {
                         "SELECT DISTINCT i.kind, i.value FROM subject_identifiers i
                          JOIN work_subjects w ON w.work_id = i.work_id
                                              AND w.position = i.subject
-                         WHERE w.subject_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
+                         WHERE w.subject_id = ?1
+                         UNION SELECT i.kind, i.value FROM instance_place_identifiers i
+                         JOIN instance_places p ON p.instance_id = i.instance_id
+                                               AND p.position = i.place
+                         WHERE p.subject_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
                          JOIN authority_nodes n ON n.id=i.node_id WHERE n.subject_id=?1
                          UNION SELECT kind, value FROM subject_own_identifiers WHERE subject_id = ?1
                          ORDER BY 1,2 LIMIT ?2",

@@ -130,7 +130,7 @@ const AGENT: Class = Class {
 
 const SUBJECT: Class = Class {
     alone: "SELECT 1 FROM subjects s WHERE s.id = ?1 AND s.row_version = 1
-              AND NOT EXISTS (SELECT 1 FROM work_subjects w WHERE w.subject_id = s.id)
+              AND NOT EXISTS (SELECT 1 FROM subject_uses w WHERE w.subject_id = s.id)
               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)
               AND NOT EXISTS (SELECT 1 FROM authority_merges m
                               WHERE m.class = 'subject' AND m.kept = s.id)

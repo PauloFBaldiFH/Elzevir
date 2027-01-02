@@ -1955,6 +1955,8 @@ const MIGRATIONS: &[&str] = &[
     // 534: the copies of articles from our own shelves (article-copies.md); that a request is
     // one of them, and the choices, are columns added by `interlibrary::columns`.
     include_str!("article_copies.sql"),
+    // 535: the places of publication of one edition (authorities.md, items 98 to 104).
+    include_str!("instance_places.sql"),
 ];
 
 /// The migration that creates `match_keys`.

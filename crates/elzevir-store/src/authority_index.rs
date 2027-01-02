@@ -50,7 +50,7 @@ const SUBJECT: Reads = Reads {
     variants: "SELECT heading FROM subject_variants WHERE subject_id = ?1
                UNION ALL SELECT v.heading FROM authority_variants v
                  JOIN authority_nodes n ON n.id = v.node_id WHERE n.subject_id = ?1",
-    works: "SELECT count(DISTINCT work_id) FROM work_subjects WHERE subject_id = ?1",
+    works: "SELECT count(DISTINCT work_id) FROM subject_uses WHERE subject_id = ?1",
 };
 
 /// The document of one authority, `None` once it is gone or for an uncontrolled term.
