@@ -52,14 +52,15 @@ fn code(items: NoRenewal) -> String {
     }
 }
 
-/// The condition of a status.
-const fn of_status(kind: StatusKind, number: i64) -> NoRenewal {
-    match kind {
+/// The condition of a status; `None` for one no rule is about.
+const fn of_status(kind: StatusKind, number: i64) -> Option<NoRenewal> {
+    Some(match kind {
         StatusKind::Lost => NoRenewal::Lost(number),
         StatusKind::Damaged => NoRenewal::Damaged(number),
         StatusKind::Withdrawn => NoRenewal::Withdrawn(number),
         StatusKind::NotForLoan => NoRenewal::NotForLoan(number),
-    }
+        StatusKind::Restricted => return None,
+    })
 }
 
 /// The condition the form asks for; `None` when it is not one of the page's.
@@ -74,7 +75,7 @@ fn asked(written: &str) -> Option<NoRenewal> {
         LOCATION => Some(NoRenewal::Location(id.map(SublocationId))),
         COLLECTION => Some(NoRenewal::Collection(id.map(CollectionId))),
         POLICY => Some(NoRenewal::Policy(PolicyId(id?))),
-        kind => Some(of_status(StatusKind::from_code(kind)?, id?)),
+        kind => of_status(StatusKind::from_code(kind)?, id?),
     }
 }
 
@@ -180,7 +181,7 @@ pub(crate) fn part(
                 .collect(),
         ),
     ];
-    options.extend(StatusKind::ALL.map(|kind| {
+    options.extend(StatusKind::IN_RULES.map(|kind| {
         let mut numbers = vec![1];
         if kind == StatusKind::NotForLoan {
             numbers.push(ON_ORDER);
@@ -197,7 +198,10 @@ pub(crate) fn part(
             generic_key(kind),
             numbers
                 .into_iter()
-                .map(|number| choice(of_status(kind, number), label(t, statuses, kind, number)))
+                .filter_map(|number| {
+                    let items = of_status(kind, number)?;
+                    Some(choice(items, label(t, statuses, kind, number)))
+                })
                 .collect(),
         )
     }));

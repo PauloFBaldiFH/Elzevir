@@ -1983,6 +1983,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("edi_order_rules.sql"),
     // 546: where the staff took Items for some days (temporary-places.md).
     include_str!("temporary_places.sql"),
+    // 547: names for the numbers of "restricted" (lost-items.md, item 2).
+    include_str!("item_status_restricted.sql"),
 ];
 
 /// The migration that creates `match_keys`.

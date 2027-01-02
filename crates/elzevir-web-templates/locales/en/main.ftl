@@ -15043,6 +15043,7 @@ studio-field-damaged-on = Damaged since
 studio-field-withdrawn-status = Withdrawal status
 studio-field-withdrawn-on = Withdrawn since
 studio-field-not-for-loan-status = Not for loan status
+studio-field-restricted-status = Restricted status
 studio-field-classification-scheme = Classification scheme
 studio-entity-hub = Hub
 studio-entity-agent = Agent

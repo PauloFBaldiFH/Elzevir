@@ -333,3 +333,61 @@ fn the_library_lists_what_is_not_renewed() {
     );
     drop(server);
 }
+
+#[test]
+fn the_numbers_of_restricted_have_names_that_the_item_batches_offer() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    stock(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "rara".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: Permission::ALL.into_iter().collect(),
+        }),
+    );
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let own = sign_in(address, "rara");
+    let form = format!("{own}Content-Type: application/x-www-form-urlencoded\r\n");
+    let page = "/equipe/circulacao/situacoes";
+    let shown = request(address, "GET", page, &own, "");
+    assert!(shown.contains("Restricted"), "{shown}");
+    let token = csrf(&shown).to_owned();
+    for (number, label) in [(1, "Consulta+autorizada"), (2, "Obra+rara")] {
+        let body = format!("csrf={token}&kind=restricted&number={number}&label={label}");
+        assert_status(&request(address, "POST", page, &form, &body), 200);
+    }
+    let part = |name: &str, value: &str| {
+        format!(
+            "--elzevir-test\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+        )
+    };
+    let body = [
+        part("csrf", &token),
+        part("kind", "barcodes"),
+        part("list", "0001"),
+        "--elzevir-test--\r\n".to_owned(),
+    ]
+    .concat();
+    let read = request(
+        address,
+        "POST",
+        "/equipe/acervo/exemplares/lote/leitura",
+        &format!("{own}Content-Type: multipart/form-data; boundary=elzevir-test\r\n"),
+        &body,
+    );
+    assert_status(&read, 200);
+    assert!(
+        read.contains(
+            r#"<option value="1">Consulta autorizada</option><option value="2">Obra rara</option>"#
+        ),
+        "{read}"
+    );
+    // A rule of renewal and an inventory are about the other four, as in Koha.
+    let rules = request(address, "GET", page, &own, "");
+    assert!(!rules.contains("restricted:1"), "{rules}");
+    drop(server);
+}

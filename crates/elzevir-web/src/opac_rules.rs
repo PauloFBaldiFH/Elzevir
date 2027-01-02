@@ -126,14 +126,14 @@ const fn status_key(status: RuleStatus) -> &'static str {
     }
 }
 
-/// The kind whose numbers the library names; it names none of "restricted".
-const fn named_kind(status: RuleStatus) -> Option<StatusKind> {
+/// The kind whose numbers the library names.
+const fn named_kind(status: RuleStatus) -> StatusKind {
     match status {
-        RuleStatus::Lost => Some(StatusKind::Lost),
-        RuleStatus::Damaged => Some(StatusKind::Damaged),
-        RuleStatus::Withdrawn => Some(StatusKind::Withdrawn),
-        RuleStatus::NotForLoan => Some(StatusKind::NotForLoan),
-        RuleStatus::Restricted => None,
+        RuleStatus::Lost => StatusKind::Lost,
+        RuleStatus::Damaged => StatusKind::Damaged,
+        RuleStatus::Withdrawn => StatusKind::Withdrawn,
+        RuleStatus::NotForLoan => StatusKind::NotForLoan,
+        RuleStatus::Restricted => StatusKind::Restricted,
     }
 }
 
@@ -267,7 +267,7 @@ impl Groups<'_> {
             .read
             .names
             .iter()
-            .find(|named| Some(named.kind) == named_kind(status) && named.number == number);
+            .find(|named| named.kind == named_kind(status) && named.number == number);
         match named {
             Some(named) => self.t.get_texts(
                 "opac-rules-one-status",
@@ -291,7 +291,7 @@ impl Groups<'_> {
                 .read
                 .names
                 .iter()
-                .filter(|named| Some(named.kind) == named_kind(status))
+                .filter(|named| named.kind == named_kind(status))
                 .map(|named| named.number);
             let known = self
                 .read

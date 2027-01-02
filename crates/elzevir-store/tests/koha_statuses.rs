@@ -119,7 +119,7 @@ fn status_names_and_dates_come_with_their_items() {
     assert_eq!(
         done,
         KohaStatusesMigrated {
-            names: 6,
+            names: 8,
             names_numbered: 1,
             names_existing: 0,
             names_taken: 0,
@@ -143,6 +143,16 @@ fn status_names_and_dates_come_with_their_items() {
             (StatusKind::Damaged, 1, "Danificado".to_owned()),
             (StatusKind::Withdrawn, 1, "Baixa".to_owned()),
             (StatusKind::NotForLoan, 1, "Referência".to_owned()),
+            (
+                StatusKind::Restricted,
+                1,
+                "Consulta com autorização".to_owned()
+            ),
+            (
+                StatusKind::Restricted,
+                2,
+                "Obra rara, só com luvas".to_owned()
+            ),
         ]
     );
     let since = |barcode: &str| -> Vec<(StatusKind, i64, Option<String>)> {
@@ -188,7 +198,7 @@ fn status_names_and_dates_come_with_their_items() {
     let again = statuses(&store, &plan);
     assert_eq!(
         (again.names, again.names_existing, again.names_taken),
-        (0, 6, 0)
+        (0, 8, 0)
     );
 }
 
@@ -203,7 +213,7 @@ fn the_check_finds_the_names_and_dates_and_their_differences() {
     let check = |table| checks.iter().find(|check| check.table == table).unwrap();
     let names = check(Table::StatusNames);
     // Lost 3 came with its number, since lost 1 has its name.
-    assert_eq!((names.in_dump, names.arrived), (6, 6));
+    assert_eq!((names.in_dump, names.arrived), (8, 8));
     assert!(names.explained.is_empty(), "{names:?}");
     assert!(names.unexplained.is_empty(), "{names:?}");
     let dates = check(Table::StatusDates);

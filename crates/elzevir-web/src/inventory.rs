@@ -487,7 +487,7 @@ pub(crate) fn form_of(
             .iter()
             .map(|policy| mark(fields, policy_box(policy.id), policy.name.clone()))
             .collect(),
-        statuses: StatusKind::ALL
+        statuses: StatusKind::IN_RULES
             .into_iter()
             .map(|kind| {
                 let title = t.get(crate::item_status::generic_key(kind));
