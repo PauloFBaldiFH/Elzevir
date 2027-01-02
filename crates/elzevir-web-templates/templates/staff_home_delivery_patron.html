@@ -1,0 +1,53 @@
+{# The books at home of one patron (docs/specs/circulation/home-delivery.md, items 3 to 12). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get_with("at-home-of", "name", name) }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/circulacao/entrega-em-casa">{{ t.get("at-home-title") }}</a>{% if let Some(record) = record %} · <a href="{{ record }}">{{ t.get("at-home-record") }}</a>{% endif %}{% if service.is_some() %} · <a href="{{ action }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}</p>
+<h1 tabindex="-1">{{ t.get_with("at-home-of", "name", name) }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(service) = service %}
+<p>{{ service.agreement }}</p>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ service.row_version }}">
+  <p class="form-hint">{{ kept_for }}</p>
+  <button type="submit" name="acao" value="concordou">{% if service.to_ask %}{{ t.get("at-home-agreed") }}{% else %}{{ t.get("at-home-agreed-again") }}{% endif %}</button>
+</form>
+<section aria-labelledby="home-visits">
+<h2 id="home-visits">{{ t.get("at-home-visits") }}</h2>
+{% if service.visits.is_empty() %}<p class="muted">{{ t.get("at-home-no-visits") }}</p>{% else %}<p class="muted"><span data-order>{{ t.get("at-home-visits-order") }}</span></p>{% endif %}
+{% for visit in service.visits %}<details{% if visit.warns %} open{% endif %}><summary>{{ visit.name }} · {{ visit.helped }}</summary>
+{% include "home_delivery_visit_form.html" %}</details>
+{% endfor %}
+{% if let Some(visit) = service.new_visit %}<h3>{{ t.get("at-home-visit-new") }}</h3>
+{% include "home_delivery_visit_form.html" %}{% endif %}
+</section>
+<section aria-labelledby="home-plan">
+<h2 id="home-plan">{{ t.get("at-home-plan") }}</h2>
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if plan.warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ service.row_version }}">
+{% include "home_delivery_plan_fields.html" %}
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("cash-registers-save") }}</button></div>
+</form>
+</section>
+<details><summary>{{ t.get("at-home-end") }}</summary>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ service.row_version }}">
+  <p>{{ t.get("at-home-ending") }}</p>
+  <button type="submit" name="acao" value="encerrar" class="danger">{{ t.get("at-home-end-confirm") }}</button>
+</form></details>
+{% else %}
+<p>{{ t.get("at-home-join-hint") }}</p>
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if plan.warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+{% include "home_delivery_plan_fields.html" %}
+  <label><input type="checkbox" name="concorda" value="1" required aria-describedby="home-kept-for"> {{ t.get("at-home-agrees") }}</label>
+  <p class="form-hint" id="home-kept-for">{{ kept_for }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="entrar">{{ t.get("at-home-join") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

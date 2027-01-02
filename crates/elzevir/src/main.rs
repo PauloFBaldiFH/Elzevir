@@ -77,6 +77,7 @@ mod koha_currencies_cli;
 mod koha_dump_id;
 mod koha_guarantors_cli;
 mod koha_harvest_servers_cli;
+mod koha_home_delivery_cli;
 mod koha_interlibrary_cli;
 mod koha_invoice_files_cli;
 mod koha_invoices_cli;
@@ -1278,6 +1279,8 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_cash_desk(Arc::clone(store) as _)
         .with_sales_desk(Arc::clone(store) as _)
         .with_rotations(Arc::clone(store) as _)
+        .with_edi(Arc::clone(store) as _)
+        .with_home_delivery(Arc::clone(store) as _)
         .with_article_copies(Arc::clone(store) as _)
         .with_self_service(elzevir_web::SelfServiceDesk::new(
             Arc::clone(store) as _,

@@ -1,0 +1,10 @@
+{# A visit to a patron's home, new or kept (home-delivery.md, item 9). #}
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if visit.warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(id) = visit.id %}<input type="hidden" name="visita" value="{{ id }}"><input type="hidden" name="versao" value="{{ visit.row_version }}">{% endif %}
+  <label>{{ t.get("at-home-visit-day") }} <input type="date" name="data" value="{{ visit.day }}" required></label>
+  <label>{{ t.get("at-home-visit-part") }} <select name="parte">{% for part in visit.parts %}<option value="{{ part.value }}"{% if part.selected %} selected{% endif %}>{{ part.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("at-home-chooser") }} <select name="escolhe"><option value="">{{ t.get("at-home-nobody-yet") }}</option>{% for one in visit.choosers %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("at-home-deliverer") }} <select name="leva"><option value="">{{ t.get("at-home-nobody-yet") }}</option>{% for one in visit.deliverers %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <div class="form-actions">{% if visit.id.is_some() %}<button type="submit" name="acao" value="mudar-visita">{{ t.get("at-home-visit-save") }}</button> <button type="submit" name="acao" value="tirar-visita" class="danger" formnovalidate>{{ t.get("at-home-visit-remove") }}</button>{% else %}<button type="submit" name="acao" value="nova-visita">{{ t.get("at-home-visit-add") }}</button>{% endif %}</div>
+</form>

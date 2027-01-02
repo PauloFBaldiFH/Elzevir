@@ -251,6 +251,8 @@ fn built() -> Site {
         Arc::clone(&store) as _,
     ))
     .with_rotations(Arc::clone(&store) as _)
+    .with_edi(Arc::clone(&store) as _)
+    .with_home_delivery(Arc::clone(&store) as _)
     .with_article_copies(Arc::clone(&store) as _)
     .with_course_desk(Arc::clone(&store) as _)
     .with_online_collection(Arc::clone(&store) as _)
@@ -460,6 +462,9 @@ impl Site {
         if route.starts_with("/equipe/circulacao/pedidos-de-devolucao") {
             return route.replace("{hold}", "1");
         }
+        if route.starts_with("/equipe/aquisicao/edi") {
+            return route.replace("{message}", "1").replace("{connection}", "1");
+        }
         if route.starts_with("/equipe/admin/rodizios") {
             return route.replace("{rotation}", "1");
         }
@@ -468,7 +473,7 @@ impl Site {
         {
             return route.replace("{sale}", "1").replace("{article}", "1");
         }
-        if route.starts_with("/equipe/admin/estacoes") {
+        if route.starts_with("/equipe/admin/estacoes") || route.contains("/entrega-em-casa") {
             return route.replace("{id}", "1");
         }
         if route.starts_with("/equipe/circulacao/parceiras") {

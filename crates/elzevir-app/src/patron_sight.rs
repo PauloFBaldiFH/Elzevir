@@ -80,6 +80,8 @@ pub fn named(command: &WriteCommand) -> Named<'_> {
         patrons(command)
     } else if let WriteCommand::Circulation(command) = command {
         circulation(command)
+    } else if let WriteCommand::HomeDelivery(command) = command {
+        Named::patron(command.patron())
     } else if let WriteCommand::CardBatches(
         CardBatchCommand::Create { patrons, .. } | CardBatchCommand::Add { patrons, .. },
     ) = command

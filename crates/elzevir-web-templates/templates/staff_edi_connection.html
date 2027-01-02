@@ -1,0 +1,30 @@
+{# A connection with a vendor (docs/specs/acquisitions/edifact.md, items 25 to 27). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/aquisicao/edi/conexoes">{{ t.get("edi-connections") }}</a>{% if kept.is_some() %} · <a href="{{ action }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}</p>
+<h1 tabindex="-1">{{ heading }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(kept) = kept %}<input type="hidden" name="versao" value="{{ kept.row_version }}">{% endif %}
+  <label>{{ t.get("edi-description") }} <input type="text" name="descricao" value="{{ description }}" maxlength="100" required autofocus></label>
+  <label>{{ t.get("edi-vendor") }} <select name="fornecedor" required><option value="">{{ t.get("edi-vendor-choose") }}</option>{% for vendor in vendors %}<option value="{{ vendor.id }}"{% if vendor.selected %} selected{% endif %}>{{ vendor.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("edi-code") }} <input type="text" name="codigo" value="{{ code }}" maxlength="35" required aria-describedby="edi-code-hint"></label>
+  <p class="form-hint" id="edi-code-hint">{{ t.get("edi-code-hint") }}</p>
+  <label>{{ t.get("edi-given-by") }} <select name="dado_por">{% for one in given_by %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <fieldset><legend>{{ t.get("edi-comes") }}</legend>{% for kind in kinds %}<label><input type="checkbox" name="vem" value="{{ kind.value }}"{% if kind.selected %} checked{% endif %}> {{ kind.name }}</label>{% endfor %}</fieldset>
+  <label><input type="checkbox" name="ligada" value="1"{% if on %} checked{% endif %}> {{ t.get("edi-connection-on") }}</label>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("cash-registers-save") }}</button></div>
+</form>
+{% if let Some(kept) = kept %}<p class="muted">{{ kept.messages }}</p>
+{% if kept.removable %}<details><summary>{{ t.get("edi-connection-remove") }}</summary>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ kept.row_version }}">
+  <p>{{ t.get("edi-connection-removing") }}</p>
+  <button type="submit" name="acao" value="remover" class="danger">{{ t.get("edi-connection-remove-confirm") }}</button>
+</form></details>{% endif %}{% endif %}
+</div>
+{% endblock %}

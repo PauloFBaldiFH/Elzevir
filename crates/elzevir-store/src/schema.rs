@@ -1962,6 +1962,11 @@ const MIGRATIONS: &[&str] = &[
     // 537: the relations between authorities the library writes (authorities.md, items 118
     // to 124).
     include_str!("authority_own_relations.sql"),
+    // 538: the connections with vendors, the codes of the library and the messages received
+    // (edifact.md, items 25 to 34).
+    include_str!("edi.sql"),
+    // 539: who gets books at home, who helps, and the visits (home-delivery.md, items 3 to 12).
+    include_str!("home_delivery.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2336,6 +2341,8 @@ const SELF_SERVICE_VERSION: i64 = 524;
 const SALES_VERSION: i64 = 528;
 /// The migration of the rotations, and of the choice of limiting the Items of each branch.
 const ROTATIONS_VERSION: i64 = 533;
+/// The migration of the books taken home, and of how long the library keeps what it knows.
+const HOME_DELIVERY_VERSION: i64 = 539;
 /// The migration that links the hosts and parts again by the rules of today.
 const HOSTS_AGAIN_VERSION: i64 = 489;
 /// The migration of the notes and the records the public does not see.

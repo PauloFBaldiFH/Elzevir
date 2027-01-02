@@ -57,6 +57,14 @@ fn still_open(connection: &Connection, module: Module) -> rusqlite::Result<Optio
             crate::bookings::count(connection)?,
             ModuleRefusal::OpenBookings,
         ),
+        Module::Edi => (
+            crate::edi::waiting(connection)?,
+            ModuleRefusal::WaitingMessages,
+        ),
+        Module::HomeDelivery => (
+            crate::home_delivery::in_service(connection)?,
+            ModuleRefusal::PatronsAtHome,
+        ),
         Module::ArticleCopies => (
             crate::interlibrary::open_copies(connection)?,
             ModuleRefusal::OpenCopies,
@@ -148,6 +156,8 @@ pub(crate) fn apply(
         | Module::SelfService
         | Module::Sales
         | Module::Rotation
+        | Module::Edi
+        | Module::HomeDelivery
         | Module::ArticleCopies
         | Module::StaffApi
         | Module::AcademicDeposits => write(),
@@ -272,6 +282,10 @@ impl ModuleSettings for ElzevirStore {
                 Module::Bookings => crate::bookings::count(connection).map(ModuleUse::Bookings),
                 Module::Sales => crate::sales::in_use(connection).map(ModuleUse::Sales),
                 Module::Rotation => crate::rotations::in_use(connection).map(ModuleUse::Rotation),
+                Module::Edi => crate::edi::waiting(connection).map(ModuleUse::Edi),
+                Module::HomeDelivery => {
+                    crate::home_delivery::in_service(connection).map(ModuleUse::HomeDelivery)
+                }
                 Module::ArticleCopies => {
                     crate::interlibrary::open_copies(connection).map(ModuleUse::ArticleCopies)
                 }

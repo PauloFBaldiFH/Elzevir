@@ -163,6 +163,8 @@ pub(crate) fn merge(
     crate::serial_alerts::merge(connection, keeper, merged).map_err(StoreError::from)?;
     // Places on routing lists (docs/specs/serials/routing-lists.md, item 19).
     crate::routing_list_privacy::merge(connection, keeper, merged).map_err(StoreError::from)?;
+    // Books at home (docs/specs/circulation/home-delivery.md, item 15).
+    crate::home_delivery::merge(connection, keeper, merged).map_err(StoreError::from)?;
     for sql in DROPPED {
         run(sql, params![merged.0])?;
     }

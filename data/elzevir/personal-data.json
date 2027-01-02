@@ -96,6 +96,46 @@
       "anonymize": "unlink"
     },
     {
+      "table": "home_delivery_profiles",
+      "links": ["patron_id"],
+      "personal": ["weekday", "weeks", "materials", "subjects", "authors", "note", "agreed_on", "until"],
+      "other": ["row_version"],
+      "export": ["home_delivery"],
+      "movement": {},
+      "anonymize": "delete",
+      "why": "All of it goes with the service, at the end of the agreement or when the patron is anonymized, and the audit log no longer says whose it was (home-delivery.md, items 6, 7, 15 and 16)."
+    },
+    {
+      "table": "home_delivery_helpers",
+      "links": ["patron_id"],
+      "personal": [],
+      "other": ["chooses", "delivers"],
+      "export": ["home_delivery_helper"],
+      "movement": {},
+      "anonymize": "delete",
+      "why": "Who helps leaves every visit, and the audit log (home-delivery.md, items 8 and 15)."
+    },
+    {
+      "table": "home_delivery_visits",
+      "links": ["patron_id"],
+      "personal": ["day", "part"],
+      "other": ["id", "row_version"],
+      "export": ["home_delivery_visits"],
+      "movement": {},
+      "anonymize": "delete",
+      "why": "A past visit goes after the days of the library's choice, and every one with the service (home-delivery.md, items 6 and 12)."
+    },
+    {
+      "table": "home_delivery_visit_helpers",
+      "links": ["patron_id"],
+      "personal": [],
+      "other": ["visit_id", "task"],
+      "export": ["home_delivery_helper"],
+      "movement": {},
+      "anonymize": "delete",
+      "why": "The visit stays and asks for somebody else (home-delivery.md, item 8)."
+    },
+    {
       "table": "ended_holds",
       "links": ["patron_id"],
       "personal": [],
