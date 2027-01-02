@@ -11,6 +11,13 @@ const BETWEEN = 50;
 /** How long the second press has to leave too, in milliseconds. */
 const PATIENCE = 60;
 
+/**
+ * How long the first answer is kept back, in milliseconds. At times the browser holds the page
+ * still until the answer comes: were the answer to wait for the second press, neither would
+ * ever come.
+ */
+const HELD = 2_000;
+
 /** How long a page may take to answer the presses at all, in milliseconds. */
 const STUCK = 15_000;
 
@@ -51,9 +58,10 @@ async function press([{ at, place }, between]) {
 }
 
 /**
- * How many times each button of the page `open` opens sends before its first answer comes, when
- * it is pressed twice: `{ does, count }`, where 0 is a form its own script did not let go. A page
- * that stops is opened again and asked once more, and fails the check when it stops again.
+ * How many times each button of the page `open` opens sends when it is pressed twice, the answer
+ * to the first press kept back for `HELD`: `{ does, count }`, where 0 is a form its own script
+ * did not let go. A page that stops is opened again and asked once more, and fails the check
+ * when it stops again.
  */
 export async function leavesOnce(page, open) {
   let sent = 0;
@@ -62,7 +70,7 @@ export async function leavesOnce(page, open) {
   await page.route("**/*", async (route) => {
     if (route.request().method() !== "POST") return route.continue().catch(() => {});
     sent++;
-    await answer?.promise;
+    await Promise.race([answer?.promise, new Promise((done) => setTimeout(done, HELD))]);
     // The browser stays on the page, as when what came was nothing to show.
     await route.fulfill({ status: 204 }).catch(() => {});
   });
@@ -88,8 +96,9 @@ export async function leavesOnce(page, open) {
   await open();
   for (const button of await page.evaluate(buttons, DRAWS)) {
     let count = await times(button, false);
-    // What an earlier button did to the page may have kept this one from answering for itself.
-    if (count === null || (count !== 1 && found.length > 0)) {
+    // What an earlier button did to the page may have kept this one from answering for itself, and
+    // a page that stood still pressed again after the answer, when it may send again.
+    if (count !== 1) {
       await open();
       count = await times(button, true);
     }
