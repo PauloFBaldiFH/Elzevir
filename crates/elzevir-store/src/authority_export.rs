@@ -10,14 +10,17 @@ use elzevir_app::authority_export::{
     AuthorityLinkOut, AuthorityPosition, AuthorityRecordSource, AuthoritySelection, DEFAULT_AGENCY,
     Original, StoredAuthority,
 };
+use elzevir_app::authority_page::AuthorityNote;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{AuthorityLink, CatalogReadError, NewSubject};
 use elzevir_app::import::authority::{ControlKey, original_record};
+use elzevir_domain::authority_note::AuthorityNoteKind;
 use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AgentId, AgentKind, AuthorityLinkKind, SubjectId, SubjectKind};
 use elzevir_marc::{Field, Record};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::authority_notes;
 use crate::catalog::{ReadFailure, name_parts_of_column, subdivisions_of_column};
 use crate::{ElzevirStore, StoreError};
 
@@ -419,8 +422,40 @@ impl<'c> Batch<'c> {
                 )?
                 .query_map([row.id], |row| row.get(0))?
                 .collect::<Result<_, _>>()?,
+            notes: self.notes(
+                Some(row.id),
+                row.agent.as_ref().map(|agent| agent.0),
+                Some(row.subject),
+            )?,
             original,
         })
+    }
+
+    /// The notes and facts of an authority: those its record came with, but for the
+    /// sources, and then those the library wrote (authorities.md, item 115).
+    fn notes(
+        &self,
+        node: Option<i64>,
+        agent: Option<i64>,
+        subject: Option<i64>,
+    ) -> Result<Vec<AuthorityNote>, ReadFailure> {
+        let mut notes = match node {
+            Some(node) => authority_notes::of_record(self.c, node)?,
+            None => Vec::new(),
+        };
+        notes.retain(|note| note.kind != AuthorityNoteKind::Source);
+        let linked = [
+            agent.map(|id| LinkedAuthority::Agent(AgentId(id))),
+            subject.map(|id| LinkedAuthority::Subject(SubjectId(id))),
+        ];
+        for authority in linked.into_iter().flatten() {
+            for note in authority_notes::of(self.c, authority)? {
+                if !notes.contains(&note) {
+                    notes.push(note);
+                }
+            }
+        }
+        Ok(notes)
     }
 
     /// The first record with `key`, of any installation (item 10).
@@ -723,7 +758,7 @@ impl<'c> Batch<'c> {
                 ),
                 self.free_key(format!("agent-{id}"))?,
                 form,
-                variants,
+                (variants, self.notes(None, Some(id), subject)?),
             ));
         }
         Ok(())
@@ -784,7 +819,7 @@ impl<'c> Batch<'c> {
                 ),
                 self.free_key(format!("subject-{id}"))?,
                 form,
-                variants,
+                (variants, self.notes(None, None, Some(id))?),
             ));
         }
         Ok(())
@@ -874,7 +909,7 @@ fn made_here(
     (position, entity): (AuthorityPosition, LinkedAuthority),
     key: ControlKey,
     form: NewSubject,
-    variants: Vec<NewSubject>,
+    (variants, notes): (Vec<NewSubject>, Vec<AuthorityNote>),
 ) -> StoredAuthority {
     StoredAuthority {
         position,
@@ -887,6 +922,7 @@ fn made_here(
         links: Vec::new(),
         local_links: BTreeMap::new(),
         sources: Vec::new(),
+        notes,
         original: Original::Missing,
     }
 }

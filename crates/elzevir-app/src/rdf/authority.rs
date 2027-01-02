@@ -4,6 +4,7 @@
 //! authorized form, its variant forms, what identifies it elsewhere, the authorities it
 //! refers to and its sources. It is written from the model alone.
 
+use elzevir_domain::authority_note::AuthorityNoteKind;
 use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AuthorityLinkKind, NamePartKind};
 
@@ -54,10 +55,26 @@ pub fn authority_graph(authority: &StoredAuthority, base: &IriBase) -> Node {
         scheme.label(thesaurus);
         node.add_mads("isMemberOfMADSScheme", nested(scheme));
     }
-    for citation in &authority.sources {
+    let written = authority
+        .notes
+        .iter()
+        .filter(|note| note.kind == AuthorityNoteKind::Source)
+        .map(|note| &note.text);
+    for citation in authority.sources.iter().chain(written) {
         let mut source = Node::mads("Source");
         source.add_mads("citationSource", literal(citation));
         node.add_mads("hasSource", nested(source));
+    }
+    for note in &authority.notes {
+        // `historyNote` is the history of the heading, not of who it names; the facts are
+        // not in this format (authorities.md, item 117).
+        let property = match note.kind {
+            AuthorityNoteKind::Biography => "note",
+            AuthorityNoteKind::Scope => "scopeNote",
+            AuthorityNoteKind::Staff => "editorialNote",
+            AuthorityNoteKind::Source | AuthorityNoteKind::Fact(_) => continue,
+        };
+        node.add_mads(property, literal(&note.text));
     }
     node
 }

@@ -175,6 +175,12 @@ fn three_letters_find_headings_and_variant_forms_and_enter_opens_the_list() {
     assert!(main.contains(">Quaresma, Íris</a>"), "{main}");
     assert!(main.contains("Also known as: Quintal, Iris"), "{main}");
     assert!(main.contains("1–1 of 1"), "{main}");
+    // To its page, and to a new one with what was typed (authorities.md, items 105 and 106).
+    assert!(main.contains("/ficha\""), "{main}");
+    assert!(
+        main.contains(r#"href="/equipe/acervo/autoridades/nova?nome=qui""#),
+        "{main}"
+    );
     assert!(
         main.contains(r#"id="authority-query" name="q" value="qui" maxlength="200" autocomplete="off" autofocus"#),
         "{main}"

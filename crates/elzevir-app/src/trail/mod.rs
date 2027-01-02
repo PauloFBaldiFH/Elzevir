@@ -644,6 +644,8 @@ pub struct AuthorityEdited {
     pub terms: Option<Vec<String>>,
     /// Its own identifiers, none when it lost them all.
     pub identifiers: Option<Vec<String>>,
+    /// What the library wrote of it (authorities.md, item 114).
+    pub text: Option<crate::authority_page::AuthorityText>,
 }
 
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
@@ -665,6 +667,11 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
         return without_patron(entry);
     };
+    if let WriteCommand::Catalog(catalog) = &command
+        && let Some(line) = records::authority(catalog, earlier)
+    {
+        return line;
+    }
     match &command {
         WriteCommand::Circulation(circulation) => circulation_line(entry, circulation),
         WriteCommand::Offline(crate::offline::OfflineCommand::Apply(line)) => {
@@ -717,14 +724,6 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: marks.keep,
         },
-        WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(update)) => {
-            records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
-                .unwrap_or_else(|| done(None))
-        }
-        WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateSubject(update)) => {
-            records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
-                .unwrap_or_else(|| done(None))
-        }
         WriteCommand::Catalog(
             crate::catalog::CatalogCommand::CreateBranch { name }
             | crate::catalog::CatalogCommand::CreatePolicy { name },

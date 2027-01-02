@@ -121,6 +121,7 @@ fn view(t: &I18n, row: &UnusedAuthority) -> UnusedAuthorityView {
             .flatten()
             .collect::<Vec<_>>()
             .join(" · "),
+        page: crate::authority_page::address(row.authority),
         key: key(row),
     }
 }

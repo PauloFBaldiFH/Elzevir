@@ -29,7 +29,8 @@ The authority file is the library's own work: names told apart, variant forms ga
 
 11. **From its original.** A record with a MARC21 original (ISO 2709, MARCXML, mnemonic text or a row of Koha's `auth_header`) keeps its fields, in their order, notes and fields Elzevir does not read included, and only what differs from the model is rewritten:
     - the `1XX`, when the authority was renamed: the heading's subfields are written again and the others stay;
-    - a `4XX` more for each variant form the authority gained (from merges, [authority merge](authority-merge.md), item 5, or the old form of a corrected heading, [authorities](authorities.md), item 46), after the ones it has;
+    - a `4XX` more for each variant form the authority gained (from merges, [authority merge](authority-merge.md), item 5, or the old form of a corrected heading, [authorities](authorities.md), item 46, or typed on its page, item 107), after the ones it has;
+    - a field more for each note and fact the library wrote of it ([authorities](authorities.md), item 115), after all the fields it has;
     - each `5XX` that is a link: `$0` holds the key of the record it leads to, and the heading follows that authority when it was changed here;
     - `008/11` and `040 $f`, when the subject gained a thesaurus;
     - `001`, `003` and the leader's coding (UTF-8), when they differ.
@@ -39,18 +40,19 @@ The authority file is the library's own work: names told apart, variant forms ga
     - `040 $a` and `$c` with the agency of the record, and `$f` with the subject's thesaurus;
     - the heading in `100`, `110`, `111`, `130`, `148`, `150`, `151` or `155`, cut into its subfields as the catalog export cuts it;
     - its variant forms as `4XX`, its links as `5XX` with `$0` and, for a broader or a narrower heading, `$w` `g` or `h`, and its sources as `670`;
+    - its other notes and its facts, those of its record and those the library wrote, in the fields of [authorities](authorities.md), item 115;
     - the identifiers its headings carry in the catalog: an address as `024 7_ $a … $2 uri`, with `$1` when it names the entity itself and `$0` when it names a record; a control number with its agency as `035 $a`; anything else as `024 8_ $a`. The authority format has no `$0` or `$1` in the `1XX`.
 14. **The thesaurus** goes in `008/11` when the format has a code for it (`a` lcsh, `b` lcac, `c` mesh, `d` nal, `k` cash, `r` aat, `s` sears, `v` rvm), else `z`, and always in `040 $f`.
 
 ### RDF
 
-18. **MADS/RDF, from the model alone.** Every authority of items 7 and 8 is one `madsrdf:Authority`, in the same order. The stored MARC record is not consulted, as in the catalog's BIBFRAME export: a note or a qualified `5XX` that only the original holds goes out in MARC21 and not here, and an original that cannot be read stops nothing.
+18. **MADS/RDF, from the model alone.** Every authority of items 7 and 8 is one `madsrdf:Authority`, in the same order. The stored MARC record is not consulted, as in the catalog's BIBFRAME export: a field Elzevir does not read or a qualified `5XX` that only the original holds goes out in MARC21 and not here, and an original that cannot be read stops nothing.
 19. **Its IRI** is `BASE/authorities/agents/N`, after the agent it names, or `BASE/authorities/subjects/N` when it names none. It does not change when the authority is renamed, nor with `--agency`.
 20. **Its class** is the one of its heading: `PersonalName`, `FamilyName`, `CorporateName`, `ConferenceName`, `Title`, `Temporal`, `Topic`, `Geographic` or `GenreForm`; `ComplexSubject` for a subject with subdivisions, and `NameTitle` for a name with a title. The text is the `madsrdf:authoritativeLabel`. A name with parts has them as a `madsrdf:elementList`; a complex subject and a name with a title have their parts as a `madsrdf:componentList`, each with its class.
 21. **Each variant form** is a `madsrdf:hasVariant` with a `madsrdf:Variant` of its own class, its `madsrdf:variantLabel` and its parts.
 22. **What identifies it.** The key it came with (item 7, also when another record has it) is a `madsrdf:hasIdentifier`, with the agency as `madsrdf:idScheme` and the number as `madsrdf:idValue`. The identifiers of its record, or, without a record, of its headings (item 13), follow: an address of the entity itself is `madsrdf:identifiesRWO`, the address of another file's record is `madsrdf:hasExactExternalAuthority`, and anything else is a `madsrdf:hasIdentifier`.
 23. **Each link** (item 11) is a `madsrdf:hasRelatedAuthority` to the IRI of the other authority, also when `--class` leaves that one out. A broader heading is a `madsrdf:hasBroaderAuthority` and a narrower one a `madsrdf:hasNarrowerAuthority` ([authorities](authorities.md), item 74). Any other link says only "see also", so its relation is the general one.
-24. **The thesaurus** is a `madsrdf:isMemberOfMADSScheme` with a `madsrdf:MADSScheme` labelled with its code, and each source a `madsrdf:hasSource` with its `madsrdf:citationSource`.
+24. **The thesaurus** is a `madsrdf:isMemberOfMADSScheme` with a `madsrdf:MADSScheme` labelled with its code, and each source a `madsrdf:hasSource` with its `madsrdf:citationSource`. The other notes go out as [authorities](authorities.md), item 117, says.
 
 ### The staff screen
 

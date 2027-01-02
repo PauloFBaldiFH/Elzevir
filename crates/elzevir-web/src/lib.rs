@@ -29,6 +29,7 @@ mod authority_in_work;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
+mod authority_page;
 mod authority_routes;
 mod authority_station;
 mod authority_unlink;

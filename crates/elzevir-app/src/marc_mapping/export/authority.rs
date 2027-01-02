@@ -2,6 +2,8 @@
 //! An authority back to a MARC21 authority record (docs/specs/catalog/authority-export.md,
 //! items 10 to 14).
 
+use elzevir_domain::author_facts::FactKind;
+use elzevir_domain::authority_note::AuthorityNoteKind;
 use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AuthorityLinkKind, SubjectKind};
 use elzevir_marc::{Field, Record, Subfield, Tag};
@@ -10,7 +12,9 @@ use jiff::civil::Date;
 use super::fields::{data_field, first_index, insert_in_tag_order, set_008, set_subfield};
 use super::heading_subfields;
 use crate::authority_export::{Original, StoredAuthority};
+use crate::authority_page::AuthorityNote;
 use crate::catalog::{AuthorityLink, NewSubject};
+use crate::import::authority::Unit;
 use crate::marc_mapping::authority::HEADING_TAGS;
 use crate::marc_mapping::authority_import;
 use crate::marc_mapping::work::name_codes;
@@ -292,6 +296,13 @@ fn rewrite_forms(out: &mut Record, original: &Record, authority: &StoredAuthorit
         .iter()
         .filter(|variant| !held(variant))
         .map(|variant| form_field(b'4', variant))
+        .chain(
+            authority
+                .notes
+                .iter()
+                .filter(|note| !before.as_ref().is_some_and(|before| says(before, note)))
+                .filter_map(note_field),
+        )
         .collect();
     insert_in_tag_order(out, gained);
     if let Some(thesaurus) = &authority.form.thesaurus
@@ -304,6 +315,43 @@ fn rewrite_forms(out: &mut Record, original: &Record, authority: &StoredAuthorit
         }
         set_thesaurus(out, thesaurus);
     }
+}
+
+/// Whether the original already says `note`.
+fn says(original: &Unit, note: &AuthorityNote) -> bool {
+    match note.kind {
+        AuthorityNoteKind::Source => original.sources.contains(&note.text),
+        AuthorityNoteKind::Fact(kind) => original
+            .facts
+            .iter()
+            .any(|(_, fact)| fact.kind == kind && fact.text == note.text),
+        AuthorityNoteKind::Biography | AuthorityNoteKind::Scope | AuthorityNoteKind::Staff => {
+            original.notes.iter().any(|(_, held)| held == note)
+        }
+    }
+}
+
+/// A note or a fact in its field, where the import reads it (authorities.md, item 115).
+fn note_field(note: &AuthorityNote) -> Option<Field> {
+    let (tag, code) = match note.kind {
+        AuthorityNoteKind::Source => (b"670", b'a'),
+        AuthorityNoteKind::Biography => (b"678", b'a'),
+        AuthorityNoteKind::Scope => (b"680", b'i'),
+        AuthorityNoteKind::Staff => (b"667", b'a'),
+        AuthorityNoteKind::Fact(fact) => match fact {
+            FactKind::BirthPlace => (b"370", b'a'),
+            FactKind::DeathPlace => (b"370", b'b'),
+            FactKind::Address => (b"371", b'a'),
+            FactKind::Email => (b"371", b'm'),
+            FactKind::Web => (b"371", b'u'),
+            FactKind::Activity => (b"372", b'a'),
+            FactKind::Group => (b"373", b'a'),
+            FactKind::Occupation => (b"374", b'a'),
+            // The identifiers go in `024` and `035`.
+            FactKind::Identifiers => return None,
+        },
+    };
+    Some(data_field(*tag, *b"  ", &[(code, &note.text)]))
 }
 
 /// `008/11` and `040 $f` (item 14).
@@ -383,6 +431,7 @@ fn from_model(authority: &StoredAuthority, today: Date) -> Record {
             .iter()
             .map(|source| data_field(*b"670", *b"  ", &[(b'a', source)])),
     );
+    fields.extend(authority.notes.iter().filter_map(note_field));
     insert_in_tag_order(&mut out, fields);
     if let Some(thesaurus) = &form.thesaurus {
         set_thesaurus(&mut out, thesaurus);

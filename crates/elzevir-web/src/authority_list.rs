@@ -82,6 +82,7 @@ pub(crate) async fn list(
             rows: Vec::new(),
             previous: None,
             next: None,
+            new: None,
             export: None,
         });
     }
@@ -105,6 +106,7 @@ pub(crate) async fn list(
                 rows: Vec::new(),
                 previous: None,
                 next: None,
+                new: None,
                 export: None,
             }),
         )
@@ -112,6 +114,10 @@ pub(crate) async fn list(
     };
     let cataloguer = catalogues(&state, &session);
     let mut shown = page_of(t, query, &list, page, cataloguer);
+    shown.new = cataloguer.then(|| {
+        let new = crate::authority_page::NEW;
+        format!("{new}?nome={}", url_encode(shown.query.trim()))
+    });
     for (row, uses) in shown.rows.iter_mut().zip(uses) {
         row.uses = uses.map(|uses| uses_text(t, uses));
     }
@@ -197,6 +203,7 @@ fn page_of<'a>(
             .collect(),
         previous,
         next,
+        new: None,
         export: None,
         query,
     }
@@ -244,6 +251,7 @@ fn row_of(t: &I18n, row: &ListedAuthority, cataloguer: bool) -> AuthorityRow {
         also: (!row.variants.is_empty())
             .then(|| t.get_with("authority-list-also", "forms", &row.variants.join(" · "))),
         uses: None,
+        page: cataloguer.then(|| crate::authority_page::address(row.authority)),
         history: cataloguer.then_some(history),
     }
 }

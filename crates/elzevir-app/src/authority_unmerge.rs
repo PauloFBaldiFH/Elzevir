@@ -6,6 +6,7 @@
 use elzevir_domain::catalog::WorkId;
 use serde::{Deserialize, Serialize};
 
+use crate::authority_page::AuthorityNote;
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::AuthorityLink;
 
@@ -174,6 +175,24 @@ pub struct Joined<T> {
     pub after: Vec<T>,
 }
 
+// Written by hand, so that a list of anything has one.
+impl<T> Default for Joined<T> {
+    fn default() -> Self {
+        Self {
+            before: Vec::new(),
+            after: Vec::new(),
+        }
+    }
+}
+
+impl<T> Joined<T> {
+    /// Whether the merge found nothing and left nothing.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.before.is_empty() && self.after.is_empty()
+    }
+}
+
 impl<T: Clone + PartialEq> Joined<T> {
     /// What the merge added.
     #[must_use]
@@ -222,6 +241,9 @@ pub struct AuthorityManifest {
     pub search_terms: Joined<String>,
     /// The identifiers of the one kept that are its own.
     pub identifiers: Joined<AuthorityLink>,
+    /// The notes and facts the library wrote of the one kept.
+    #[serde(default, skip_serializing_if = "Joined::is_empty")]
+    pub notes: Joined<AuthorityNote>,
     /// The identifiers taken from the authority record of either, which its original says.
     pub withdrawn: Vec<AuthorityLink>,
     /// The authority record that moved, by its number.
@@ -251,6 +273,9 @@ pub struct RemovedAuthority {
     pub search_terms: Vec<String>,
     /// The identifiers of its own, in order.
     pub identifiers: Vec<AuthorityLink>,
+    /// The notes and facts the library wrote of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<AuthorityNote>,
     /// What only a subject has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<RemovedSubject>,

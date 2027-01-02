@@ -73,6 +73,8 @@
 /equipe/leitores/{id}/reservas/{hold}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/leitores/{id}/conta/{line}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridade/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
+/equipe/acervo/autoridade/{id}/ficha	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo/assunto/{id}/ficha	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/assunto/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doacoes/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/aquisicao/doadores/{id}/historico	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
@@ -193,6 +195,7 @@
 /equipe/acervo/lixeira/{deletion}	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/lixeira/{deletion}/para-sempre	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/autoridades	yes	yes	yes	n/a	yes	n/a	n/a	n/a	n/a	yes
+/equipe/acervo/autoridades/nova	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
 /equipe/acervo/autoridades/duplicadas	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridades/sem-registro	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/autoridades/sem-uso	yes	yes	yes	n/a	yes	yes:crates/elzevir-web/tests/staff_catalog/unused_authorities.rs	yes	yes	yes	yes

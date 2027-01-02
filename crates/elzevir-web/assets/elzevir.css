@@ -1656,6 +1656,13 @@ a.card-works { text-decoration: none; }
 .unused-name .badge-icon { width: 16px; height: 16px; flex: none; align-self: center; color: var(--auth-accent); }
 .unused-authority form { margin: 0 0 0 auto; }
 .unused-authority form button { min-height: 0; padding: 4px 10px; font-size: 0.85rem; }
+/* The page of an authority (authorities.md, items 105 to 111): a label, its hint and one
+   thing on each line. */
+.authority-page-form { display: grid; gap: 14px; max-width: 46rem; }
+.authority-page-form fieldset { display: grid; gap: 12px; }
+.authority-field { display: grid; gap: 4px; margin: 0; min-width: 0; }
+.authority-field textarea, .authority-field input { width: 100%; box-sizing: border-box; }
+.authority-page dd { overflow-wrap: anywhere; }
 /* The list of authorities of the top bar's Authorities scope (authorities.md, items 36
    to 39): a tab per class, then the rows as the unused authorities list draws them. */
 .authority-tabs { display: flex; gap: 16px; margin: 8px 0; }

@@ -101,6 +101,7 @@ fn project(
         identifiers: Vec::new(),
         heading_use: None,
         facts: Vec::new(),
+        notes: Vec::new(),
         unprojected: Vec::new(),
         original: Vec::new(),
         offset,

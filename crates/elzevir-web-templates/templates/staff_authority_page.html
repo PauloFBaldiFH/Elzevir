@@ -1,0 +1,74 @@
+{% extends "staff_base.html" %}
+{% block scope %}autoridades{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% macro lines(field) %}
+  <p class="authority-field">
+    <label for="authority-{{ field.name }}">{{ field.label }}</label>
+    {% if let Some(hint) = field.hint %}<span class="form-hint" id="authority-{{ field.name }}-hint">{{ hint }}</span>{% endif %}
+    <textarea id="authority-{{ field.name }}" name="{{ field.name }}" rows="{{ field.rows }}"{% if field.error.is_some() %} aria-invalid="true" aria-describedby="authority-{{ field.name }}-error"{% else if field.hint.is_some() %} aria-describedby="authority-{{ field.name }}-hint"{% endif %}>{{ field.value }}</textarea>
+    {% if let Some(error) = field.error %}<span class="form-error" id="authority-{{ field.name }}-error" role="alert">{{ error }}</span>{% endif %}
+  </p>
+{% endmacro %}
+{% block content %}
+<div class="patrons authority-page">
+<p><a href="/equipe/acervo/autoridades">{{ t.get("authority-page-back") }}</a></p>
+<h1>{% if let Some(stored) = stored %}<svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ stored.icon }}"></use></svg> {% endif %}{{ title }}</h1>
+{% if let Some(stored) = stored %}
+<p class="muted">{{ stored.class }} · {{ stored.works }}{% if let Some(catalog) = stored.catalog %} · <a href="{{ catalog }}">{{ t.get("authority-page-catalog") }}</a>{% endif %} · <a href="{{ stored.history }}">{{ t.get("history-heading") }}</a></p>
+{% else %}
+<p class="form-hint">{{ t.get("authority-new-hint") }}</p>
+{% endif %}
+{% if saved %}<p class="codes-alert codes-saved" role="status">{{ t.get("authority-page-saved") }}</p>{% endif %}
+{% if let Some(refused) = refused %}<p class="form-error" role="alert">{{ refused.text }}{% if let Some(other) = refused.other %} <a href="{{ other }}">{{ t.get("authority-page-other") }}</a>{% endif %}</p>{% endif %}
+<form method="post" action="{{ action }}" class="authority-page-form" data-leave-warning{% if refused.is_some() || heading_error.is_some() %}="typed"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(stored) = stored %}<input type="hidden" name="version" value="{{ stored.version }}">{% endif %}
+  {% if !classes.is_empty() %}
+  <p class="authority-field">
+    <label for="authority-class">{{ t.get("authority-page-class") }}</label>
+    <select id="authority-class" name="classe" required>
+      {% for class in classes %}<option value="{{ class.value }}"{% if class.chosen %} selected{% endif %}>{{ class.label }}</option>{% endfor %}
+    </select>
+  </p>
+  {% endif %}
+  {% if stored.is_none() || self.renames() %}
+  <p class="authority-field">
+    <label for="authority-heading">{{ t.get("staff-field-authorized-name") }}</label>
+    <input id="authority-heading" name="nome" value="{{ heading }}" maxlength="2000" required autocomplete="off"{% if stored.is_none() %} autofocus{% endif %}{% if heading_error.is_some() %} aria-invalid="true" aria-describedby="authority-heading-error"{% endif %}>
+    {% if let Some(error) = heading_error %}<span class="form-error" id="authority-heading-error" role="alert">{{ error }}</span>{% endif %}
+  </p>
+  {% endif %}
+  {% if stored.is_none() %}
+  <p class="authority-field">
+    <label for="authority-thesaurus">{{ t.get("authority-page-thesaurus") }}</label>
+    <input id="authority-thesaurus" name="tesauro" value="{{ thesaurus }}" maxlength="60" autocomplete="off">
+  </p>
+  {% endif %}
+  {% call lines(variants) %}{% endcall %}
+  <fieldset>
+    <legend>{{ t.get("authority-page-notes") }}</legend>
+    {% for field in notes %}{% call lines(field) %}{% endcall %}{% endfor %}
+  </fieldset>
+  {% if !facts.is_empty() %}
+  <fieldset>
+    <legend>{{ t.get("authority-page-facts") }}</legend>
+    {% if stored.is_none() %}<p class="form-hint">{{ t.get("authority-page-facts-hint") }}</p>{% endif %}
+    {% for field in facts %}{% call lines(field) %}{% endcall %}{% endfor %}
+  </fieldset>
+  {% endif %}
+  <p class="form-actions"><button type="submit">{{ t.get("authority-page-save") }}</button></p>
+</form>
+{% if let Some(stored) = stored %}{% if !stored.record.is_empty() %}
+<section aria-labelledby="authority-record">
+  <h2 id="authority-record">{{ t.get("authority-page-record") }}</h2>
+  <p class="form-hint">{{ t.get("authority-page-record-hint") }}</p>
+  <dl>
+  {% for part in stored.record %}
+    <dt>{{ part.label }}</dt>
+    {% for line in part.lines %}<dd>{{ line }}</dd>{% endfor %}
+  {% endfor %}
+  </dl>
+</section>
+{% endif %}{% endif %}
+</div>
+{% endblock %}

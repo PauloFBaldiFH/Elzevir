@@ -237,7 +237,6 @@ fn what_has_a_screen_is_not_marked_coming_soon() {
     // What the markers stood for answers nothing, so nothing points there.
     for nothing in [
         "/equipe/autoridades",
-        "/equipe/acervo/autoridades/nova",
         "/equipe/ferramentas",
         "/equipe/chat",
         "/equipe/agenda",
@@ -247,6 +246,9 @@ fn what_has_a_screen_is_not_marked_coming_soon() {
         assert_eq!(status(&answer), "404", "{nothing}: {answer}");
         assert!(!home.contains(&format!(r#"href="{nothing}""#)), "{nothing}");
     }
+    // One of them has its screen since (authorities.md, item 105).
+    let answer = request(address, "GET", "/equipe/acervo/autoridades/nova", &adm, "");
+    assert_eq!(status(&answer), "200", "{answer}");
     // Staff who do not keep the lists or create subscriptions get neither entry.
     let cir = sign_in(address, "cir");
     let home = request(address, "GET", "/equipe", &cir, "");

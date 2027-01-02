@@ -13,6 +13,7 @@
 </form>
 {% if !tabs.is_empty() %}<nav class="authority-tabs" aria-label="{{ t.get("authority-list-classes") }}">{% for tab in tabs %}<a href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.text }}</a>{% endfor %}</nav>{% endif %}
 <p id="authority-total" class="muted" role="status"{% if !rows.is_empty() %} data-order{% endif %}>{{ status }}</p>
+{% if let Some(new) = new %}<p><a href="{{ new }}">{{ t.get("authority-new-link") }}</a></p>{% endif %}
 {% if let Some(export) = export %}<p><a href="{{ export }}">{{ t.get("authority-list-export") }}</a></p>{% endif %}
 {% if !rows.is_empty() %}
 <ul class="authority-list">
@@ -20,6 +21,7 @@
   <li class="authority-line">
     <span class="authority-line-name"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.icon }}"></use></svg> <span class="visually-hidden">{{ row.class }}: </span><a href="{{ row.href }}">{{ row.heading }}</a></span>
     <span class="muted">· {{ row.works }}{% if let Some(uses) = row.uses %} · {{ uses }}{% endif %}</span>
+    {% if let Some(page) = row.page %}<a class="quiet" href="{{ page }}">{{ t.get("authority-page-link") }}</a>{% endif %}
     {% if let Some(history) = row.history %}<a class="quiet" href="{{ history }}">{{ t.get("history-heading") }}</a>{% endif %}
     {% if let Some(also) = row.also %}<span class="authority-variants muted">{{ also }}</span>{% endif %}
   </li>

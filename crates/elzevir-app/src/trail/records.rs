@@ -5,7 +5,8 @@
 
 use elzevir_domain::acquisitions::vendor::Vendor;
 
-use super::{AuthorityEdited, Part, PartChange, What};
+use super::{AuthorityEdited, Part, PartChange, TrailEntry, What};
+use crate::authority_page::AuthorityText;
 use crate::catalog::{AgentChange, CatalogCommand};
 use crate::commands::WriteCommand;
 use crate::registries::RegistryChange;
@@ -90,9 +91,33 @@ fn vendor_of(command: &str) -> Option<Vendor> {
     }
 }
 
+/// What was changed or written of an authority, unless it says nothing beyond its kind.
+pub(super) fn authority(command: &CatalogCommand, earlier: Option<&TrailEntry>) -> Option<What> {
+    let earlier = earlier.map(|earlier| earlier.command.as_str());
+    match command {
+        CatalogCommand::UpdateAgent(update) => heading(&update.changes, earlier),
+        CatalogCommand::UpdateSubject(update) => heading(&update.changes, earlier),
+        CatalogCommand::MakeAuthority(new) => Some(written(Some(&new.heading), &new.text)),
+        CatalogCommand::DescribeAuthority(described) => {
+            Some(written(described.heading.as_deref(), &described.text))
+        }
+        _ => None,
+    }
+}
+
+/// The line of an authority made or described: its name, when that was given, and what the
+/// library wrote of it (authorities.md, item 114).
+fn written(heading: Option<&str>, text: &AuthorityText) -> What {
+    What::Authority(AuthorityEdited {
+        became: heading.map(str::to_owned),
+        text: Some(text.clone()),
+        ..AuthorityEdited::default()
+    })
+}
+
 /// The line of an authority's edit: the heading it got, and the one it had when an
 /// earlier edit in the History set it, with the search-only terms and the identifiers.
-pub(super) fn heading(changes: &[AgentChange], earlier: Option<&str>) -> Option<What> {
+fn heading(changes: &[AgentChange], earlier: Option<&str>) -> Option<What> {
     let mut edited = AuthorityEdited::default();
     for change in changes {
         match change {

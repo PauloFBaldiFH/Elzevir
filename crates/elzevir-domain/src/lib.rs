@@ -9,6 +9,7 @@ pub mod any_edition;
 pub mod article_copies;
 pub mod audience;
 pub mod author_facts;
+pub mod authority_note;
 pub mod authority_relation;
 pub mod auto_renewal;
 pub mod barcode;

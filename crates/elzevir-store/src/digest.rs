@@ -42,7 +42,8 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
         // Optional authority content participates only once present, keeping historical I1 fixtures stable.
         if (table.starts_with("authority_")
             || table.starts_with("instance_contribution")
-            || table.starts_with("instance_place"))
+            || table.starts_with("instance_place")
+            || matches!(table.as_str(), "agent_notes" | "subject_notes"))
             && !connection.query_row(
                 &format!(
                     "SELECT EXISTS(SELECT 1 FROM \"{}\")",

@@ -5,9 +5,11 @@ use crate::{
     author_facts::{Fact, MAX_FACTS},
     authorities::MAX_IDENTIFIERS,
     authority_identity::{MAX_IDENTIFIER_CHARS, addressed, numbered},
+    authority_page::{AuthorityNote, MAX_NOTES},
     catalog::{AuthorityLink, NewSubject},
     import::authority::{ControlKey, Identified, Reference, Unit, with_unfollowed},
 };
+use elzevir_domain::authority_note::AuthorityNoteKind;
 use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AuthorityLinkKind, SubjectKind};
 use elzevir_domain::heading_use::HeadingUse;
@@ -215,6 +217,26 @@ fn uses(fixed: &[u8]) -> Option<HeadingUse> {
     Some(HeadingUse::read(codes))
 }
 
+/// The notes of a `667`, `678` or `680`, and whether they are all the field says
+/// (authorities.md, item 116).
+fn note(tag: [u8; 3], subfields: &[elzevir_marc::Subfield]) -> Option<(AuthorityNote, bool)> {
+    let (kind, codes): (_, &[u8]) = match &tag {
+        b"667" => (AuthorityNoteKind::Staff, b"a"),
+        b"678" => (AuthorityNoteKind::Biography, b"ab"),
+        // `$i` explains and `$a` names a heading, in the order they are read.
+        b"680" => (AuthorityNoteKind::Scope, b"ia"),
+        _ => return None,
+    };
+    let words: Vec<&str> = subfields
+        .iter()
+        .filter(|s| codes.contains(&s.code))
+        .filter_map(|s| text(&s.value))
+        .collect();
+    let text = words.join(" ");
+    let whole = subfields.len() == 1 && words.len() == 1;
+    (!text.is_empty()).then_some((AuthorityNote { kind, text }, whole))
+}
+
 /// What a record says besides its headings and its sources.
 #[derive(Default)]
 struct Said {
@@ -222,6 +244,7 @@ struct Said {
     identifiers: Vec<Identified>,
     heading_use: Option<HeadingUse>,
     facts: Vec<(usize, Fact)>,
+    notes: Vec<(usize, AuthorityNote)>,
 }
 
 impl Said {
@@ -250,6 +273,16 @@ impl Said {
                 self.identifiers
                     .extend(kept.clone().map(|link| Identified { field, link }));
                 kept.is_some()
+            }
+            Field::Data { subfields, .. } if matches!(tag, b"667" | b"678" | b"680") => {
+                let fits = self.notes.len() < MAX_NOTES;
+                match note(*tag, subfields).filter(|_| fits) {
+                    Some((note, whole)) => {
+                        self.notes.push((position, note));
+                        whole
+                    }
+                    None => false,
+                }
             }
             Field::Data { subfields, .. } => {
                 let (read, whole) = super::author_facts::read(*tag, subfields);
@@ -360,6 +393,7 @@ pub(crate) fn project(
         identifiers: said.identifiers,
         heading_use: said.heading_use,
         facts: said.facts,
+        notes: said.notes,
         unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,

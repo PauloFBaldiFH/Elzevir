@@ -1325,6 +1325,8 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::MergeAuthorities(_) => "catalog.merge_authorities",
         CatalogCommand::MarkDistinct(_) => "catalog.mark_distinct_authorities",
         CatalogCommand::DeleteAuthorities(_) => "catalog.delete_authorities",
+        CatalogCommand::MakeAuthority(_) => "catalog.make_authority",
+        CatalogCommand::DescribeAuthority(_) => "catalog.describe_authority",
         CatalogCommand::LinkToRecords(_) => "catalog.link_to_authority_records",
         CatalogCommand::UndoAuthorityMerge(_) => "catalog.undo_authority_merge",
         CatalogCommand::HubToSeries(_) => "catalog.hub_to_series",

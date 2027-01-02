@@ -174,6 +174,8 @@ pub(crate) fn merge_in_batch(
     }
     add_variants(connection, class, from, into, &removed, &kept)?;
     crate::authority_search_terms::merge(connection, merge.pair.from(), merge.pair.into())?;
+    crate::authority_notes::merge(connection, merge.pair.from(), merge.pair.into())
+        .map_err(StoreError::from)?;
     let identifiers =
         crate::authority_own_identifiers::of_both(connection, merge.pair.into(), merge.pair.from())
             .map_err(StoreError::from)?;
