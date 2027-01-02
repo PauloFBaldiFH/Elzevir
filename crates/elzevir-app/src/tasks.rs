@@ -523,8 +523,27 @@ pub struct TaskPast {
     pub last: Option<TaskRun>,
     /// The last day it was done, whether or not a run says so (item 8).
     pub last_done: Option<Date>,
+    /// Why the latest copy did not leave the computer, when that is known (item 21a).
+    pub trouble: Option<CopyTrouble>,
     /// The day of the oldest run the history keeps, however it ended.
     pub first_try: Option<Date>,
+}
+
+/// Why a copy did not leave the computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyTrouble {
+    /// The account or the password was refused.
+    Key,
+    /// The access was refused: permissions, or a clock that is wrong.
+    Denied,
+    /// The remote account is full.
+    Full,
+    /// The connection fell or was too slow.
+    Network,
+    /// The remote folder was not found.
+    Missing,
+    /// A part of the copy in the remote folder is damaged.
+    Damaged,
 }
 
 /// Runs of a task on one page of its history.
@@ -831,6 +850,7 @@ mod tests {
             last: None,
             last_done: Some(day.parse().unwrap()),
             first_try: None,
+            trouble: None,
         }
     }
 
@@ -892,6 +912,7 @@ mod tests {
             }),
             last_done: None,
             first_try: Some(jiff::civil::date(2026, 12, day)),
+            trouble: None,
         };
         let of = |task, past: &TaskPast| behind(task, TaskSwitch::On, up, past, &now);
         let since = |day| Some(Behind::Never(jiff::civil::date(2026, 12, day)));
@@ -938,6 +959,7 @@ mod tests {
             }),
             last_done: Some(now.date()),
             first_try: None,
+            trouble: None,
         };
         let of = |task, left_out| behind(task, TaskSwitch::On, up, &left(left_out), &now);
         for task in [
@@ -968,6 +990,7 @@ mod tests {
                 asked_by: None,
             }),
             last_done: Some(jiff::civil::date(2026, 12, 22)),
+            trouble: None,
             first_try: None,
         };
         let of = |outcome| behind(Task::Fines, TaskSwitch::On, up, &ended(outcome), &now);

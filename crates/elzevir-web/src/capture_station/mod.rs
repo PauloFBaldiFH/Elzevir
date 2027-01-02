@@ -10,6 +10,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
+use elzevir_app::ai_control::AiCause;
 use elzevir_app::capture_confirmation::{
     ApprovalTicket, CaptureWriter, Confirmation, DispatchError, PrepareError,
 };
@@ -131,6 +132,16 @@ fn daily_limit(t: &I18n, reached: DailyLimit) -> String {
     t.get_with(key, "limit", &reached.limit.to_string())
 }
 
+/// What the provider of AI answered instead of a reading, in the words of the assistant.
+const fn provider_trouble(cause: AiCause) -> Option<&'static str> {
+    Some(match cause {
+        AiCause::Limit => "assistant-failed-credit",
+        AiCause::Key | AiCause::NotFound => "assistant-failed-settings",
+        AiCause::Network => "capture-photos-network",
+        AiCause::Provider | AiCause::Server => return None,
+    })
+}
+
 fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
     match e {
         CaptureApprovalError::Denied => StatusCode::FORBIDDEN.into_response(),
@@ -147,6 +158,12 @@ fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
         )
             .into_response(),
         CaptureApprovalError::Unavailable => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        CaptureApprovalError::Provider(cause) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [("x-elzevir-reason", "provider")],
+            t.get(provider_trouble(*cause).unwrap_or("capture-photos-failed")),
+        )
+            .into_response(),
     }
 }
 fn source(t: &I18n, v: &serde_json::Value) -> String {

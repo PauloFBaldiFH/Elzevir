@@ -141,6 +141,9 @@ pub(crate) fn restart(executable: &Path, directory: &Path, config: &Path) -> Res
     } else {
         command.arg("--data-dir").arg(directory);
     }
+    // A terminal window that closes during an update does not reach it.
+    #[cfg(unix)]
+    detach(&mut command);
     let mut starting = command
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())

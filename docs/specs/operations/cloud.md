@@ -100,7 +100,10 @@ bucket and folder. Changing the region does not change the folder.
 
 `elzevir storage configure --bucket <BUCKET[/FOLDER]> [--region <REGION>]` does
 the same from the command line, with the access key ID in `--username` and the
-secret asked privately. `e2e/s3-garage.py` checks the command line and the
+secret asked privately. The command line and the panel try the folder before they
+save, so a wrong key, folder or address is refused there and nothing is saved.
+The refusal of access also names the date and time of the computer, because S3
+refuses a request signed with a wrong clock. `e2e/s3-garage.py` checks the command line and the
 panel against a real S3 server on the same computer. No external service was
 used: check a provider with fictional data before relying on it.
 

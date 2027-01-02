@@ -12,9 +12,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::tasks::{
-    AskedRun, BackupReminder, Behind, Cadence, IndexState, RUNS_PER_PAGE, RunsAsk, RunsPage, Task,
-    TaskHistory, TaskOutcome, TaskPast, TaskReadError, TaskRun, TaskRunner, TaskSchedule,
-    TaskSwitch, backup_reminder, behind, next_run,
+    AskedRun, BackupReminder, Behind, Cadence, CopyTrouble, IndexState, RUNS_PER_PAGE, RunsAsk,
+    RunsPage, Task, TaskHistory, TaskOutcome, TaskPast, TaskReadError, TaskRun, TaskRunner,
+    TaskSchedule, TaskSwitch, backup_reminder, behind, next_run,
 };
 use elzevir_web_templates::{
     I18n, Notice, NoticeTab, PendingChip, RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow,
@@ -598,7 +598,7 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
     let behind = known.behind(now).map(|behind| match behind {
         Behind::Failed => t.get(match known.task {
             Task::Backup => "task-behind-failed-backup",
-            Task::RemoteCopy => "task-behind-failed-remote-copy",
+            Task::RemoteCopy => copy_trouble(known.past.trouble),
             Task::RestoreRehearsal => "task-behind-failed-restore-rehearsal",
             Task::DatabaseCheck => "task-behind-failed-database-check",
             _ => "task-behind-failed",
@@ -698,11 +698,42 @@ fn answer(t: &I18n, task: Task, ran: AskedRun, next: Option<&Zoned>) -> Notice {
     Notice { refused, text }
 }
 
+/// Why the copy did not leave, with its next step (tasks.md, item 21a).
+const fn copy_trouble(cause: Option<CopyTrouble>) -> &'static str {
+    match cause {
+        Some(CopyTrouble::Key) => "task-copy-trouble-key",
+        Some(CopyTrouble::Denied) => "task-copy-trouble-denied",
+        Some(CopyTrouble::Full) => "task-copy-trouble-full",
+        Some(CopyTrouble::Network) => "task-copy-trouble-network",
+        Some(CopyTrouble::Missing) => "task-copy-trouble-missing",
+        Some(CopyTrouble::Damaged) => "task-copy-trouble-damaged",
+        None => "task-behind-failed-remote-copy",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use elzevir_app::tasks::TaskEnd;
 
     use super::*;
+
+    #[test]
+    fn every_cause_of_a_copy_that_did_not_leave_has_its_words() {
+        for texts in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let said = [
+                CopyTrouble::Key,
+                CopyTrouble::Denied,
+                CopyTrouble::Full,
+                CopyTrouble::Network,
+                CopyTrouble::Missing,
+                CopyTrouble::Damaged,
+            ]
+            .map(|cause| texts.get(copy_trouble(Some(cause))));
+            let different: std::collections::HashSet<_> = said.iter().collect();
+            assert_eq!(different.len(), said.len());
+            assert!(said.iter().all(|text| text.contains(". ")), "{said:?}");
+        }
+    }
 
     #[test]
     fn the_address_and_the_ask_say_the_same() {

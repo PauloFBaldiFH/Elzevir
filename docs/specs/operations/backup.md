@@ -78,7 +78,10 @@ The local artifact catalog is separate from the history of 64 jobs. This
 allows retention of up to 365 copies to retain ownership of older files when
 the history screen is truncated. `elzevir backup now` registers its copy in
 it also when the server is stopped, so the panel lists that copy and the
-retention counts it. Unregistered files are left alone. Cloud
+retention counts it. Unregistered files are left alone. Before the retention
+removes anything, it reads the oldest copy that would stay, and when that one
+does not open, one more copy stays. Only one backup runs at a time: a second
+request says that another copy is running. Cloud
 plans and their remote ownership catalog travel inside the backup.
 After restore, cloud schedules remain disabled until explicitly reviewed.
 
