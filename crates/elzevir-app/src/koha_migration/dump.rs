@@ -63,6 +63,8 @@ const RESERVES: &[&str] = &[
     "hold_group_id",
     "lowestpriority",
     "itemtype",
+    "desk_id",
+    "item_group_id",
 ];
 
 /// The columns kept of `old_reserves` (koha-circulation.md, item 18).
@@ -506,6 +508,10 @@ pub(super) enum Table {
     OldReserves,
     /// `recalls` (koha-circulation.md, item 24).
     Recalls,
+    /// `item_groups` (volume-holds.md, item 16).
+    ItemGroups,
+    /// `item_group_items`.
+    ItemGroupItems,
     /// `item_bundles` (koha-circulation.md, item 35).
     ItemBundles,
     /// `bookings` (koha-circulation.md, item 30).
@@ -541,6 +547,8 @@ pub(super) enum Table {
     TransferLimits,
     /// `library_groups` (branch-groups.md, item 19).
     BranchGroups,
+    /// `desks` (branch-desks.md, item 16).
+    Desks,
     /// `itemtypes`, for the default replacement cost (lost-items.md, item 4a) and the fees of
     /// loans (koha-cutover.md, item 7e).
     ItemTypes,
@@ -1066,6 +1074,9 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "ERMModule",
     "ILLModule",
     "ArticleRequests",
+    "UseCirculationDesks",
+    "EnableItemGroups",
+    "EnableItemGroupHolds",
     "ILLPartnerCode",
     "ILLHiddenRequestStatuses",
     "ILLModuleDisclaimerByType",
@@ -1327,6 +1338,8 @@ impl Table {
             Self::Recalls => RECALLS,
             Self::Bookings => BOOKINGS,
             Self::ItemBundles => ITEM_BUNDLES,
+            Self::ItemGroups => &["item_group_id", "description"],
+            Self::ItemGroupItems => &["item_group_id", "item_id"],
             Self::Statistics => &["datetime", "branch", "type", "itemnumber"],
             Self::Rules => &[
                 "id",
@@ -1349,6 +1362,7 @@ impl Table {
                 &["borrower_message_preference_id", "message_transport_type"]
             }
             Self::SpecialHolidays => SPECIAL_HOLIDAYS,
+            Self::Desks => &["desk_id", "desk_name", "branchcode"],
             Self::BranchGroups => &[
                 "id",
                 "parent_id",
@@ -1581,6 +1595,7 @@ impl Table {
             Self::Branches
                 | Self::Categories
                 | Self::BranchGroups
+                | Self::Desks
                 | Self::Rules
                 | Self::OverdueRules
                 | Self::OverdueTransports
@@ -1642,6 +1657,7 @@ impl Table {
     #[expect(clippy::too_many_lines, reason = "one arm for each Koha table read")]
     const fn key(self) -> &'static str {
         match self {
+            Self::Desks => "desk_id",
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
             Self::Borrowers
@@ -1657,6 +1673,8 @@ impl Table {
             Self::Recalls => "recall_id",
             Self::Bookings => "booking_id",
             Self::ItemBundles => "item",
+            Self::ItemGroups => "item_group_id",
+            Self::ItemGroupItems => "item_id",
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
             Self::ItemTypes | Self::ItemLimits => "itemtype",
@@ -1962,6 +1980,8 @@ fn module_table(name: &str) -> Option<Table> {
         "library_float_limits" => Some(Table::ItemLimits),
         "bookings" => Some(Table::Bookings),
         "item_bundles" => Some(Table::ItemBundles),
+        "item_groups" => Some(Table::ItemGroups),
+        "item_group_items" => Some(Table::ItemGroupItems),
         "courses" => Some(Table::Courses),
         "course_instructors" => Some(Table::CourseInstructors),
         "course_items" => Some(Table::CourseItems),
@@ -2014,6 +2034,7 @@ impl Target for KohaTables {
             "statistics" => Some(Table::Statistics),
             "branch_transfer_limits" => Some(Table::TransferLimits),
             "library_groups" => Some(Table::BranchGroups),
+            "desks" => Some(Table::Desks),
             "itemtypes" => Some(Table::ItemTypes),
             "overduerules" => Some(Table::OverdueRules),
             "overduerules_transport_types" => Some(Table::OverdueTransports),

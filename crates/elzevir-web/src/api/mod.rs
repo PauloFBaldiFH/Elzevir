@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, post, put};
 use std::collections::BTreeMap;
 
-use elzevir_app::catalog::{CodeLists, Contributor, ItemNotes, ItemView, Movement};
+use elzevir_app::catalog::{CodeLists, Contributor, ItemNotes, ItemView, LoanedUntil, Movement};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::opac::{self, Missing, RecordPage, ResultRow, ResultsPage};
 use elzevir_app::opac_rules::OpacSight;
@@ -429,7 +429,10 @@ pub(crate) fn item_json(item: &ItemView, codes: &CodeLists, note: Option<String>
         available: item.state().is_available(),
         read_here: codes.is_read_here(&item.state()),
         status: item_status(item),
-        due: item.due.map(|due| due.to_string()),
+        due: item
+            .due
+            .and_then(LoanedUntil::day)
+            .map(|due| due.to_string()),
         note,
     }
 }

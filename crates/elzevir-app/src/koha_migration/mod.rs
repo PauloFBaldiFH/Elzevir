@@ -43,6 +43,7 @@ mod courses;
 mod covers;
 mod currencies;
 mod desk_statuses;
+mod desks;
 mod differences;
 mod discharges;
 mod due_notices;
@@ -104,6 +105,7 @@ mod transfer_limits;
 mod transfers;
 mod uploads;
 mod vendors;
+mod volumes;
 
 pub use accounts::{
     ACCOUNT_LINES_PER_COMMAND, AccountsRead, KohaAccount, KohaAccountBatch, KohaAccountLine,
@@ -180,6 +182,7 @@ pub use currencies::{
     KohaCurrencyRow,
 };
 pub use desk_statuses::KohaDeskStatus;
+pub use desks::KohaDesk;
 pub use differences::{Differences, SummedType};
 pub use discharges::KohaDischarge;
 pub use due_notices::DueNoticesRead;
@@ -276,6 +279,7 @@ pub use vendors::{
     ContractsRead, KohaAliasRow, KohaContactRow, KohaContract, KohaContractRow, KohaPurchasingRow,
     KohaVendor, KohaVendorExtras, KohaVendorRow, KohaVendorsBatch, PurchasingRead, VendorsRead,
 };
+pub use volumes::{KohaItemVolume, KohaVolumes, KohaVolumesBrought};
 
 /// Most patrons in one write command (item 16).
 pub const PATRONS_PER_COMMAND: usize = 500;
@@ -761,6 +765,8 @@ pub struct KohaPlan {
     pub bookings: KohaBookings,
     /// The Items kept in others (items 35 to 37).
     pub kits: KohaKits,
+    /// The groups of Items (volume-holds.md, item 16).
+    pub volumes: KohaVolumes,
     /// The names of the `HOLD_CANCELLATION` values (item 20).
     pub cancellation_reasons: Vec<String>,
     /// `HOLD_CANCELLATION` values left out: a name repeated or too long.
@@ -843,6 +849,12 @@ pub struct KohaPlan {
     pub branch_groups_empty: usize,
     /// Groups under another one that say nothing of their own, which do not come.
     pub branch_groups_levels: usize,
+    /// The desks inside the branches (branch-desks.md, item 16).
+    pub desks: Vec<KohaDesk>,
+    /// Desks with no name, which do not come.
+    pub desks_left: usize,
+    /// Desks of a Koha with `UseCirculationDesks` off, which do not come.
+    pub desks_off: usize,
     /// What the item types say of their lost items (lost-items.md, item 4a).
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
@@ -1261,6 +1273,8 @@ fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     overdue_rules::read(rows, plan);
     transfer_limits::read(rows, plan);
     branch_groups::read(rows, plan);
+    desks::read(rows, plan);
+    volumes::read(rows, plan);
     pull_order::read(rows, plan);
     loss_charges::read(rows, plan);
     rental_fees::read(rows, plan);

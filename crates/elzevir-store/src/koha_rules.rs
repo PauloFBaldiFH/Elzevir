@@ -8,7 +8,8 @@ use elzevir_app::circulation_rules::{OverdueNoticeRule, RuleChange};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::desk_statuses::DeskStatusRule;
 use elzevir_app::koha_migration::{
-    KohaOverdueRule, KohaRule, KohaRulesBatch, KohaRulesMigrated, OverdueLeftover, RuleLeftover,
+    KohaDesk, KohaOverdueRule, KohaRule, KohaRulesBatch, KohaRulesMigrated, OverdueLeftover,
+    RuleLeftover,
 };
 use elzevir_app::patrons::PatronOutput;
 use elzevir_app::tasks::Task;
@@ -32,6 +33,28 @@ const KOHA_DAILY_RUNS: [Task; 4] = [
     Task::DueNotices,
     Task::ExpiryNotices,
 ];
+
+/// Creates the desks Koha has, each at its branch; one of the same name there is kept.
+fn desks(
+    connection: &Connection,
+    desks: &[KohaDesk],
+    done: &mut KohaRulesMigrated,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    for desk in desks {
+        let branch = by_code(connection, Coded::Branch, &desk.branch)?.map(BranchId);
+        let made = match branch {
+            Some(branch) => crate::branch_desks::create_new(connection, (&desk.name, branch))
+                .map_err(StoreError::from)?,
+            None => false,
+        };
+        if made {
+            done.desks += 1;
+        } else {
+            done.desks_kept.push(desk.name.clone());
+        }
+    }
+    Ok(())
+}
 
 /// Sets every rule whose scope the Elzevir has; a rule it cannot take is left out alone.
 pub(crate) fn apply(
@@ -91,6 +114,7 @@ pub(crate) fn apply(
             done.branch_groups_kept.push(group.name.clone());
         }
     }
+    desks(connection, &batch.desks, &mut done)?;
     pull_order(connection, &batch.pull_order, &mut done)?;
     for loss in &batch.loss_charges {
         if let Some(policy) = by_code(connection, Coded::Policy, &loss.item_type)? {

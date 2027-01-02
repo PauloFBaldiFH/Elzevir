@@ -1902,6 +1902,26 @@ impl InstanceView {
     }
 }
 
+/// Until when an Item is on loan (docs/specs/catalog/listing.md, item 6a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LoanedUntil {
+    /// The day it is due.
+    Day(Date),
+    /// The day kept cannot be read. It is on loan all the same.
+    Unread,
+}
+
+impl LoanedUntil {
+    /// The day it is due, when it can be read.
+    #[must_use]
+    pub const fn day(self) -> Option<Date> {
+        match self {
+            Self::Day(day) => Some(day),
+            Self::Unread => None,
+        }
+    }
+}
+
 /// An Item as the catalog shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemView {
@@ -1925,8 +1945,8 @@ pub struct ItemView {
     pub collection: Option<CollectionId>,
     /// Circulation status numbers.
     pub status: ItemStatus,
-    /// The day it is due, while it is on loan; never who has it.
-    pub due: Option<Date>,
+    /// Until when it is on loan, while it is; never who has it.
+    pub due: Option<LoanedUntil>,
     /// Whether it is in transit or on the hold shelf.
     pub movement: Movement,
     /// The acquisition date as recorded (`952 $d`), read by

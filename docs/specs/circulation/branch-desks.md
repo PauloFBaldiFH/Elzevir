@@ -1,6 +1,6 @@
 # Several desks in a branch
 
-> Status: v0, evolution roadmap item `W7-10` ([doc 03](../../architecture/03-reconstruction-strategy.md)), part 1: the desks, and the desk where a hold waits. Part 2, the desks a library had in Koha, waits for its recording on the oracle. Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 10.
+> Status: v0, evolution roadmap item `W7-10` ([doc 03](../../architecture/03-reconstruction-strategy.md)), the desks, the desk where a hold waits, and both in the switch from Koha. Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 10.
 
 A building with a desk on each floor has to tell the patron which one has the book. A branch registers its desks, each computer says at which one it is, and a hold set aside there says so wherever the patron or the staff read that it waits.
 
@@ -33,7 +33,13 @@ In this document a **desk** is one counter inside a branch. Elsewhere in the spe
 14. **Where it shows**, after the branch: the slip, the list of holds waiting for pickup, the holds on the patron's record, and the patron's account on the OPAC and in the API, which all name the place of pickup as "Central, Ground floor".
 15. **In the notices.** In "hold waiting" and in the reminder of a hold, the line of each Item says its desk, on paper, by e-mail and to the phone. So a reminder of holds at two desks says which is where, and a text the library wrote says it too, with `{items}`. The desk is read when the notice goes out, so a hold moved meanwhile says the new one. Koha's letters do not say it.
 
-There is no switch: a library that registers no desk sees one empty page under Administration and no other change.
+### From Koha
+
+16. **The desks** of a Koha with `UseCirculationDesks` on come with their names and branches. Two of one branch with the same name are one desk here, for nobody tells them apart; one with no name does not come. With the preference off none comes, so that the choice of desk does not appear by itself in a library that did not use it.
+17. **A hold that waits** comes at its desk, when the desk is of the branch where it is picked up. One in the queue is at none. One in transit comes at none too: Koha keeps the desk it left, which says nothing of where it will wait. Neither does a desk of another branch, which Koha lets a hold have. A hold that ended keeps no desk.
+18. **The report of the switch** says how many desks were made, how many were left out and why, and how many holds wait at one.
+
+There is no switch of the module: a library that registers no desk sees one empty page under Administration and no other change.
 
 ## 2. Origin in Koha
 
@@ -43,10 +49,9 @@ In Koha the name need not be unique, and any computer may choose the desk of ano
 
 ## 3. Out of scope
 
-- The desks, and the desk of each waiting hold, in the switch from Koha: part 2.
 - The cash register of each desk, which Koha also offers beside the desk at the sign-in: a register has its own page ([cash registers](cash-register.md)).
 - A patron choosing at which desk to pick up. The branch is what is chosen; the desk is where the Item was set aside. Koha does the same.
 
 ## 4. Parity
 
-Not a parity area: no due date, fine or place in the queue depends on the desk. Exit class **N2**, awaiting N4.
+Not a parity area: no due date, fine or place in the queue depends on the desk. The switch is checked against `koha-copies-and-desks-switch-oracle.tsv`, recorded on Koha 26.05.06 by `tools/koha-parity/copies_and_desks_switch.pl`: 5 desks and 8 holds. Exit class **N2**, **N3** for the switch, awaiting N4.

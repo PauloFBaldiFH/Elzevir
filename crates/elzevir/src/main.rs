@@ -113,6 +113,7 @@ mod koha_switch_report_cli;
 mod koha_tickets_cli;
 mod koha_uploads_cli;
 mod koha_vendors_cli;
+mod koha_volumes_cli;
 mod late_issues_run;
 mod library_network;
 mod library_zone;

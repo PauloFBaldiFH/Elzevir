@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use super::differences::OnlyItems;
 use super::dump::{Row, Table};
 use super::{
-    KohaBooking, KohaClaim, KohaKitItem, KohaPlan, KohaRecall, KohaTransfer, TransferLeftover,
-    date, number, text,
+    KohaBooking, KohaClaim, KohaItemVolume, KohaKitItem, KohaPlan, KohaRecall, KohaTransfer,
+    KohaVolumesBrought, TransferLeftover, date, number, text,
 };
 use crate::holds::Suspension;
 
@@ -115,6 +115,12 @@ pub struct KohaHold {
     pub wanted_until: Option<Date>,
     /// `reservenotes`, the note of the hold (holds.md, item 7a).
     pub note: Option<String>,
+    /// `desk_id`, the name of the desk where it waits (branch-desks.md, item 17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desk: Option<String>,
+    /// `item_group_id`, the name of the group (volume-holds.md, item 17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<String>,
 }
 
 /// Holds of one patron that any one of them meets (`hold_groups`): a request with no Work
@@ -162,6 +168,9 @@ pub struct KohaCirculationBatch {
     /// Items to put in their kits (item 35).
     #[serde(default)]
     pub kits: Vec<KohaKitItem>,
+    /// What the groups say of their Items, before every hold (volume-holds.md, item 16).
+    #[serde(default)]
+    pub volumes: Vec<KohaItemVolume>,
 }
 
 /// Why a loan or a hold does not come.
@@ -244,6 +253,8 @@ pub struct KohaCirculationMigrated {
     pub kits_existing: usize,
     /// Items left out of their kit, by `item`.
     pub kits_left: Vec<(u64, CirculationLeftover)>,
+    /// What came of the groups of Items (volume-holds.md, item 16).
+    pub volumes: Box<KohaVolumesBrought>,
 }
 
 impl KohaCirculationMigrated {
@@ -276,6 +287,7 @@ impl KohaCirculationMigrated {
         self.kits += other.kits;
         self.kits_existing += other.kits_existing;
         self.kits_left.extend(other.kits_left);
+        self.volumes.add(*other.volumes);
     }
 }
 
@@ -371,6 +383,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
     }
     let requests = cancellation_requests(tables, zone);
     let only = OnlyItems::read(tables);
+    let desks = super::desks::by_number(tables);
+    let volumes = super::volumes::names(tables);
     let mut holds = Vec::new();
     let mut groups: BTreeMap<(u64, u64), Vec<u64>> = BTreeMap::new();
     for row in rows(Table::Reserves) {
@@ -399,6 +413,15 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
                 }
                 holds.push(KohaHold {
                     cancellation_requested_at: asked.map(|(first, _)| first.clone()),
+                    volume: number(text(row, "item_group_id").as_deref())
+                        .and_then(|group| volumes.get(&group).cloned()),
+                    desk: number(text(row, "desk_id").as_deref())
+                        .and_then(|desk| desks.get(&desk))
+                        .filter(|desk| {
+                            let waits = matches!(hold.state, KohaHoldState::Waiting { .. });
+                            waits && desk.branch == hold.pickup
+                        })
+                        .map(|desk| desk.name.clone()),
                     ..hold
                 });
             }
@@ -550,6 +573,8 @@ fn known_hold(
             .map(|note| note.trim().to_owned())
             .filter(|note| !note.is_empty()),
         cancellation_requested_at: None,
+        desk: None,
+        volume: None,
     })
 }
 
@@ -561,7 +586,14 @@ impl KohaPlan {
         let mut loans = self.loans.chunks(CIRCULATION_PER_COMMAND);
         let mut holds = self.holds.chunks(CIRCULATION_PER_COMMAND);
         let mut transfers = self.transfers.chunks(CIRCULATION_PER_COMMAND);
-        let mut batches = Vec::new();
+        // A hold on a volume needs the Items that say it.
+        let volumes = self.volumes.items.chunks(CIRCULATION_PER_COMMAND);
+        let mut batches: Vec<_> = volumes
+            .map(|volumes| KohaCirculationBatch {
+                volumes: volumes.to_vec(),
+                ..KohaCirculationBatch::default()
+            })
+            .collect();
         loop {
             let batch = KohaCirculationBatch {
                 loans: loans.next().map(<[_]>::to_vec).unwrap_or_default(),

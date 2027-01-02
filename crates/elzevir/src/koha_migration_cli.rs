@@ -62,13 +62,14 @@ fn read_plan(
     Ok((plan, choices))
 }
 
-/// What came of the loans and the holds, of the recalls, which are holds too, of the bookings
-/// and of the kits.
+/// What came of the loans and the holds, of the recalls, which are holds too, of the bookings,
+/// of the kits and of the volumes.
 fn holds_and_loans_report(plan: &KohaPlan, done: &KohaCirculationMigrated) -> String {
     circulation_report(plan, done)
         + &crate::koha_recalls_cli::report(plan, done)
         + &crate::koha_bookings_cli::report(plan, done)
         + &crate::koha_kits_cli::report(plan, done)
+        + &crate::koha_volumes_cli::report(plan, done)
 }
 
 /// Reads the dump, writes in batches and prints the report (items 1 to 18).

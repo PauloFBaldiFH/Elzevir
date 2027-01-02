@@ -16,7 +16,9 @@ use std::sync::atomic::Ordering;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use elzevir_app::catalog::{Contributor, InstanceView, ItemStatus, ItemView, Movement};
+use elzevir_app::catalog::{
+    Contributor, InstanceView, ItemStatus, ItemView, LoanedUntil, Movement,
+};
 use elzevir_app::listing::{
     Family, FamilyCursor, FamilyHead, FamilyInstance, FamilyWork, ShownSubject,
 };
@@ -678,7 +680,7 @@ async fn loans_transfers_and_holds_show_at_once_without_a_new_version() {
     {
         let mut records = catalog.records.lock().unwrap();
         let items = &mut records.get_mut(&1).unwrap().2;
-        items[0].due = Some(jiff::civil::date(2026, 12, 4));
+        items[0].due = Some(LoanedUntil::Day(jiff::civil::date(2026, 12, 4)));
         items.push(ItemView {
             movement: Movement::InTransit,
             ..item(3, ItemStatus::default())
@@ -849,7 +851,7 @@ async fn the_api_gives_a_record_without_who_has_its_items() {
     {
         let mut records = catalog.records.lock().unwrap();
         let items = &mut records.get_mut(&1).unwrap().2;
-        items[0].due = Some(jiff::civil::date(2026, 12, 4));
+        items[0].due = Some(LoanedUntil::Day(jiff::civil::date(2026, 12, 4)));
         items.push(ItemView {
             movement: Movement::InTransit,
             location: None,

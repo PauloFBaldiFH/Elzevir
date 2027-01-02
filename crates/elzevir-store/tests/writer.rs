@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use elzevir_app::failures::{Failure, FailureCause, READING, StoreFailure};
 use elzevir_store::{
-    CommandFailed, CommandHandler, Pending, Store, StoreConfig, SubmitError, WriteTx,
+    CommandFailed, CommandHandler, HasCause, Pending, Store, StoreConfig, SubmitError, WriteTx,
 };
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,10 @@ enum Command {
     WaitForGate(usize),
     /// Breaks a rule of the database that nothing checked before.
     BreakRule,
+    /// Leaves the database no more than a few pages to grow, as a disk almost full.
+    AlmostFull,
+    /// Writes more than [`Command::AlmostFull`] left, after a line of its own.
+    FillDisk,
     Panic,
     PanicInAudit,
     PanicInBatchChoice,
@@ -46,7 +50,7 @@ enum Command {
 
 /// One for each test that fills the queue, which opens it: until then, `WaitForGate` holds
 /// the writer, so the test does not depend on how fast the machine is.
-static GATES: [AtomicBool; 5] = [const { AtomicBool::new(false) }; 5];
+static GATES: [AtomicBool; 10] = [const { AtomicBool::new(false) }; 10];
 
 #[derive(Debug, PartialEq, Eq)]
 struct Refused;
@@ -65,6 +69,8 @@ impl CommandHandler for Counters {
             Command::Page { .. } => "page",
             Command::WaitForGate(_) => "wait_for_gate",
             Command::BreakRule => "break_rule",
+            Command::AlmostFull => "almost_full",
+            Command::FillDisk => "fill_disk",
             Command::Panic | Command::PanicInAudit | Command::PanicInBatchChoice => "panic",
         }
     }
@@ -76,7 +82,10 @@ impl CommandHandler for Counters {
 
     fn alone(command: &Command) -> bool {
         assert_ne!(command, &Command::PanicInBatchChoice);
-        matches!(command, Command::Page { .. } | Command::WaitForGate(_))
+        matches!(
+            command,
+            Command::Page { .. } | Command::WaitForGate(_) | Command::AlmostFull
+        )
     }
 
     fn apply(
@@ -137,6 +146,22 @@ impl CommandHandler for Counters {
             Command::BreakRule => {
                 tx.connection()
                     .execute("INSERT INTO counters (key, value) VALUES ('x', NULL)", [])
+                    .map_err(|e| CommandFailed::Storage(e.into()))?;
+                Ok(0)
+            }
+            Command::AlmostFull => tx
+                .connection()
+                .query_row("PRAGMA page_count", [], |row| row.get::<_, i64>(0))
+                .and_then(|pages| {
+                    let most = format!("PRAGMA max_page_count = {}", pages + 20);
+                    tx.connection().query_row(&most, [], |row| row.get(0))
+                })
+                .map_err(|e| CommandFailed::Storage(e.into())),
+            Command::FillDisk => {
+                let add = "INSERT INTO counters (key, value) VALUES (?1, 1)";
+                tx.connection()
+                    .execute(add, ["filled"])
+                    .and_then(|_| tx.connection().execute(add, ["x".repeat(4_000_000)]))
                     .map_err(|e| CommandFailed::Storage(e.into()))?;
                 Ok(0)
             }
@@ -328,6 +353,57 @@ fn a_refused_command_leaves_no_trace_and_does_not_affect_its_batch() {
 }
 
 /// docs/specs/operations/operational-logs.md, items 7 and 8.
+/// A full disk makes SQLite undo the whole transaction by itself, with the commands of the
+/// batch that had gone well. Every command still answers what became of it.
+#[test]
+fn a_disk_full_in_a_batch_fails_only_the_command_that_filled_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir.path().join("elzevir.db"), &StoreConfig::default());
+    // Where in the batch the disk fills: at each position, and twice.
+    let fills: [&[usize]; 5] = [&[0], &[1], &[2], &[3], &[1, 3]];
+    for (case, fills) in fills.into_iter().enumerate() {
+        let of = |key: &str| format!("{key}{case}");
+        let mut batch: Vec<Command> = ["a", "b", "a"]
+            .map(|key| Command::Add {
+                key: of(key),
+                by: 1,
+            })
+            .into();
+        for at in fills {
+            batch.insert(*at, Command::FillDisk);
+        }
+        store.submit(Command::AlmostFull).unwrap().wait().unwrap();
+        let held = store.submit(Command::WaitForGate(5 + case)).unwrap();
+        let (listed, effects) = (audit(&store).len(), effect_count(&store));
+        let answers: Vec<_> = batch
+            .iter()
+            .map(|command| store.submit(command.clone()).unwrap())
+            .collect();
+        GATES.get(5 + case).unwrap().store(true, Ordering::SeqCst);
+        held.wait().unwrap();
+        let mut went_well = Vec::new();
+        for (at, answer) in answers.into_iter().enumerate() {
+            match answer.wait() {
+                Ok(value) => went_well.push(value),
+                Err(CommandFailed::Storage(error)) => {
+                    assert!(fills.contains(&at), "{at} of {fills:?}: {error}");
+                    assert_eq!(error.cause(), Some(FailureCause::DiskFull));
+                }
+                Err(other) => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(went_well, [1, 1, 2], "{fills:?}");
+        let kept = counters(&store);
+        assert_eq!(kept.get(&of("a")), Some(&2), "{fills:?}");
+        assert_eq!(kept.get(&of("b")), Some(&1), "{fills:?}");
+        assert_eq!(kept.len(), 2 * (case + 1), "{fills:?}");
+        batch.retain(|command| *command != Command::FillDisk);
+        // The line of the wait comes first.
+        assert_eq!(audit(&store).split_off(listed + 1), batch, "{fills:?}");
+        assert_eq!(effect_count(&store), effects + 3, "{fills:?}");
+    }
+}
+
 #[test]
 fn what_failed_is_told_with_its_cause_and_a_refusal_is_not() {
     let dir = tempfile::tempdir().unwrap();

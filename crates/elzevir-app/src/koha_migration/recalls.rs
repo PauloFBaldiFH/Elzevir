@@ -131,6 +131,8 @@ fn open(
             state,
             suspended: None,
             cancellation_requested_at: None,
+            desk: None,
+            volume: None,
             ends_on: last.filter(|_| queued),
             wanted_until: last.filter(|_| queued),
             note: text(row, "notes")

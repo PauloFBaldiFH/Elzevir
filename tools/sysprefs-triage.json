@@ -3681,9 +3681,8 @@
       "nota": "The module of the cash registers is turned on under Administration > Modules (docs/specs/circulation/cash-register.md, items 31 and 45). The switch reads the preference, brings the registers and the cash-ups, and turns the module on when Koha had it on."
     },
     "UseCirculationDesks": {
-      "destino": "regra",
-      "item": "W7-10",
-      "nota": "Desks are data of the branch: the second one makes the choice of desk appear."
+      "destino": "interface",
+      "nota": "Desks are data of the branch, under Administration > Desks: the second one makes the choice of desk appear. The switch brings the desks and where each hold waits when Koha has them on (docs/specs/circulation/branch-desks.md, items 16 to 18)."
     },
     "UseControlNumber": {
       "destino": "fixo",

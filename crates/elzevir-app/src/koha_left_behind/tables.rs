@@ -161,8 +161,6 @@ topics! {
         CatalogConcerns,
         /// Problems reported from a page of the OPAC.
         ProblemReports,
-        /// Groups of Items inside a record.
-        ItemGroups,
         /// Accounts for orders by EDIFACT or files with vendors.
         VendorExchange,
         /// Addresses and passwords of vendors' sites.
@@ -171,8 +169,6 @@ topics! {
         VendorIssues,
         /// People told when an order line arrives.
         OrderWatchers,
-        /// Desks inside a branch.
-        Desks,
         /// Groups of branches.
         /// Values, item types and patron categories limited to some branches.
         BranchLimits,
@@ -349,6 +345,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "branch_transfer_limits"
         | "library_float_limits"
         | "library_groups"
+        | "desks"
         | "stockrotationitems"
         | "stockrotationrotas"
         | "stockrotationstages"
@@ -379,6 +376,8 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "recalls"
         | "bookings"
         | "item_bundles"
+        | "item_groups"
+        | "item_group_items"
         | "course_items"
         | "course_reserves"
         | "courses"
@@ -528,7 +527,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "import_records"
         | "iso18626_messages"
         | "iso18626_requesting_agencies"
-        | "item_group_items"
         | "library_smtp_servers"
         | "marc_modification_template_actions"
         | "matchchecks"
@@ -574,14 +572,12 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "ratings" => counted(Topic::Ratings),
         "ticket_updates" => counted(Topic::CatalogConcerns),
         "problem_reports" => counted(Topic::ProblemReports),
-        "item_groups" => counted(Topic::ItemGroups),
         "edifact_ean" | "file_transports" | "marc_order_accounts" | "vendor_edi_accounts" => {
             counted(Topic::VendorExchange)
         }
         "aqbookseller_interfaces" => counted(Topic::VendorSites),
         "aqbookseller_issues" => counted(Topic::VendorIssues),
         "aqorder_users" => counted(Topic::OrderWatchers),
-        "desks" => counted(Topic::Desks),
         "authorised_values_branches" | "categories_branches" | "itemtypes_branches" => {
             counted(Topic::BranchLimits)
         }

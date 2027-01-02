@@ -1,6 +1,6 @@
 # Booking an item for given days
 
-> Status: evolution card `H-01b`, under [ADR 0042](../../adr/0042-recall-and-booking-beside-the-hold-queue.md), in two pull requests: the recorded scenarios, the rules, the booking, and what it does to loans, renewals and holds; then the calendar, the messages, the OPAC, the API and the switch from Koha. Based on Koha 26.05.06.
+> Status: evolution card `H-01b`, under [ADR 0042](../../adr/0042-recall-and-booking-beside-the-hold-queue.md), in parts: the recorded scenarios, the rules, the booking, and what it does to loans, renewals and holds; then the calendar, the messages, the OPAC, the API and the switch from Koha. Booking by the hour (section 7a) came after them. Based on Koha 26.05.06.
 
 A class needs the projector on the 15th, a patron wants the travel guide for the week of the trip. A hold does not serve them: it has a place in a queue and no date. A booking keeps a copy for a patron between two days.
 
@@ -12,7 +12,7 @@ A class needs the projector on the 15th, a patron wants the travel guide for the
 
 ## 2. A booking
 
-4. It has the patron, the title, the first and the last day, the pickup branch, the Item it has now, and whether the patron asked for that Item or for any copy. Its bounds are moments, the beginning of the first day and 23:59 of the last, so a booking by the hour needs no second table.
+4. It has the patron, the title, the first and the last day, the pickup branch, the Item it has now, and whether the patron asked for that Item or for any copy. Its bounds are moments, the beginning of the first day and 23:59 of the last, so a booking by the hour (section 7a) needs no second table.
 5. **It is open** until it is collected, cancelled, or not collected by the end of its last day, when the daily run closes it. Koha leaves that one open for ever.
 6. **Two bookings of an Item never meet**, the ends included: with one through the 9th, the next begins on the 10th at the earliest. The days of preparation of both stand between them, those after the first and then those before the second. A booking does not begin on a day an Item is still on loan.
 7. **Refused**, in this order: it ends before it begins; its first day is over; nothing of the title is for booking; no copy is free. The last says from which day as many days are free. Koha accepts the first two from its API ([DEV-0105](../../known-deviations.md)).
@@ -55,6 +55,15 @@ A class needs the projector on the 15th, a patron wants the travel guide for the
 28. `/conta/agendamentos`, from the account, while the module is on: their open bookings, by the first day, each with a button that cancels it. Koha's OPAC shows no booking and lets nobody make one; here the patron sees and cancels, and booking stays at the desk.
 29. `GET /api/v1/patron/bookings` and `DELETE /api/v1/patron/bookings/{id}` ([api.md](../opac/api.md), item 16e) do the same. A booking of somebody else answers as one that does not exist.
 
+## 7a. By the hour
+
+30. **What is lent by the hour is booked by the hour**, such as a room, a laptop or a game for the afternoon: the form has two times beside the two days, for an Item that the loan rules lend by the hour to some patron. With both times empty the booking is for whole days. A time asked of an Item lent by the day is refused, and "any copy" chooses among those lent by the hour. Koha books whole days alone.
+31. **The time a booking ends is not part of it**: after one from 10:00 to 12:00, the next may begin at 12:00. It may go from one day to another. The days of preparation (item 3) count here too, as whole days, so an Item booked several times a day needs rules that give none.
+32. **Refused** when its last hour is over, in place of its first day (item 7). What the refusal offers is the first hour from which as much time is free.
+33. **Loans.** A loan that would reach the booking is offered until the minute before it, and the checkout of the booking itself is due at its last minute, 11:59 in the example. An Item whose loan is due today is for booking today, after that time; one already late is not before tomorrow.
+34. **Not collected**, it stays open until the daily run, as the others do, but once it is over it stops no loan and is not announced at the desk.
+35. The lists, the calendar, the messages, the account and the API say the times, and a day with some hours taken shows which. A booking of whole days reads as before.
+
 The switch from Koha is in [koha-circulation.md](../migration/koha-circulation.md), items 30 to 34.
 
 ## 8. Proof
@@ -63,7 +72,7 @@ The switch from Koha is in [koha-circulation.md](../migration/koha-circulation.m
 
 ## 9. Out of scope
 
-- Booking by the hour, which comes in a later part of `H-01b`: Koha books whole days.
+- Preparation in hours between two bookings, and bookings that follow the opening hours of the branch.
 - A booking that repeats every week. Koha has none.
 
 ## 10. Origin in Koha

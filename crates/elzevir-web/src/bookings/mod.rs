@@ -32,7 +32,6 @@ use serde::Deserialize;
 use crate::after_post::{self, Kept};
 use crate::circulation::{desk_at, now, ok, pickups, refused};
 use crate::patron_sight::{Elsewhere, work_at};
-use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -43,6 +42,7 @@ mod bookable;
 mod calendar;
 mod copies;
 pub(crate) mod own;
+pub(crate) mod when;
 
 /// The address of the list.
 pub(crate) const PATH: &str = "/equipe/circulacao/agendamentos";
@@ -127,9 +127,9 @@ pub(crate) fn refusal_text(t: &I18n, refusal: &BookingRefused) -> String {
     let key = refusal.message_key();
     match refusal {
         BookingRefused::Rules(BookingRefusal::Taken {
-            free_from: Some(day),
+            free_from: Some(from),
             ..
-        }) => t.get_with(key, "date", &shown(t, *day)),
+        }) => t.get_with(key, "date", &when::begins(t, *from)),
         _ => t.get(key),
     }
 }
@@ -165,14 +165,15 @@ fn row(t: &I18n, elsewhere: &Elsewhere, line: BookingLine) -> BookingRow {
         line.patron_name,
         format!("/equipe/leitores/{}", line.patron.0),
     );
+    let (first, last) = when::ends(t, &line.period);
     BookingRow {
         url: address(line.booking),
         title: line.title,
         barcode: line.item.map(|(_, barcode)| barcode),
         patron,
         patron_url,
-        first: shown(t, line.period.from.date()),
-        last: shown(t, line.period.to.date()),
+        first,
+        last,
         pickup: line.pickup_name,
     }
 }
@@ -317,6 +318,7 @@ async fn title_page(
         Err(status) => return status.into_response(),
     };
     let typed = answer.typed;
+    let hours = when::offered(&title.copies, &typed);
     let copies = copies::rows(t, title.copies, typed.items.first().copied());
     let form = if copies.iter().any(|copy| copy.bookable) {
         let named = typed.pickup.parse().ok().map(BranchId);
@@ -325,6 +327,7 @@ async fn title_page(
             Ok(pickups) => Some(BookingForm {
                 first: typed.first,
                 last: typed.last,
+                hours,
                 today: at.date().to_string(),
                 pickups,
                 copies: copies.clone(),
@@ -390,6 +393,7 @@ fn wish(typed: &Typed) -> Result<BookingWish, &'static str> {
         item: typed.items.first().copied(),
         first,
         last,
+        hours: when::asked(typed)?,
         pickup: BranchId(pickup),
     })
 }
@@ -525,7 +529,10 @@ async fn booking_page(
     let t = &state.inner.i18n;
     let view = match read.await {
         Ok(Ok(Some((line, title, reasons)))) => {
+            let (from_hour, until_hour) = when::fields(&line.period);
             let typed = typed.unwrap_or_else(|| Typed {
+                from_hour,
+                until_hour,
                 items: line.asked_item.into_iter().collect(),
                 pickup: line.pickup.0.to_string(),
                 first: line.period.from.date().to_string(),
@@ -539,6 +546,7 @@ async fn booking_page(
             };
             let copies = title.map(|title| title.copies).unwrap_or_default();
             let form = BookingForm {
+                hours: when::offered(&copies, &typed),
                 first: typed.first,
                 last: typed.last,
                 // A booking that began keeps its first day.
@@ -687,16 +695,8 @@ pub(crate) async fn patron_rows(
             url: manages.then(|| address(line.booking)),
             title: line.title,
             barcode: line.item.map(|(_, barcode)| barcode),
-            days: days_text(t, (line.period.from.date(), line.period.to.date())),
+            days: when::text(t, &line.period),
             pickup: line.pickup_name,
         })
         .collect())
-}
-
-/// The days of an open booking, for the lines of the record of the patron.
-fn days_text(t: &I18n, (first, last): (Date, Date)) -> String {
-    t.get_texts(
-        "booking-days",
-        &[("first", &shown(t, first)), ("last", &shown(t, last))],
-    )
 }

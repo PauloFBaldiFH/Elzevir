@@ -15,7 +15,7 @@ use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::browse::{BrowseField, BrowseFrom, BrowsePage};
-use elzevir_app::catalog::{CatalogReader, CodeLists, ShelfSignal, StatementReader};
+use elzevir_app::catalog::{CatalogReader, CodeLists, LoanedUntil, ShelfSignal, StatementReader};
 use elzevir_app::covers::ShownCover;
 use elzevir_app::editing::CatalogEditor;
 use elzevir_app::export::{
@@ -1613,7 +1613,10 @@ pub(crate) fn pill_line(pill: &ItemPill, codes: &CodeLists, t: &I18n, today: Dat
         barcode: pill.barcode.clone(),
         item: pill.id.0,
         lendable: pill.signal == ShelfSignal::Available && pill.barcode.is_some(),
-        due: pill.due.map(|day| crate::patrons::shown(t, day)),
+        due: pill.due.map(|until| match until {
+            LoanedUntil::Day(day) => crate::patrons::shown(t, day),
+            LoanedUntil::Unread => t.get("loans-due-unread"),
+        }),
         refused: Vec::new(),
     }
 }
