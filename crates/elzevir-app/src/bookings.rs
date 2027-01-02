@@ -6,7 +6,7 @@ pub use elzevir_domain::booking::{BookedPeriod, BookingId, BookingRefusal};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
-use jiff::civil::{Date, DateTime};
+use jiff::civil::{Date, DateTime, Time};
 use serde::{Deserialize, Serialize};
 
 use crate::hold_reasons::CancellationReasonId;
@@ -20,8 +20,23 @@ pub struct BookingWish {
     pub first: Date,
     /// The last day.
     pub last: Date,
+    /// From which hour of the first day until which of the last; `None` for whole days
+    /// (item 30).
+    #[serde(default)]
+    pub hours: Option<(Time, Time)>,
     /// Where it is picked up.
     pub pickup: BranchId,
+}
+
+impl BookingWish {
+    /// When it is.
+    #[must_use]
+    pub fn period(&self) -> BookedPeriod {
+        match self.hours {
+            Some((from, until)) => BookedPeriod::hours((self.first, from), (self.last, until)),
+            None => BookedPeriod::days(self.first, self.last),
+        }
+    }
 }
 
 /// A write about bookings.
@@ -241,6 +256,8 @@ pub struct BookingCopy {
     pub bookable: bool,
     /// When it is due back.
     pub on_loan_until: Option<DateTime>,
+    /// Whether it is lent by the hour, and so booked by the hour too (item 30).
+    pub by_the_hour: bool,
 }
 
 /// What the page of a title's bookings reads.
@@ -290,6 +307,9 @@ pub enum BookingRefused {
     /// No such title, Item, or policy.
     #[error("no such title or item")]
     UnknownItem,
+    /// What it asks for by the hour is lent by the day.
+    #[error("the item is not lent by the hour")]
+    NotByTheHour,
     /// Nothing is picked up at that branch.
     #[error("nothing is picked up at that branch")]
     NoPickupThere,
@@ -311,6 +331,7 @@ impl BookingRefused {
         match self {
             Self::UnknownPatron => "booking-error-no-patron",
             Self::UnknownItem => "booking-error-no-item",
+            Self::NotByTheHour => "booking-error-not-by-the-hour",
             Self::NoPickupThere => "booking-error-no-pickup",
             Self::NotOpen => "booking-error-not-open",
             Self::Changed => "booking-error-changed",

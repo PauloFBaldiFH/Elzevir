@@ -304,9 +304,9 @@ pub struct CheckedIn {
     pub parts: Option<Box<PartsTold>>,
     /// The kit it is in (docs/specs/circulation/kits.md, item 17).
     pub in_kit: Option<Box<crate::kit_pieces::InKit>>,
-    /// The first day and the pickup branch of the booking the Item is to be set aside for
+    /// The beginning and the pickup branch of the booking the Item is to be set aside for
     /// (docs/specs/circulation/bookings.md, item 17).
-    pub booked: Option<(Date, BranchId)>,
+    pub booked: Option<(DateTime, BranchId)>,
 }
 
 impl CheckedIn {

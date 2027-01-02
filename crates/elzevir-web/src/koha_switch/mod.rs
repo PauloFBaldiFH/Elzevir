@@ -303,6 +303,7 @@ const fn step_key(step: SwitchStep) -> &'static str {
         SwitchStep::CashRegisters => "koha-switch-step-cash-registers",
         SwitchStep::Sales => "koha-switch-step-sales",
         SwitchStep::Rotation => "koha-switch-step-rotation",
+        SwitchStep::Desks => "koha-switch-step-desks",
         SwitchStep::ArticleCopies => "koha-switch-step-article-copies",
         SwitchStep::InterlibraryLoan => "koha-switch-step-interlibrary",
         SwitchStep::CourseReserves => "koha-switch-step-course-reserves",

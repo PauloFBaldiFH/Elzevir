@@ -35,7 +35,7 @@ use elzevir_domain::repeated_reading::repeats;
 use elzevir_domain::rule_branch::{ItemPlaces, LoanBranches, Places};
 use elzevir_domain::suspension::SuspensionEnd;
 use jiff::Zoned;
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::owed_for_loans;
@@ -883,7 +883,8 @@ fn ask_bookings(
     let Some(until) = until else {
         return Ok(Bookings::default());
     };
-    let end_of = |day: Date| chosen_due(day, &request.at).ok();
+    let zone = request.at.time_zone();
+    let end_of = |moment: DateTime| moment.to_zoned(zone.clone()).ok();
     let whose = (item, request.patron);
     let mut found = Bookings::default();
     let own = crate::bookings::beside(connection, whose, (&request.at, until))
@@ -894,25 +895,25 @@ fn ask_bookings(
         if began || past.is_some() {
             check.alerts.push(Alert::BookingCollected);
         } else {
-            let from = period.from.date();
+            let from = period.from;
             check.confirm.push(Confirm::OwnBookingLater { from });
         }
         if !request.on_site && !request.keep_loan_period && request.chosen_due.is_none() {
-            found.due = end_of(period.to.date());
+            found.due = end_of(period.to);
         }
     }
     let ends = found.due.as_ref().unwrap_or(until);
     let another = crate::bookings::beside(connection, whose, (&request.at, ends))
         .map_err(storage)?
         .another;
-    let Some((from, last_day)) = another else {
+    let Some((from, last)) = another else {
         return Ok(found);
     };
     if let Some(past) = past {
         past.push(PassedRule::Booked);
         return Ok(found);
     }
-    let until = last_day.filter(|_| !request.keep_loan_period);
+    let until = last.filter(|_| !request.keep_loan_period);
     check.confirm.push(Confirm::Booked { from, until });
     if let Some(due) = until.and_then(end_of) {
         check.alerts.push(Alert::LoanBeforeBooking(from));

@@ -69,6 +69,8 @@ pub enum SwitchStep {
     Rotation,
     /// The copies of articles (docs/specs/circulation/article-copies.md, item 27).
     ArticleCopies,
+    /// The desks inside the branches (docs/specs/circulation/branch-desks.md, item 16).
+    Desks,
     /// The interlibrary loans and their module (interlibrary-loan.md, item 92).
     InterlibraryLoan,
     /// The recalls and the days a recalled book waits (koha-circulation.md, items 24 to 29).
@@ -143,6 +145,7 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("RecallsMaxPickUpDelay", SwitchStep::Recalls),
     ("ILLModule", SwitchStep::InterlibraryLoan),
     ("ArticleRequests", SwitchStep::ArticleCopies),
+    ("UseCirculationDesks", SwitchStep::Desks),
     ("ILLPartnerCode", SwitchStep::InterlibraryLoan),
     ("ILLHiddenRequestStatuses", SwitchStep::InterlibraryLoan),
     ("ILLModuleDisclaimerByType", SwitchStep::InterlibraryLoan),

@@ -24,12 +24,22 @@ struct BookingJson {
     title: String,
     first_day: String,
     last_day: String,
+    /// From which hour of the first day; absent for whole days.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    from_hour: Option<String>,
+    /// Until which hour of the last day; absent for whole days.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    until_hour: Option<String>,
     pickup: String,
 }
 
 impl From<BookingLine> for BookingJson {
     fn from(line: BookingLine) -> Self {
+        let hours = crate::bookings::when::hours(&line.period);
+        let (from_hour, until_hour) = hours.unzip();
         Self {
+            from_hour,
+            until_hour,
             booking: line.booking.0,
             instance: line.instance.0,
             title: line.title,

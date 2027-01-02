@@ -265,8 +265,9 @@ pub(crate) fn values_of(
         NoticeAbout::Request(about) => values.extend(request_values(t, about)),
         NoticeAbout::Booking(about) => {
             values.push(("title", about.title.clone()));
-            values.push(("first", shown(t, about.period.from.date())));
-            values.push(("last", shown(t, about.period.to.date())));
+            let (first, last) = crate::bookings::when::ends(t, &about.period);
+            values.push(("first", first));
+            values.push(("last", last));
             let reason = about.reason.clone();
             values.push((
                 "reason",

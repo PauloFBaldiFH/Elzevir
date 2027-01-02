@@ -119,7 +119,7 @@ fn a_copy_is_booked_from_the_title_changed_and_cancelled() {
     let refused = post(address, (&who, &page), &title, &fields);
     assert_status(&refused, 422);
     assert!(
-        refused.contains("The last day comes before the first."),
+        refused.contains("The booking ends before it begins."),
         "{refused}"
     );
     assert!(refused.contains("value=\"W0002\""), "{refused}");
@@ -139,7 +139,7 @@ fn a_copy_is_booked_from_the_title_changed_and_cancelled() {
         &form("W0003", (first, last)),
     );
     assert_status(&full, 422);
-    assert!(full.contains("As many days are free from"), "{full}");
+    assert!(full.contains("As much time is free from"), "{full}");
 
     // The list, the record of the patron and the page of the booking.
     let page = get(address, &who, &format!("{LIST}?unidade=todas"));
@@ -254,5 +254,62 @@ fn with_the_module_off_or_without_the_permission_nothing_is_there() {
     assert!(!catalog.contains("agendamentos"), "{catalog}");
     let record = get(address, &who, &format!("/equipe/leitores/{}", ids[0]));
     assert!(!record.contains("bookings-of-patron"), "{record}");
+    drop(server);
+}
+
+/// The form has times only where something is lent by the hour (items 30 and 35).
+#[test]
+fn what_is_lent_by_the_hour_is_booked_by_the_hour() {
+    let data = tempfile::tempdir().unwrap();
+    let (_, instance) = unheld(data.path());
+    turn_on(data.path());
+    let (server, address) = start(data.path());
+    let who = sign_in(address, "fila");
+    let title = format!("{LIST}/titulo/{instance}");
+    may_be_booked(address);
+    let page = get(address, &who, &title);
+    assert!(!page.contains("name=\"from-hour\""), "{page}");
+    drop(server);
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO circulation_rules (kind, value) VALUES ('lengthunit', 'hours')",
+        [],
+    )
+    .unwrap();
+    drop(db);
+
+    let (server, address) = start(data.path());
+    let who = sign_in(address, "fila");
+    let page = get(address, &who, &title);
+    let desk = pickup(&page).to_owned();
+    let day = today() + 3.days();
+    let form = |patron: &str, from: &str, until: &str| {
+        format!(
+            "leitor={patron}&first-day={day}&last-day={day}&from-hour={from}&until-hour={until}\
+             &pickup={desk}&exemplar="
+        )
+    };
+    let missing = post(address, (&who, &page), &title, &form("W0001", "10:00", ""));
+    assert_status(&missing, 422);
+    assert!(missing.contains("One of the times is missing"), "{missing}");
+    assert!(missing.contains("value=\"10:00\""), "{missing}");
+    for until in ["12:00", "13:00"] {
+        let fields = form("W0001", "10:00", until);
+        assert_status(&post(address, (&who, &page), &title, &fields), 303);
+    }
+    let page = get(address, &who, &title);
+    assert!(page.contains("Booked 10:00 to 12:00"), "{page}");
+    let full = post(
+        address,
+        (&who, &page),
+        &title,
+        &form("W0001", "11:00", "12:00"),
+    );
+    assert_status(&full, 422);
+    assert!(full.contains("As much time is free from"), "{full}");
+    assert!(full.contains(" 12:00."), "{full}");
+    let booking = after(&page, &format!("<a href=\"{LIST}/"));
+    let one = get(address, &who, &format!("{LIST}/{booking}"));
+    assert!(one.contains("name=\"from-hour\" value=\"10:00\""), "{one}");
     drop(server);
 }

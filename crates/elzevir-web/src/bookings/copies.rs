@@ -6,8 +6,6 @@ use elzevir_app::bookings::BookingCopy;
 use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::{BookingCopyRow, I18n};
 
-use crate::patrons::shown;
-
 fn state(t: &I18n, copy: &BookingCopy) -> String {
     let bookable = t.get(if copy.bookable {
         "booking-copy-yes"
@@ -16,7 +14,7 @@ fn state(t: &I18n, copy: &BookingCopy) -> String {
     });
     match copy.on_loan_until {
         Some(due) => {
-            let day = shown(t, due.date());
+            let day = t.forms().due(t.language(), due);
             format!(
                 "{bookable} · {}",
                 t.get_with("booking-copy-out", "date", &day)

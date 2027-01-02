@@ -9,7 +9,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
-use super::{When, copies, period};
+use super::{When, copies, lent_by_the_hour, period};
 use crate::circulation_rules::read_rules;
 
 /// The open bookings the filter leaves: first those without a copy, then by the day they begin
@@ -88,7 +88,8 @@ pub(crate) fn of_title(
         "SELECT coalesce(i.barcode, ''), b.name
          FROM items i JOIN branches b ON b.id = i.home_branch WHERE i.id = ?1",
     )?;
-    let copies = copies(connection, &read_rules(connection)?, instance, when)?
+    let rules = read_rules(connection)?;
+    let copies = copies(connection, &rules, instance, when)?
         .into_iter()
         .map(|copy| {
             named.query_row([copy.item.0], |row| {
@@ -98,6 +99,7 @@ pub(crate) fn of_title(
                     branch_name: row.get(1)?,
                     bookable: copy.bookable,
                     on_loan_until: copy.on_loan_until,
+                    by_the_hour: lent_by_the_hour(connection, &rules, copy.item)?,
                 })
             })
         })

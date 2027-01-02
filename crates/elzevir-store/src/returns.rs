@@ -30,7 +30,7 @@ use elzevir_domain::repeated_reading::repeats;
 use elzevir_domain::rule_branch::{ItemPlaces, LoanPlaces, ReturnRules};
 use elzevir_domain::suspension::{LateReturn, late_suspension};
 use jiff::Zoned;
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{FineNow, LoanOfFine, close_overdue};
@@ -745,7 +745,7 @@ fn wanted_elsewhere(
     Ok((
         course_place(connection, item, request)?,
         crate::interlibrary::at_the_desk(connection, ItemId(item))?,
-        crate::bookings::set_aside_for(connection, ItemId(item), request.at.date())?,
+        crate::bookings::set_aside_for(connection, ItemId(item), &request.at)?,
         crate::kit_pieces::seen(connection, ItemId(item))?,
     ))
 }
@@ -754,7 +754,7 @@ fn wanted_elsewhere(
 type WantedElsewhere = (
     Option<elzevir_app::courses::CourseReturn>,
     Option<elzevir_app::interlibrary::requests::PartnerBook>,
-    Option<(Date, BranchId)>,
+    Option<(DateTime, BranchId)>,
     Option<elzevir_app::kit_pieces::InKit>,
 );
 

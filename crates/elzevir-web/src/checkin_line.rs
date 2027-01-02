@@ -193,9 +193,9 @@ pub(crate) fn facts(
     notices.extend(
         (done.partner_book.as_deref()).map(|book| crate::interlibrary::at_the_desk(t, book)),
     );
-    if let Some((day, pickup)) = done.booked {
+    if let Some((from, pickup)) = done.booked {
         let texts = [
-            ("date", &*shown(t, day)),
+            ("date", &*crate::bookings::when::begins(t, from)),
             ("branch", &branch_name(branches, pickup)),
         ];
         notices.push(refused(t.get_texts("checkin-booked", &texts)));

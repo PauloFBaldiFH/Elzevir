@@ -39,6 +39,10 @@ A work comes in three volumes, all under one description, with two copies of eac
 
 `exigida` for the queue. `koha-volume-holds-oracle.tsv`, recorded on Koha 26.05.06 by `tools/koha-parity/volume_holds.pl`: who answers each hold, the group and the last Item deleted, the limits, and the checkout.
 
-## 7. Out of scope
+## 7. From Koha
 
-- The switch of the groups of Koha: each group is a list of Items with a name of its own, which may differ from what the Items say. It comes in a pull request of its own.
+16. **The groups** of a Koha with `EnableItemGroups` on: each Item says the name of its group as its enumeration, which is the volume of item 1. What Koha had in the Item (`enumchron`) stays beside it as the designation as written, and goes out in the same place of the MARC record. An Item that says the same already is left as it is, and so is one with an enumeration of its own, from the holdings of its record: the report names it. A group with no name says nothing of its Items. Two groups of one title with the same name are one volume. With the preference off none comes.
+17. **A hold on a group** asks for the volume, when some Item of the title says it after item 16, in the queue or set aside. Otherwise it is a hold on the title, as Koha makes of one whose group is gone. A hold that ended keeps no volume.
+18. **The report of the switch** counts both, and says to turn on the choice of item 2 when Koha had `EnableItemGroupHolds` on. The holds that came are answered by volume whatever the choice, which says only whether new ones may be placed.
+
+The order of the groups (`display_order`) does not come: the volumes follow their numbers.

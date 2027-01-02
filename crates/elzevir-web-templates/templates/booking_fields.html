@@ -1,9 +1,12 @@
   <div class="currency-fields">
     <label class="currency-field"><span>{{ t.get("booking-first-day") }}</span><input type="date" name="first-day" min="{{ form.today }}" value="{{ form.first }}" required></label>
     <label class="currency-field"><span>{{ t.get("booking-last-day") }}</span><input type="date" name="last-day" min="{{ form.today }}" value="{{ form.last }}" required></label>
+    {% if let Some((from, until)) = &form.hours %}<label class="currency-field"><span>{{ t.get("booking-from-hour") }}</span><input type="time" name="from-hour" value="{{ from }}" aria-describedby="booking-hours-hint"></label>
+    <label class="currency-field"><span>{{ t.get("booking-until-hour") }}</span><input type="time" name="until-hour" value="{{ until }}" aria-describedby="booking-hours-hint"></label>{% endif %}
     <label class="currency-field"><span>{{ t.get("booking-pickup") }}</span>
       <select name="pickup">{% for desk in form.pickups %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select></label>
   </div>
+  {% if form.hours.is_some() %}<p class="form-hint" id="booking-hours-hint">{{ t.get("booking-hours-hint") }}</p>{% endif %}
   <fieldset>
     <legend>{{ t.get("booking-copy") }}</legend>
     <label><input type="radio" name="exemplar" value=""{% if form.any_copy() %} checked{% endif %}> {{ t.get("booking-any-copy") }}</label>

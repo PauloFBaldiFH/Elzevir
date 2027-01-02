@@ -7,7 +7,7 @@
 
 use elzevir_data::RuleKind;
 use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 
 use crate::account::{DebtCheck, DebtSettings, check_debt};
 use crate::audience::YoungerThanAudience;
@@ -742,17 +742,17 @@ pub enum Confirm {
     /// Somebody else booked the Item for days the loan would reach
     /// (`BOOKED_TO_ANOTHER`; docs/specs/circulation/bookings.md, items 11 and 12).
     Booked {
-        /// The first day of the booking.
-        from: Date,
-        /// The day confirming lends until; `None` when no day is left before the booking or
-        /// the desk keeps the loan period, which only a desk exception does.
-        until: Option<Date>,
+        /// When the booking begins.
+        from: DateTime,
+        /// When the loan is due once confirmed; `None` when no time is left before the booking
+        /// or the desk keeps the loan period, which only a desk exception does.
+        until: Option<DateTime>,
     },
     /// The patron booked the Item for later, and confirming hands it over now
     /// (`BOOKED_EARLY`; docs/specs/circulation/bookings.md, item 14).
     OwnBookingLater {
-        /// The first day of the booking.
-        from: Date,
+        /// When the booking begins.
+        from: DateTime,
     },
 }
 
@@ -990,9 +990,9 @@ pub enum Alert {
     /// The desk kept the loan period although many patrons wait (`HIGHHOLDS` alert, when
     /// `override_high_holds`).
     LoanNotShortened(HighHolds),
-    /// The loan ends before the days somebody else booked, the first of which is this one
+    /// The loan ends before the time somebody else booked, which begins then
     /// (docs/specs/circulation/bookings.md, item 11).
-    LoanBeforeBooking(Date),
+    LoanBeforeBooking(DateTime),
     /// The patron collected what they had booked (`BOOKED`).
     BookingCollected,
 }

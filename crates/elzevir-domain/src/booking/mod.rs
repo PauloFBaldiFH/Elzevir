@@ -3,7 +3,7 @@
 //! (docs/specs/circulation/bookings.md; ADR 0042; evolution card H-01b).
 
 use jiff::ToSpan as _;
-use jiff::civil::{Date, DateTime};
+use jiff::civil::{Date, DateTime, Time};
 use serde::{Deserialize, Serialize};
 
 use elzevir_data::RuleKind;
@@ -35,6 +35,34 @@ impl BookedPeriod {
         }
     }
 
+    /// From one hour of `first` to another of `last`. The last hour is not part of it, so that
+    /// the next one may begin there; midnight is the end of `last`.
+    #[must_use]
+    pub fn hours((first, from): (Date, Time), (last, until): (Date, Time)) -> Self {
+        let to = if until == Time::midnight() {
+            last.at(23, 59, 0, 0)
+        } else {
+            last.to_datetime(until).saturating_sub(1.minute())
+        };
+        Self {
+            from: first.to_datetime(from),
+            to,
+        }
+    }
+
+    /// Whether it is of whole days, and not of hours.
+    #[must_use]
+    pub fn is_of_days(&self) -> bool {
+        *self == Self::days(self.from.date(), self.to.date())
+    }
+
+    /// When it is over, as people say it: the end of its last day, or the hour the next one may
+    /// begin.
+    #[must_use]
+    pub fn until(&self) -> DateTime {
+        end_of(self.to)
+    }
+
     /// Whether the two have a moment in common, the ends included.
     ///
     /// Koha: `Koha::Item::check_booking`
@@ -49,6 +77,15 @@ impl BookedPeriod {
             from: self.from.saturating_sub(i64::from(before).days()),
             to: self.to.saturating_add(i64::from(after).days()),
         }
+    }
+}
+
+/// The hour after the last minute `to`, which stays the end of the day when it is that.
+fn end_of(to: DateTime) -> DateTime {
+    if to.time() >= Time::constant(23, 59, 0, 0) {
+        to
+    } else {
+        to.saturating_add(1.minute())
     }
 }
 
@@ -143,7 +180,7 @@ pub enum BookingRefusal {
     /// It ends before it begins.
     #[error("the booking ends before it begins")]
     EndsBeforeItBegins,
-    /// Its first day is over.
+    /// Its first day, or its last hour, is over.
     #[error("the booking begins in the past")]
     InThePast,
     /// The Item, or every one of the record, is not for booking.
@@ -154,8 +191,8 @@ pub enum BookingRefusal {
     Taken {
         /// The days asked for.
         wanted: BookedPeriod,
-        /// The first day from which as many days are free, when there is one.
-        free_from: Option<Date>,
+        /// From when as many days, or as many hours, are free, when there is such a moment.
+        free_from: Option<DateTime>,
     },
 }
 
@@ -173,8 +210,12 @@ pub fn check_booking(
     if wanted.period.to < wanted.period.from {
         return Err(BookingRefusal::EndsBeforeItBegins);
     }
-    if wanted.period.from.date() < facts.now.date() && wanted.begins_now != Some(wanted.period.from)
-    {
+    let over = if wanted.period.is_of_days() {
+        wanted.period.from.date() < facts.now.date()
+    } else {
+        wanted.period.to < facts.now
+    };
+    if over && wanted.begins_now != Some(wanted.period.from) {
         return Err(BookingRefusal::InThePast);
     }
     let could: Vec<&BookableItem> = facts
@@ -241,33 +282,40 @@ fn next_booking(
         .min()
 }
 
-/// The first day, from the one asked for on, from which the same number of days is free. It
-/// can only be the one after a loan or after a booking with its days of preparation.
+/// The first moment, from the one asked for on, from which as long is free: a day for whole
+/// days, an hour for hours. It can only be the one after a loan or after a booking with its days
+/// of preparation.
 fn free_from(
     facts: &BookingFacts<'_>,
     wanted: &WantedBooking,
     could: &[&BookableItem],
-) -> Option<Date> {
-    let first = wanted.period.from.date();
-    let length = first.until(wanted.period.to.date()).ok()?;
+) -> Option<DateTime> {
+    let (first, of_days) = (wanted.period.from, wanted.period.is_of_days());
+    let length = first.until(wanted.period.to).ok()?;
+    let after = |over: DateTime| {
+        let next = over.checked_add(1.minute()).ok()?;
+        if of_days && next.time() != Time::midnight() {
+            return Some(next.date().tomorrow().ok()?.to_datetime(Time::midnight()));
+        }
+        Some(next)
+    };
     could
         .iter()
         .flat_map(|item| {
             let between = i64::from(item.preparation.before) + i64::from(item.preparation.after);
-            let loan = (item.on_loan_until).and_then(|due| due.date().checked_add(1.day()).ok());
+            let loan = item.on_loan_until.and_then(after);
             others(facts, wanted.booking, item.item)
                 .filter_map(move |booking| {
-                    let last = booking.period.to.date();
-                    last.checked_add((between + 1).days()).ok()
+                    after(booking.period.to.checked_add(between.days()).ok()?)
                 })
                 .chain(loan)
-                .filter(|day| *day > first)
-                .filter(|day| {
-                    let Ok(last) = day.checked_add(length) else {
+                .filter(|from| *from > first)
+                .filter(|from| {
+                    let Ok(to) = from.checked_add(length) else {
                         return false;
                     };
-                    let days = BookedPeriod::days(*day, last);
-                    free(facts, wanted.booking, item, &days)
+                    let period = BookedPeriod { from: *from, to };
+                    free(facts, wanted.booking, item, &period)
                 })
         })
         .min()
@@ -286,8 +334,9 @@ pub enum LoanBesideBooking {
     AnothersLater {
         /// The booking.
         booking: BookingId,
-        /// The last day the loan may have, today at the earliest.
-        last_day: Option<Date>,
+        /// The last moment the loan may have, later than now: the end of the day before, for a
+        /// booking of days.
+        last: Option<DateTime>,
     },
     /// Another patron has it now.
     AnothersNow(BookingId),
@@ -319,10 +368,10 @@ pub fn loan_beside<'a>(
         (false, true) => LoanBesideBooking::AnothersNow(first.id),
         (false, false) => LoanBesideBooking::AnothersLater {
             booking: first.id,
-            last_day: (first.period.from.date())
-                .checked_sub((i64::from(before) + 1).days())
+            last: (first.period.around(before, 0).from)
+                .checked_sub(1.minute())
                 .ok()
-                .filter(|day| *day >= now.date()),
+                .filter(|last| *last > now),
         },
     }
 }

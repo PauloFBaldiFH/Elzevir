@@ -189,7 +189,8 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let rotations = crate::koha_rotations_cli::migrate(store, &read.plan, read.today)?;
     let recalls = crate::koha_recalls_cli::run(store, &read.plan, &circulation)?;
     let bookings = crate::koha_bookings_cli::run(store, &read.plan, &circulation)?;
-    let kits = crate::koha_kits_cli::report(&read.plan, &circulation);
+    let kits = crate::koha_kits_cli::report(&read.plan, &circulation)
+        + &crate::koha_volumes_cli::report(&read.plan, &circulation);
     report.push(circulation_report(&read.plan, &circulation) + &recalls + &bookings + &kits);
     report.push(crate::koha_self_service_cli::run(store)?);
     report.push(rotations);
@@ -824,6 +825,7 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
     lines.extend(crate::koha_switch_report_cli::rule_lists(lists));
     lines.push(transfer_limits_line(plan, done));
     lines.extend(branch_groups_line(plan, done));
+    lines.extend(desks_line(plan, done));
     lines.extend(pull_order_line(plan, done));
     lines.push(format!(
         "charges of lost items by item type: {} set, {} default replacement costs left out \
@@ -910,6 +912,30 @@ fn branch_groups_line(plan: &KohaPlan, done: &KohaRulesMigrated) -> Option<Strin
         "groups of branches: {} made, {} with no branch and {} that were only a level left out, \
          and not made because the Elzevir has the name or none of the branches: {kept}",
         done.branch_groups, plan.branch_groups_empty, plan.branch_groups_levels
+    ))
+}
+
+/// The desks inside the branches, when Koha has some (branch-desks.md, item 18).
+fn desks_line(plan: &KohaPlan, done: &KohaRulesMigrated) -> Option<String> {
+    if plan.desks_off > 0 {
+        return Some(format!(
+            "desks inside the branches: {} left out, because UseCirculationDesks is off",
+            plan.desks_off
+        ));
+    }
+    if plan.desks.is_empty() && plan.desks_left == 0 {
+        return None;
+    }
+    let kept = match done.desks_kept.as_slice() {
+        [] => "none".to_owned(),
+        names => names.join(", "),
+    };
+    Some(format!(
+        "desks inside the branches: {} made, {} without a name left out, and not made because \
+         the branch has the name or did not come: {kept}; holds that wait at a desk: {}",
+        done.desks,
+        plan.desks_left,
+        plan.holds.iter().filter(|hold| hold.desk.is_some()).count()
     ))
 }
 

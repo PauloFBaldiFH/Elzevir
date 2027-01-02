@@ -39,6 +39,7 @@ use jiff::Zoned;
 use serde::Deserialize;
 
 use crate::after_post::{self, Kept};
+use crate::bookings::when::begins;
 use crate::checkin_line::{ItemRead, facts, next_step, refused_next_step};
 use crate::chosen_due::ChosenDue;
 use crate::on_the_spot::PostedException;
@@ -1569,7 +1570,7 @@ pub(crate) fn alert_notice(t: &I18n, alert: &Alert) -> Notice {
         Alert::SwitchedFromOnSite => t.get("checkout-alert-switched-from-on-site"),
         Alert::OnSiteAnyway(reason) => crate::loan_refusals::on_site_anyway(t, reason),
         Alert::LoanBeforeBooking(from) => {
-            t.get_with("checkout-alert-before-booking", "date", &shown(t, *from))
+            t.get_with("checkout-alert-before-booking", "date", &begins(t, *from))
         }
         Alert::BookingCollected => t.get("checkout-alert-booking-collected"),
         // The library chose to warn only below the limit (desk-exceptions.md, item 9).

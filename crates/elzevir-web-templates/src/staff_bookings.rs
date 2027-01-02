@@ -116,6 +116,8 @@ pub struct BookingForm {
     pub first: String,
     /// The last day.
     pub last: String,
+    /// From and until which hour; `None` where nothing is lent by the hour.
+    pub hours: Option<(String, String)>,
     /// The first day it may have.
     pub today: String,
     /// The pickup branches.

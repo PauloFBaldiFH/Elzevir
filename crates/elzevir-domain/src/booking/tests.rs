@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use jiff::civil::date;
+use jiff::civil::{date, time};
 use proptest::prelude::*;
 
 use super::*;
@@ -152,7 +152,7 @@ fn any_copy_is_the_one_free_for_longest_as_in_koha() {
                     refusal,
                     BookingRefusal::Taken {
                         wanted: period(5, 9),
-                        free_from: Some(day(10)),
+                        free_from: Some(day(10).at(0, 0, 0, 0)),
                     }
                 );
             }
@@ -177,8 +177,9 @@ fn a_loan_beside_a_booking_is_asked_or_refused_as_in_koha() {
             LoanBesideBooking::Free => ["-", "-", "-"],
             LoanBesideBooking::Own(_) => ["-", "-", "BOOKED"],
             LoanBesideBooking::OwnLater(_) => ["-", "BOOKED_EARLY", "-"],
-            LoanBesideBooking::AnothersLater { last_day, .. } => {
-                assert_eq!(last_day, Some(day(booked.0 - i64::from(before) - 1)));
+            LoanBesideBooking::AnothersLater { last, .. } => {
+                let day = day(booked.0 - i64::from(before) - 1);
+                assert_eq!(last, Some(day.at(23, 59, 0, 0)));
                 ["-", "BOOKED_TO_ANOTHER", "-"]
             }
             LoanBesideBooking::AnothersNow(_) => ["BOOKED_TO_ANOTHER", "-", "-"],
@@ -213,7 +214,7 @@ fn a_loan_keeps_the_days_before_the_booking_of_another() {
         beside(14, 2, (1, 3), false),
         LoanBesideBooking::AnothersLater {
             booking: BookingId(1),
-            last_day: None,
+            last: None,
         }
     );
     assert_eq!(beside(4, 0, (5, 9), false), LoanBesideBooking::Free);
@@ -238,7 +239,7 @@ fn the_days_after_one_and_before_the_other_are_both_kept() {
     assert_eq!(over(16, 18), Ok(ItemId(1)));
     let refused = BookingRefusal::Taken {
         wanted: period(15, 17),
-        free_from: Some(day(16)),
+        free_from: Some(day(16).at(0, 0, 0, 0)),
     };
     assert_eq!(over(15, 17), Err(refused));
     assert_eq!(over(4, 6), Ok(ItemId(1)));
@@ -301,13 +302,102 @@ proptest! {
                 bookings.iter().all(|one| one.item != Some(got) || !one.period.meets(&asked))
             ),
             Err(BookingRefusal::Taken { free_from: Some(from), .. }) => {
-                prop_assert!(from > day(first));
-                let last = from.checked_add(length.days()).unwrap();
-                let offered = BookedPeriod::days(from, last);
+                prop_assert!(from > day(first).at(0, 0, 0, 0));
+                let first = from.date();
+                let offered = BookedPeriod::days(first, first + length.days());
+                prop_assert_eq!(offered.from, from);
                 prop_assert!(ask(&items, &bookings, preparation, (None, offered)).is_ok());
             }
             // The last booking always leaves a day after it.
             other => prop_assert!(false, "{other:?}"),
         }
     }
+}
+
+/// From one hour to another of the day after so many.
+fn hours(days: i64, from: i8, until: i8) -> BookedPeriod {
+    let at = |hour| (day(days), time(hour, 0, 0, 0));
+    BookedPeriod::hours(at(from), at(until))
+}
+
+#[test]
+fn hours_end_where_the_next_ones_begin() {
+    let morning = hours(1, 10, 12);
+    assert!(!morning.is_of_days() && period(1, 1).is_of_days());
+    assert_eq!(morning.to, day(1).at(11, 59, 0, 0));
+    assert_eq!(morning.until(), day(1).at(12, 0, 0, 0));
+    assert!(!morning.meets(&hours(1, 12, 14)));
+    assert!(morning.meets(&hours(1, 11, 14)));
+    // Midnight is the end of the day.
+    assert_eq!(hours(1, 20, 0).to, period(1, 1).to);
+    assert_eq!(period(1, 1).until(), period(1, 1).to);
+}
+
+#[test]
+fn hours_are_checked_by_the_hour() {
+    let none = Preparation::default();
+    let booked = |id, period| OpenBooking {
+        period,
+        ..booking(id, 1, 0, 0)
+    };
+    let ask = |due: Option<DateTime>, bookings: &[OpenBooking], wanted| {
+        let lent = [BookableItem {
+            on_loan_until: due,
+            ..item(1)
+        }];
+        ask(&lent, bookings, none, (None, wanted))
+    };
+    // It is 10:00: what ends later today may still be booked.
+    assert_eq!(ask(None, &[], hours(0, 9, 11)), Ok(ItemId(1)));
+    assert_eq!(
+        ask(None, &[], hours(0, 8, 9)),
+        Err(BookingRefusal::InThePast)
+    );
+    assert_eq!(
+        ask(None, &[], hours(1, 12, 10)),
+        Err(BookingRefusal::EndsBeforeItBegins)
+    );
+    let free_from = |answer: Result<ItemId, BookingRefusal>| match answer {
+        Err(BookingRefusal::Taken { free_from, .. }) => free_from,
+        other => panic!("{other:?}"),
+    };
+    // The hour between the two is too short for two hours.
+    let day_full = [booked(1, hours(1, 10, 12)), booked(2, hours(1, 13, 15))];
+    assert_eq!(
+        free_from(ask(None, &day_full, hours(1, 11, 13))),
+        Some(day(1).at(15, 0, 0, 0))
+    );
+    assert_eq!(ask(None, &day_full, hours(1, 12, 13)), Ok(ItemId(1)));
+    // A booking of days begins with the day.
+    assert_eq!(
+        free_from(ask(None, &day_full, period(1, 1))),
+        Some(day(2).at(0, 0, 0, 0))
+    );
+    // Back at noon, it is for booking in the afternoon.
+    let noon = Some(day(0).at(12, 0, 0, 0));
+    assert_eq!(ask(noon, &[], hours(0, 13, 14)), Ok(ItemId(1)));
+    assert_eq!(
+        free_from(ask(noon, &[], hours(0, 11, 12))),
+        Some(day(0).at(12, 1, 0, 0))
+    );
+}
+
+#[test]
+fn a_loan_goes_until_the_minute_before_the_hours_of_another() {
+    let bookings = [OpenBooking {
+        period: hours(0, 14, 16),
+        ..booking(1, 1, 0, 0)
+    }];
+    let loan = |due| {
+        let loan = (TODAY.at(10, 0, 0, 0), day(0).at(due, 0, 0, 0));
+        loan_beside(loan, 0, &bookings, |_| false)
+    };
+    assert_eq!(loan(13), LoanBesideBooking::Free);
+    assert_eq!(
+        loan(15),
+        LoanBesideBooking::AnothersLater {
+            booking: BookingId(1),
+            last: Some(day(0).at(13, 59, 0, 0)),
+        }
+    );
 }
