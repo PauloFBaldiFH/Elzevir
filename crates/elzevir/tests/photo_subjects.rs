@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderValue, Request, StatusCode, header};
+use elzevir_app::ai_control::AiCause;
 use elzevir_app::capture_usage::{AuditedProposal, DailyLimit, LimitOf};
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
@@ -432,6 +433,21 @@ async fn every_refusal_says_what_to_do_and_changes_nothing() {
             Err(CaptureApprovalError::Unavailable),
             StatusCode::SERVICE_UNAVAILABLE,
             "No suggestion came back",
+        ),
+        (
+            Err(CaptureApprovalError::Provider(AiCause::Limit)),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "reached its limit",
+        ),
+        (
+            Err(CaptureApprovalError::Provider(AiCause::Key)),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "refused the library",
+        ),
+        (
+            Err(CaptureApprovalError::Provider(AiCause::Network)),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "did not answer. Wait a few minutes and try again",
         ),
         (
             Err(CaptureApprovalError::Denied),
