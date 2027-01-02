@@ -1,3 +1,15 @@
+-- Undo migration 539 (the books taken home).
+DROP TABLE home_delivery_visit_helpers;
+DROP TABLE home_delivery_visits;
+DROP TABLE home_delivery_helpers;
+DROP TABLE home_delivery_profiles;
+ALTER TABLE circulation_settings DROP COLUMN consent_months;
+ALTER TABLE circulation_settings DROP COLUMN past_visit_days;
+-- Undo migration 538 (the connections with vendors and their messages).
+DROP TABLE edi_messages;
+DROP TABLE edi_files;
+DROP TABLE edi_own_codes;
+DROP TABLE edi_connections;
 -- Undo migration 537 (the relations between authorities the library writes).
 DROP TABLE authority_own_relations;
 -- Undo migration 536 (the notes and facts of authorities).

@@ -211,12 +211,14 @@ mod staff_configuration;
 mod staff_discharge_class;
 mod staff_discharge_requests;
 mod staff_discharges;
+mod staff_edi;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_form_templates;
 mod staff_health;
 mod staff_hold_queue;
 mod staff_hold_slip;
+mod staff_home_delivery;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -529,6 +531,10 @@ pub use staff_detail_lines::{
 };
 pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDonor, StaffDonors};
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
+pub use staff_edi::{
+    EdiChoice, EdiCodeRow, EdiCodesPage, EdiConnectionPage, EdiConnectionRow, EdiConnectionsPage,
+    EdiKept, EdiLineRow, EdiMessagePage, EdiMessageRow, EdiMessagesPage, EdiTab,
+};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_form_templates::{
@@ -548,6 +554,10 @@ pub use staff_hold_queue::{
 };
 pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
+pub use staff_home_delivery::{
+    HomeDeliveryHelpersPage, HomeDeliveryPage, HomeDeliveryPatronPage, HomeHelperRow, HomePlan,
+    HomeService, HomeVisit, HomeVisitRow, HomeWaitingRow,
+};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
@@ -2642,6 +2652,36 @@ mod tests {
             include_str!("../templates/staff_sale.html"),
             include_str!("../templates/staff_sales.html"),
             include_str!("../templates/staff_sell.html"),
+        ];
+        let missing = missing_keys(&t, &templates);
+        assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The same for the pages of the books at home.
+    #[test]
+    fn every_key_of_home_delivery_exists() {
+        let t = I18n::english().unwrap();
+        let templates = [
+            include_str!("../templates/home_delivery_plan_fields.html"),
+            include_str!("../templates/home_delivery_visit_form.html"),
+            include_str!("../templates/staff_home_delivery.html"),
+            include_str!("../templates/staff_home_delivery_helpers.html"),
+            include_str!("../templates/staff_home_delivery_patron.html"),
+        ];
+        let missing = missing_keys(&t, &templates);
+        assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The same for the pages of EDIFACT.
+    #[test]
+    fn every_key_of_edifact_exists() {
+        let t = I18n::english().unwrap();
+        let templates = [
+            include_str!("../templates/staff_edi_codes.html"),
+            include_str!("../templates/staff_edi_connection.html"),
+            include_str!("../templates/staff_edi_connections.html"),
+            include_str!("../templates/staff_edi_message.html"),
+            include_str!("../templates/staff_edi_messages.html"),
         ];
         let missing = missing_keys(&t, &templates);
         assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");

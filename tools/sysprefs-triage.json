@@ -1420,9 +1420,8 @@
       "nota": "`circulation.branches.item_branch` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, items 2 and 3), set under Administration."
     },
     "HouseboundModule": {
-      "destino": "planejada",
-      "item": "W7-12",
-      "nota": "Home delivery comes with its own permission and with care for data that may reveal a health condition."
+      "destino": "interface",
+      "nota": "The module of home delivery is turned on under Administration > Modules (docs/specs/circulation/home-delivery.md, item 1). The switch reads the preference, brings who is in the service, who helps and the visits, and turns the module on when Koha had it on."
     },
     "HTML5MediaEnabled": {
       "destino": "fixo",

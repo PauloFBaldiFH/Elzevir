@@ -69,6 +69,8 @@ pub enum SwitchStep {
     Rotation,
     /// The copies of articles (docs/specs/circulation/article-copies.md, item 27).
     ArticleCopies,
+    /// Home delivery and its module (docs/specs/circulation/home-delivery.md, item 18).
+    HomeDelivery,
     /// The desks inside the branches (docs/specs/circulation/branch-desks.md, item 16).
     Desks,
     /// The interlibrary loans and their module (interlibrary-loan.md, item 92).
@@ -137,6 +139,7 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("UseCashRegisters", SwitchStep::CashRegisters),
     ("EnablePointOfSale", SwitchStep::Sales),
     ("StockRotation", SwitchStep::Rotation),
+    ("HouseboundModule", SwitchStep::HomeDelivery),
     ("UseCourseReserves", SwitchStep::CourseReserves),
     ("UseRecalls", SwitchStep::Recalls),
     ("EnableBooking", SwitchStep::Bookings),

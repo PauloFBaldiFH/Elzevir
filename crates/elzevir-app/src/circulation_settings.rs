@@ -833,6 +833,8 @@ pub const fn most(choice: ChoiceKey) -> u32 {
         K::CardnumberShortest | K::CardnumberLongest => 32,
         K::LastPatrons => 50,
         K::StaffIssueCount | K::OpacIssueCount | K::LastBorrowers => 100,
+        // Months: five years.
+        K::ConsentMonths => 60,
         // Years of age.
         K::PatronAgeRestriction | K::PatronSelfRegistrationAgeRestriction => 130,
         K::CourseEndNoticeDays | K::OfflineOldestDays | K::OnlineNoticeDays => 365,
@@ -1666,6 +1668,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::CourseEndNoticeDays => whole(policy.course_end_notice_days()),
+        ChoiceKey::ConsentMonths => whole(policy.consent_months()),
+        ChoiceKey::PastVisitDays => whole(policy.past_visit_days()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
         ChoiceKey::OpeningHours => {

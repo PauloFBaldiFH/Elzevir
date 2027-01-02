@@ -139,7 +139,11 @@ pub fn koha_permissions(
         .filter(|permission| match permission {
             Permission::StaffInterface => module(CATALOGUE),
             // Koha has no such work, so only an account that may do everything gets these.
-            Permission::Assistant | Permission::RepositoryReview => module(SUPERLIBRARIAN),
+            // And Koha shows the patrons served at home to whoever edits patrons; here others get
+            // it by hand (home-delivery.md, item 20).
+            Permission::Assistant | Permission::RepositoryReview | Permission::HomeDelivery => {
+                module(SUPERLIBRARIAN)
+            }
             // The parts of the four permissions W2-06 split read the sub-permissions of
             // Koha's own pages (staff-profiles.md, item 48). A permission that covers the
             // work of more than one page needs what each of them asks, so that the switch
@@ -232,6 +236,7 @@ pub fn koha_permissions(
             }
             // Koha: `admin/cash_registers.pl`.
             Permission::CashRegisters => sub(PARAMETERS, "manage_cash_registers"),
+            Permission::EdiConnections | Permission::EdiMessages => sub(ACQUISITION, "edi_manage"),
             Permission::RotationPlans => sub(STOCK_ROTATION, "manage_rotas"),
             Permission::RotationItems => sub(STOCK_ROTATION, "manage_rota_items"),
             // Koha: `admin/debit_types.pl`, where a kind of charge is marked as sold.

@@ -559,6 +559,74 @@ const SALE: Kept = Kept {
     back: "trail-sale-back",
 };
 
+/// A connection with a vendor.
+const EDI_CONNECTION: Kept = Kept {
+    entity: AuditEntity::EdiConnection,
+    access: crate::edi::connects,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::edi::CONNECTIONS),
+    address: |id| format!("{}/{id}/historico", crate::edi::CONNECTIONS),
+    about: "trail-edi-connection-about",
+    gone: "trail-edi-connection-gone",
+    list: crate::edi::CONNECTIONS,
+    back: "trail-edi-connection-back",
+};
+
+/// A message of a vendor.
+const EDI_MESSAGE: Kept = Kept {
+    entity: AuditEntity::EdiMessage,
+    access: crate::edi::reads,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::edi::MESSAGES),
+    address: |id| format!("{}/{id}/historico", crate::edi::MESSAGES),
+    about: "trail-edi-message-about",
+    gone: "trail-edi-message-gone",
+    list: crate::edi::PATH,
+    back: "trail-edi-message-back",
+};
+
+/// The codes vendors know the library by, one entity.
+const EDI_CODES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::edi::connects,
+    scope: "",
+    page: |_| crate::edi::CODES.to_owned(),
+    address: |_| format!("{}/historico", crate::edi::CODES),
+    about: "edi-own-codes",
+    gone: "edi-own-codes",
+    list: crate::edi::CODES,
+    back: "trail-edi-codes-back",
+};
+
+/// A patron who gets books at home.
+const AT_HOME: Kept = Kept {
+    entity: AuditEntity::HomeDelivery,
+    access: crate::home_delivery::keeps,
+    scope: "",
+    page: |id| crate::home_delivery::address(elzevir_domain::patron::PatronId(id)),
+    address: |id| {
+        let page = crate::home_delivery::address(elzevir_domain::patron::PatronId(id));
+        format!("{page}/historico")
+    },
+    about: "trail-at-home-about",
+    gone: "trail-at-home-gone",
+    list: crate::home_delivery::PATH,
+    back: "trail-at-home-back",
+};
+
+/// Who takes books to patrons at home, one entity.
+const AT_HOME_HELPERS: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::home_delivery::keeps,
+    scope: "",
+    page: |_| crate::home_delivery::HELPERS.to_owned(),
+    address: |_| format!("{}/historico", crate::home_delivery::HELPERS),
+    about: "at-home-helpers",
+    gone: "at-home-helpers",
+    list: crate::home_delivery::HELPERS,
+    back: "trail-at-home-helpers-back",
+};
+
 /// A rotation.
 const ROTATION: Kept = Kept {
     entity: AuditEntity::Rotation,
@@ -793,6 +861,16 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
         "administration",
         &SELF_SERVICE,
         Some(elzevir_app::audit_entities::SELF_SERVICE),
+    ),
+    (
+        "circulation",
+        &AT_HOME_HELPERS,
+        Some(elzevir_app::audit_entities::HOME_DELIVERY_HELPERS),
+    ),
+    (
+        "acquisitions",
+        &EDI_CODES,
+        Some(elzevir_app::audit_entities::EDI_OWN_CODES),
     ),
     (
         "administration",
@@ -1121,6 +1199,18 @@ one!(
     elzevir_app::audit_entities::SELF_SERVICE
 );
 one!(
+    /// `GET /equipe/aquisicao/edi/codigos/historico`: the History of the library's codes.
+    edi_codes,
+    EDI_CODES,
+    elzevir_app::audit_entities::EDI_OWN_CODES
+);
+one!(
+    /// `GET /equipe/circulacao/entrega-em-casa/ajudantes/historico`: the History of who helps.
+    home_delivery_helpers,
+    AT_HOME_HELPERS,
+    elzevir_app::audit_entities::HOME_DELIVERY_HELPERS
+);
+one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.
     circulation_choices,
     CIRCULATION_CHOICES,
@@ -1182,6 +1272,38 @@ pub(crate) async fn of_sales(
         crate::sales::Logged::Sale(sale) => (sale.0, SALE),
     };
     history(state, headers, id, query.page(), &kept).await
+}
+
+/// The History of a connection with a vendor, one that no longer exists too
+/// (docs/specs/acquisitions/edifact.md, item 35).
+pub(crate) async fn of_edi_connection(
+    state: &AppState,
+    headers: &HeaderMap,
+    connection: i64,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, connection, query.page(), &EDI_CONNECTION).await
+}
+
+/// The History of a message of a vendor (the same item).
+pub(crate) async fn of_edi_message(
+    state: &AppState,
+    headers: &HeaderMap,
+    message: i64,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, message, query.page(), &EDI_MESSAGE).await
+}
+
+/// The History of a patron who gets books at home
+/// (docs/specs/circulation/home-delivery.md, item 16).
+pub(crate) async fn of_home_delivery(
+    state: &AppState,
+    headers: &HeaderMap,
+    patron: i64,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, patron, query.page(), &AT_HOME).await
 }
 
 /// The History of a rotation, one that no longer exists too

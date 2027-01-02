@@ -358,6 +358,10 @@ pub struct CirculationRow {
     pub several_items: Option<bool>,
     /// `circulation.holds.holds_per_item` (Koha: `HoldRatioDefault`).
     pub holds_per_item: Option<u32>,
+    /// `circulation.home_delivery.consent_months`, which Koha does not have.
+    pub consent_months: Option<u32>,
+    /// `circulation.home_delivery.past_visit_days`, which Koha does not have.
+    pub past_visit_days: Option<u32>,
     /// `circulation.offline.offline_oldest_days`, which Koha does not have.
     pub offline_oldest_days: Option<u32>,
     /// `circulation.courses.course_end_notice_days`, which Koha does not have.
@@ -718,6 +722,8 @@ impl CirculationRow {
         api_renewals_for: None,
         several_items: None,
         holds_per_item: None,
+        consent_months: None,
+        past_visit_days: None,
         offline_oldest_days: None,
         course_end_notice_days: None,
         offline_payments: None,
@@ -962,6 +968,8 @@ pub struct CirculationPolicy {
     api_renewals_for: Resolved<RenewalCounted>,
     several_items: Resolved<bool>,
     holds_per_item: Resolved<u32>,
+    consent_months: Resolved<u32>,
+    past_visit_days: Resolved<u32>,
     offline_oldest_days: Resolved<u32>,
     course_end_notice_days: Resolved<u32>,
     offline_payments: Resolved<bool>,
@@ -1413,6 +1421,14 @@ impl CirculationPolicy {
             course_end_notice_days: saved_or_koha(
                 row.saved(row.course_end_notice_days),
                 koha_whole_number(ChoiceKey::CourseEndNoticeDays),
+            ),
+            consent_months: saved_or_koha(
+                row.saved(row.consent_months),
+                koha_whole_number(ChoiceKey::ConsentMonths),
+            ),
+            past_visit_days: saved_or_koha(
+                row.saved(row.past_visit_days),
+                koha_whole_number(ChoiceKey::PastVisitDays),
             ),
             offline_oldest_days: saved_or_koha(
                 row.saved(row.offline_oldest_days),
@@ -2542,6 +2558,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn long_queue(&self) -> HoldsPerItem {
         HoldsPerItem::chosen(self.holds_per_item.value)
+    }
+
+    /// For how many months a patron agrees to get books at home; never fewer than one
+    /// (docs/specs/circulation/home-delivery.md, item 5).
+    #[must_use]
+    pub const fn consent_months(&self) -> Resolved<u32> {
+        self.consent_months
+    }
+
+    /// For how many days a past visit to a patron's home is kept (the same document, item 12).
+    #[must_use]
+    pub const fn past_visit_days(&self) -> Resolved<u32> {
+        self.past_visit_days
     }
 
     /// How many days old a line of an offline desk may be before it waits for a person

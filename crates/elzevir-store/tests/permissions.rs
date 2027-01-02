@@ -511,6 +511,9 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::CloseCashOfOthers
         | Permission::CashRegisters
         | Permission::RotationPlans
+        | Permission::EdiConnections
+        | Permission::EdiMessages
+        | Permission::HomeDelivery
         | Permission::RotationItems
         | Permission::ArticleCopies
         | Permission::SaleArticles

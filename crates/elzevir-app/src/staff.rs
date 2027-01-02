@@ -246,6 +246,21 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_cash_registers` permission.
     CashRegisters,
+    /// May keep the connections with vendors and the codes they know the library by
+    /// (docs/specs/acquisitions/edifact.md, item 24).
+    ///
+    /// Koha: the `acquisition.edi_manage` permission.
+    EdiConnections,
+    /// May receive the messages of vendors and say what was done with each (the same item).
+    ///
+    /// Koha: the `acquisition.edi_manage` permission.
+    EdiMessages,
+    /// May see and keep who gets books at home, who helps and the visits
+    /// (docs/specs/circulation/home-delivery.md, item 2).
+    ///
+    /// Koha: the `borrowers.edit_borrowers` permission, which sees it with the rest of the
+    /// patron. Here it is apart.
+    HomeDelivery,
     /// May keep the rotations of Items among branches
     /// (docs/specs/circulation/rotation.md, item 16).
     ///
@@ -474,7 +489,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 96] = [
+    pub const ALL: [Self; 99] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -536,6 +551,9 @@ impl Permission {
         Self::CashSessions,
         Self::CloseCashOfOthers,
         Self::CashRegisters,
+        Self::EdiConnections,
+        Self::EdiMessages,
+        Self::HomeDelivery,
         Self::RotationPlans,
         Self::RotationItems,
         Self::ArticleCopies,
@@ -585,6 +603,7 @@ impl Permission {
 
     /// Stable name used in storage.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one arm for each permission")]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::StaffInterface => "staff_interface",
@@ -633,6 +652,9 @@ impl Permission {
             Self::CashSessions => "cash_sessions",
             Self::CloseCashOfOthers => "close_cash_of_others",
             Self::CashRegisters => "cash_registers",
+            Self::EdiConnections => "edi_connections",
+            Self::EdiMessages => "edi_messages",
+            Self::HomeDelivery => "home_delivery",
             Self::RotationPlans => "rotation_plans",
             Self::RotationItems => "rotation_items",
             Self::ArticleCopies => "article_copies",
@@ -689,105 +711,9 @@ impl Permission {
     /// Parses a stored name.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "staff_interface" => Some(Self::StaffInterface),
-            "assistant" => Some(Self::Assistant),
-            "system" => Some(Self::System),
-            "tasks" => Some(Self::Tasks),
-            "circulation_policy" => Some(Self::CirculationPolicy),
-            "money_policy" => Some(Self::MoneyPolicy),
-            "privacy_policy" => Some(Self::PrivacyPolicy),
-            "notices_policy" => Some(Self::NoticesPolicy),
-            "catalog_policy" => Some(Self::CatalogPolicy),
-            "catalog_servers" => Some(Self::CatalogServers),
-            "self_check_terminals" => Some(Self::SelfCheckTerminals),
-            "opac_appearance" => Some(Self::OpacAppearance),
-            "opac_style" => Some(Self::OpacStyle),
-            "cataloguing" => Some(Self::Cataloguing),
-            "fast_cataloging" => Some(Self::FastCataloging),
-            "operate_desk" => Some(Self::OperateDesk),
-            "manage_restrictions" => Some(Self::ManageRestrictions),
-            "circulation_back_office" => Some(Self::CirculationBackOffice),
-            "desk_exception" => Some(Self::DeskException),
-            "offline_operations" => Some(Self::OfflineOperations),
-            "manage_recalls" => Some(Self::ManageRecalls),
-            "manage_bookings" => Some(Self::ManageBookings),
-            "choose_due_date" => Some(Self::ChooseDueDate),
-            "see_patrons" => Some(Self::SeePatrons),
-            "see_other_branch_patrons" => Some(Self::SeeOtherBranchPatrons),
-            "edit_patrons" => Some(Self::EditPatrons),
-            "merge_patrons" => Some(Self::MergePatrons),
-            "anonymize_patrons" => Some(Self::AnonymizePatrons),
-            "patron_privacy" => Some(Self::PatronPrivacy),
-            "sensitive_patron_data" => Some(Self::SensitivePatronData),
-            "run_reports" => Some(Self::RunReports),
-            "report_studio" => Some(Self::ReportStudio),
-            "report_sql" => Some(Self::ReportSql),
-            "report_export" => Some(Self::ReportExport),
-            "holds" => Some(Self::Holds),
-            "reorder_holds" => Some(Self::ReorderHolds),
-            "issue_discharges" => Some(Self::IssueDischarges),
-            "reverse_discharges" => Some(Self::ReverseDischarges),
-            "receive_payments" => Some(Self::ReceivePayments),
-            "write_off" => Some(Self::WriteOff),
-            "manual_charges" => Some(Self::ManualCharges),
-            "discount" => Some(Self::Discount),
-            "refund" => Some(Self::Refund),
-            "cash_sessions" => Some(Self::CashSessions),
-            "close_cash_of_others" => Some(Self::CloseCashOfOthers),
-            "cash_registers" => Some(Self::CashRegisters),
-            "rotation_plans" => Some(Self::RotationPlans),
-            "rotation_items" => Some(Self::RotationItems),
-            "article_copies" => Some(Self::ArticleCopies),
-            "sale_articles" => Some(Self::SaleArticles),
-            "refund_sales" => Some(Self::RefundSales),
-            "course_reserves" => Some(Self::CourseReserves),
-            "course_items_add" => Some(Self::CourseItemsAdd),
-            "course_items_remove" => Some(Self::CourseItemsRemove),
-            "interlibrary_partners" => Some(Self::InterlibraryPartners),
-            "interlibrary_view" => Some(Self::InterlibraryView),
-            "interlibrary_requests" => Some(Self::InterlibraryRequests),
-            "repository_review" => Some(Self::RepositoryReview),
-            "online_collection_view" => Some(Self::OnlineCollectionView),
-            "online_agreements" => Some(Self::OnlineAgreements),
-            "online_packages" => Some(Self::OnlinePackages),
-            "staff_accounts" => Some(Self::StaffAccounts),
-            "news_and_pages" => Some(Self::NewsAndPages),
-            "serial_settings" => Some(Self::SerialSettings),
-            "create_subscriptions" => Some(Self::CreateSubscriptions),
-            "edit_subscriptions" => Some(Self::EditSubscriptions),
-            "delete_subscriptions" => Some(Self::DeleteSubscriptions),
-            "receive_issues" => Some(Self::ReceiveIssues),
-            "claim_issues" => Some(Self::ClaimIssues),
-            "renew_subscriptions" => Some(Self::RenewSubscriptions),
-            "check_expiry" => Some(Self::CheckExpiry),
-            "routing_lists" => Some(Self::RoutingLists),
-            "purchase_suggestions" => Some(Self::PurchaseSuggestions),
-            "currencies" => Some(Self::Currencies),
-            "vendors" => Some(Self::Vendors),
-            "contracts" => Some(Self::Contracts),
-            "public_lists" => Some(Self::PublicLists),
-            "labels_and_cards" => Some(Self::LabelsAndCards),
-            "change_item_fields" => Some(Self::ChangeItemFields),
-            "delete_items" => Some(Self::DeleteItems),
-            "delete_records" => Some(Self::DeleteRecords),
-            "purge_bin" => Some(Self::PurgeBin),
-            "merge_records" => Some(Self::MergeRecords),
-            "budgets" => Some(Self::Budgets),
-            "funds" => Some(Self::Funds),
-            "all_funds" => Some(Self::AllFunds),
-            "orders" => Some(Self::Orders),
-            "all_orders" => Some(Self::AllOrders),
-            "invoices" => Some(Self::Invoices),
-            "reopen_invoices" => Some(Self::ReopenInvoices),
-            "merge_invoices" => Some(Self::MergeInvoices),
-            "delete_invoices" => Some(Self::DeleteInvoices),
-            "receive" => Some(Self::ReceiveOrders),
-            "delete_baskets" => Some(Self::DeleteBaskets),
-            "basket_groups" => Some(Self::BasketGroups),
-            "gifts" => Some(Self::Gifts),
-            _ => None,
-        }
+        Self::ALL
+            .into_iter()
+            .find(|permission| permission.as_str() == name)
     }
 
     /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
@@ -851,6 +777,9 @@ impl Permission {
                 Self::MoneyPolicy,
                 Self::CloseCashOfOthers,
                 Self::CashRegisters,
+                Self::EdiConnections,
+                Self::EdiMessages,
+                Self::HomeDelivery,
                 Self::RotationPlans,
                 Self::RotationItems,
                 Self::SaleArticles,

@@ -154,6 +154,8 @@
     "circulation.holds.title_hold_fee": "highest",
     "circulation.holds.total_holds_limit": "50",
     "circulation.holds.update_item_when_lost_from_hold_list": "",
+    "circulation.home_delivery.consent_months": "12",
+    "circulation.home_delivery.past_visit_days": "30",
     "circulation.loans.automatic_renewal_base": "date_due",
     "circulation.loans.automatic_renewal_notices": "preferences",
     "circulation.loans.barcode_filter": "OFF",

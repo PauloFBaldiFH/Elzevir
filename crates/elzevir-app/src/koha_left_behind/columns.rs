@@ -220,6 +220,9 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
         OfKoha,
         &["hold_cancellation_request_id"],
     ),
+    // How the patron came to the service may tell why; the library reads it in Koha
+    // (home-delivery.md, item 18).
+    ("housebound_profile", StaysThere, &["referral"]),
     (
         "identity_provider_domains",
         OfKoha,

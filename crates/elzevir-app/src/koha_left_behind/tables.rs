@@ -137,8 +137,6 @@ topics! {
         Clubs,
         /// Curbside pickup appointments.
         CurbsidePickups,
-        /// Patrons served at home.
-        Housebound,
         /// Saved reports about the usage of electronic resources.
         ElectronicResources,
         /// Trains and treatments of the preservation module.
@@ -347,6 +345,9 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "library_groups"
         | "desks"
         | "stockrotationitems"
+        | "housebound_profile"
+        | "housebound_role"
+        | "housebound_visit"
         | "stockrotationrotas"
         | "stockrotationstages"
         | "circulation_rules"
@@ -516,8 +517,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "erm_usage_platforms"
         | "erm_usage_titles"
         | "erm_usage_yus"
-        | "housebound_role"
-        | "housebound_visit"
         | "import_auths"
         | "import_biblios"
         | "import_items"
@@ -561,7 +560,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "iso18626_requests" => counted(Topic::InterlibraryLoans),
         "clubs" => counted(Topic::Clubs),
         "curbside_pickups" => counted(Topic::CurbsidePickups),
-        "housebound_profile" => counted(Topic::Housebound),
         "erm_default_usage_reports" => counted(Topic::ElectronicResources),
         "preservation_processings" | "preservation_trains" => counted(Topic::Preservation),
         "collections" => counted(Topic::RotatingCollections),

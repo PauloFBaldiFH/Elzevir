@@ -3505,6 +3505,46 @@ const UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.home_delivery.consent_months`.
+const CONSENT_MONTHS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.home_delivery.consent_months",
+    domain: ChoiceDomain::Circulation,
+    column: "consent_months",
+    value: ChoiceType::WholeNumber { koha_default: 12 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-consent-months-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-home-delivery",
+    question: "choice-consent-months",
+    search_words: "choice-consent-months-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.home_delivery.past_visit_days`.
+const PAST_VISIT_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.home_delivery.past_visit_days",
+    domain: ChoiceDomain::Circulation,
+    column: "past_visit_days",
+    value: ChoiceType::WholeNumber { koha_default: 30 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-past-visit-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-home-delivery",
+    question: "choice-past-visit-days",
+    search_words: "choice-past-visit-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.loans.automatic_renewal_base`.
 const AUTOMATIC_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.automatic_renewal_base",
@@ -8021,6 +8061,10 @@ pub enum ChoiceKey {
     TotalHoldsLimit,
     /// `circulation.holds.update_item_when_lost_from_hold_list`.
     UpdateItemWhenLostFromHoldList,
+    /// `circulation.home_delivery.consent_months`.
+    ConsentMonths,
+    /// `circulation.home_delivery.past_visit_days`.
+    PastVisitDays,
     /// `circulation.loans.automatic_renewal_base`.
     AutomaticRenewalBase,
     /// `circulation.loans.automatic_renewal_notices`.
@@ -8385,7 +8429,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 323] = [
+    pub const ALL: [Self; 325] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -8529,6 +8573,8 @@ impl ChoiceKey {
         Self::TitleHoldFee,
         Self::TotalHoldsLimit,
         Self::UpdateItemWhenLostFromHoldList,
+        Self::ConsentMonths,
+        Self::PastVisitDays,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
         Self::BarcodeFilter,
@@ -8861,6 +8907,8 @@ impl ChoiceKey {
             Self::TitleHoldFee => &TITLE_HOLD_FEE,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
+            Self::ConsentMonths => &CONSENT_MONTHS,
+            Self::PastVisitDays => &PAST_VISIT_DAYS,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
             Self::BarcodeFilter => &BARCODE_FILTER,

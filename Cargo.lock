@@ -1840,6 +1840,7 @@ dependencies = [
  "cssparser",
  "elzevir-data",
  "elzevir-domain",
+ "elzevir-edifact",
  "elzevir-marc",
  "flate2",
  "html5ever",

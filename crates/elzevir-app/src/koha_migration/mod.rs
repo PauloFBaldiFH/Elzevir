@@ -52,6 +52,7 @@ mod ended_holds;
 mod guarantors;
 mod harvest_servers;
 mod history;
+mod home_delivery;
 mod interlibrary;
 mod invoice_files;
 mod invoices;
@@ -147,6 +148,10 @@ pub use cash::{
 pub use circulation::{
     CIRCULATION_PER_COMMAND, CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated,
     KohaHold, KohaHoldGroup, KohaHoldState, KohaItem, KohaLoan,
+};
+pub use home_delivery::{
+    AT_HOME_PER_COMMAND, KohaHomeBatch, KohaHomeDelivery, KohaHomeHelper, KohaHomeMigrated,
+    KohaHomePatron, KohaHomeVisit,
 };
 pub use rotations::{
     KohaItemLimit, KohaRotatingItem, KohaRotation, KohaRotations, KohaRotationsBatch,
@@ -708,6 +713,8 @@ pub struct KohaPlan {
     /// The rotations of Items among branches, and the limits of Items by branch
     /// (rotation.md, items 25 and 26).
     pub rotations: KohaRotations,
+    /// Who gets books at home (home-delivery.md, items 18 to 20).
+    pub home_delivery: KohaHomeDelivery,
     /// What the point of sale sold, and what it has to sell (sales.md, items 23 to 25).
     pub sales: KohaSales,
     /// The interlibrary loans (interlibrary-loan.md, items 85 to 92).
@@ -1174,6 +1181,7 @@ fn items(
     item_statuses::read(tables, zone, plan);
     kits::read(tables, today, plan);
     rotations::read(tables, plan);
+    home_delivery::read(tables, plan);
     place_names::read(tables, plan);
 }
 

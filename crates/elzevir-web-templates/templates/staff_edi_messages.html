@@ -1,0 +1,25 @@
+{# The messages of vendors (docs/specs/acquisitions/edifact.md, items 29 to 32). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("edi-title") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<h1 tabindex="-1"{% if !receives %} autofocus{% endif %}>{{ t.get("edi-title") }}</h1>
+<p class="form-hint">{{ t.get("edi-hint") }}</p>
+{% if connects %}<p><a href="/equipe/aquisicao/edi/conexoes">{{ t.get("edi-connections") }}</a> · <a href="/equipe/aquisicao/edi/codigos">{{ t.get("edi-own-codes") }}</a></p>{% endif %}
+{% if let Some(notice) = notice %}<div class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}"><p>{{ notice.text }}</p>{% if !left.is_empty() %}<ul>{% for one in left %}<li>{{ one }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+{% if receives %}<form method="post" action="/equipe/aquisicao/edi" enctype="multipart/form-data" class="content-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("edi-file") }} <input type="file" name="arquivo" required autofocus aria-describedby="edi-file-hint"></label>
+  <p class="form-hint" id="edi-file-hint">{{ t.get("edi-file-hint") }}</p>
+  <div class="form-actions"><button type="submit">{{ t.get("edi-receive") }}</button></div>
+</form>{% endif %}
+<nav class="duplicate-pages" aria-label="{{ t.get("edi-standing") }}">{% for tab in tabs %}<a href="{{ tab.href }}"{% if tab.here %} aria-current="page"{% endif %}>{{ tab.name }}</a>{% endfor %}</nav>
+<p class="muted"><span>{{ total }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-newest") }}</span>{% endif %}</p>
+{% if !rows.is_empty() %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("edi-document") }}</th><th scope="col">{{ t.get("edi-vendor") }}</th><th scope="col">{{ t.get("edi-lines") }}</th><th scope="col">{{ t.get("edi-received-on") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a>{% for mark in row.marks %}<div class="muted">{{ mark }}</div>{% endfor %}</th><td>{{ row.vendor }}</td><td>{{ row.lines }}</td><td>{{ row.received }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("edi-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}
