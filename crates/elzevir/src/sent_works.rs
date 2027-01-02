@@ -37,7 +37,8 @@ impl Spool for Waiting {
         most: u64,
     ) -> Result<(Box<dyn Spooled>, u64), RepositoryError> {
         let failed = |error| failure(&error);
-        // It has no name, so nothing of it stays when the server stops.
+        // It has no name, or on Windows is erased as it is closed, so nothing of it stays when
+        // the server stops.
         let mut file = tempfile::tempfile_in(&self.0).map_err(failed)?;
         let mut chunk = vec![0; CHUNK];
         let mut bytes = 0_u64;
@@ -98,6 +99,8 @@ mod tests {
         assert_eq!((kept, bytes), (sent.clone(), sent.len() as u64));
         let too_large = waiting.take(&mut &*sent, CHUNK as u64);
         assert_eq!(too_large.err(), Some(RepositoryError::TooLarge));
+        // Windows shows the file in its folder until it is closed.
+        drop(file);
         assert_eq!(std::fs::read_dir(here.path()).unwrap().count(), 0);
     }
 }

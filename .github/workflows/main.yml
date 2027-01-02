@@ -37,9 +37,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-arm64, os: ubuntu-24.04-arm }
-          - { name: windows-x86_64, os: windows-2025 }
-          - { name: windows-arm64, os: windows-11-arm }
+          # GitHub ends a job after six hours, and the tests on Windows came to take longer.
+          - { name: linux-arm64, os: ubuntu-24.04-arm, slice: 1/1 }
+          - { name: windows-x86_64 1 of 2, os: windows-2025, slice: 1/2, scripts: true }
+          - { name: windows-x86_64 2 of 2, os: windows-2025, slice: 2/2 }
+          - { name: windows-arm64 1 of 2, os: windows-11-arm, slice: 1/2, scripts: true }
+          - { name: windows-arm64 2 of 2, os: windows-11-arm, slice: 2/2 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -54,15 +57,15 @@ jobs:
       - uses: taiki-e/install-action@nextest
       - name: Publish Rust compiler errors as check annotations
         run: echo "::add-matcher::.github/rustc-problem-matcher.json"
-      - run: cargo nextest run --workspace --all-targets --locked --no-fail-fast
+      - run: cargo nextest run --workspace --all-targets --locked --no-fail-fast --partition slice:${{ matrix.slice }}
         env:
           CARGO_TERM_COLOR: never
       - name: Native PowerShell bootstrap checks
-        if: runner.os == 'Windows'
+        if: matrix.scripts
         shell: powershell
         run: ./tools/test-installers.ps1
       - name: Restore a backup without administrator rights
-        if: runner.os == 'Windows'
+        if: matrix.scripts
         shell: powershell
         run: ./tools/test-personal-restore.ps1
 

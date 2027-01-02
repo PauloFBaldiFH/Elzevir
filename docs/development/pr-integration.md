@@ -50,7 +50,8 @@ The tests on Linux ARM64, Windows x86_64 and Windows ARM64, the desktop window o
 macOS, release builds and packages run after the merge
 ([`main.yml`](../../.github/workflows/main.yml), `desktop.yml`, `desktop-bundle.yml`,
 `release.yml`) and do not block merges. A failure there shows on the commit in `main`
-and is fixed with a new pull request.
+and is fixed with a new pull request. On Windows the tests run in two slices, each on a
+machine of its own, because GitHub ends a job after six hours.
 
 The tests of the server on Windows stay out of the required checks (Paulo, 2026-12-21):
 they take about 40 minutes against 29 on Linux, and their runners add to the queue of
