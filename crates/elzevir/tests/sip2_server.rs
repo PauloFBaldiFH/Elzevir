@@ -1433,6 +1433,10 @@ fn the_server_listens_for_terminals_from_the_configuration() {
         assert!(Instant::now() < deadline, "{printed}");
         std::thread::sleep(Duration::from_millis(20));
     };
+    // Item 17: connections that say nothing give their place to a machine that signs in.
+    let silent: Vec<TcpStream> = (0..64)
+        .map(|_| TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap())
+        .collect();
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -1449,6 +1453,11 @@ fn the_server_listens_for_terminals_from_the_configuration() {
     }
     let answered = String::from_utf8(answered).unwrap();
     assert!(answered.starts_with("941\r98YYYYNN100005"), "{answered}");
+    // Who came after does not take the place of the one that signed in.
+    let later: Vec<TcpStream> = (0..64)
+        .map(|_| TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap())
+        .collect();
+    std::thread::sleep(Duration::from_millis(500));
 
     // Item 21b: the wrong passwords of a card at the terminals count with those of the API.
     assert!(api_sign_in(site).starts_with("HTTP/1.1 401"));
@@ -1463,6 +1472,7 @@ fn the_server_listens_for_terminals_from_the_configuration() {
         }
     }
     assert!(api_sign_in(site).starts_with("HTTP/1.1 429"));
+    drop((silent, later));
 }
 
 /// What the API answers to a sign-in with the card `000002` and a wrong password.

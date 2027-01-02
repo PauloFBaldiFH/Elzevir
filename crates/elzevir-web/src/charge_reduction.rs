@@ -55,7 +55,7 @@ impl Asked {
             (_, LineKind::Credit(_) | LineKind::Debit(DebitType::Payout | DebitType::Void)) => {
                 Money(0)
             }
-            (Self::Discount, _) => line.outstanding,
+            (Self::Discount, _) => line.discountable,
             (Self::Refund, _) => line.refundable,
         }
     }

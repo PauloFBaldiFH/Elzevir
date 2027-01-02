@@ -25,8 +25,10 @@ async fn the_export_menu_says_what_does_not_go_when_it_opens() {
         listing.contains(r#"<a class="selection-left-out" href="/equipe/acervo/fora-do-marc">"#)
     );
     let note = body(send(&app, get(NOTE, Some(&session), None)).await).await;
-    assert_eq!(note.matches("left-out-line").count(), 2, "{note}");
+    assert_eq!(note.matches("left-out-line").count(), 3, "{note}");
     assert!(note.contains("MARC21: does not take"), "{note}");
+    // No code of the library and no number of its own (item 13a).
+    assert!(note.contains("goes with no number of its own"), "{note}");
     assert!(
         note.contains(r#"href="/equipe/acervo/fora-do-marc?instancia=10&#38;format=unimarc""#)
             || note
@@ -54,6 +56,7 @@ async fn the_page_lists_each_record_with_what_it_loses() {
         page.contains("Dom Casmurro") && page.contains("Prêmio Fictício"),
         "{page}"
     );
+    assert!(page.contains("1 record goes with no number"), "{page}");
     // The selection keeps its families from one format to the other.
     let some = format!("{PAGE}?format=unimarc&head=w1&head=w2");
     let page = body(send(&app, get(&some, Some(&session), None)).await).await;

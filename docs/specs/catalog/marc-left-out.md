@@ -25,6 +25,7 @@ The record form has every property of the ontology, and MARC has a place for par
 11. **Selection.** The bar of the selected families links to the page beside the export buttons.
 12. The page and the note are for whoever may export: any signed-in staff member. They write nothing.
 13. **Command line.** `elzevir export` says at the end how many of the records written have something that did not go.
+13a. **A record with no number of its own.** While the library has not said its MARC organization code ([authority export](authority-export.md), items 4a and 4b), a record with no control number goes without `001` and `003`, and whoever receives it twice cannot tell that it is the same. The note of item 7, the page of item 9 and the command of item 13 say so, with where the code is. A record that has its number has no such line.
 
 ## 3. Two fields that came back changed
 

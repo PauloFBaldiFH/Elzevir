@@ -7,6 +7,7 @@
 <p class="form-hint">{{ t.get_with("marc-left-out-intro", "format", format) }}</p>
 <nav class="authority-tabs" aria-label="{{ t.get("marc-left-out-format") }}">{% for (name, href, shown) in others %}<a href="{{ href }}"{% if *shown %} aria-current="page"{% endif %}>{{ name }}</a> {% endfor %}</nav>
 <p class="muted" role="status">{{ total }}</p>
+{% if let Some(unnumbered) = unnumbered %}<p class="form-hint">{{ unnumbered }}</p>{% endif %}
 {% if let Some(failed) = failed %}<p class="form-error" role="alert">{{ failed }}</p>{% endif %}
 {% for record in records %}
 <section>
