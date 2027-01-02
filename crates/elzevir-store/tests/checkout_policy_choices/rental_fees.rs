@@ -322,6 +322,28 @@ fn a_loan_and_its_renewal_charge_what_koha_charges() {
     }
 }
 
+/// A due date has no seconds, so a loan of one hour made at 10:00:59 lasts 59 minutes and one
+/// second. It costs its hour (rental-fees.md, item 4.2).
+#[test]
+fn a_loan_of_one_hour_costs_one_hour_whatever_the_seconds() {
+    let dir = tempfile::tempdir().unwrap();
+    let seconds = ["00", "01", "59"];
+    let library = renting(&dir, &seconds);
+    library.rules(&[
+        ("lengthunit", "hours"),
+        ("issuelength", "1"),
+        ("rental_fee_hourly", "0.50"),
+    ]);
+    for second in seconds {
+        let before = last_line(&library);
+        let lent = library
+            .lend(second, &format!("2026-11-11T10:00:{second}-03:00"), true)
+            .unwrap();
+        assert_eq!(lent.due.time(), jiff::civil::time(11, 0, 0, 0));
+        assert_eq!(debits(&library, before), "RENT_DAILY:50:desk", "{second}");
+    }
+}
+
 #[test]
 fn the_portal_takes_the_discount_of_the_patrons_branch() {
     let dir = tempfile::tempdir().unwrap();

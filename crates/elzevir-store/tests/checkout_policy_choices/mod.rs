@@ -27,6 +27,7 @@ mod checkin_told;
 mod chosen_due;
 mod closed_days;
 mod course_rules;
+mod daylight_saving;
 mod debt;
 mod debt_limits;
 mod debts_not_counted;
