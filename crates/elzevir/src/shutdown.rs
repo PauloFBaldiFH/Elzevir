@@ -105,6 +105,32 @@ impl Signals {
     }
 }
 
+/// Lets the work of this command go to its end when the terminal window closes
+/// (docs/specs/operations/distribution.md, "Personal installation update").
+///
+/// Listening to the signal once replaces what it does by default for the rest of the process.
+#[cfg(unix)]
+pub(crate) fn outlive_the_terminal() -> Result<(), String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|_| "cannot prepare the update")?;
+    let _entered = runtime.enter();
+    tokio::signal::unix::signal(tokio::signal::unix::SignalKind::hangup())
+        .map(drop)
+        .map_err(|_| "cannot prepare the update".to_owned())
+}
+
+/// On Windows the update runs in a process of its own.
+#[cfg(not(unix))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the same signature on every system"
+)]
+pub(crate) fn outlive_the_terminal() -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,5 +145,19 @@ mod tests {
         )
         .await
         .unwrap();
+    }
+
+    /// The signal a terminal sends as its window closes, sent to the whole test program:
+    /// without the listener it would end here.
+    #[cfg(unix)]
+    #[test]
+    fn work_goes_on_when_the_terminal_closes() {
+        outlive_the_terminal().unwrap();
+        let sent = std::process::Command::new("kill")
+            .args(["-HUP", &std::process::id().to_string()])
+            .status()
+            .unwrap();
+        assert!(sent.success());
+        std::thread::sleep(std::time::Duration::from_millis(100));
     }
 }

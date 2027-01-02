@@ -334,7 +334,36 @@ impl Journal {
             // The update itself is over, and the next one tries again.
             tracing::warn!(event = "update.leftover_kept", error);
         }
+        if !self.personal
+            && let Err(error) = self.forget_older()
+        {
+            tracing::warn!(event = "update.leftover_kept", error);
+        }
         installation::sync_directory(self.executable.parent().ok_or("program parent required")?)
+    }
+
+    /// Removes the programs that updates before this one replaced in an installation with a
+    /// service. The one this update replaced stays, to go back by hand.
+    fn forget_older(&self) -> Result<(), String> {
+        let previous = self.previous()?;
+        // An update that was undone put it back in its place.
+        if std::fs::symlink_metadata(&previous).is_err() {
+            return Ok(());
+        }
+        let folder = self.executable.parent().ok_or("program parent required")?;
+        for entry in std::fs::read_dir(folder).map_err(|_| "program folder unavailable")? {
+            let entry = entry.map_err(|_| "program folder unavailable")?;
+            let name = entry.file_name();
+            let older = name
+                .to_str()
+                .and_then(|name| name.strip_prefix("elzevir-previous-"))
+                .map(|id| id.strip_suffix(".exe").unwrap_or(id))
+                .is_some_and(|id| crate::cloud::valid_id(id) && id != self.id);
+            if older && entry.file_type().is_ok_and(|kind| kind.is_file()) {
+                std::fs::remove_file(entry.path()).map_err(|_| STILL_RUNNING)?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -491,6 +520,43 @@ mod tests {
         assert!(!pending(&executable).unwrap());
     }
 
+    /// A service keeps the program that the last update replaced, and no older one.
+    #[test]
+    fn the_end_of_an_update_removes_the_programs_of_the_older_ones() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().canonicalize().unwrap();
+        let directory = folder.join("library");
+        std::fs::create_dir(&directory).unwrap();
+        let config = folder.join("server.toml");
+        let executable = folder.join("elzevir");
+        std::fs::write(&config, b"fictional config").unwrap();
+        std::fs::write(&executable, b"old executable").unwrap();
+        installation::claim(&executable, &directory, &config, "elzevir").unwrap();
+        let previous = kept(&executable, "previous", &"a".repeat(32));
+        let older = kept(&executable, "previous", &"c".repeat(32));
+        let other = folder.join("elzevir-previous-notes.txt");
+        for file in [&older, &other] {
+            std::fs::write(file, b"fictional").unwrap();
+        }
+        let begin = || {
+            Journal::begin(
+                &executable,
+                &directory,
+                &config,
+                Host::Service("elzevir"),
+                &previous,
+                "v1.0.0",
+                "b".repeat(64),
+            )
+            .unwrap()
+        };
+        // An update that was undone has no program of its own to keep, and removes nothing.
+        begin().finish().unwrap();
+        assert!(older.exists());
+        std::fs::write(&previous, b"old executable").unwrap();
+        begin().finish().unwrap();
+        assert!(previous.exists() && other.exists() && !older.exists());
+    }
     #[test]
     fn a_record_cut_short_while_written_goes_with_the_end_of_the_update() {
         let root = tempfile::tempdir().unwrap();
