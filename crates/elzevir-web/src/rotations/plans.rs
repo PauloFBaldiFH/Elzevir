@@ -118,7 +118,7 @@ async fn of_kept(
     let read = read.map_err(|error| failed(&error, &OPEN))?;
     let names = crate::active_branch::institution_branches(state).await;
     let mut branches: Vec<(i64, String)> = names.into_iter().collect();
-    branches.sort_by(|one, other| one.1.cmp(&other.1));
+    branches.sort_by(|one, other| elzevir_domain::names::compare(&one.1, &other.1));
     let url = address(id);
     let to = |page: usize| format!("{url}?pagina={page}");
     let typed_stages = typed.and_then(|typed| typed.stages(rotation, &branches));
