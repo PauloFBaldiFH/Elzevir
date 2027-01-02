@@ -125,6 +125,20 @@ pub trait AuthorityReader: Send + Sync {
         Ok(crate::authority_relatives::Relatives::default())
     }
 
+    /// What a reader may be told of `authority` (authorities.md, item 127); `None` when there
+    /// is none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn public_authority(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<crate::authority_public::PublicAuthority>, CatalogReadError> {
+        let _ = authority;
+        Ok(None)
+    }
+
     /// The uses the records of these authorities say their headings are appropriate for
     /// (authorities.md, items 81 to 84), without those whose record says none.
     ///

@@ -119,7 +119,7 @@ fn the_records_uses_and_facts_show_where_the_library_chose() {
     let (_, authors) = record
         .split_once("About the authors")
         .unwrap_or_else(|| panic!("{record}"));
-    assert!(authors.contains("Lagoa, Iara</h3>"), "{record}");
+    assert!(authors.contains("Lagoa, Iara</a></h3>"), "{record}");
     assert!(authors.contains("Escritora (since 1990)"), "{record}");
     // The address of a living person shows only when marked by itself.
     assert!(!record.contains("iara@example.org"));

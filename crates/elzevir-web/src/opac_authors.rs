@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/authorities.md, items 86 to 88).
 
 use elzevir_app::author_facts::{Fact, FactKind};
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{AuthorBlock, AuthorFactLine, I18n};
 
@@ -21,22 +22,29 @@ pub(crate) fn of(state: &AppState, instance: InstanceId) -> Vec<AuthorBlock> {
         .unwrap_or_default()
         .into_iter()
         .filter_map(|author| {
-            let line = |kind: &FactKind| {
-                let facts = author.facts.iter().filter(|fact| fact.kind == *kind);
-                let values: Vec<_> = facts.map(|fact| value(t, fact)).collect();
-                (!values.is_empty()).then(|| AuthorFactLine {
-                    label_key: format!("author-fact-{}", kind.name().replace('_', "-")),
-                    values,
-                })
-            };
-            let kinds = FactKind::ALL.iter().filter(|kind| shown.has(**kind));
-            let facts: Vec<AuthorFactLine> = kinds.filter_map(line).collect();
-            (!facts.is_empty()).then_some(AuthorBlock {
+            let facts = marked(t, &author.facts);
+            (!facts.is_empty()).then(|| AuthorBlock {
+                url: crate::opac_authority::address(LinkedAuthority::Agent(author.agent)),
                 heading: author.heading,
                 facts,
             })
         })
         .collect()
+}
+
+/// Those of `known` whose kind the library marked, one line for each kind.
+pub(crate) fn marked(t: &I18n, known: &[Fact]) -> Vec<AuthorFactLine> {
+    let shown = t.portal().author_information;
+    let line = |kind: &FactKind| {
+        let facts = known.iter().filter(|fact| fact.kind == *kind);
+        let values: Vec<_> = facts.map(|fact| value(t, fact)).collect();
+        (!values.is_empty()).then(|| AuthorFactLine {
+            label_key: format!("author-fact-{}", kind.name().replace('_', "-")),
+            values,
+        })
+    };
+    let kinds = FactKind::ALL.iter().filter(|kind| shown.has(**kind));
+    kinds.filter_map(line).collect()
 }
 
 /// A fact in words, with the years it held, and the address it leads to.

@@ -8,6 +8,7 @@
           <span class="field-label">{{ t.get("staff-field-authorized-name") }}</span>
           <a class="field-value" href="{{ search_url(authority.name) }}">{{ authority.name }}</a>
         </div>
+        {% if let Some(page) = authority.public_page() %}<p class="card-more"><a href="{{ page }}" aria-label="{{ t.get_with("opac-authority-more-label", "heading", authority.name.as_str()) }}">{{ t.get("opac-authority-more") }}</a></p>{% endif %}
       </article>
       {% endfor %}
     </div>

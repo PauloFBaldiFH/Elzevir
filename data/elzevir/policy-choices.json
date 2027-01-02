@@ -3182,7 +3182,7 @@
     {
       "key": "opac.portal.author_information",
       "type": "option_set",
-      "options": ["identifiers", "activity", "occupation", "associated_group", "place_of_birth", "place_of_death", "address", "email_address", "uri"],
+      "options": ["biography", "identifiers", "activity", "occupation", "associated_group", "place_of_birth", "place_of_death", "address", "email_address", "uri"],
       "koha_default": "",
       "exceptions": [],
       "koha_origin": ["OPACAuthorIdentifiersAndInformation"],
@@ -5196,7 +5196,7 @@
       "search_words": "choice-authority-hierarchy-search",
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
-      "consumers": ["catalog"]
+      "consumers": ["catalog", "opac"]
     },
     {
       "key": "technical.cataloging.related_terms_in_search",

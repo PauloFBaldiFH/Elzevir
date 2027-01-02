@@ -12,6 +12,9 @@
 #[path = "authority_relatives_page/what_records_say.rs"]
 mod what_records_say;
 
+#[path = "authority_relatives_page/public_page.rs"]
+mod public_page;
+
 mod running_server;
 
 use std::net::SocketAddr;

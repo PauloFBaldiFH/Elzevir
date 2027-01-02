@@ -66,7 +66,7 @@
 {% if !authors.is_empty() %}<section class="record-items record-authors" aria-labelledby="record-authors-title">
   <div class="record-items-head"><h2 id="record-authors-title">{{ t.get("opac-authors") }}</h2></div>
   {% for author in authors %}<section class="record-author">
-    <h3>{{ author.heading }}</h3>
+    <h3><a href="{{ author.url }}">{{ author.heading }}</a></h3>
     <dl class="account-facts">{% for fact in author.facts %}<dt>{{ t.get(fact.label_key.as_str()) }}</dt><dd>{% for (text, address) in fact.values %}{% if let Some(address) = address %}<a href="{{ address }}" rel="noopener noreferrer">{{ text }}</a>{% else %}{{ text }}{% endif %}{% if !loop.last %} · {% endif %}{% endfor %}</dd>{% endfor %}</dl>
   </section>{% endfor %}
 </section>{% endif %}

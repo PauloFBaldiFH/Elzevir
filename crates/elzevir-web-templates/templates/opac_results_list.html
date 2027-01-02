@@ -15,6 +15,7 @@
     {% if panel.exists() %}<span class="advanced-stale" role="status" hidden>{{ t.get("advanced-stale") }} <button type="submit" form="advanced-form">{{ t.get("advanced-search") }}</button></span>{% endif %}
   </div>{% endif %}
   {% if let Some(place) = place %}<p class="search-place">{{ place.text }} <a href="{{ place.url }}">{{ t.get("search-place-widen") }}</a></p>
+  {% endif %}{% if let Some(about) = about %}<p class="authority-line"><a href="{{ about.url }}">{{ t.get_with("opac-authority-more-label", "heading", about.text.as_str()) }}</a></p>
   {% endif %}{% for line in see %}<p class="see-reference">{{ line.said }} <a href="{{ line.url }}">{{ line.heading }}</a> <span class="muted">{{ line.titles }}</span></p>
   {% endfor %}{% if !library_pages.is_empty() %}<aside class="library-pages" aria-labelledby="library-pages-title">
     <h2 class="eyebrow" id="library-pages-title">{{ t.get("opac-library-pages") }}</h2>
