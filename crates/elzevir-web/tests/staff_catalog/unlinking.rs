@@ -2,7 +2,7 @@
 //! Unlinking an authority from Works on the canvas (docs/specs/catalog/authorities.md,
 //! items 17 to 27).
 
-use elzevir_app::authority_unlink::{LinkedAuthority, UnlinkedWork};
+use elzevir_app::authority_unlink::{LinkedAuthority, UnlinkedEdition, UnlinkedWork};
 use elzevir_domain::catalog::{AgentId, SubjectId};
 
 use super::*;
@@ -22,7 +22,7 @@ async fn an_agent_is_unlinked_from_the_works_checked_in_its_dialog() {
     let both = body(send(&app, get(&format!("{uri}?obras=1,2,3"), Some(&ana), None)).await).await;
     assert!(both.contains(r#"data-endpoint="/equipe/acervo/autoridade/1/desvincular""#));
     assert!(both.contains("Assis, Machado de, 1839-1908"));
-    assert!(both.contains("Unlink from which Works?"));
+    assert!(both.contains("Unlink from where?"));
     assert!(both.contains(
         r#"<input type="checkbox" name="work" value="1" data-version="1" data-main="1">"#
     ));
@@ -65,7 +65,7 @@ async fn an_agent_is_unlinked_from_the_works_checked_in_its_dialog() {
     )
     .await;
     assert_eq!(unlinked.status(), StatusCode::OK);
-    assert_eq!(body(unlinked).await, r#"{"works":2}"#);
+    assert_eq!(body(unlinked).await, r#"{"works":2,"editions":0}"#);
     assert!(matches!(
         editor.0.lock().unwrap().last(),
         Some((_, Edit::Unlink(unlink)))
@@ -74,6 +74,41 @@ async fn an_agent_is_unlinked_from_the_works_checked_in_its_dialog() {
                     UnlinkedWork { work: WorkId(1), version: 1 },
                     UnlinkedWork { work: WorkId(2), version: 1 },
                 ]
+    ));
+}
+
+/// Item 95: an agent only an edition names has the edition to unlink, and no Work.
+#[tokio::test]
+async fn an_agent_is_unlinked_from_one_edition() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let uri = "/equipe/acervo/autoridade/3/desvincular";
+    let dialog = body(send(&app, get(&format!("{uri}?obras=1"), Some(&ana), None)).await).await;
+    assert!(!dialog.contains(r#"name="work""#));
+    assert!(dialog.contains(r#"name="edition" value="10" data-version="4" checked>"#));
+    assert!(dialog.contains("Only the edition"));
+    assert!(dialog.contains("2nd ed., 1900"));
+    assert!(dialog.contains("translator"));
+
+    let token = page_token(&app, &ana).await;
+    let unlinked = send(
+        &app,
+        post_json(
+            uri,
+            Some(&ana),
+            Some(&token),
+            r#"{"works": [], "editions": [{"instance": 10, "version": 4}]}"#,
+        ),
+    )
+    .await;
+    assert_eq!(unlinked.status(), StatusCode::OK);
+    assert_eq!(body(unlinked).await, r#"{"works":0,"editions":1}"#);
+    assert!(matches!(
+        editor.0.lock().unwrap().last(),
+        Some((_, Edit::Unlink(unlink)))
+            if unlink.works.is_empty()
+                && unlink.editions == vec![UnlinkedEdition { instance: InstanceId(10), version: 4 }]
     ));
 }
 
@@ -102,13 +137,13 @@ async fn a_subject_is_unlinked_and_refusals_are_answered_in_words() {
     assert_eq!(stale.status(), StatusCode::CONFLICT);
     let nothing = send(&app, post(r#"{"works": []}"#)).await;
     assert_eq!(nothing.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(body(nothing).await.contains("Choose a Work."));
+    assert!(body(nothing).await.contains("Choose a Work or an edition."));
     let not_linked = send(&app, post(r#"{"works": [{"work": 5, "version": 1}]}"#)).await;
     assert_eq!(not_linked.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert!(
         body(not_linked)
             .await
-            .contains("A Work no longer names this authority. Reload the page.")
+            .contains("A Work or an edition no longer names this authority. Reload the page.")
     );
     let many = (1..=65)
         .map(|n| format!(r#"{{"work": {n}, "version": 1}}"#))

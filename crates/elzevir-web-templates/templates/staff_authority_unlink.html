@@ -7,7 +7,10 @@
   <fieldset class="unlink-works">
     <legend>{{ t.get("unlink-works") }}</legend>
     {% for work in works %}
-    <label class="unlink-work"><input type="checkbox" name="work" value="{{ work.id }}" data-version="{{ work.version }}"{% if work.main %} data-main="1"{% endif %}{% if self.single() %} checked{% endif %}><span><span class="move-title">{{ work.title }}</span> <span class="muted">· {{ work.how }} · {{ self.work_text(work) }} · {{ self.records_text(work) }}</span></span></label>
+    {% if work.named %}<label class="unlink-work"><input type="checkbox" name="work" value="{{ work.id }}" data-version="{{ work.version }}"{% if work.main %} data-main="1"{% endif %}{% if self.single() %} checked{% endif %}><span><span class="move-title">{{ work.title }}</span> <span class="muted">· {{ work.how }} · {{ self.work_text(work) }} · {{ self.records_text(work) }}</span></span></label>{% else %}<p class="unlink-work unlink-of"><span class="move-title">{{ work.title }}</span> <span class="muted">· {{ self.work_text(work) }}</span></p>{% endif %}
+    {% for edition in work.editions %}
+    <label class="unlink-work unlink-edition"><input type="checkbox" name="edition" value="{{ edition.id }}" data-version="{{ edition.version }}"{% if self.single() %} checked{% endif %}><span>{{ t.get("unlink-only-edition") }} <span class="move-title">{{ edition.name }}</span> <span class="muted">· {{ edition.how }}</span></span></label>
+    {% endfor %}
     {% endfor %}
   </fieldset>
   {% endif %}

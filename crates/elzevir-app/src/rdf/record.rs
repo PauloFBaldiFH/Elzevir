@@ -40,6 +40,9 @@ pub fn record_graph(
     work.add("hasInstance", Object::Iri(instance_iri.clone()));
     let mut instance = instance_node(&stored.record, base);
     instance.add("instanceOf", Object::Iri(work_iri));
+    for contribution in &stored.edition_contributions {
+        instance.node("contribution", contribution_node(contribution));
+    }
     for cover in covers {
         instance.node("coverArt", cover_node(*cover, base));
     }
@@ -627,6 +630,7 @@ pub(super) mod tests {
                 items: crate::catalog::RecordItems::default(),
                 source: None,
             },
+            edition_contributions: Vec::new(),
         }
     }
 

@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{I18n, UnlinkEditionView};
 
 /// The body of the Works dialog: the authority, the Works that name it, each a link to its
 /// family, and a catalog search for the rest.
@@ -36,8 +36,11 @@ pub struct AuthorityWorkView {
     pub family: String,
     /// The publication date of its first Instance that has one.
     pub date: Option<String>,
-    /// How it names the authority: its roles, "main entry", or "subject".
-    pub how: String,
+    /// How it names the authority: its roles, "main entry", or "subject"; `None` when only
+    /// an edition of it does.
+    pub how: Option<String>,
+    /// Its editions that name it themselves (item 94).
+    pub editions: Vec<UnlinkEditionView>,
     /// How many records it has.
     pub instances: u64,
 }

@@ -28,6 +28,7 @@ use elzevir_app::patrons::{
 use elzevir_app::pending::{CirculationPending, PendingCounts, PendingReader};
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause, RuleRestriction};
 use elzevir_app::staff::StaffId;
+use elzevir_app::tasks::Unread;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::checkout::Impossible;
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -295,13 +296,21 @@ impl Library {
     }
 
     fn run(&self, day: &str) -> usize {
+        let (queued, unread) = self.run_leaving(day);
+        assert_eq!(unread, [], "every loan can be read");
+        queued
+    }
+
+    /// The same, with the loans it could not read.
+    fn run_leaving(&self, day: &str) -> (usize, Vec<Unread>) {
         match submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::QueueOverdueNotices { at: at(day) }),
         ) {
-            Ok(WriteOutput::Circulation(CirculationOutput::OverdueNoticesQueued { queued })) => {
-                queued
-            }
+            Ok(WriteOutput::Circulation(CirculationOutput::OverdueNoticesQueued {
+                queued,
+                unread,
+            })) => (queued, unread),
             other => panic!("{other:?}"),
         }
     }
@@ -369,6 +378,41 @@ fn a_level_goes_out_on_its_exact_day_and_only_once() {
             (ana, 2, "email".to_owned(), mail, "0001".to_owned()),
         ]
     );
+}
+
+/// docs/specs/operations/tasks.md, item 6a.
+#[test]
+fn a_loan_that_cannot_be_read_is_left_and_the_others_get_their_notices() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    for (cardnumber, barcode) in [("1", "0001"), ("2", "0002"), ("3", "0003")] {
+        let patron = library.patron(cardnumber, library.adults, Some("ana@example.org"));
+        library.lend(barcode, patron, library.central, "2026-11-02");
+    }
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 3, EMAIL)],
+        )
+        .unwrap();
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let bad: i64 = database
+        .query_row(
+            "UPDATE loans SET due = 'soon'
+             WHERE item_id = (SELECT id FROM items WHERE barcode = '0002') RETURNING id",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let (queued, unread) = library.run_leaving("2026-11-19");
+    assert_eq!((queued, unread), (2, vec![Unread::Loan(bad)]));
+    let told: Vec<String> = library
+        .notices()
+        .into_iter()
+        .map(|notice| notice.4)
+        .collect();
+    assert_eq!(told, ["0001", "0003"]);
 }
 
 #[test]

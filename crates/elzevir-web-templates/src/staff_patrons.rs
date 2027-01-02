@@ -1025,6 +1025,9 @@ pub struct StaffPatronCategories<'a> {
     pub categories: Vec<CategoryLine>,
     /// The library's relationships, one per line (docs/specs/circulation/guarantors.md).
     pub relationships: String,
+    /// The mark of the relationships as the page shows them, so that a later change of someone
+    /// else is not undone.
+    pub relationships_read: String,
     /// Whether the last change was stored.
     pub saved: bool,
     /// Message key of why the last change was refused.

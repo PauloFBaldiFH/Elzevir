@@ -12,6 +12,7 @@ use elzevir_domain::catalog::{AgentKind, InstanceId, SubjectKind, WorkId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{exists, record_changed, refused};
+use crate::edition_contributions;
 use crate::role_said::role_said;
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -58,7 +59,7 @@ pub(crate) fn unlink_authority(
             LinkedAuthority::Subject(id) => CatalogRefusal::UnknownSubject(id),
         }));
     }
-    if unlink.works.is_empty() {
+    if unlink.works.is_empty() && unlink.editions.is_empty() {
         return Err(refused(CatalogRefusal::NothingToUnlink));
     }
     let mut works: Vec<WorkId> = Vec::new();
@@ -69,13 +70,26 @@ pub(crate) fn unlink_authority(
         named_by(connection, unlink.authority, *asked)?;
         works.push(asked.work);
     }
+    let mut editions: Vec<InstanceId> = Vec::new();
+    if let LinkedAuthority::Agent(agent) = unlink.authority {
+        for asked in &unlink.editions {
+            if !editions.contains(&asked.instance) {
+                edition_contributions::named_by(connection, agent, *asked)?;
+                editions.push(asked.instance);
+            }
+        }
+        // Before the Works, which give their editions a new version.
+        for edition in &editions {
+            edition_contributions::unlink(tx, agent, *edition)?;
+        }
+    }
     for work in &works {
         connection
             .execute(sql.remove, params![work.0, authority])
             .map_err(StoreError::from)?;
         changed(tx, *work)?;
     }
-    Ok(CatalogOutput::AuthorityUnlinked { works })
+    Ok(CatalogOutput::AuthorityUnlinked { works, editions })
 }
 
 /// Whether the Work can lose its links to `authority`: it is there, at the version the
@@ -215,7 +229,11 @@ pub(crate) fn unlinking(
                 (Vec::new(), false, named)
             }
         };
-        if named {
+        let editions = match authority {
+            LinkedAuthority::Agent(agent) => edition_contributions::of_work(c, *work, agent)?,
+            LinkedAuthority::Subject(_) => Vec::new(),
+        };
+        if named || !editions.is_empty() {
             found.push(UnlinkingWork {
                 work: *work,
                 version,
@@ -223,6 +241,8 @@ pub(crate) fn unlinking(
                 roles,
                 main,
                 instances: usize::try_from(instances).unwrap_or_default(),
+                named,
+                editions,
             });
         }
     }

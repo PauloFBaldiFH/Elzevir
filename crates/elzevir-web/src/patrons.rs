@@ -361,7 +361,7 @@ pub(crate) struct CategoryForm {
     /// What the family may owe, empty for no limit (item 10).
     #[serde(default)]
     family_limit: String,
-    /// The mark of the category as the form showed it.
+    /// The mark of the category, or of the list of relationships, as the form showed it.
     #[serde(default)]
     read: String,
 }
@@ -431,7 +431,10 @@ fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRe
             .filter(|name| !name.is_empty())
             .map(str::to_owned)
             .collect();
-        return Ok(vec![PatronCommand::SetRelationships(names)]);
+        return Ok(vec![PatronCommand::SetRelationships {
+            names,
+            read: ReadMark::sent(&form.read),
+        }]);
     }
     let mut commands: Vec<PatronCommand> = category_change(form)?
         .into_iter()
@@ -595,6 +598,10 @@ async fn categories_page(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    // A refused list stays as typed, with the mark it was opened with.
+    let refused_list = refused
+        .map(|(_, form)| form)
+        .filter(|form| form.action == "relationships");
     let t = &state.inner.i18n;
     let changes_rules = crate::staff_bar::POLICIES
         .iter()
@@ -650,7 +657,14 @@ async fn categories_page(
                 line
             })
             .collect(),
-        relationships: relationships.join("\n"),
+        relationships_read: refused_list.map_or_else(
+            || ReadMark::of(&relationships).as_str().to_owned(),
+            |form| form.read.clone(),
+        ),
+        relationships: refused_list.map_or_else(
+            || relationships.join("\n"),
+            |form| form.relationships.clone(),
+        ),
         saved,
         refused: refused.map(|(key, _)| key),
     })

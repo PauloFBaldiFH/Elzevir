@@ -18,7 +18,7 @@ use elzevir_marc::{
 /// The MARC21 record an export writes.
 pub use elzevir_marc::Record as MarcRecord;
 
-use crate::catalog::{CatalogReadError, NewRecord, RecordItems};
+use crate::catalog::{CatalogReadError, NewContribution, NewRecord, RecordItems};
 use crate::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 use crate::rdf::HeldItem;
 
@@ -51,6 +51,9 @@ pub struct StoredRecord {
     pub work: WorkId,
     /// Its Work, Instance and Items; `source` is the stored source record.
     pub record: NewRecord,
+    /// The contributors of this Instance alone, in order (authorities.md, item 90). MARC does
+    /// not have them yet, so they are beside the record it is made from.
+    pub edition_contributions: Vec<NewContribution>,
 }
 
 /// Port: reads the stored records in Instance order. The store implements it.

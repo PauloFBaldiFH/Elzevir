@@ -766,15 +766,15 @@ pub(crate) fn link_contributions_at(
     )
 }
 
-pub(crate) fn link_contributions_at_from(
+/// The agent `contribution` names: the one picked, the one its identifiers or its heading
+/// lead to, or a new one.
+pub(crate) fn agent_of(
     connection: &Connection,
-    work: i64,
-    start: i64,
-    contributions: &[NewContribution],
+    contribution: &NewContribution,
     origin: HeadingSource<'_>,
-) -> Result<(), CommandFailed<WriteRefusal>> {
-    for (contribution, position) in contributions.iter().zip(start..) {
-        let agent = if let Some(agent) = picked_agent(connection, contribution)? {
+) -> Result<i64, CommandFailed<WriteRefusal>> {
+    Ok(
+        if let Some(agent) = picked_agent(connection, contribution)? {
             agent
         } else if let Some(agent) = authority_matching::resolve(
             connection,
@@ -817,7 +817,19 @@ pub(crate) fn link_contributions_at_from(
                     .map_err(StoreError::from)?;
             }
             agent
-        };
+        },
+    )
+}
+
+pub(crate) fn link_contributions_at_from(
+    connection: &Connection,
+    work: i64,
+    start: i64,
+    contributions: &[NewContribution],
+    origin: HeadingSource<'_>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    for (contribution, position) in contributions.iter().zip(start..) {
+        let agent = agent_of(connection, contribution, origin)?;
         let role = optional_term(
             connection,
             Vocabulary::Relator,

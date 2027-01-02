@@ -264,6 +264,26 @@ fn the_staff_sets_relationships_rules_and_guarantors_on_the_screens() {
     assert_status(&saved, 303);
     let page = request(address, "/equipe/leitores/categorias", &pat, None);
     assert!(page.body().contains("mother\nfather"), "{}", page.body());
+    // Somebody saves the list from a page opened before another person's change: nothing of
+    // theirs is undone, and what was typed stays.
+    let older = categories
+        .body()
+        .split_once("name=\"relationships\"")
+        .unwrap()
+        .0;
+    let read = older.rsplit_once("name=\"read\" value=\"").unwrap().1;
+    let read = read.split_once('"').unwrap().0;
+    let list = format!("csrf={token}&action=relationships&read={read}&relationships=tutor");
+    for _ in 0..2 {
+        let late = request(address, "/equipe/leitores/categorias", &pat, Some(&list));
+        assert_status(&late, 409);
+        let typed = format!("value=\"{read}\">");
+        for part in [typed.as_str(), ">tutor</textarea>", "role=\"alert\""] {
+            assert!(late.body().contains(part), "{part}: {}", late.body());
+        }
+    }
+    let page = request(address, "/equipe/leitores/categorias", &pat, None);
+    assert!(page.body().contains("mother\nfather"), "{}", page.body());
     assert!(page.body().contains("value=\"required\" selected"));
 
     // The minor's page says a guarantor is missing (item 5).
@@ -592,7 +612,10 @@ fn anonymizing_a_guarantor_says_who_is_left_without_one() {
     );
     let mother = PatronId(minor - 1);
     for command in [
-        PatronCommand::SetRelationships(vec!["mother".to_owned()]),
+        PatronCommand::SetRelationships {
+            names: vec!["mother".to_owned()],
+            read: None,
+        },
         PatronCommand::SetGuarantors {
             patron: PatronId(minor),
             guarantors: vec![Guarantor::Patron {

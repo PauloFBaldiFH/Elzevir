@@ -24,6 +24,14 @@ INSERT OR REPLACE INTO note_visibility (instance_id, position, public)
     SELECT instance_id, position, position = 0 FROM instance_notes
     WHERE instance_id = {instance};
 
+INSERT INTO instance_contributions (instance_id, position, agent_id, role, role_term)
+    SELECT {instance}, at.value, (SELECT min(agent_id) FROM contributions WHERE work_id = {work}),
+           (SELECT min(role) FROM contributions WHERE work_id = {work}) + at.value, 'ilustrador'
+    FROM json_each('[0, 1]') AS at;
+INSERT INTO instance_contribution_identifiers (instance_id, contribution, position, kind, value)
+    SELECT {instance}, 1, at.value, 1, 'http://example.org/ficticio/' || at.value
+    FROM json_each('[0, 1]') AS at;
+
 INSERT OR IGNORE INTO instance_origins (instance_id, origin)
     VALUES ({instance}, 'biblioteca-ficticia');
 INSERT INTO import_identities (origin, entity, system, external_id, instance_id)

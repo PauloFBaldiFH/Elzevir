@@ -10,7 +10,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::batch::{instances_of, selection};
-use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::catalog::{CatalogReadError, NewContribution};
 use elzevir_app::export::{ExportOptions, LeftOut, RecordFormat, left_out_of, left_out_of_each};
 use elzevir_data::bibframe;
 use elzevir_domain::catalog::InstanceId;
@@ -255,17 +255,21 @@ async fn page(
     })
 }
 
-/// What one record loses, a row for each field of the Work and of the Instance.
-fn rows(t: &I18n, left: &LeftOut) -> Vec<MarcLeftOutRow> {
-    let mut rows = Vec::new();
-    let roles: Vec<FieldValue> = left
-        .roles
+/// Contributors, each with its role.
+fn named(contributors: &[NewContribution]) -> Vec<FieldValue> {
+    contributors
         .iter()
         .map(|contributor| FieldValue {
             text: contributor.heading.clone(),
             qualifier: (contributor.role_term.clone()).or_else(|| contributor.role.clone()),
         })
-        .collect();
+        .collect()
+}
+
+/// What one record loses, a row for each field of the Work and of the Instance.
+fn rows(t: &I18n, left: &LeftOut) -> Vec<MarcLeftOutRow> {
+    let mut rows = Vec::new();
+    let roles = named(&left.roles);
     let work = t.get("staff-badge-work");
     if !roles.is_empty() {
         rows.push(MarcLeftOutRow {
@@ -286,7 +290,15 @@ fn rows(t: &I18n, left: &LeftOut) -> Vec<MarcLeftOutRow> {
         });
     }
     described(t, &work, &left.work, &mut rows);
-    described(t, &t.get("staff-badge-instance"), &left.instance, &mut rows);
+    let instance = t.get("staff-badge-instance");
+    if !left.edition_contributions.is_empty() {
+        rows.push(MarcLeftOutRow {
+            entity: instance.clone(),
+            label: t.get("staff-fields-contributions"),
+            values: named(&left.edition_contributions),
+        });
+    }
+    described(t, &instance, &left.instance, &mut rows);
     rows
 }
 

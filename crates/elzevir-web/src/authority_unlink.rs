@@ -9,12 +9,12 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::authority_unlink::{
-    AuthorityUnlink, LinkedAuthority, MAX_UNLINK_WORKS, UnlinkedWork, UnlinkingKind, UnlinkingWork,
-    work_list,
+    AuthorityUnlink, LinkedAuthority, MAX_UNLINK_WORKS, UnlinkedEdition, UnlinkedWork,
+    UnlinkingEdition, UnlinkingKind, UnlinkingWork, work_list,
 };
 use elzevir_app::editing::Edit;
-use elzevir_domain::catalog::{AgentId, SubjectId, WorkId};
-use elzevir_web_templates::{AuthorityUnlinkDialog, UnlinkWorkView};
+use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId, WorkId};
+use elzevir_web_templates::{AuthorityUnlinkDialog, UnlinkEditionView, UnlinkWorkView};
 use serde::Deserialize;
 
 use crate::editing::{apply, authorize};
@@ -40,6 +40,15 @@ pub(crate) struct WorkBody {
 #[derive(Debug, Deserialize)]
 pub(crate) struct UnlinkBody {
     works: Vec<WorkBody>,
+    #[serde(default)]
+    editions: Vec<EditionBody>,
+}
+
+/// An Instance as the dialog sends it back, the same way (item 95).
+#[derive(Debug, Deserialize)]
+pub(crate) struct EditionBody {
+    instance: i64,
+    version: i64,
 }
 
 /// `GET /equipe/acervo/autoridade/{id}/desvincular?obras=…` (item 17).
@@ -149,6 +158,32 @@ pub(crate) fn view(t: &I18n, subject: bool, work: UnlinkingWork) -> UnlinkWorkVi
         title: work.title,
         main: work.main,
         instances: u64::try_from(work.instances).unwrap_or(u64::MAX),
+        named: work.named,
+        editions: work.editions.into_iter().map(|it| edition(t, it)).collect(),
+    }
+}
+
+/// An edition that names the agent: what tells it apart, and the roles (item 95).
+pub(crate) fn edition(t: &I18n, edition: UnlinkingEdition) -> UnlinkEditionView {
+    let told: Vec<String> = [edition.edition, edition.date]
+        .into_iter()
+        .flatten()
+        .collect();
+    let roles = if edition.roles.is_empty() {
+        t.get("unlink-as-contributor")
+    } else {
+        let roles = edition.roles.iter().map(|role| concepts::relator(t, role));
+        roles.collect::<Vec<_>>().join(", ")
+    };
+    UnlinkEditionView {
+        id: edition.instance.0,
+        version: edition.version,
+        name: if told.is_empty() {
+            edition.title
+        } else {
+            told.join(", ")
+        },
+        how: roles,
     }
 }
 
@@ -178,7 +213,7 @@ async fn unlink(
         Ok(session) => session,
         Err(status) => return status.into_response(),
     };
-    if body.works.len() > MAX_UNLINK_WORKS {
+    if body.works.len().max(body.editions.len()) > MAX_UNLINK_WORKS {
         return (StatusCode::PAYLOAD_TOO_LARGE, "too many works").into_response();
     }
     let works = body
@@ -189,10 +224,22 @@ async fn unlink(
             version: work.version,
         })
         .collect();
+    let editions = body
+        .editions
+        .into_iter()
+        .map(|edition| UnlinkedEdition {
+            instance: InstanceId(edition.instance),
+            version: edition.version,
+        })
+        .collect();
     apply(
         &state,
         &session,
-        Edit::Unlink(Box::new(AuthorityUnlink { authority, works })),
+        Edit::Unlink(Box::new(AuthorityUnlink {
+            authority,
+            works,
+            editions,
+        })),
     )
     .await
 }

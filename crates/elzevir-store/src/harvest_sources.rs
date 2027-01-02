@@ -628,7 +628,7 @@ fn authorities_there(
             "SELECT h.identifier, s.heading, n.agent_id IS NOT NULL,
                     CASE WHEN h.deleted_at IS NULL THEN h.changed_to END,
                     (SELECT count(*) FROM (
-                         SELECT work_id FROM contributions WHERE agent_id = n.agent_id
+                         SELECT work_id FROM authority_uses WHERE agent_id = n.agent_id
                          UNION SELECT work_id FROM work_subjects WHERE subject_id = n.subject_id)),
                     coalesce(h.deleted_at, h.changed_at)
              {AUTHORITIES} ORDER BY s.heading COLLATE NAMES, n.id LIMIT ?3"

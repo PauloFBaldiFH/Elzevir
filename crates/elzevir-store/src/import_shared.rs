@@ -119,7 +119,7 @@ struct Class {
 
 const AGENT: Class = Class {
     alone: "SELECT 1 FROM agents a WHERE a.id = ?1 AND a.row_version = 1
-              AND NOT EXISTS (SELECT 1 FROM contributions c WHERE c.agent_id = a.id)
+              AND NOT EXISTS (SELECT 1 FROM authority_uses u WHERE u.agent_id = a.id)
               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)
               AND NOT EXISTS (SELECT 1 FROM authority_merges m
                               WHERE m.class = 'agent' AND m.kept = a.id)

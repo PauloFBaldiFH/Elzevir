@@ -72,7 +72,7 @@ fn sample_sql(source: InventorySource) -> Result<String> {
         InventorySource::Hubs => "SELECT e.id,
             EXISTS(SELECT 1 FROM works w WHERE w.hub_id=e.id) FROM hubs e",
         InventorySource::Agents => "SELECT e.id, e.kind,
-            EXISTS(SELECT 1 FROM contributions c WHERE c.agent_id=e.id) FROM agents e",
+            EXISTS(SELECT 1 FROM authority_uses c WHERE c.agent_id=e.id) FROM agents e",
         InventorySource::Subjects => "SELECT e.id, e.kind, e.thesaurus, e.uncontrolled,
             EXISTS(SELECT 1 FROM work_subjects w WHERE w.subject_id=e.id) FROM subjects e",
         InventorySource::WorkSubjects => "SELECT e.work_id, e.position, e.subject_id, s.thesaurus, s.uncontrolled

@@ -153,7 +153,11 @@ fn unlink(store: &ElzevirStore, authority: LinkedAuthority) {
         .collect();
     submit(
         store,
-        CatalogCommand::UnlinkAuthority(Box::new(AuthorityUnlink { authority, works })),
+        CatalogCommand::UnlinkAuthority(Box::new(AuthorityUnlink {
+            authority,
+            works,
+            editions: Vec::new(),
+        })),
     )
     .unwrap();
 }

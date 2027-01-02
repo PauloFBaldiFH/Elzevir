@@ -1577,7 +1577,8 @@ function linkAuthority(button) {
   const work = focusedCard?.dataset.level === "work" ? focusedCard : family?.querySelector(".card-work");
   const id = work?.dataset.node?.slice(1);
   if (!id) return;
-  // A place of publication goes to one Instance of the Work: the first, or the one chosen.
+  // A place of publication and who contributed to one edition go to one Instance of the
+  // Work: the first, or the one chosen.
   const instances = [...family.querySelectorAll(`.card-instance[data-parent~="w${id}"]`)];
   const first = instances[0]?.dataset.node.slice(1);
   const query = first ? `?instancia=${encodeURIComponent(first)}` : "";
@@ -1591,7 +1592,7 @@ function linkAuthority(button) {
   });
 }
 
-// The Instance a place of publication goes to, named by the first values on its card.
+// The Instance those go to, named by the first values on its card.
 // It changes the address the form is sent to, not the form's values.
 function instanceChoice(form, instances, caption) {
   const label = document.createElement("label");
@@ -4880,8 +4881,8 @@ function moveBody(form) {
     return { into: Number(form.dataset.to), from_version: Number(form.dataset.version), into_version: Number(form.dataset.toVersion) };
   }
   if (form.classList.contains("unlink-form")) {
-    const works = [...form.querySelectorAll("[name=work]:checked")];
-    return { works: works.map((input) => ({ work: Number(input.value), version: Number(input.dataset.version) })) };
+    const checked = (name, key) => [...form.querySelectorAll(`[name=${name}]:checked`)].map((input) => ({ [key]: Number(input.value), version: Number(input.dataset.version) }));
+    return { works: checked("work", "work"), editions: checked("edition", "instance") };
   }
   if (form.classList.contains("in-work-form")) {
     const work = form.querySelector("[name=work]:checked");
@@ -5138,14 +5139,14 @@ function familyWorks(button) {
   return `obras=${works.slice(0, 64).join(",")}`;
 }
 
-// "Unlink" waits for a Work, and warns when a checked Work loses its main entry
+// "Unlink" waits for a Work or an edition, and warns when a checked Work loses its main entry
 // (items 18 and 19).
 document.addEventListener("change", (event) => {
   const input = event.target;
-  if (!(input instanceof HTMLInputElement) || input.name !== "work") return;
+  if (!(input instanceof HTMLInputElement) || !["work", "edition"].includes(input.name)) return;
   const form = input.closest("form.unlink-form");
   if (!form) return;
-  const checked = [...form.querySelectorAll("[name=work]:checked")];
+  const checked = [...form.querySelectorAll("[name=work]:checked, [name=edition]:checked")];
   form.querySelector(".move-confirm").disabled = checked.length === 0;
   form.querySelector(".unlink-main").hidden = !checked.some((box) => box.dataset.main);
 });

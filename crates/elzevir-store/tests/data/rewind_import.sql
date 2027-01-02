@@ -1,3 +1,12 @@
+-- Undo migration 532 (the contributors of one edition).
+DROP TRIGGER authority_index_edition_moved;
+DROP TRIGGER authority_index_edition_contribution_removed;
+DROP TRIGGER authority_index_edition_contribution_changed;
+DROP TRIGGER authority_index_edition_contribution_added;
+DROP TABLE authority_merge_instances;
+DROP VIEW authority_uses;
+DROP TABLE instance_contribution_identifiers;
+DROP TABLE instance_contributions;
 -- Undo migration 531 (the notices about the works sent).
 DROP TABLE notice_works;
 DELETE FROM notice_texts WHERE kind LIKE 'WORK_%';

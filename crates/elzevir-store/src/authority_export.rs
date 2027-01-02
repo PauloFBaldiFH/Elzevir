@@ -804,6 +804,11 @@ impl<'c> Batch<'c> {
                                             AND i.contribution = c.position
              WHERE c.agent_id = ?1
              UNION
+             SELECT i.kind, i.value FROM instance_contributions c
+             JOIN instance_contribution_identifiers i ON i.instance_id = c.instance_id
+                                                     AND i.contribution = c.position
+             WHERE c.agent_id = ?1
+             UNION
              SELECT i.kind, i.value FROM work_subjects w
              JOIN subject_identifiers i ON i.work_id = w.work_id AND i.subject = w.position
              WHERE w.subject_id = ?2

@@ -74,6 +74,17 @@ const FATES: &[(&str, Fate)] = &[
         Image("SELECT * FROM instance_identifiers WHERE instance_id = {instance} ORDER BY 2"),
     ),
     (
+        "instance_contributions",
+        Image("SELECT * FROM instance_contributions WHERE instance_id = {instance} ORDER BY 2"),
+    ),
+    (
+        "instance_contribution_identifiers",
+        Image(
+            "SELECT * FROM instance_contribution_identifiers
+             WHERE instance_id = {instance} ORDER BY 2, 3",
+        ),
+    ),
+    (
         "instance_notes",
         Image("SELECT * FROM instance_notes WHERE instance_id = {instance} ORDER BY 2"),
     ),
@@ -467,6 +478,10 @@ const FATES: &[(&str, Fate)] = &[
     ),
     (
         "authority_merge_works",
+        Elsewhere("what a merge of authorities changed in it (authority-merge.md, item 58)"),
+    ),
+    (
+        "authority_merge_instances",
         Elsewhere("what a merge of authorities changed in it (authority-merge.md, item 58)"),
     ),
     (

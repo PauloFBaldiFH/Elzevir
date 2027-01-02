@@ -308,7 +308,7 @@ fn agent_known(
         .prepare_cached(
             "SELECT 1 FROM agents a WHERE a.kind = ?1 AND a.heading = ?2
                AND (a.id = ?3 OR a.identity = '' OR EXISTS (
-                 SELECT 1 FROM contributions c WHERE c.work_id = ?4 AND c.agent_id = a.id))",
+                 SELECT 1 FROM authority_uses c WHERE c.work_id = ?4 AND c.agent_id = a.id))",
         )?
         .exists(params![
             contribution.kind.code(),

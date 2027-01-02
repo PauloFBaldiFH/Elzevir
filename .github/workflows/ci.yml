@@ -209,6 +209,10 @@ jobs:
         if: matrix.part == 2
         working-directory: e2e
         run: npm run catalog-undo -- ../target/debug/elzevir chromium firefox
+      - name: Check that a contributor is linked to one edition and unlinked from it alone in Chromium and Firefox
+        if: matrix.part == 2
+        working-directory: e2e
+        run: npm run edition-contributor -- ../target/debug/elzevir chromium firefox
       - name: Check the item grid's batch values and refusals in text in Chromium and Firefox
         if: matrix.part == 2
         working-directory: e2e

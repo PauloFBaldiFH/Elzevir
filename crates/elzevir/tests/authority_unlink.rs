@@ -90,12 +90,16 @@ fn unlink(store: &ElzevirStore, authority: LinkedAuthority, work: WorkId) {
             Edit::Unlink(Box::new(AuthorityUnlink {
                 authority,
                 works: vec![UnlinkedWork { work, version }],
+                editions: Vec::new(),
             })),
         )
         .unwrap();
     assert_eq!(
         output,
-        CatalogOutput::AuthorityUnlinked { works: vec![work] }
+        CatalogOutput::AuthorityUnlinked {
+            works: vec![work],
+            editions: Vec::new()
+        }
     );
 }
 

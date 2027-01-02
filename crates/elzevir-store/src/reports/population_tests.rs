@@ -257,8 +257,16 @@ fn agents_remain_distinct_across_roles_and_works_and_include_unused_agents() {
         "CREATE TABLE agents(id INTEGER PRIMARY KEY, kind INTEGER, heading TEXT);
          CREATE TABLE contributions(work_id INTEGER, position INTEGER, agent_id INTEGER);
          CREATE INDEX contributions_by_agent ON contributions(agent_id);
-         INSERT INTO agents VALUES (4,1,'Same name'), (9,1,'Same name'), (12,2,'Society');
-         INSERT INTO contributions VALUES (17,0,4), (17,1,4), (20,0,4), (20,1,12);",
+         CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id INTEGER);
+         CREATE TABLE instance_contributions(instance_id INTEGER, position INTEGER, agent_id INTEGER);
+         CREATE VIEW authority_uses(agent_id, work_id, instance_id) AS
+             SELECT agent_id, work_id, NULL FROM contributions UNION ALL
+             SELECT c.agent_id, i.work_id, c.instance_id
+             FROM instance_contributions c JOIN instances i ON i.id=c.instance_id;
+         INSERT INTO agents VALUES (4,1,'Same name'), (9,1,'Same name'), (12,2,'Society'), (15,1,'Edition');
+         INSERT INTO contributions VALUES (17,0,4), (17,1,4), (20,0,4), (20,1,12);
+         INSERT INTO instances VALUES (30,17);
+         INSERT INTO instance_contributions VALUES (30,0,15);",
     )
     .unwrap();
     let sql = "SELECT agent_id, agent_kind, has_contributions FROM agents_v1 ORDER BY agent_id";
@@ -267,15 +275,17 @@ fn agents_remain_distinct_across_roles_and_works_and_include_unused_agents() {
     let rows = studio::sample(&db, source).unwrap();
     let truth = db
         .prepare(
-            "SELECT a.id, a.kind, count(c.work_id)>0 FROM agents a
-         LEFT JOIN contributions c ON c.agent_id=a.id GROUP BY a.id ORDER BY a.id",
+            "SELECT a.id, a.kind, count(c.agent_id)+count(e.agent_id)>0 FROM agents a
+         LEFT JOIN contributions c ON c.agent_id=a.id
+         LEFT JOIN instance_contributions e ON e.agent_id=a.id GROUP BY a.id ORDER BY a.id",
         )
         .unwrap()
         .query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?]))
         .unwrap()
         .collect::<rusqlite::Result<Vec<[i64; 3]>>>()
         .unwrap();
-    assert_eq!(truth, [[4, 1, 1], [9, 1, 0], [12, 2, 1]]);
+    // An agent that only an edition names is used (authorities.md, item 94).
+    assert_eq!(truth, [[4, 1, 1], [9, 1, 0], [12, 2, 1], [15, 1, 1]]);
     let expected: Vec<_> = truth
         .into_iter()
         .map(|row| row.map(|v| Some(Cell::Integer(v))).to_vec())

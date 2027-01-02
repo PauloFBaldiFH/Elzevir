@@ -39,13 +39,35 @@ pub struct UnlinkWorkView {
     pub main: bool,
     /// How many records it has.
     pub instances: u64,
+    /// Whether the Work itself names it, and not only an edition.
+    pub named: bool,
+    /// Its editions that name it (item 95).
+    pub editions: Vec<UnlinkEditionView>,
+}
+
+/// An edition as the dialogs list it, under its Work.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnlinkEditionView {
+    /// Instance id.
+    pub id: i64,
+    /// Its `row_version`, sent back with the command.
+    pub version: i64,
+    /// Its edition statement and date, or its title without them.
+    pub name: String,
+    /// The roles the agent has in it.
+    pub how: String,
 }
 
 impl AuthorityUnlinkDialog<'_> {
-    /// Whether the only Work is checked from the start (item 18).
+    /// Whether the only choice, a Work or an edition, is checked from the start (items 18
+    /// and 95).
     #[must_use]
     pub fn single(&self) -> bool {
-        self.works.len() == 1
+        let choices = self
+            .works
+            .iter()
+            .map(|work| usize::from(work.named) + work.editions.len());
+        choices.sum::<usize>() == 1
     }
 
     /// Whether a Work checked from the start loses its main entry (item 19).
