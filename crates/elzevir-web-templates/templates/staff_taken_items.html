@@ -1,0 +1,51 @@
+{# Items taken to another place for some days (docs/specs/catalog/temporary-places.md, items 8 to 10). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("taken-title") }}{% endblock %}
+{% block content %}
+{% let url = "/equipe/acervo/exemplares/levar" %}{% let order = "taken-order" %}
+<div class="registries courses taken-items">
+<p class="back-link"><a href="/equipe/acervo/exemplares/lote">{{ t.get("tool-item-batches") }}</a> · <a href="/equipe/acervo/exemplares/guardar">{{ t.get("taken-back-title") }}</a></p>
+<h1>{{ t.get("taken-title") }}</h1>
+<p class="form-hint">{{ t.get("taken-hint") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if !left.is_empty() %}<section aria-labelledby="taken-left"><h2 id="taken-left">{{ t.get("taken-left") }}</h2>
+<ul class="taken-left">{% for one in left %}<li><code>{{ one.label }}</code>: {{ one.why }}</li>{% endfor %}</ul></section>{% endif %}
+{% if let Some(asked) = confirm %}<form method="post" action="{{ url }}/mudar" class="currency-form taken-confirm" role="group" aria-labelledby="taken-confirm-question">
+  <p id="taken-confirm-question"><strong>{{ asked.question }}</strong></p>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ list.branch }}"><input type="hidden" name="motivo" value="{{ list.group }}">
+  <input type="hidden" name="acao" value="{{ asked.act }}"><input type="hidden" name="ultimo" value="{{ asked.last }}"><input type="hidden" name="confirmado" value="1">
+  {% for place in asked.places %}<input type="hidden" name="lugar" value="{{ place }}">{% endfor %}
+  <div class="currency-buttons"><button type="submit" autofocus>{{ asked.button }}</button> <a href="{{ url }}?biblioteca={{ list.branch }}">{{ t.get("taken-confirm-no") }}</a></div>
+</form>{% else %}
+<section class="currency-form" aria-labelledby="taken-take">
+  <h2 id="taken-take">{{ t.get("taken-take") }}</h2>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="currency-field"><span>{{ t.get("taken-barcodes") }}</span><textarea name="codigos" rows="5" required autocomplete="off" spellcheck="false"{% if left.is_empty() %} autofocus{% endif %}>{{ form.barcodes }}</textarea></label>
+    <label class="currency-field"><span>{{ t.get("taken-where") }}</span><select name="localizacao" required><option value="">{{ t.get("taken-where-choose") }}</option>{% for branch in form.branches %}<optgroup label="{{ branch.name }}">{% for one in branch.locations %}<option value="{{ one.0 }}"{% if one.2 %} selected{% endif %}>{{ one.1 }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label class="currency-field"><span>{{ t.get("taken-reason") }}</span><input type="text" name="motivo" maxlength="200" required value="{{ form.reason }}" aria-describedby="taken-reason-hint"></label>
+    <p class="form-hint" id="taken-reason-hint">{{ t.get("taken-reason-hint") }}</p>
+    <label class="currency-field"><span>{{ t.get("taken-first") }}</span><input type="date" name="primeiro" required min="{{ form.today }}" value="{{ form.first }}"></label>
+    <label class="currency-field"><span>{{ t.get("taken-last") }}</span><input type="date" name="ultimo" min="{{ form.today }}" value="{{ form.last }}" aria-describedby="taken-last-hint"></label>
+    <p class="form-hint" id="taken-last-hint">{{ t.get("taken-last-hint") }}</p>
+    <div class="currency-buttons"><button type="submit">{{ t.get("taken-do") }}</button></div>
+  </form>
+</section>{% endif %}
+<section aria-labelledby="taken-away"><h2 id="taken-away">{{ t.get("taken-away") }}</h2>
+{% include "taken_list_head.html" %}
+{% if list.rows.is_empty() %}<p>{{ t.get("taken-none") }}</p>
+{% else %}<form method="post" action="{{ url }}/mudar">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ list.branch }}"><input type="hidden" name="motivo" value="{{ list.group }}">
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col"><span class="visually-hidden">{{ t.get("taken-pick") }}</span></th><th scope="col">{{ t.get("checkout-barcode") }}</th><th scope="col">{{ t.get("courses-item-title") }}</th><th scope="col">{{ t.get("taken-at") }}</th><th scope="col">{{ t.get("taken-goes") }}</th><th scope="col">{{ t.get("taken-days") }}</th></tr></thead>
+  <tbody>{% for row in list.rows %}<tr><td><input type="checkbox" name="lugar" value="{{ row.id }}" aria-label="{{ t.get("taken-pick") }}: {{ row.barcode }}"></td><th scope="row"><a href="{{ row.href }}">{{ row.barcode }}</a>{% if row.on_loan %} <strong>{{ t.get("courses-back-on-loan") }}</strong>{% endif %}</th><td>{{ row.title }}{% if !row.call_number.is_empty() %}<div class="muted">{{ row.call_number }}</div>{% endif %}</td><td>{{ row.at }}<div class="muted">{{ row.reason }}</div>{% if list.all %}<div class="muted">{{ row.branch }}</div>{% endif %}</td><td>{{ row.goes }}</td><td>{{ row.days }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% if let Some(every) = list.every %}<p><label class="currency-check"><input type="checkbox" name="todos" value="1"> {{ every }}</label></p>{% endif %}
+<div class="currency-buttons taken-acts"><button type="submit" name="acao" value="encerrar">{{ t.get("taken-end") }}</button>
+<label>{{ t.get("taken-last-new") }} <input type="date" name="ultimo" min="{{ form.today }}"></label> <button type="submit" name="acao" value="data" class="quiet">{{ t.get("taken-last-change") }}</button></div>
+<p class="form-hint">{{ t.get("taken-last-none") }}</p>
+</form>{% endif %}
+{% include "taken_list_pages.html" %}</section>
+</div>
+{% endblock %}

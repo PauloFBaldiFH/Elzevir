@@ -7,13 +7,15 @@ use elzevir_app::courses::{
     OfferingDetails, Stand, WhichItem,
 };
 use elzevir_domain::catalog::{BranchId, CollectionId, ItemId, SublocationId};
-use elzevir_domain::course_rule::{CourseChange, CourseDays, OfferingId, goes_back, place_on};
+use elzevir_domain::course_rule::{CourseChange, CourseDays, OfferingId, goes_back};
+use elzevir_domain::temporary_place::place_on;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use super::aside::{fits, label, of_reach};
 use super::{Failed, add_offering, named, offering, refused, storage};
 use crate::cached::CachedStatements;
+use crate::temporary_places::of_item as taken_of;
 use crate::{CommandFailed, WriteTx, course_rules};
 
 /// An Item an ended course left somewhere.
@@ -145,7 +147,7 @@ fn shown(connection: &Connection, one: &Left, today: Date) -> rusqlite::Result<I
             one.change.location.or(one.own.0),
             one.change.collection.or(one.own.1),
         ),
-        goes: place_on(one.own, &rules, today),
+        goes: place_on(one.own, &rules, &taken_of(connection, one.item)?, today),
         offering: one.offering,
         course: named(connection, one.offering)?,
         ended: one.ended,
@@ -208,9 +210,10 @@ pub(super) fn put_back(
     };
     mark(connection, item, today).map_err(storage)?;
     let rules = course_rules::kept(connection, item).map_err(storage)?;
+    let taken = taken_of(connection, item).map_err(storage)?;
     Ok(CourseOutput::PutBack(
         item,
-        place_on(left.own, &rules, today),
+        place_on(left.own, &rules, &taken, today),
     ))
 }
 
@@ -250,17 +253,8 @@ pub(crate) fn at_return(
         (left.offering, left.ended, true)
     };
     mark(connection, item, today)?;
-    let own = connection.query_row_cached(
-        "SELECT sublocation_id, collection_id FROM items WHERE id = ?1",
-        [item.0],
-        |row| {
-            Ok((
-                row.get::<_, Option<i64>>(0)?.map(SublocationId),
-                row.get::<_, Option<i64>>(1)?.map(CollectionId),
-            ))
-        },
-    )?;
-    let (location, collection) = place_on(own, &rules, today);
+    let own = course_rules::own_place(connection, item)?;
+    let (location, collection) = course_rules::current_place(connection, item, own, today)?;
     let name = |sql: &str, id: Option<i64>| {
         id.map(|id| connection.query_row_cached(sql, [id], |row| row.get(0)))
             .transpose()

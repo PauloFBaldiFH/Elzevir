@@ -306,6 +306,9 @@ pub(crate) async fn item_grid(
             .iter()
             .flat_map(|row| crate::courses::of_item(&state.inner.i18n, row, &codes))
             .collect(),
+        take: (!rows.is_empty())
+            .then(|| format!("/equipe/acervo/exemplares/levar?instancia={}", view.id.0)),
+        taken: crate::taken_items::of_items(&state, &rows, &codes),
         rows: rows.into_iter().map(|row| grid_row(row, &codes)).collect(),
         lists: lists(&codes),
         not_lent: !codes.not_lent_in_koha.is_empty(),
@@ -1358,6 +1361,7 @@ mod tests {
             RowProblem::InventoryNumberShared,
             RowProblem::UnknownItem,
             RowProblem::InCourse,
+            RowProblem::TakenSomewhere,
         ] {
             assert!(t.has(problem.message_key()), "{problem:?}");
         }

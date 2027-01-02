@@ -639,6 +639,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             status: None,
             place: None,
             course: None,
+            taken: None,
             partner_book: None,
             from_partner: None,
             patron_has: PatronHas::default(),

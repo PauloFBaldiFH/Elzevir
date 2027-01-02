@@ -215,6 +215,10 @@ const FATES: &[(&str, Fate)] = &[
         Image("SELECT * FROM course_item_rules WHERE item_id IN {items} ORDER BY item_id"),
     ),
     (
+        "item_temporary_places",
+        Image("SELECT * FROM item_temporary_places WHERE item_id IN {items} ORDER BY id"),
+    ),
+    (
         "label_batch_entries",
         Image("SELECT * FROM label_batch_entries WHERE item_id IN {items} ORDER BY position"),
     ),
@@ -539,6 +543,16 @@ const VARIES: &[(&str, &str, &str)] = &[
         "label_batch_entries",
         "id",
         "the store's own number, which nothing names",
+    ),
+    (
+        "item_temporary_places",
+        "id",
+        "the store's own number, which nothing names",
+    ),
+    (
+        "item_temporary_places",
+        "in_search",
+        "the search is told again of what came back",
     ),
     (
         "record_list_entries",
@@ -899,6 +913,7 @@ fn an_item_deleted_alone_comes_back_alone() {
         "item_origins",
         "items_in_passing",
         "course_item_rules",
+        "item_temporary_places",
         "label_batch_entries",
         "serial_items",
         "order_line_items",

@@ -10,11 +10,13 @@ use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
 use elzevir_domain::course_rule::CourseRule;
+use elzevir_domain::temporary_place::TemporaryPlace;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::{CatalogReadError, ItemStatus};
 use crate::marc_mapping::items::cents;
+use crate::temporary_places::{PlacesPage, PlacesWanted};
 
 /// Most rows one batch may carry (item 11).
 pub const MAX_ROWS: usize = 500;
@@ -148,6 +150,9 @@ pub enum RowProblem {
     /// The Item would leave its home branch while a course keeps it in a location or a
     /// collection of that branch (course-reserves.md, item 24).
     InCourse,
+    /// The Item would leave its home branch while it is in another place of that branch for
+    /// some days (temporary-places.md, item 6).
+    TakenSomewhere,
     /// The barcode is empty, the format is the branch one and the row's home branch has
     /// no barcode prefix (automatic-barcodes.md, item 6).
     NoBarcodePrefix,
@@ -191,6 +196,7 @@ impl RowProblem {
             Self::UnknownItem => "items-error-unknown-item",
             Self::OtherBranch => "items-error-other-branch",
             Self::InCourse => "items-error-in-course",
+            Self::TakenSomewhere => "items-error-taken",
             Self::NoBarcodePrefix => "items-error-no-barcode-prefix",
             Self::NoAutomaticBarcode => "items-error-no-automatic-barcode",
         }
@@ -385,6 +391,8 @@ pub struct GridItem {
     /// The offerings it is set aside for, the first to begin first (course-reserves.md, item
     /// 23).
     pub courses: Vec<ItemCourse>,
+    /// Where the staff took it, each on its days (temporary-places.md, item 12).
+    pub taken: Vec<TemporaryPlace>,
 }
 
 /// An offering an Item is set aside for, as the grid says it under the Item.
@@ -494,6 +502,33 @@ pub trait ItemGridSource: Send + Sync {
         &self,
         list: &crate::item_list::ItemList,
     ) -> Result<Vec<crate::item_list::ListLine>, CatalogReadError>;
+
+    /// A page of the Items the staff took elsewhere, from `offset`
+    /// (docs/specs/catalog/temporary-places.md, items 9 to 11). Empty where the source keeps
+    /// none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn temporary_places(
+        &self,
+        _wanted: &PlacesWanted,
+        _offset: usize,
+    ) -> Result<PlacesPage, CatalogReadError> {
+        Ok(PlacesPage::default())
+    }
+
+    /// The numbers of every such place, at most one more than a command takes.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn temporary_place_numbers(
+        &self,
+        _wanted: &PlacesWanted,
+    ) -> Result<Vec<i64>, CatalogReadError> {
+        Ok(Vec::new())
+    }
 
     /// The stored barcodes that start with `head`, regardless of case; it may give more
     /// (docs/specs/catalog/item-batches.md, item 36).

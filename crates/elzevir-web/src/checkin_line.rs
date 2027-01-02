@@ -190,6 +190,7 @@ pub(crate) fn facts(
         }
     }
     notices.extend((done.course.as_deref()).map(|course| crate::courses::at_the_desk(t, course)));
+    notices.extend((done.taken.as_deref()).map(|taken| crate::taken_items::at_the_desk(t, taken)));
     notices.extend(
         (done.partner_book.as_deref()).map(|book| crate::interlibrary::at_the_desk(t, book)),
     );

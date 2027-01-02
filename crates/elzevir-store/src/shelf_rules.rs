@@ -5,12 +5,13 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_statuses::DeskMoment;
-use elzevir_app::koha_migration::{KohaPlaceGiven, KohaPlaceHad, KohaShelfRule};
+use elzevir_app::koha_migration::{KohaItemTaken, KohaPlaceGiven, KohaPlaceHad, KohaShelfRule};
 use elzevir_app::shelf_rules::{
     PlaceGiven, PlaceHad, ShelfMove, ShelfRule, ShelfRuleChange, ShelfRuleRefusal, checked,
 };
 use elzevir_app::undo_checkout::Stood;
-use elzevir_domain::catalog::{BranchId, SublocationId};
+use elzevir_domain::catalog::{BranchId, ItemId, SublocationId};
+use elzevir_domain::course_rule::CourseDays;
 use elzevir_domain::shelf_rule::{Standing, after_the_desk};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -352,5 +353,39 @@ pub(crate) fn pass_through(
         .map(|code| coded(connection, branch.0, code))
         .transpose()?;
     note_passing(connection, item, Standing::Passing { at, own })?;
+    Ok(1)
+}
+
+/// The reason of a temporary place that came from Koha, which keeps none.
+const IN_KOHA: &str = "Koha";
+
+/// Gives the Item its own location back, with the one it was in as a temporary place without
+/// a last day, which the library then ends (docs/specs/catalog/temporary-places.md, section
+/// 4). Run again, it changes nothing.
+pub(crate) fn taken_in_koha(
+    connection: &Connection,
+    item: i64,
+    taken: &KohaItemTaken,
+) -> Result<usize, StoreError> {
+    let id = ItemId(item);
+    let days = CourseDays::new(taken.since, None);
+    let (Some(days), true) = (
+        days,
+        crate::temporary_places::kept(connection, id)?.is_empty(),
+    ) else {
+        return Ok(0);
+    };
+    let (branch, now) = standing(connection, item)?;
+    let Some(at) = now.at() else {
+        return Ok(0);
+    };
+    let own = coded(connection, branch.0, &taken.own)?;
+    if own == at {
+        return Ok(0);
+    }
+    connection
+        .prepare_cached("UPDATE items SET sublocation_id = ?2 WHERE id = ?1")?
+        .execute(params![item, own.0])?;
+    crate::temporary_places::write(connection, id, at, IN_KOHA, days)?;
     Ok(1)
 }

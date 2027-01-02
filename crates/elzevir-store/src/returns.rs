@@ -3,6 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::courses::CourseReturn;
 use elzevir_app::desk_statuses::{DeskMoment, StatusMove};
 use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
@@ -11,6 +12,7 @@ use elzevir_app::loans::{
     checked_barcode,
 };
 use elzevir_app::shelf_rules::ShelfMove;
+use elzevir_app::temporary_places::PlaceReturn;
 use elzevir_app::transfers::TransferWhy;
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::branch_group::{BranchGroup, share_returns};
@@ -637,11 +639,7 @@ pub(crate) fn checkin_with(
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
     let (place, status) = pass_the_desk(connection, item.id, request.at.date()).map_err(storage)?;
-    // Koha looks for the hold once the Item is at the desk's branch.
-    let today = request.at.date();
-    let days = (today, circulation.holds_counted_until(today));
-    let there = (request.desk, days, circulation);
-    let hold = hold_answered(connection, &rules, &item, there).map_err(storage)?;
+    let hold = hold_here(connection, &rules, &item, (request, circulation)).map_err(storage)?;
     let (policy, planned) =
         goes_by(connection, (&rules, circulation), &item, request).map_err(storage)?;
     let to = return_branch(policy, request.desk, item.home, item.holding);
@@ -690,7 +688,7 @@ pub(crate) fn checkin_with(
         .map_err(storage)?;
     let patron_has = told_of(connection, patron, request, circulation).map_err(storage)?;
     let set_aside = fill_hold(connection, hold.as_ref(), request, circulation)?;
-    let (course, partner_book, booked, in_kit) =
+    let (course, taken, partner_book, booked, in_kit) =
         wanted_elsewhere(connection, item.id, request).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
@@ -716,6 +714,7 @@ pub(crate) fn checkin_with(
             status,
             place,
             course: course.map(Box::new),
+            taken: taken.map(Box::new),
             partner_book: partner_book.map(Box::new),
             from_partner: from_partner.map(Box::new),
             patron_has,
@@ -724,6 +723,18 @@ pub(crate) fn checkin_with(
             booked,
         },
     )))
+}
+
+/// The hold the Item answers. Koha looks for it once the Item is at the desk's branch.
+fn hold_here(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    item: &Item,
+    (request, circulation): (&CheckinRequest, &CirculationPolicy),
+) -> rusqlite::Result<Option<CheckinHold>> {
+    let today = request.at.date();
+    let days = (today, circulation.holds_counted_until(today));
+    hold_answered(connection, rules, item, (request.desk, days, circulation))
 }
 
 /// The loan of a partner's book that ends with this check-in.
@@ -742,8 +753,10 @@ fn wanted_elsewhere(
     item: i64,
     request: &CheckinRequest,
 ) -> rusqlite::Result<WantedElsewhere> {
+    let (course, taken) = places_told(connection, item, request)?;
     Ok((
-        course_place(connection, item, request)?,
+        course,
+        taken,
         crate::interlibrary::at_the_desk(connection, ItemId(item))?,
         crate::bookings::set_aside_for(connection, ItemId(item), &request.at)?,
         crate::kit_pieces::seen(connection, ItemId(item))?,
@@ -752,7 +765,8 @@ fn wanted_elsewhere(
 
 /// What [`wanted_elsewhere`] answers.
 type WantedElsewhere = (
-    Option<elzevir_app::courses::CourseReturn>,
+    Option<CourseReturn>,
+    Option<PlaceReturn>,
     Option<elzevir_app::interlibrary::requests::PartnerBook>,
     Option<(DateTime, BranchId)>,
     Option<elzevir_app::kit_pieces::InKit>,
@@ -823,18 +837,23 @@ fn not_on_loan(
     Ok((repeats, local_use))
 }
 
-/// Where a course says the Item goes, told to the staff only: a terminal has nobody to shelve
-/// it, and then the Item goes on in the list of those to put back.
-fn course_place(
+/// Where a course or a temporary place says the Item goes, told to the staff only: a terminal
+/// has nobody to shelve it, and then the Item goes on in the list of those to put back. While
+/// the staff have it somewhere, only that is said: it comes before the course
+/// (docs/specs/catalog/temporary-places.md, item 3).
+fn places_told(
     connection: &Connection,
     item: i64,
     request: &CheckinRequest,
-) -> rusqlite::Result<Option<elzevir_app::courses::CourseReturn>> {
-    if request.at_desk {
-        crate::courses::end::at_return(connection, ItemId(item), request.at.date())
-    } else {
-        Ok(None)
+) -> rusqlite::Result<(Option<CourseReturn>, Option<PlaceReturn>)> {
+    if !request.at_desk {
+        return Ok((None, None));
     }
+    let (item, today) = (ItemId(item), request.at.date());
+    let course = crate::courses::end::at_return(connection, item, today)?;
+    let taken = crate::temporary_places::at_return(connection, item, today)?;
+    let away = taken.as_ref().is_some_and(|taken| !taken.went_back);
+    Ok((course.filter(|_| !away), taken))
 }
 
 /// The staff read the Item, so the hold it passed to by itself leaves the list of those to see

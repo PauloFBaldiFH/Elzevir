@@ -1318,6 +1318,8 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::MoveWork(_) => "catalog.move_work",
         CatalogCommand::ChangeItems(_) => "catalog.change_items",
         CatalogCommand::ChangeItemList(_) => "catalog.change_item_list",
+        CatalogCommand::TemporaryPlace(_) => "catalog.temporary_place",
+        CatalogCommand::TemporaryPlacesInSearch => "catalog.temporary_places_in_search",
         CatalogCommand::DeleteItems(_) => "catalog.delete_items",
         CatalogCommand::DeleteBlock(_) => "catalog.delete_block",
         CatalogCommand::Restore(_) => "catalog.restore",
@@ -2123,9 +2125,9 @@ impl WriteCommand {
             }
             // An account that changes only some fields sends the same command; the writer
             // then keeps it to those fields (item-batches.md, item 42).
-            Self::Catalog(CatalogCommand::ChangeItemList(_)) => {
-                crate::item_list::may_change_lists(granted)
-            }
+            Self::Catalog(
+                CatalogCommand::ChangeItemList(_) | CatalogCommand::TemporaryPlace(_),
+            ) => crate::item_list::may_change_lists(granted),
             // Deleting the records left without Items needs the permission to delete
             // records too, as Koha shows `del_records` only with `edit_catalogue`
             // (item-batches.md, item 31).

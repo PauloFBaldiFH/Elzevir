@@ -200,6 +200,7 @@ fn image(id: ItemId, row: &Row<'_>) -> rusqlite::Result<ItemImage> {
         order_line: None,
         label_batches: Vec::new(),
         course_rules: Vec::new(),
+        taken: Vec::new(),
         source: None,
     })
 }

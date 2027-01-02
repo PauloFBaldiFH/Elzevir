@@ -10,7 +10,7 @@ use elzevir_app::entity_image::{
     AgentImage, ContributionImage, CourseRuleImage, CoverAsked, CoverImage, CoverLinkImage,
     ExternalIdentity, HubImage, ImportActivity, InstanceImage, IssueRef, ItemImage, LabelPlace,
     ListPlace, MatchKeyImage, Named, Numbering, OriginalImage, Passing, PictureSize, SavedPlace,
-    SourceImage, SourceRowImage, SubjectImage, SuggestionRef, WorkImage,
+    SourceImage, SourceRowImage, SubjectImage, SuggestionRef, TakenImage, WorkImage,
 };
 use elzevir_app::gifts::GiftTitleId;
 use elzevir_domain::acquisitions::gift::ItemSource;
@@ -26,6 +26,7 @@ use super::entity;
 use crate::StoreError;
 use crate::cached::CachedStatements;
 use crate::catalog::{ReadFailure, name_parts_of_column, subdivisions_of_column, work_relations};
+use crate::course_rules::day;
 use crate::courses::lists::{Of, pointing};
 use crate::statements::read_description;
 
@@ -624,6 +625,7 @@ pub(super) fn item(connection: &Connection, id: ItemId) -> Result<ItemImage, Sto
                 order_line: None,
                 label_batches: Vec::new(),
                 course_rules: Vec::new(),
+                taken: Vec::new(),
                 source: None,
             })
         },
@@ -644,6 +646,33 @@ fn named<Id>(
         id: id(found),
         name,
     }))
+}
+
+/// Where the staff took the Item for some days.
+fn taken(connection: &Connection, id: i64) -> rusqlite::Result<Vec<TakenImage>> {
+    rows(
+        connection,
+        "SELECT p.sublocation_id, s.name, p.reason, p.first_day, p.last_day, p.put_back_on
+         FROM item_temporary_places p JOIN sublocations s ON s.id = p.sublocation_id
+         WHERE p.item_id = ?1 ORDER BY p.first_day, p.id",
+        id,
+        |row| {
+            Ok(TakenImage {
+                sublocation: Named {
+                    id: SublocationId(row.get(0)?),
+                    name: row.get(1)?,
+                },
+                reason: row.get(2)?,
+                first: day(&row.get::<_, String>(3)?, 3)?,
+                last: (row.get::<_, Option<String>>(4)?)
+                    .map(|text| day(&text, 4))
+                    .transpose()?,
+                put_back: (row.get::<_, Option<String>>(5)?)
+                    .map(|text| day(&text, 5))
+                    .transpose()?,
+            })
+        },
+    )
 }
 
 /// What the courses the Item is set aside for change about it.
@@ -746,6 +775,7 @@ fn item_links(connection: &Connection, image: &mut ItemImage) -> rusqlite::Resul
         )
         .optional()?;
     image.course_rules = course_rules(connection, id)?;
+    image.taken = taken(connection, id)?;
     image.label_batches = rows(
         connection,
         "SELECT batch_id, position FROM label_batch_entries WHERE item_id = ?1 ORDER BY id",

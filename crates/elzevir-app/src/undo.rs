@@ -110,6 +110,9 @@ pub enum LeftWhy {
     /// A course keeps the Item in a location or a collection of the branch it is at now
     /// (course-reserves.md, item 24).
     InCourse,
+    /// The Item is in another place of the branch it is at now for some days
+    /// (temporary-places.md, item 6).
+    TakenSomewhere,
     /// Another authority of its kind has now the heading it had.
     HeadingTaken {
         /// The heading.
@@ -648,6 +651,7 @@ mod tests {
             order_line: None,
             label_batches: Vec::new(),
             course_rules: Vec::new(),
+            taken: Vec::new(),
             source: None,
         }))
     }

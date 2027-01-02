@@ -486,6 +486,9 @@ pub enum What {
     /// What was done to an agreement, a platform, or a package
     /// (docs/specs/acquisitions/electronic-resources.md, items 14, 17 and 19).
     Online(crate::online_collection::OnlineCommand),
+    /// Where the staff took Items for some days, as the History of the record words it
+    /// (docs/specs/catalog/temporary-places.md, item 19).
+    TemporaryPlace(crate::history::Change),
     /// A row named `name` was added or renamed (a branch, a circulation policy): the
     /// sentence of `kind` with `$name`.
     Named {
@@ -758,6 +761,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         },
         WriteCommand::Catalog(crate::catalog::CatalogCommand::ChangeRegistry(change)) => {
             records::registry(&entry.kind, change)
+        }
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::TemporaryPlace(command)) => {
+            What::TemporaryPlace(crate::history::taken_elsewhere(command))
         }
         WriteCommand::Staff(staff) => {
             staff_line(&entry.kind, staff, earlier).unwrap_or_else(|| done(None))

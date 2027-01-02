@@ -38,7 +38,8 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaStatusesMigrated) -> String {
          unnamed\n\
          item status dates: {} Items dated, {} Items not found\n\
          location of an item that passes the desk: {} rules set by branch, {} lines that \
-         could not be read, {} Items in a location they only pass through\n\
+         could not be read, {} Items in a location they only pass through, {} \
+         taken to another location for some days\n\
          items whose loans are not renewed: {} conditions, {} with a code the library does not \
          have, {} lines that could not be read or name another column\n\
          bins of the sorters: {} rules, {} with a code the library does not have, {} lines that \
@@ -53,6 +54,7 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaStatusesMigrated) -> String {
         done.shelf_rules,
         plan.shelf_rules_left,
         done.in_passing,
+        done.taken,
         done.no_renewals,
         done.no_renewals_unknown,
         plan.no_renewals_left,

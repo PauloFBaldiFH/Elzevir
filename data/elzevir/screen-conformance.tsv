@@ -138,6 +138,8 @@
 /equipe/acervo/inventario/estante/{id}/atencao	yes	yes	yes	n/a	n/a	n/a	yes	n/a	n/a	yes
 /equipe/acervo/exemplares	yes	yes	yes	n/a	yes	n/a	yes	yes	n/a	yes
 /equipe/acervo/exemplares/lote	yes	yes	yes	n/a	n/a	yes	yes	yes	yes	yes
+/equipe/acervo/exemplares/levar	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes
+/equipe/acervo/exemplares/guardar	yes	yes	yes	yes	yes	yes	yes	yes	yes	yes
 /equipe/acervo/exemplares/numeros	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/acervo/exemplares/numeros/{id}	yes	yes	yes	n/a	yes	n/a	yes	n/a	n/a	yes
 /equipe/listas	yes	yes	yes	n/a	yes	yes	yes	yes	yes	yes

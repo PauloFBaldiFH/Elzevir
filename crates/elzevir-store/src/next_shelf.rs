@@ -58,7 +58,8 @@ fn read(
         .prepare_cached(&format!(
             "{STANDING} AND (?1 IS NULL OR i.home_branch = ?1)
              AND ((NOT ?2 OR i.sublocation_id IS ?3) AND (NOT ?4 OR i.collection_id IS ?5)
-                  OR i.id IN (SELECT item_id FROM course_item_rules))"
+                  OR i.id IN (SELECT item_id FROM course_item_rules)
+                  OR i.id IN (SELECT item_id FROM item_temporary_places))"
         ))?
         .query_map(
             params![
@@ -145,6 +146,8 @@ mod tests {
              INSERT INTO opac_hidden_items VALUES (9);",
         )
         .unwrap();
+        db.execute_batch(include_str!("temporary_places.sql"))
+            .unwrap();
         let walk = |parts: &[ShelfPart]| {
             let extent = NextShelf::of(parts.iter().copied());
             let found = read(

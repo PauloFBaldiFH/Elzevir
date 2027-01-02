@@ -1,0 +1,12 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/temporary_place.pl
+# step	location	permanent	in the inventory of ESTANTE	in the inventory of EXPOSICAO
+made at ESTANTE	ESTANTE	ESTANTE	yes	no
+the location alone is changed to EXPOSICAO	EXPOSICAO	EXPOSICAO	no	yes
+the location is changed back by hand	ESTANTE	ESTANTE	yes	no
+both are said in one edit, the permanent one as it was	EXPOSICAO	EXPOSICAO	no	yes
+the permanent one is corrected in a second edit	EXPOSICAO	ESTANTE	no	yes
+checked in with no rule	EXPOSICAO	ESTANTE	no	yes
+checked in with the rule _ALL_: _PERM_	ESTANTE	ESTANTE	yes	no
+sent to the cart from EXPOSICAO	CART	ESTANTE	no	no
+checked in with the rule CART: _PERM_	ESTANTE	ESTANTE	yes	no
+the location is emptied	-	-	no	no

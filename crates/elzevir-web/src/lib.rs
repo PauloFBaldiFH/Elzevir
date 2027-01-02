@@ -435,6 +435,7 @@ mod suggestion_worklist;
 mod suspension_reason;
 mod system_health;
 mod system_map;
+mod taken_items;
 mod tasks;
 mod title_elsewhere;
 mod title_holds;
@@ -1903,6 +1904,7 @@ fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_self_renewal::routes())
         .merge(opac_privacy::routes())
+        .merge(taken_items::routes())
         .merge(opac_virtual_card::routes())
         .merge(opac_discharges::routes())
         .route(discharge_check::PATH, get(discharge_check::page))

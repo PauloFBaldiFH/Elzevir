@@ -196,6 +196,7 @@ mod switch_cli;
 mod task_copies;
 mod task_runs;
 mod task_works;
+mod temporary_place_run;
 mod toml_fault;
 mod tools_cli;
 mod tray;

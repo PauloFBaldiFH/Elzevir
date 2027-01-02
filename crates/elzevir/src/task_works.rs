@@ -37,7 +37,7 @@ use crate::task_runs::{Tasks, Tried};
 use crate::{
     age_run, cover_run, database_check, edi_run, embargo_run, harvest_run, import_expiry_run,
     late_issues_run, online_access_run, overdue_run, report_schedule_run, restore_rehearsal,
-    subscription_batch_run,
+    subscription_batch_run, temporary_place_run,
 };
 
 /// How long between the tries of a task.
@@ -59,7 +59,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 /// that ended today stops no renewal.
 ///
 /// Koha: `debian/koha-common.cron.daily`.
-const ROUND: [Task; 18] = [
+const ROUND: [Task; 19] = [
     Task::ExpiredHolds,
     Task::SuspendedHolds,
     Task::AnyEditionRequests,
@@ -78,6 +78,7 @@ const ROUND: [Task; 18] = [
     Task::Retention,
     Task::LongOverdue,
     Task::OnlineAccess,
+    Task::TemporaryPlaces,
 ];
 
 /// The tasks that wait [`FIRST`] after the start, each in a loop of its own: a slow outside
@@ -320,6 +321,7 @@ impl Works {
             Task::SubscriptionBatches => subscription_batch_run::run(store, at, instance).await,
             Task::UnusedImages => overdue_run::forget_images(store, instance).await,
             Task::OnlineAccess => online_access_run::follow(store, at.date()).await,
+            Task::TemporaryPlaces => temporary_place_run::tell(store, at.date()).await,
             Task::Embargoes => embargo_run::run(store, &settings.data_dir, at).await,
             Task::EdiFiles => match self.reports() {
                 Some(state) => {

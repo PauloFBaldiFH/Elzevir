@@ -3704,6 +3704,9 @@ main:has(.currencies) { max-width: 60rem; }
 .currency-form .form-hint { margin: 10px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
 .currency-buttons { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .currency-buttons button { padding: 8px 16px; border: 0; border-radius: 9px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font: inherit; font-weight: 700; cursor: pointer; }
+/* Items taken elsewhere: the filter and the row of buttons fit a phone. */
+.taken-items .pull-filter label { grid-template-columns: minmax(0, 1fr); max-width: 100%; }
+.taken-acts { flex-wrap: wrap; }
 .print-lengths { margin-top: 12px; align-items: start; }
 .print-hint { font-size: 0.82rem; font-weight: 400; color: var(--elzevir-color-muted); }
 .print-error { font-size: 0.85rem; font-weight: 600; color: var(--elzevir-color-error); }

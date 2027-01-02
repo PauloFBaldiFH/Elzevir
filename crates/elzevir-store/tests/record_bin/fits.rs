@@ -315,7 +315,9 @@ fn an_item_of_a_branch_deleted_since_stays_in_the_bin_until_there_is_one() {
     library.write(&format!(
         "UPDATE items SET home_branch = {branch}, sublocation_id = NULL, collection_id = NULL
          WHERE id = {{item}};
-         UPDATE course_item_rules SET sublocation_id = NULL, collection_id = NULL;"
+         UPDATE course_item_rules SET sublocation_id = NULL, collection_id = NULL;
+         -- It was taken to a place of the other branch.
+         DELETE FROM item_temporary_places;"
     ));
     library.delete_full();
     change(

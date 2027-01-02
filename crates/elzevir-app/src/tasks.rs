@@ -92,6 +92,9 @@ pub enum Task {
     Harvests,
     /// The subscribed titles whose access began or ended.
     OnlineAccess,
+    /// The Items whose temporary place began or ended, for the search by location
+    /// (docs/specs/catalog/temporary-places.md, item 14).
+    TemporaryPlaces,
     /// The database read whole, in search of damage (item 24a).
     DatabaseCheck,
     /// The files of vendors by EDIFACT, and the messages applied by themselves.
@@ -125,6 +128,7 @@ impl Task {
         Self::UnusedImages,
         Self::OnlineAccess,
         Self::EdiFiles,
+        Self::TemporaryPlaces,
         Self::Covers,
         Self::DatabaseCheck,
         Self::Backup,
@@ -166,6 +170,7 @@ impl Task {
             Self::ScheduledReports => "scheduled_reports",
             Self::Harvests => "harvests",
             Self::OnlineAccess => "online_access",
+            Self::TemporaryPlaces => "temporary_places",
             Self::DatabaseCheck => "database_check",
             Self::EdiFiles => "edi_files",
         }
@@ -211,6 +216,7 @@ impl Task {
             Self::DatabaseCheck => 28,
             Self::Embargoes => 29,
             Self::EdiFiles => 30,
+            Self::TemporaryPlaces => 31,
         }
     }
 
@@ -242,6 +248,7 @@ impl Task {
             | Self::SubscriptionBatches
             | Self::OnlineAccess
             | Self::EdiFiles
+            | Self::TemporaryPlaces
             | Self::Covers => Cadence::Hourly,
             Self::AutoRenewals
             | Self::OverdueNotices

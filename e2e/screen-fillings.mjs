@@ -24,6 +24,8 @@ export const FILLINGS = {
   "/equipe/circulacao/renovacao": { barcode: "000142" },
   "/equipe/circulacao/aguardando": { codigo: "000141" },
   "/equipe/circulacao/cursos/devolver": { codigo: "000131" },
+  "/equipe/acervo/exemplares/guardar": { codigo: "000134" },
+  "/equipe/acervo/exemplares/levar": { codigos: "000139", motivo: "Fictional exhibition" },
   "/equipe/circulacao/cursos/ofertas/{offering}": { codigo: "000132", localizacao: "1" },
   "/equipe/circulacao/cursos/registro/{instance}": { periodo: "2" },
   "/equipe/circulacao/filas/{instance}": { "reserva=302:2": true, posicao: "1", motivo: "Fictional reason" },

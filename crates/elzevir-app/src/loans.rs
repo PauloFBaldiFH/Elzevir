@@ -292,6 +292,9 @@ pub struct CheckedIn {
     /// Where a course says the Item goes, read at the staff's desk
     /// (docs/specs/circulation/course-reserves.md, item 26d).
     pub course: Option<Box<crate::courses::CourseReturn>>,
+    /// Where the staff took the Item for some days, read at their desk
+    /// (docs/specs/catalog/temporary-places.md, item 11).
+    pub taken: Option<Box<crate::temporary_places::PlaceReturn>>,
     /// The Item is of a partner library
     /// (docs/specs/circulation/interlibrary-loan.md, item 38).
     pub partner_book: Option<Box<crate::interlibrary::requests::PartnerBook>>,

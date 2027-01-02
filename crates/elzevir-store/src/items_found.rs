@@ -275,6 +275,7 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
                     acquired_on: row.get(15)?,
                     opac_hidden: row.get(21)?,
                     courses: Vec::new(),
+                    taken: Vec::new(),
                     source: crate::gifts::source_at(row, 22)?,
                 },
                 title: row.get(16)?,

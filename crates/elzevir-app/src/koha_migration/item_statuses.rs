@@ -74,6 +74,9 @@ pub struct KohaStatusesBatch {
     /// The items in a location they only pass through (item 2b).
     #[serde(default)]
     pub in_passing: Vec<super::KohaItemPassing>,
+    /// The items somebody took to another location (temporary-places.md, section 4).
+    #[serde(default)]
+    pub taken: Vec<super::KohaItemTaken>,
 }
 
 /// What a write of statuses did.
@@ -103,6 +106,8 @@ pub struct KohaStatusesMigrated {
     pub sort_rules_unknown: usize,
     /// Items in a location they only pass through.
     pub in_passing: usize,
+    /// Items with a temporary place.
+    pub taken: usize,
 }
 
 impl KohaStatusesMigrated {
@@ -120,6 +125,7 @@ impl KohaStatusesMigrated {
         self.sort_rules += other.sort_rules;
         self.sort_rules_unknown += other.sort_rules_unknown;
         self.in_passing += other.in_passing;
+        self.taken += other.taken;
     }
 }
 
@@ -215,6 +221,14 @@ impl KohaPlan {
                 .chunks(STATUS_DATES_PER_COMMAND)
                 .map(|items| KohaStatusesBatch {
                     in_passing: items.to_vec(),
+                    ..KohaStatusesBatch::default()
+                }),
+        );
+        batches.extend(
+            self.items_taken
+                .chunks(STATUS_DATES_PER_COMMAND)
+                .map(|items| KohaStatusesBatch {
+                    taken: items.to_vec(),
                     ..KohaStatusesBatch::default()
                 }),
         );

@@ -371,6 +371,12 @@ fn headings<Kind>(linked: &[(Kind, String)]) -> Vec<String> {
     linked.iter().map(|(_, heading)| heading.clone()).collect()
 }
 
+/// Where the Items are today, which the search by location follows (temporary-places.md,
+/// item 14).
+fn locations(items: &[ItemView]) -> Vec<String> {
+    numbers((items.iter().filter_map(ItemView::searched_location)).map(|location| location.0))
+}
+
 /// Builds the document of one Instance with these Items. Pure.
 #[must_use]
 pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocument {
@@ -444,7 +450,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         call_numbers: distinct(items.iter().filter_map(|item| item.call_number.as_deref())),
         shelf_key: shelf_key(items),
         // The shelving place's number: a facet named by its registered name (item 30).
-        locations: numbers(items.iter().filter_map(|item| item.location.map(|id| id.0))),
+        locations: locations(items),
         barcodes: items
             .iter()
             .filter_map(|item| item.barcode.clone())
@@ -1983,6 +1989,7 @@ mod tests {
             source: None,
             opac_hidden: false,
             courses: Vec::new(),
+            taken: Vec::new(),
         };
         let on_loan = ItemView {
             due: Some(crate::catalog::LoanedUntil::Unread),

@@ -11,8 +11,9 @@ use elzevir_domain::catalog::{
     AgentId, AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, SubjectId,
     SubjectKind, SublocationId, WorkId, isbn13,
 };
-use elzevir_domain::course_rule::{CourseRule, place_on};
+use elzevir_domain::course_rule::CourseRule;
 use elzevir_domain::initial_articles;
+use elzevir_domain::temporary_place::{TemporaryPlace, place_on};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -725,13 +726,17 @@ pub struct ItemPill {
     /// What the courses change about it, each on its days
     /// (docs/specs/circulation/course-reserves.md, item 23).
     pub courses: Vec<CourseRule>,
+    /// Where the staff took it, each on its days
+    /// (docs/specs/catalog/temporary-places.md, item 12).
+    pub taken: Vec<TemporaryPlace>,
 }
 
 impl ItemPill {
-    /// The location where it stands on `today`: its own, or the one of a course.
+    /// The location where it stands on `today`: where the staff took it, the one of a course
+    /// or its own.
     #[must_use]
     pub fn location_on(&self, today: jiff::civil::Date) -> Option<SublocationId> {
-        place_on((self.location, None), &self.courses, today).0
+        place_on((self.location, None), &self.courses, &self.taken, today).0
     }
 }
 
@@ -987,6 +992,7 @@ impl From<ItemView> for ItemPill {
             call_number: item.call_number,
             inventory_number: item.inventory_number,
             courses: item.courses,
+            taken: item.taken,
         }
     }
 }
@@ -1184,6 +1190,7 @@ mod tests {
             source: None,
             opac_hidden: false,
             courses: Vec::new(),
+            taken: Vec::new(),
         }
     }
 
