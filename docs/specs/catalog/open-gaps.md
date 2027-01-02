@@ -22,14 +22,6 @@
 | AUTOR-5: two authorities with records of their own cannot be merged | Link each Work to the right one and leave the other without use |
 | AUTOR-6: a uniform title authority and a Hub are separate names | Correct both when one changes |
 
-## Items
-
-| Gap | Meanwhile |
-|---|---|
-| EXEM-1: source of acquisition, address and price date (`952 $e`, `$u`, `$w`) are not read | They are in the source record. Copy to the staff note what the desk needs |
-| EXEM-2: there is no temporary location by hand | Change the location in a batch, and keep the list of barcodes to change it back ([item batches](item-batches.md)) |
-| EXEM-4: a price written with a currency sign or a thousands separator is not read | The import counts and names those Items. Correct the price on the Item, or in the source file before importing |
-
 ## Forms
 
 | Gap | Meanwhile |

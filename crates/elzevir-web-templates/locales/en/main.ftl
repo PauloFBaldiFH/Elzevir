@@ -2858,7 +2858,7 @@ import-left-prices = { $items ->
         [one] 1 item has a price that Elzevir did not understand.
        *[other] { $items } items have a price that Elzevir did not understand.
     }
-import-left-prices-help = That price is only in the original record. Elzevir reads prices such as 45.90 or 45,90, without the currency sign and without a thousands separator.
+import-left-prices-help = That price is only in the original record. Elzevir reads prices such as 45.90, 45,90, R$ 45,90 and 1.234,56, unless the library chose to keep prices only the way Koha does.
 import-left-prices-which = See which
 import-left-price = Record { $record }, item { $item }
 import-left-prices-more = Only the first { $shown } are listed.
