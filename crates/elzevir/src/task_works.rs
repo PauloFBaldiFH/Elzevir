@@ -29,6 +29,7 @@ use jiff::{SignedDuration, Timestamp, Zoned};
 use crate::bin_purge_run::{self, Asked};
 use crate::clock_watch::{self, Clock};
 use crate::covers_config::CoverSettings;
+use crate::edi_servers::Servers;
 use crate::health::Probe;
 use crate::import_config::ImportRetention;
 use crate::task_copies::Copies;
@@ -323,7 +324,8 @@ impl Works {
             Task::EdiFiles => match self.reports() {
                 Some(state) => {
                     let root = settings.edi_folder.clone();
-                    Box::pin(edi_run::round(store, root, state)).await
+                    let servers = Servers::new(Arc::clone(store), settings.data_dir.clone());
+                    Box::pin(edi_run::round(store, (root, Arc::new(servers)), state)).await
                 }
                 None => TaskEnd::FAILED,
             },

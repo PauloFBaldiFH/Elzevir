@@ -31,6 +31,8 @@ pub enum LineFate {
 pub enum WhyNothing {
     /// It names no line of an order, or none there is.
     NoSuchLine,
+    /// The number is of a line ordered here and of one ordered from Koha (item 105).
+    TwoLines,
     /// The line is of another vendor.
     OtherVendor,
     /// The line was cancelled before.

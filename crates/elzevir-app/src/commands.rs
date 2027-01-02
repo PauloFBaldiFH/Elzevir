@@ -143,6 +143,10 @@ pub enum WriteCommand {
     BringKohaRotations(Box<crate::koha_migration::KohaRotationsBatch>),
     /// The housebound patrons of Koha (home-delivery.md, items 18 to 20).
     BringKohaHomeDelivery(Box<crate::koha_migration::KohaHomeBatch>),
+    /// The EDIFACT accounts of Koha (edifact.md, items 100 to 104).
+    BringKohaEdi(Box<crate::koha_migration::KohaEdiBatch>),
+    /// The messages of vendors that Koha received (the same spec, item 107).
+    BringKohaEdiFiles(Vec<crate::koha_migration::KohaEdiFile>),
     /// Adds articles and sales of Koha's point of sale (sales.md, items 23 and 24).
     BringKohaSales(Box<crate::koha_migration::KohaSalesBatch>),
     /// Adds partner libraries of Koha, or requests to them (interlibrary-loan.md, section 10).
@@ -707,6 +711,10 @@ pub enum WriteOutput {
     KohaRotationsBrought(crate::koha_migration::KohaRotationsMigrated),
     /// What came of the housebound patrons of Koha.
     KohaHomeDeliveryBrought(crate::koha_migration::KohaHomeMigrated),
+    /// What came of the EDIFACT accounts of Koha.
+    KohaEdiBrought(crate::koha_migration::KohaEdiMigrated),
+    /// What came of its messages of vendors.
+    KohaEdiFilesBrought(crate::koha_migration::KohaEdiFilesMigrated),
     /// What bringing articles and sales of Koha did.
     KohaSalesBrought(crate::koha_migration::KohaSalesMigrated),
     /// What bringing partners and requests of Koha did.
@@ -1446,6 +1454,8 @@ impl WriteCommand {
             Self::BringKohaCash(register) => Some(register.cash_ups.len()),
             Self::BringKohaRotations(batch) => Some(batch.len()),
             Self::BringKohaHomeDelivery(batch) => Some(batch.len()),
+            Self::BringKohaEdi(batch) => Some(batch.len()),
+            Self::BringKohaEdiFiles(files) => Some(files.len()),
             Self::BringKohaSales(batch) => Some(batch.articles.len() + batch.sales.len()),
             // Requests name patrons: only their count is written.
             Self::BringKohaInterlibrary(batch) => Some(batch.len()),
@@ -1681,6 +1691,8 @@ impl WriteCommand {
             Self::BringKohaCash(_) => "koha.bring_cash",
             Self::BringKohaRotations(_) => "koha.bring_rotations",
             Self::BringKohaHomeDelivery(_) => "koha.bring_home_delivery",
+            Self::BringKohaEdi(_) => "koha.bring_edi",
+            Self::BringKohaEdiFiles(_) => "koha.bring_edi_files",
             Self::BringKohaSales(_) => "koha.bring_sales",
             Self::BringKohaInterlibrary(_) => "koha.bring_interlibrary",
             Self::BringKohaOnline(_) => "koha.bring_online",
@@ -1915,6 +1927,8 @@ impl WriteCommand {
             | Self::BringKohaCash(_)
             | Self::BringKohaRotations(_)
             | Self::BringKohaHomeDelivery(_)
+            | Self::BringKohaEdi(_)
+            | Self::BringKohaEdiFiles(_)
             | Self::BringKohaSales(_)
             | Self::BringKohaInterlibrary(_)
             | Self::BringKohaOnline(_)
@@ -2075,7 +2089,9 @@ impl WriteCommand {
             // (orders.md, item 4).
             Self::Baskets(_)
             | Self::OrderLines(_)
-            | Self::Edi(crate::edi::EdiCommand::Order { .. }) => takes_orders(granted),
+            | Self::Edi(
+                crate::edi::EdiCommand::Order { .. } | crate::edi::EdiCommand::OrderGroup { .. },
+            ) => takes_orders(granted),
             // Only the server says how a round went (edifact.md, item 83), and what it does in
             // the name of somebody takes what that person needs (item 88).
             Self::Edi(crate::edi::EdiCommand::Exchanged { .. }) => false,

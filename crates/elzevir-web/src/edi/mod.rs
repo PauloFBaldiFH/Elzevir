@@ -25,6 +25,7 @@ mod codes;
 mod connections;
 mod messages;
 pub(crate) mod orders;
+mod server;
 mod words;
 
 pub use alone::{Applied, apply_messages};
@@ -73,10 +74,18 @@ pub(crate) fn routes() -> Router<AppState> {
             get(connections::show).post(connections::change),
         )
         .route(
+            "/equipe/aquisicao/edi/conexoes/{connection}/servidor",
+            get(server::show).post(server::change),
+        )
+        .route(
             "/equipe/aquisicao/edi/conexoes/{connection}/historico",
             get(connections::history),
         )
         .route("/equipe/aquisicao/cestas/{id}/edifact", post(orders::make))
+        .route(
+            "/equipe/aquisicao/grupos/{id}/edifact",
+            post(orders::make_of_group),
+        )
         .route(
             "/equipe/aquisicao/cestas/{id}/edifact/{order}",
             get(orders::file),

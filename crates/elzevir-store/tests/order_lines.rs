@@ -77,6 +77,8 @@ mod edi_purchases_oracle;
 mod edi_quotes;
 #[path = "order_lines/edi_responses.rs"]
 mod edi_responses;
+#[path = "order_lines/edi_servers.rs"]
+mod edi_servers;
 
 const TODAY: Date = date(2027, 3, 10);
 const NOVEL: InstanceId = InstanceId(10);

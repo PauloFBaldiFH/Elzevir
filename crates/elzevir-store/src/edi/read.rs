@@ -40,7 +40,8 @@ pub(super) fn connections(db: &Connection) -> rusqlite::Result<Vec<EdiConnection
                     + (SELECT count(*) FROM edi_orders o WHERE o.connection_id = c.id),
                 c.orders, c.order_number, c.copy_sequence, c.copy_sublocation, c.marks_answers,
                 c.delivery_fund_id, c.folder, c.applies_quotes, c.applies_responses,
-                c.applies_invoices, c.orders_quotes, s.login
+                c.applies_invoices, c.orders_quotes, s.login,
+                EXISTS (SELECT 1 FROM edi_servers e WHERE e.connection_id = c.id)
          FROM edi_connections c JOIN vendors v ON v.id = c.vendor_id
          LEFT JOIN staff_accounts s ON s.id = c.in_name_of
          ORDER BY v.name COLLATE NAMES, c.description COLLATE NAMES, c.id",
@@ -69,6 +70,7 @@ pub(super) fn connections(db: &Connection) -> rusqlite::Result<Vec<EdiConnection
             vendor_name: row.get(10)?,
             messages: u64::try_from(row.get::<_, i64>(11)?).unwrap_or_default(),
             in_name_of: row.get(23)?,
+            by_server: row.get(24)?,
             faults: super::exchange::faults(db, EdiConnectionId(row.get(0)?))?,
         })
     })?

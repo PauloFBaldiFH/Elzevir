@@ -5,7 +5,7 @@
 use elzevir_app::baskets::BasketId;
 use elzevir_app::edi::{
     Alone, EdiConnectionId, EdiKind, EdiMessageId, EdiOrderId, EdiRefusal, Exchange, Fault,
-    FaultKind, Goes, Outgoing, ToApply,
+    FaultKind, Goes, Outgoing, ToApply, Way,
 };
 use elzevir_app::staff::StaffId;
 use jiff::Zoned;
@@ -83,6 +83,14 @@ pub(super) fn fits(
     let Some(folder) = &alone.folder else {
         return Ok(());
     };
+    // Files go by a folder or by a server (item 91).
+    let by_server = db
+        .prepare_cached("SELECT 1 FROM edi_servers WHERE connection_id = ?1")
+        .and_then(|mut query| query.exists([but.map(|one| one.0)]))
+        .map_err(storage)?;
+    if by_server {
+        return Err(refused(EdiRefusal::FolderAndServer));
+    }
     let taken: Option<String> = db
         .prepare_cached(
             "SELECT description FROM edi_connections WHERE folder = ?1 AND id IS NOT ?2",
@@ -151,21 +159,27 @@ pub(super) fn faults(db: &Connection, id: EdiConnectionId) -> rusqlite::Result<V
     .collect()
 }
 
-/// The connections that are on and go by a folder, with the last order of each basket that
+/// The connections that are on and go by a folder or by a server, with the last order of each basket that
 /// waits to go (items 83 and 84).
 pub(super) fn exchanges(db: &Connection) -> rusqlite::Result<Vec<Exchange>> {
-    let on: Vec<(EdiConnectionId, String)> = db
+    let on: Vec<(EdiConnectionId, Way)> = db
         .prepare_cached(
-            "SELECT id, folder FROM edi_connections
-             WHERE is_on = 1 AND folder IS NOT NULL ORDER BY id",
+            "SELECT c.id, c.folder FROM edi_connections c
+             LEFT JOIN edi_servers s ON s.connection_id = c.id
+             WHERE c.is_on = 1 AND (c.folder IS NOT NULL OR s.connection_id IS NOT NULL)
+             ORDER BY c.id",
         )?
-        .query_map([], |row| Ok((EdiConnectionId(row.get(0)?), row.get(1)?)))?
+        .query_map([], |row| {
+            let folder: Option<String> = row.get(1)?;
+            let way = folder.map_or(Way::Server, Way::Folder);
+            Ok((EdiConnectionId(row.get(0)?), way))
+        })?
         .collect::<rusqlite::Result<_>>()?;
     on.into_iter()
-        .map(|(connection, folder)| {
+        .map(|(connection, way)| {
             Ok(Exchange {
                 connection,
-                folder,
+                way,
                 orders: waiting(db, connection)?,
             })
         })

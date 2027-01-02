@@ -453,6 +453,7 @@ pub(super) fn done(t: &I18n, output: &EdiOutput) -> Option<String> {
         | EdiOutput::Received { .. }
         | EdiOutput::Message(_)
         | EdiOutput::Ordered { .. }
+        | EdiOutput::GroupOrdered(_)
         | EdiOutput::Responded { .. } => return None,
     };
     Some(parts.join(" "))

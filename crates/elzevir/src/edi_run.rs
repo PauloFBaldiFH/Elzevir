@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Takes the files of vendors from their folders, applies what the library wants applied by
-//! itself, and puts the orders that wait (docs/specs/acquisitions/edifact.md, items 80 to 90).
+//! Takes the files of vendors from their folders and servers, applies what the library wants applied by
+//! itself, and puts the orders that wait (docs/specs/acquisitions/edifact.md, items 80 to 98).
 //!
 //! Koha: `misc/cronjobs/edi_cron.pl`.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::SystemTime;
 
 use elzevir_app::edi::{
     Edi, EdiCommand, EdiConnection, EdiConnectionId, EdiError, EdiOrderId, EdiOutput, EdiRefusal,
-    Exchange, Fault, FaultKind, LeftOut, MAX_FILE, MAX_TAKEN, ReceivedFile, WhyLeftOut,
+    Exchange, Fault, FaultKind, LeftOut, MAX_FILE, MAX_TAKEN, ReceivedFile, Way, WhyLeftOut,
 };
 use elzevir_app::modules::Module;
 use elzevir_app::tasks::{TaskEnd, TaskSwitch};
 use elzevir_store::ElzevirStore;
 use elzevir_web::{AppState, apply_messages};
+use tokio::runtime::Handle;
 
-use crate::edi_folder::Folder;
+use crate::edi_servers::Servers;
+use crate::vendor_files::{Folder, Place, Stop};
 
 /// Whether the module is on, and a connection that is on does something by itself.
 pub(crate) fn asked(store: &ElzevirStore) -> TaskSwitch {
@@ -27,7 +29,7 @@ pub(crate) fn asked(store: &ElzevirStore) -> TaskSwitch {
     }
     let works = |one: &EdiConnection| {
         let alone = &one.details.alone;
-        one.details.on && (alone.folder.is_some() || !alone.applies.is_empty())
+        one.details.on && (one.by_server || alone.folder.is_some() || !alone.applies.is_empty())
     };
     match store.connections() {
         Err(_) => TaskSwitch::Unread,
@@ -50,17 +52,65 @@ impl Round {
             kind,
         });
     }
+
+    /// What stopped `what` with a file, and whether the others may go on.
+    fn stopped(&mut self, stop: Stop, (what, file): (FaultKind, &str)) -> bool {
+        match stop {
+            Stop::OfFile => self.fault(what, file),
+            Stop::All(kind) => self.fault(kind, ""),
+        }
+        stop == Stop::OfFile
+    }
+
+    /// Whether the place did not open, or closed halfway: it is not tried again until the
+    /// next round.
+    fn is_shut(&self) -> bool {
+        self.faults
+            .iter()
+            .any(|one| one.file.is_empty() && one.kind != FaultKind::MayNot)
+    }
+}
+
+/// Where the files are.
+struct Places {
+    /// The folder of the folders, when the server has one.
+    root: Option<PathBuf>,
+    servers: Arc<Servers>,
+    runtime: Handle,
+}
+
+impl Places {
+    fn open(&self, port: &ElzevirStore, exchange: &Exchange) -> Result<Box<dyn Place>, FaultKind> {
+        match &exchange.way {
+            Way::Folder(name) => {
+                let root = self.root.as_deref().ok_or(FaultKind::NoFolder)?;
+                let folder = Folder::open(root, name).map_err(|_| FaultKind::NoFolder)?;
+                Ok(Box::new(folder))
+            }
+            Way::Server => {
+                let server = port.edi_server(exchange.connection);
+                let server = server.ok().flatten().ok_or(FaultKind::Silent)?;
+                let visit = self.servers.visit(&self.runtime, &server);
+                Ok(Box::new(visit.map_err(|trouble| trouble.fault())?))
+            }
+        }
+    }
 }
 
 /// One round: what came, then what is applied, then what goes, so that the order of a basket
 /// made now goes now.
 pub(crate) async fn round(
     store: &Arc<ElzevirStore>,
-    root: Option<PathBuf>,
+    (root, servers): (Option<PathBuf>, Arc<Servers>),
     state: AppState,
 ) -> TaskEnd {
-    let (taking, from) = (Arc::clone(store), root.clone());
-    let taken = tokio::task::spawn_blocking(move || take_all(&*taking, from.as_deref())).await;
+    let places = Arc::new(Places {
+        root,
+        servers,
+        runtime: Handle::current(),
+    });
+    let (taking, from) = (Arc::clone(store), Arc::clone(&places));
+    let taken = tokio::task::spawn_blocking(move || take_all(&taking, &from)).await;
     let Ok(Ok((mut handled, mut rounds))) = taken else {
         return TaskEnd::FAILED;
     };
@@ -74,7 +124,7 @@ pub(crate) async fn round(
         }
     }
     let putting = Arc::clone(store);
-    let put = tokio::task::spawn_blocking(move || put_all(&*putting, root.as_deref(), rounds));
+    let put = tokio::task::spawn_blocking(move || put_all(&putting, &places, rounds));
     match put.await {
         Ok(Ok((sent, left))) => TaskEnd {
             done: well,
@@ -87,40 +137,44 @@ pub(crate) async fn round(
 
 type Rounds = BTreeMap<EdiConnectionId, Round>;
 
-/// Takes what is in each folder: how many files, and what could not be done.
-fn take_all(port: &dyn Edi, root: Option<&Path>) -> Result<(u64, Rounds), EdiError> {
+/// Takes what is in each place: how many files, and what could not be done.
+fn take_all(port: &ElzevirStore, places: &Places) -> Result<(u64, Rounds), EdiError> {
     let (mut taken, mut rounds) = (0, Rounds::new());
     for exchange in port.exchanges()? {
         let round = rounds.entry(exchange.connection).or_default();
-        match open(root, &exchange) {
-            Some(folder) => taken += take(port, &folder, round)?,
-            None => round.fault(FaultKind::NoFolder, ""),
+        match places.open(port, &exchange) {
+            Ok(mut place) => taken += take(port, &mut *place, round)?,
+            Err(kind) => round.fault(kind, ""),
         }
     }
     Ok((taken, rounds))
 }
 
-fn open(root: Option<&Path>, exchange: &Exchange) -> Option<Folder> {
-    Folder::open(root?, &exchange.folder).ok()
-}
-
-/// Takes the files of one folder (items 81 and 82). One with something wrong stays there.
-fn take(port: &dyn Edi, folder: &Folder, round: &mut Round) -> Result<u64, EdiError> {
-    let Ok(names) = folder.waiting(SystemTime::now(), MAX_TAKEN) else {
-        round.fault(FaultKind::NoFolder, "");
-        return Ok(0);
+/// Takes the files of one place (items 81, 82 and 96). One with something wrong stays there.
+fn take(port: &dyn Edi, place: &mut dyn Place, round: &mut Round) -> Result<u64, EdiError> {
+    let names = match place.waiting(SystemTime::now(), MAX_TAKEN) {
+        Ok(names) => names,
+        Err(stop) => {
+            round.stopped(stop, (FaultKind::NotOpened, ""));
+            return Ok(0);
+        }
     };
     let mut taken = 0;
     for name in names {
-        let wrong = match folder.read(&name, MAX_FILE) {
-            Err(_) => Some(FaultKind::NotOpened),
+        let wrong = match place.read(&name, MAX_FILE) {
+            Err(stop) if round.stopped(stop, (FaultKind::NotOpened, &name)) => continue,
+            Err(_) => break,
             Ok(None) => Some(FaultKind::TooLarge),
             Ok(Some(bytes)) => receive(port, &name, bytes)?,
         };
-        let wrong = wrong.or_else(|| folder.taken(&name).err().map(|_| FaultKind::NotMoved));
-        match wrong {
-            Some(kind) => round.fault(kind, &name),
-            None => taken += 1,
+        if let Some(kind) = wrong {
+            round.fault(kind, &name);
+            continue;
+        }
+        match place.taken(&name) {
+            Ok(()) => taken += 1,
+            Err(stop) if round.stopped(stop, (FaultKind::NotMoved, &name)) => {}
+            Err(_) => break,
         }
     }
     Ok(taken)
@@ -148,30 +202,28 @@ fn receive(port: &dyn Edi, name: &str, bytes: Vec<u8>) -> Result<Option<FaultKin
 /// Puts the orders that wait (items 83 and 84) and keeps what each round did: how many orders
 /// went, and how many things could not be done.
 fn put_all(
-    port: &dyn Edi,
-    root: Option<&Path>,
+    port: &ElzevirStore,
+    places: &Places,
     mut rounds: Rounds,
 ) -> Result<(u64, u64), EdiError> {
     for exchange in port.exchanges()? {
         let round = rounds.entry(exchange.connection).or_default();
-        // A folder that did not open before is not tried again until the next round.
-        if exchange.orders.is_empty()
-            || round
-                .faults
-                .iter()
-                .any(|one| one.kind == FaultKind::NoFolder)
-        {
+        if exchange.orders.is_empty() || round.is_shut() {
             continue;
         }
-        let Some(folder) = open(root, &exchange) else {
-            round.fault(FaultKind::NoFolder, "");
-            continue;
+        let mut place = match places.open(port, &exchange) {
+            Ok(place) => place,
+            Err(kind) => {
+                round.fault(kind, "");
+                continue;
+            }
         };
         for order in &exchange.orders {
             let name = order.file_name();
-            match folder.put(&name, &order.bytes) {
+            match place.put(&name, &order.bytes) {
                 Ok(()) => round.sent.push(order.order),
-                Err(_) => round.fault(FaultKind::NotWritten, &name),
+                Err(stop) if round.stopped(stop, (FaultKind::NotWritten, &name)) => {}
+                Err(_) => break,
             }
         }
     }

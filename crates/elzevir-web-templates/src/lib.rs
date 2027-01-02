@@ -535,8 +535,8 @@ pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDono
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_edi::{
     EdiAlone, EdiApply, EdiChoice, EdiCodeRow, EdiCodesPage, EdiConnectionPage, EdiConnectionRow,
-    EdiConnectionsPage, EdiKept, EdiLineRow, EdiLink, EdiMessagePage, EdiMessageRow,
-    EdiMessagesPage, EdiOrderRow, EdiOrdersPart, EdiPick, EdiTab,
+    EdiConnectionsPage, EdiGroupOrders, EdiKept, EdiLineRow, EdiLink, EdiMessagePage,
+    EdiMessageRow, EdiMessagesPage, EdiOrderRow, EdiOrdersPart, EdiPick, EdiServerPage, EdiTab,
 };
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};

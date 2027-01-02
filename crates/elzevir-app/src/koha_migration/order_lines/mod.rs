@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
 use super::{KohaPlan, date, number, text};
+use crate::edi::VendorRef;
 use crate::order_cancellations::MAX_CANCEL_REASON;
 
 #[cfg(test)]
@@ -65,6 +66,8 @@ pub struct KohaOrderLineRow {
     pub vendor_note: Option<String>,
     /// `suppliers_report`.
     pub vendor_said: Option<String>,
+    /// `suppliers_reference_qualifier`, `suppliers_reference_number` and `line_item_id`.
+    pub vendor_ref: VendorRef,
     /// `estimated_delivery_date`.
     pub delivery_on: Option<Date>,
     /// `datecancellationprinted`.
@@ -169,6 +172,9 @@ pub struct KohaOrderLine {
     pub vendor_note: String,
     /// What the vendor said of it by EDIFACT.
     pub vendor_said: String,
+    /// What the vendor calls it by EDIFACT (edifact.md, item 105).
+    #[serde(default)]
+    pub vendor_ref: VendorRef,
     /// The expected delivery day.
     pub delivery_on: Option<Date>,
     /// For a cancelled line: the day (its creation day when Koha has none) and reason.
@@ -288,6 +294,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             note: text(row, "order_internalnote"),
             vendor_note: text(row, "order_vendornote"),
             vendor_said: text(row, "suppliers_report"),
+            vendor_ref: vendor_ref(row),
             delivery_on: date(text(row, "estimated_delivery_date").as_deref()),
             cancelled_on: date(text(row, "datecancellationprinted").as_deref()),
             cancel_reason: text(row, "cancellationreason"),
@@ -396,6 +403,19 @@ impl KohaPlan {
     }
 }
 
+/// What the vendor calls a line. A number that does not say what it is of is no reference.
+fn vendor_ref(row: &Row) -> VendorRef {
+    let qualifier = text(row, "suppliers_reference_qualifier")
+        .filter(|qualifier| ["QLI", "SLI"].contains(&qualifier.as_str()));
+    let number = text(row, "suppliers_reference_number");
+    let (qualifier, number) = qualifier.zip(number).unwrap_or_default();
+    VendorRef {
+        qualifier,
+        number,
+        product: text(row, "line_item_id").unwrap_or_default(),
+    }
+}
+
 /// A Koha order line as the Elzevir keeps it.
 fn line(row: &KohaOrderLineRow, read: &mut OrderLinesRead) -> Result<KohaOrderLine, LineLeftOut> {
     let basket = row.basket.ok_or(LineLeftOut::NoBasket)?;
@@ -437,6 +457,7 @@ fn line(row: &KohaOrderLineRow, read: &mut OrderLinesRead) -> Result<KohaOrderLi
         note: note(row.note.as_deref(), MAX_LINE_NOTE),
         vendor_note: note(row.vendor_note.as_deref(), MAX_LINE_NOTE),
         vendor_said: note(row.vendor_said.as_deref(), crate::edi::MAX_SAID),
+        vendor_ref: row.vendor_ref.clone(),
         delivery_on: row.delivery_on,
         cancelled,
         subscription: row.subscription,

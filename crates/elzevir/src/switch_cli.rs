@@ -514,6 +514,7 @@ fn migrate_files(
     let (lines, lines_read) = crate::koha_order_lines_cli::migrate(store, plan)
         .map_err(|e| format!("order lines: {e}"))?;
     report.push(crate::koha_order_lines_cli::report(&lines, &lines_read));
+    report.push(crate::koha_edi_cli::migrate(store, plan).map_err(|e| format!("EDIFACT: {e}"))?);
     migrate_after_lines(store, (args, &lock), plan, report)?;
     // Last of acquisitions: the texts name what the steps above brought.
     let library = crate::koha_contents_cli::library(crate::koha_contents_cli::language(

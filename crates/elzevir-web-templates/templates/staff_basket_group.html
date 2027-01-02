@@ -39,6 +39,7 @@
   <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
 </form>
 {% endif %}
+{% if let Some(edi) = edi %}{% include "staff_edi_group_orders.html" %}{% endif %}
 {% if let Some(actions) = actions %}
 {% if let Some(print) = actions.print %}<p><a class="tool-btn" href="{{ print }}">{{ t.get("basket-group-print") }}</a></p>{% endif %}
 {% if let Some(close) = actions.close %}

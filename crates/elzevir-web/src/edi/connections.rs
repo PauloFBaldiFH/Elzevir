@@ -25,10 +25,10 @@ use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
-const NEEDED: Permission = Permission::EdiConnections;
+pub(super) const NEEDED: Permission = Permission::EdiConnections;
 
 /// The address of a connection.
-fn address(connection: EdiConnectionId) -> String {
+pub(super) fn address(connection: EdiConnectionId) -> String {
     format!("{CONNECTIONS}/{}", connection.0)
 }
 
@@ -264,6 +264,8 @@ fn alone(state: &AppState, kept: Option<&EdiConnection>, typed: &Alone) -> EdiAl
     EdiAlone {
         folder: typed.folder.clone().unwrap_or_default(),
         nowhere: !state.inner.config.edi_folder,
+        server: kept.and_then(|kept| super::server::of(state, kept.id)),
+        by_server: kept.is_some_and(|kept| kept.by_server),
         applies: (EdiKind::ALL.into_iter())
             .map(|kind| EdiChoice {
                 value: kind.stored(),
@@ -307,7 +309,7 @@ pub(super) async fn new(State(state): State<AppState>, headers: HeaderMap) -> Re
 }
 
 /// The connection `number`.
-async fn found(port: &Port, number: i64) -> Result<EdiConnection, Response> {
+pub(super) async fn found(port: &Port, number: i64) -> Result<EdiConnection, Response> {
     let all = with(port, |port| port.connections()).await;
     let all = all.map_err(|error| failed(&error, NEEDED))?;
     (all.into_iter().find(|one| one.id.0 == number))

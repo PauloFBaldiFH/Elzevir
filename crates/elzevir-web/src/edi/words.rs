@@ -2,10 +2,10 @@
 //! What is said of the connections, of the messages, and of what was refused.
 
 use elzevir_app::edi::{
-    Answer, EdiCommand, EdiKind, EdiRefusal, EdifactError, Fault, GivenBy, LeftOut, LineFate,
-    LineSeen, LineTrouble, MAX_CODE, MAX_CONNECTIONS, MAX_DESCRIPTION, MAX_MESSAGES,
-    MAX_ORDER_NUMBER, MAX_REASON, MessageSeen, Standing, Trouble, VendorSaid, WhyLeftOut,
-    WhyNothing,
+    Answer, EdiCommand, EdiKind, EdiRefusal, EdifactError, Fault, FaultKind, GivenBy, LeftOut,
+    LineFate, LineSeen, LineTrouble, MAX_CODE, MAX_CONNECTIONS, MAX_DESCRIPTION, MAX_DIRECTORY,
+    MAX_MESSAGES, MAX_ORDER_NUMBER, MAX_REASON, MAX_USER, MessageSeen, Standing, Trouble,
+    VendorSaid, WhyLeftOut, WhyNothing,
 };
 use elzevir_app::invoices::InvoiceChangeRefusal;
 use elzevir_domain::acquisitions::receipt::ReceiptRefusal;
@@ -65,6 +65,19 @@ pub(super) fn said(t: &I18n, refusal: &EdiRefusal) -> String {
         EdiRefusal::FolderTaken(other) => {
             t.get_with("edi-refused-folder-taken", "connection", other)
         }
+        EdiRefusal::FolderAndServer => t.get("edi-refused-folder-and-server"),
+        EdiRefusal::BadHost => t.get("edi-refused-host"),
+        EdiRefusal::BadUser => most("edi-refused-user", MAX_USER),
+        EdiRefusal::BadDirectory => most("edi-refused-directory", MAX_DIRECTORY),
+        EdiRefusal::KeyWithoutSftp => t.get("edi-refused-key-without-sftp"),
+        EdiRefusal::BadSecret => t.get("edi-refused-secret"),
+        EdiRefusal::NoServer => t.get("edi-refused-no-server"),
+        EdiRefusal::UnknownGroup => t.get("edi-refused-unknown-group"),
+        EdiRefusal::GroupOpen => t.get("edi-refused-group-open"),
+        EdiRefusal::OfBasket(basket, why) => t.get_texts(
+            "edi-refused-of-basket",
+            &[("basket", &basket.0.to_string()), ("why", &said(t, why))],
+        ),
         EdiRefusal::CodeTwice(code) => t.get_with("edi-refused-code-twice", "code", code),
         EdiRefusal::UnknownVendor => t.get("edi-refused-unknown-vendor"),
         EdiRefusal::UnknownBranch => t.get("edi-refused-unknown-branch"),
@@ -157,6 +170,7 @@ pub(super) fn line_trouble(t: &I18n, trouble: &LineTrouble) -> String {
         LineTrouble::NoBranch(_) => t.get("edi-line-no-branch"),
         LineTrouble::NoPolicy(_) => t.get("edi-line-no-policy"),
         LineTrouble::NoOrderLine => t.get("edi-line-no-order-line"),
+        LineTrouble::TwoOrderLines => t.get("edi-line-two-order-lines"),
         LineTrouble::OtherVendor => t.get("edi-line-other-vendor"),
         LineTrouble::Cancelled => t.get("edi-line-cancelled"),
         LineTrouble::Received => t.get("edi-line-received"),
@@ -282,6 +296,7 @@ pub(super) fn fate(t: &I18n, fate: LineFate) -> String {
         LineFate::Cancels(_) => "edi-fate-cancels",
         LineFate::Says(_) => "edi-fate-says",
         LineFate::Nothing(WhyNothing::NoSuchLine) => "edi-fate-no-such-line",
+        LineFate::Nothing(WhyNothing::TwoLines) => "edi-fate-two-lines",
         LineFate::Nothing(WhyNothing::OtherVendor) => "edi-fate-other-vendor",
         LineFate::Nothing(WhyNothing::CancelledBefore) => "edi-fate-cancelled-before",
         LineFate::Nothing(WhyNothing::Received) => "edi-fate-received",
@@ -340,12 +355,17 @@ pub(crate) fn logged(t: &I18n, command: &EdiCommand) -> String {
             details.description.trim(),
         ),
         EdiCommand::Remove { .. } => t.get("trail-edi-removed"),
+        EdiCommand::SetServer { details, .. } => {
+            t.get_with("trail-edi-server-set", "address", details.host.trim())
+        }
+        EdiCommand::ConfirmKey { key, .. } => t.get_with("trail-edi-key-confirmed", "key", key),
+        EdiCommand::RemoveServer { .. } => t.get("trail-edi-server-removed"),
         EdiCommand::SetOwnCodes { codes, .. } => counted(t, "trail-edi-own-codes", codes.len()),
         EdiCommand::Receive(file) => t.get_with("trail-edi-received", "file", &file.name),
         EdiCommand::Respond { .. } => t.get("trail-edi-responded"),
         EdiCommand::MakeBasket { .. } => t.get("trail-edi-basket-made"),
         EdiCommand::ReceiveInvoice { .. } => t.get("trail-edi-invoice-received"),
-        EdiCommand::Order { .. } => t.get("trail-edi-ordered"),
+        EdiCommand::Order { .. } | EdiCommand::OrderGroup { .. } => t.get("trail-edi-ordered"),
         EdiCommand::Alone(command) => t.get_with("trail-edi-alone", "what", &logged(t, command)),
         EdiCommand::Exchanged { sent, .. } => counted(t, "trail-edi-exchanged", sent.len()),
         EdiCommand::Stand { standing, .. } => match standing {
@@ -362,6 +382,11 @@ pub(crate) fn logged(t: &I18n, command: &EdiCommand) -> String {
 pub(super) fn fault(t: &I18n, fault: &Fault) -> String {
     let key = format!("edi-fault-{}", fault.kind.stored());
     t.get_with(&key, "file", &fault.file)
+}
+
+/// What stopped a visit to a server, and what to do about it (item 95).
+pub(super) fn fault_kind(t: &I18n, kind: FaultKind) -> String {
+    t.get(&format!("edi-fault-{}", kind.stored()))
 }
 
 /// What the vendor says of each line of a response, as it is kept (item 53).

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The orders of baskets as EDIFACT files (docs/specs/acquisitions/edifact.md, items 37 to 48).
 
+use elzevir_app::basket_groups::GroupId;
 use elzevir_app::baskets::BasketId;
+use elzevir_app::commands::WriteRefusal;
 use elzevir_app::edi::{
     BasketOrders, CopyKnown, CopyPlace, EdiConnectionId, EdiOrder, EdiOrderId, EdiOutput,
-    EdiRefusal, GivenBy, LineFacts, OrderFacts, OrderFile, OrderNumber, OrdersBy, OrdersGo,
-    OwnCode,
+    EdiRefusal, GivenBy, GroupOrdered, LineFacts, OrderFacts, OrderFile, OrderNumber, OrdersBy,
+    OrdersGo, OwnCode,
 };
 use elzevir_app::order_lines::StoredLine;
 use elzevir_app::staff::StaffId;
@@ -16,9 +18,9 @@ use jiff::civil::DateTime;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
 use super::{Failed, read, refused, storage};
-use crate::WriteTx;
 use crate::cached::CachedStatements;
 use crate::places::Coded;
+use crate::{CommandFailed, WriteTx};
 
 /// Migration 540: how orders go by a connection (items 37 and 38), and which
 /// messages were applied to the orders (item 52). None at first.
@@ -123,7 +125,9 @@ fn found(db: &Connection, basket: BasketId) -> rusqlite::Result<Option<Found>> {
     db.prepare_cached(
         "SELECT b.name, b.vendor_note, b.vendor_id, b.closed_on IS NOT NULL, c.id, c.code,
                 c.given_by, c.orders, c.order_number, c.copy_sequence, c.copy_sublocation,
-                c.marks_answers, o.branch_id, o.code, o.given_by, c.folder IS NOT NULL
+                c.marks_answers, o.branch_id, o.code, o.given_by,
+                c.folder IS NOT NULL
+                    OR EXISTS (SELECT 1 FROM edi_servers s WHERE s.connection_id = c.id)
          FROM baskets b
          JOIN edi_connections c ON c.vendor_id = b.vendor_id AND c.orders <> 'no' AND c.is_on = 1
          LEFT JOIN edi_own_codes o ON o.code = coalesce(
@@ -320,6 +324,60 @@ fn same(
             .map(|file| (id, file))
             .ok_or(())
     }))
+}
+
+/// Makes the order of each basket of a closed group, or of none (item 99).
+///
+/// Koha: `acqui/basketgroup.pl::generate_edifact_orders`
+pub(super) fn order_group(
+    tx: &WriteTx<'_>,
+    group: GroupId,
+    another: bool,
+    at: &Zoned,
+) -> Result<EdiOutput, Failed> {
+    let db = tx.connection();
+    let closed: Option<bool> = db
+        .prepare_cached("SELECT closed FROM basket_groups WHERE id = ?1")
+        .and_then(|mut query| query.query_row([group.0], |row| row.get(0)).optional())
+        .map_err(storage)?;
+    match closed {
+        None => return Err(refused(EdiRefusal::UnknownGroup)),
+        Some(false) => return Err(refused(EdiRefusal::GroupOpen)),
+        Some(true) => {}
+    }
+    let baskets: Vec<BasketId> = db
+        .prepare_cached(
+            "SELECT basket_id FROM basket_group_baskets WHERE group_id = ?1 ORDER BY basket_id",
+        )
+        .and_then(|mut query| {
+            query
+                .query_map([group.0], |row| row.get(0).map(BasketId))?
+                .collect()
+        })
+        .map_err(storage)?;
+    if baskets.is_empty() {
+        return Err(refused(EdiRefusal::NothingOrdered));
+    }
+    let mut made = Vec::new();
+    for basket in baskets {
+        let output = order(tx, basket, another, at).map_err(|failed| match failed {
+            CommandFailed::Rejected(WriteRefusal::Edi(why)) => {
+                refused(EdiRefusal::OfBasket(basket, Box::new(why)))
+            }
+            failed => failed,
+        })?;
+        if let EdiOutput::Ordered {
+            again, unnumbered, ..
+        } = output
+        {
+            made.push(GroupOrdered {
+                basket,
+                again,
+                unnumbered,
+            });
+        }
+    }
+    Ok(EdiOutput::GroupOrdered(made))
 }
 
 /// Makes the order of `basket`, or finds the one that is the same (items 39, 40 and 46).

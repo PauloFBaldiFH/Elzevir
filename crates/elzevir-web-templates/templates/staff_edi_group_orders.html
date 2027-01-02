@@ -1,0 +1,12 @@
+{# The orders of a closed group by EDIFACT (docs/specs/acquisitions/edifact.md, item 99). #}
+<section class="basket-edi" aria-labelledby="group-edi-title">
+  <h2 id="group-edi-title">{{ t.get("edi-orders") }}</h2>
+  <p class="form-hint">{{ t.get("edi-group-hint") }}</p>
+  {% if edi.test %}<p class="form-hint">{{ t.get("edi-orders-as-test") }}</p>{% endif %}
+  <form method="post" action="{{ edi.action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if edi.changed %}<p class="form-hint">{{ t.get("edi-group-changed") }}</p>
+    <label class="currency-check"><input type="checkbox" name="outro" value="1" required><span>{{ t.get("edi-group-another") }}</span></label>{% endif %}
+    <div class="currency-buttons"><button type="submit">{{ t.get("edi-group-make") }}</button></div>
+  </form>
+</section>

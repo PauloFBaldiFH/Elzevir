@@ -30,6 +30,10 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
 use elzevir_app::courses::{
     CourseCommand, CourseDesk as _, CourseDetails, CourseId, OfferingDetails,
 };
+use elzevir_app::edi::{
+    EdiCommand, EdiConnectionId, EdiError, EdiOutput, EdiServer, EdiServers, ServerSecret,
+    ServerTrouble,
+};
 use elzevir_app::interlibrary::partner_mail::{AskMail, AskMessage};
 use elzevir_app::interlibrary::partners::{PartnerCommand, PartnerDetails, Partners as _};
 use elzevir_app::interlibrary::requests::{
@@ -169,6 +173,28 @@ fn lend_on_own_devices(store: &ElzevirStore) {
     store.submit(choices).unwrap().wait().unwrap();
 }
 
+/// The servers of vendors, when no connection has one.
+struct NoServers;
+
+impl EdiServers for NoServers {
+    fn server(&self, _: EdiConnectionId) -> Result<Option<EdiServer>, EdiError> {
+        Ok(None)
+    }
+
+    fn change_server(
+        &self,
+        _: StaffId,
+        _: EdiCommand,
+        _: Option<&ServerSecret>,
+    ) -> Result<EdiOutput, EdiError> {
+        Err(EdiError::Denied)
+    }
+
+    fn try_server(&self, _: &EdiServer) -> Result<usize, ServerTrouble> {
+        Err(ServerTrouble::NoSecret)
+    }
+}
+
 /// An account with every permission.
 fn administrator(store: &ElzevirStore) -> StaffIdentity {
     let create = WriteCommand::Staff(StaffCommand::Create {
@@ -252,6 +278,7 @@ fn built() -> Site {
     ))
     .with_rotations(Arc::clone(&store) as _)
     .with_edi(Arc::clone(&store) as _)
+    .with_edi_servers(Arc::new(NoServers))
     .with_home_delivery(Arc::clone(&store) as _)
     .with_article_copies(Arc::clone(&store) as _)
     .with_course_desk(Arc::clone(&store) as _)

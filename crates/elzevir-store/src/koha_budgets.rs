@@ -25,7 +25,7 @@ use crate::{CommandFailed, StoreError, WriteTx};
 /// `koha_keys.kind` of a budget.
 const BUDGET_KEY: i64 = 13;
 /// `koha_keys.kind` of a fund.
-const FUND_KEY: i64 = 14;
+pub(crate) const FUND_KEY: i64 = 14;
 
 type Written<T> = Result<T, CommandFailed<WriteRefusal>>;
 

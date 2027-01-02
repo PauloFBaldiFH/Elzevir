@@ -240,6 +240,10 @@ pub struct EdiKept {
 pub struct EdiAlone {
     /// The name of its folder, as typed.
     pub folder: String,
+    /// The page of the server of the vendor; none for a connection not kept yet.
+    pub server: Option<String>,
+    /// The files go by that server.
+    pub by_server: bool,
     /// The server has nowhere for folders.
     pub nowhere: bool,
     /// The kinds of message it applies.
@@ -331,6 +335,61 @@ impl EdiOrdersPart {
     pub(crate) fn by_hand(&self) -> bool {
         (self.made.first()).is_some_and(|order| order.goes.is_empty())
     }
+}
+
+/// The orders of a closed group of baskets (item 99).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EdiGroupOrders {
+    /// Where they are made.
+    pub action: String,
+    /// They would go as a test.
+    pub test: bool,
+    /// A basket, or the connection, changed since its last one.
+    pub changed: bool,
+}
+
+/// The server of a vendor (items 91 to 95).
+#[derive(Template)]
+#[template(path = "staff_edi_server.html")]
+pub struct EdiServerPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Form token.
+    pub csrf: &'a str,
+    /// The page of its connection.
+    pub connection: String,
+    /// What the staff call the connection.
+    pub description: String,
+    /// Its address.
+    pub action: String,
+    /// What was done, or why it was not.
+    pub notice: Option<Notice>,
+    /// The version of the connection.
+    pub row_version: i64,
+    /// The connection has one.
+    pub kept: bool,
+    /// How it is spoken to.
+    pub kinds: Vec<EdiChoice>,
+    /// The address, as typed.
+    pub host: String,
+    /// The port, as typed.
+    pub port: String,
+    /// The user, as typed.
+    pub user: String,
+    /// How the library says who it is.
+    pub by: Vec<EdiChoice>,
+    /// The password or the key is kept.
+    pub has_secret: bool,
+    /// The directory files are taken from.
+    pub takes_from: String,
+    /// The directory orders are put in.
+    pub puts_in: String,
+    /// The key a person confirmed; empty for none.
+    pub host_key: String,
+    /// The key that answered and nobody confirmed.
+    pub new_key: Option<String>,
+    /// What was typed comes back.
+    pub warns: bool,
 }
 
 /// The code of a branch, or of the whole library.

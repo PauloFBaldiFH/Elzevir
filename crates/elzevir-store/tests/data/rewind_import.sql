@@ -1,3 +1,5 @@
+-- Undo migration 543 (the servers of vendors).
+DROP TABLE edi_servers;
 -- Undo migration 542 (the files that come and go by themselves).
 DROP TABLE edi_faults;
 DROP INDEX edi_connections_by_folder;

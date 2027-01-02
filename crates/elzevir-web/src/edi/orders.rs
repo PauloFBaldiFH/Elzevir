@@ -8,20 +8,23 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::basket_groups::{GroupId, StoredGroup};
 use elzevir_app::baskets::{BasketId, StoredBasket};
 use elzevir_app::edi::{
     EdiCommand, EdiError, EdiOrder, EdiOrderId, EdiOutput, Goes, order_file_name,
 };
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{EdiOrderRow, EdiOrdersPart};
+use elzevir_web_templates::{EdiGroupOrders, EdiOrderRow, EdiOrdersPart};
 
 use super::{failed, with, words};
 use crate::AppState;
+use crate::basket_groups;
 use crate::baskets::{basket_page, basket_page_of, manages, open, stored_basket};
 use crate::cash::{counted, go};
 use crate::circulation::{ok, refused};
 use crate::patrons::moment_text;
 use crate::security::tokens_match;
+use crate::session::ActiveSession;
 
 /// What `stored` shows of its orders; `None` while the module is off, and when there is
 /// neither an order nor a connection that takes one.
@@ -166,4 +169,78 @@ pub(crate) async fn file(
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(error) => failed(&error, Permission::Orders),
     }
+}
+
+/// Makes the orders of a closed group; `None` for who cannot, while the module is off, and
+/// when no connection takes the orders of its vendor (item 99).
+pub(crate) async fn of_group(
+    state: &AppState,
+    session: &ActiveSession,
+    stored: &StoredGroup,
+) -> Result<Option<EdiGroupOrders>, Box<Response>> {
+    let orders = [Permission::Orders, Permission::AllOrders];
+    let Some(port) = state.modules.edi().cloned() else {
+        return Ok(None);
+    };
+    if !stored.closed || !orders.into_iter().any(|one| session.identity.can(one)) {
+        return Ok(None);
+    }
+    let baskets = stored.baskets.clone();
+    let read = with(&port, move |port| {
+        (baskets.into_iter())
+            .map(|basket| port.basket_orders(basket))
+            .collect::<Result<Vec<_>, _>>()
+    });
+    let read = read.await;
+    let read = read.map_err(|error| Box::new(failed(&error, Permission::Orders)))?;
+    let by = read.iter().find_map(|one| one.by.as_ref());
+    Ok(by.map(|(_, test)| EdiGroupOrders {
+        action: format!("{}/edifact", basket_groups::group_page(stored.id)),
+        test: *test,
+        changed: read.iter().any(|one| one.changed),
+    }))
+}
+
+/// `POST /equipe/aquisicao/grupos/{id}/edifact`: makes the order of each basket, or none.
+///
+/// Koha: `acqui/basketgroup.pl` (`generate_edifact_orders`)
+pub(crate) async fn make_of_group(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(number): Path<i64>,
+    Form(typed): Form<Typed>,
+) -> Response {
+    let opened = match basket_groups::open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let Some(port) = state.modules.edi().cloned() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !tokens_match(&opened.session.csrf, &typed.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let group = GroupId(number);
+    let actor = opened.session.identity.id;
+    let command = EdiCommand::OrderGroup {
+        group,
+        another: typed.outro.is_some(),
+    };
+    let t = &state.inner.i18n;
+    let notice = match with(&port, move |port| port.change_edi(actor, command)).await {
+        Ok(EdiOutput::GroupOrdered(made)) => {
+            let new = made.iter().filter(|one| !one.again).count();
+            let unnumbered: usize = made.iter().map(|one| one.unnumbered).sum();
+            let mut said = counted(t, "edi-group-ordered", new);
+            if unnumbered > 0 {
+                said.push(' ');
+                said.push_str(&counted(t, "edi-ordered-unnumbered", unnumbered));
+            }
+            ok(said)
+        }
+        Ok(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(EdiError::Refused(refusal)) => refused(words::said(t, &refusal)),
+        Err(error) => return failed(&error, Permission::Orders),
+    };
+    basket_groups::told(&state, &opened, group, notice).await
 }

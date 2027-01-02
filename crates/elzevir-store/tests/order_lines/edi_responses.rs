@@ -248,3 +248,53 @@ fn a_response_that_cannot_be_applied_whole_changes_nothing() {
         .unwrap();
     assert_eq!(untouched, (1, 0));
 }
+
+#[test]
+fn an_order_sent_before_the_switch_is_answered_by_the_number_koha_gave_the_line() {
+    let (library, clerk, _) = answering();
+    let here = saved(add(&library, library.buyer, order(1, 1)));
+    let koha = saved(add(&library, library.buyer, order(1, 1)));
+    // The line that came from Koha had there the number that another line has here.
+    library
+        .connection()
+        .execute_batch(&format!(
+            "UPDATE baskets SET closed_on = '2027-03-10';
+             UPDATE order_lines SET status = 'ordered';
+             UPDATE order_lines SET status = 'cancelled' WHERE id = {here};
+             INSERT INTO koha_keys (kind, koha_key, local_id) VALUES (28, '{here}', {koha}),
+                                                                     (28, '900', {koha});",
+            here = here.0,
+            koha = koha.0
+        ))
+        .unwrap();
+    let by_number = here.0.to_string();
+    let lines = [(by_number.as_str(), "5", ""), ("900", "5", "")];
+    let message = receive(&library, clerk, response("10", false, &lines));
+    let says = LineFate::Says(library.basket);
+    assert_eq!(library.store.fates(message).unwrap(), [says, says]);
+
+    // Once an order went from here, the vendor knows both lines by that number.
+    library
+        .connection()
+        .execute(
+            "INSERT INTO edi_orders (connection_id, basket_id, number, is_test, made_at, bytes)
+             SELECT id, ?1, '1', 0, '2027-03-10T10:00:00-03:00[America/Sao_Paulo]', x'00'
+             FROM edi_connections",
+            [library.basket.0],
+        )
+        .unwrap();
+    let two = LineFate::Nothing(WhyNothing::TwoLines);
+    assert_eq!(library.store.fates(message).unwrap(), [two, says]);
+
+    // And the number of Koha is over with once its line waits no more.
+    library
+        .connection()
+        .execute(
+            "UPDATE order_lines SET status = 'complete' WHERE id = ?1",
+            [koha.0],
+        )
+        .unwrap();
+    let [cancelled, received] =
+        [WhyNothing::CancelledBefore, WhyNothing::Received].map(LineFate::Nothing);
+    assert_eq!(library.store.fates(message).unwrap(), [cancelled, received]);
+}

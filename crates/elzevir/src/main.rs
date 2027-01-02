@@ -40,8 +40,8 @@ mod diagnostics;
 mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
-mod edi_folder;
 mod edi_run;
+mod edi_servers;
 mod embargo_run;
 mod export_output;
 mod failure_log;
@@ -77,6 +77,7 @@ mod koha_courses_cli;
 mod koha_covers_cli;
 mod koha_currencies_cli;
 mod koha_dump_id;
+mod koha_edi_cli;
 mod koha_guarantors_cli;
 mod koha_harvest_servers_cli;
 mod koha_home_delivery_cli;
@@ -201,6 +202,7 @@ mod tray;
 mod update;
 mod update_journal;
 mod update_recovery;
+mod vendor_files;
 mod verify_cli;
 mod version_started;
 mod z3950_server;
@@ -1240,6 +1242,8 @@ fn with_sign_in(state: AppState, store: &Arc<ElzevirStore>, data_dir: &Path) -> 
     let line = sign_in_line::WebLine::new()
         .inspect_err(|error| eprintln!("elzevir: no provider of sign-in is asked: {error}"));
     let providers = provider_directory::Directory::new(Arc::clone(store) as _, data_dir.to_owned());
+    let servers = edi_servers::Servers::new(Arc::clone(store), data_dir.to_owned()).swept();
+    let state = state.with_edi_servers(Arc::new(servers));
     let codes =
         elzevir_identity::codes::Codes::new(Box::new(second_factor_key::KeyFile::of(data_dir)));
     let state = state.with_second_factor(elzevir_web::SecondFactorLogin {

@@ -32,7 +32,7 @@ fn names(folder: &Path) -> Vec<String> {
 }
 
 /// A quote of one title, where everything is said.
-fn quote(policy: &str) -> String {
+pub(super) fn quote(policy: &str) -> String {
     format!(
         "UNB+UNOC:3+LIV:91+BIB:92+260105:1849+Q1'\
          UNH+M1+QUOTES:D:96A:UN:EAN002'BGM+31C+Q1+9'\
@@ -54,7 +54,7 @@ fn a_quote_in_the_folder_becomes_an_order_in_the_folder() {
     let (_server, all, _) = buying(data.path(), true);
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     db.execute_batch(BASKET).unwrap();
-    says(&all.get(TASKS), &["no connection has a folder"]);
+    says(&all.get(TASKS), &["no connection has a folder or a server"]);
     all.done(CODES, &codes(&all.get(CODES), "BIB"));
     let typed = "descricao=Ficticia&fornecedor=1&codigo=LIV&dado_por=91&ligada=1&vem=quote\
                  &pedidos=real&numero=basket&sequencia=&sublocal=&aplica=quote&encomenda=1";
@@ -103,7 +103,7 @@ fn a_quote_in_the_folder_becomes_an_order_in_the_folder() {
     assert!(order.contains("9780000000026"), "{order}");
     says(
         &all.get("/equipe/aquisicao/cestas/2"),
-        &["It went to the folder of the vendor on"],
+        &["It went to the vendor on"],
     );
     let connection = all.get(&format!("{CONNECTIONS}/1"));
     says(&connection, &["corte.CEQ: the file is not whole"]);

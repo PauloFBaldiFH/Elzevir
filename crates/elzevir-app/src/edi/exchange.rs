@@ -79,11 +79,27 @@ pub enum FaultKind {
     NotWritten,
     /// In whose name messages are applied cannot do it.
     MayNot,
+    /// The server does not answer.
+    Silent,
+    /// Nobody confirmed the key of the server.
+    Key,
+    /// The server does not let the library in.
+    User,
+    /// The server has no files for the library.
+    NoFiles,
+    /// The directory files are taken from is not there.
+    TakesFrom,
+    /// The directory orders are put in is not there.
+    PutsIn,
+    /// The directory has too many files.
+    TooMany,
+    /// The password or the key has to be typed again.
+    NoSecret,
 }
 
 impl FaultKind {
     /// Each of them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 16] = [
         Self::NoFolder,
         Self::NotOpened,
         Self::TooLarge,
@@ -92,6 +108,14 @@ impl FaultKind {
         Self::NotMoved,
         Self::NotWritten,
         Self::MayNot,
+        Self::Silent,
+        Self::Key,
+        Self::User,
+        Self::NoFiles,
+        Self::TakesFrom,
+        Self::PutsIn,
+        Self::TooMany,
+        Self::NoSecret,
     ];
 
     /// As it is stored, and as Fluent keys use it.
@@ -106,6 +130,14 @@ impl FaultKind {
             Self::NotMoved => "not-moved",
             Self::NotWritten => "not-written",
             Self::MayNot => "may-not",
+            Self::Silent => "silent",
+            Self::Key => "key",
+            Self::User => "user",
+            Self::NoFiles => "no-files",
+            Self::TakesFrom => "takes-from",
+            Self::PutsIn => "puts-in",
+            Self::TooMany => "too-many",
+            Self::NoSecret => "no-secret",
         }
     }
 
@@ -154,13 +186,22 @@ pub fn order_file_name(basket: BasketId, order: EdiOrderId) -> String {
     format!("ordr{}-{}.CEP", basket.0, order.0)
 }
 
-/// A connection whose files go by a folder, with what waits to go.
+/// Where the files of a connection come and go.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Way {
+    /// By this folder (item 78).
+    Folder(String),
+    /// By its server (item 91).
+    Server,
+}
+
+/// A connection whose files do not go by hand, with what waits to go.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Exchange {
     /// The connection.
     pub connection: EdiConnectionId,
-    /// Its folder.
-    pub folder: String,
+    /// Where its files come and go.
+    pub way: Way,
     /// The orders, the oldest first.
     pub orders: Vec<Outgoing>,
 }
