@@ -100,6 +100,14 @@ An agent (`bf:Agent`) or a subject is one row that every Work naming it shares (
 63. **A Work deleted before the merge** and restored after the undoing names the authority it had, with nothing to report ([record-bin.md](record-bin.md), item 13).
 64. **Tests.** App: `authority_unmerge` unit tests (the links of a Work: as left, edited, joined, gone; the lists of the kept one). Store: `crates/elzevir-store/tests/record_bin/authority_unmerge.rs`. Server: `crates/elzevir/tests/item_history/authority_unmerge_pages.rs`. Browser: `e2e/catalog-undo.mjs`.
 
+### Joining what was written twice because of the accents (`join-authorities`)
+
+65. **What it joins.** An accent can come as one letter ("ô") or as the letter and the accent after it. The two look the same on every screen, so a catalog that received both has one person twice. `elzevir join-authorities --data-dir DIR` finds the authorities of one class and kind whose headings are the same text once each accent is joined to its letter. Case, punctuation, a date and a missing accent still tell two headings apart: those are the cataloger's, in the list of item 17.
+66. **Which one stays.** The one written with the joined letters, as new records are; with none, the one more Works name.
+67. **What it leaves for a person.** Two subjects of different vocabularies, or two agents that carry different identifiers, are listed apart and not joined. A pair marked "Not the same" (item 18) is not listed. Two that have an authority record each (item 6) are named and stay.
+68. **Two steps.** Without `--confirm` it lists what it would join, with how many Works each has, and writes nothing. With it, a backup is made first, listed with the others, and its path is shown; then each pair is merged by the command of item 1, so everything above holds: variant form, redirect, versions, index and History.
+69. **Going back.** Each pair can be undone alone (items 55 to 63), or the backup restored. The server must be stopped, as for every command that opens the database ([command line](command-line.md), item 10). Tests: App, `authority_accents`; program, `crates/elzevir/tests/join_authorities.rs`.
+
 ## 2. Edge cases
 
 1. Merging an agent that is the main entry of a Work into one that is an added entry of the same Work, in the same role: one contribution stays, at the lower position, with the main-entry mark (item 4).
