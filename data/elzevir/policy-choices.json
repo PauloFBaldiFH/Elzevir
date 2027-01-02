@@ -5164,7 +5164,7 @@
       "search_words": "choice-authority-hierarchy-search",
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
-      "consumers": ["catalog"]
+      "consumers": ["catalog", "opac"]
     },
     {
       "key": "technical.cataloging.related_terms_in_search",

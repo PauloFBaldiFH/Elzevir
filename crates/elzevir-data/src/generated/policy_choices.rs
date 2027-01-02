@@ -7067,7 +7067,7 @@ const AUTHORITY_HIERARCHY: ChoiceInfo = ChoiceInfo {
     search_words: "choice-authority-hierarchy-search",
     permission: ChoicePermission::CatalogPolicy,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Catalog],
+    consumers: &[Channel::Opac, Channel::Catalog],
 };
 
 /// `technical.cataloging.consider_heading_use`.
