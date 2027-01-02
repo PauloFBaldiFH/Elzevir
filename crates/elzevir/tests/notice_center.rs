@@ -493,6 +493,8 @@ fn a_started_server_records_each_task_and_a_restart_repeats_none_of_the_day() {
                 "overdue_notices",
                 "patrons.retention",
                 "suspended_holds",
+                // The search follows the places of some days whatever the library chose.
+                "temporary_places",
                 "unused_images",
             ]
         );
