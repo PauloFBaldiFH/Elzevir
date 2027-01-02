@@ -184,7 +184,8 @@ fn give_back(
             unfit
         }
         (EntityImage::Instance(before), Parts::Instance(parts)) => {
-            let unfit = write_instance(connection, before, &parts)?;
+            let since = written_at(connection, batch, block)?;
+            let unfit = write_instance(connection, before, &parts, since)?;
             record_changed(tx, before.id)?;
             if parts.contains(&InstancePart::Title) {
                 // A part's document holds its host's title (parts-and-host.md, item 25).

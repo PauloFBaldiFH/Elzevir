@@ -1683,6 +1683,8 @@ a.card-works { text-decoration: none; }
 .unlink-works legend { padding: 0 4px; font-weight: 600; }
 .unlink-work { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
 .unlink-work input { flex: none; }
+.unlink-of { margin: 0; cursor: default; }
+.unlink-edition { margin-inline-start: 24px; }
 .unlink-main { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--auth-accent); background: var(--auth-bg); }
 /* The record toolbar of an open family (listagem.md, item 45f). */
 .record-toolbar {

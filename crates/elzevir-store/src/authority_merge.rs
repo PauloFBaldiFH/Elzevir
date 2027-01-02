@@ -17,6 +17,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::authority_unmerge::{Keeping, open_batch};
 use crate::catalog::{record_changed, refused};
+use crate::edition_contributions;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// The statements of one class of authority: constants, never built from input.
@@ -85,6 +86,28 @@ pub(crate) fn merge_authorities(
     merge_in_batch(tx, merge, batch)
 }
 
+/// The authority `from` goes, and what the library keeps of it leads to `into`.
+fn remove_merged(tx: &WriteTx<'_>, class: &Class, from: i64, into: i64) -> Result<(), StoreError> {
+    let connection = tx.connection();
+    // Earlier merges into the removed authority now lead to the one kept (edge case 4).
+    connection.execute(
+        "UPDATE authority_merges SET kept = ?3 WHERE class = ?1 AND kept = ?2",
+        params![class.name, from, into],
+    )?;
+    connection.execute(
+        "INSERT OR REPLACE INTO authority_merges (class, removed, kept, audit_seq)
+             VALUES (?1, ?2, ?3, ?4)",
+        params![class.name, from, into, tx.audit_seq()],
+    )?;
+    // The removed authority's "Not the same" marks go with it (item 18).
+    connection.execute(
+        "DELETE FROM authority_distinct WHERE class = ?1 AND (low = ?2 OR high = ?2)",
+        params![class.name, from],
+    )?;
+    connection.execute(class.delete, params![from])?;
+    Ok(())
+}
+
 /// [`merge_authorities`] as part of `batch`.
 pub(crate) fn merge_in_batch(
     tx: &WriteTx<'_>,
@@ -128,10 +151,19 @@ pub(crate) fn merge_in_batch(
     let changed = works(connection, class, from)?;
     let touched = works(connection, class, into)?;
     let keeping = Keeping::start(tx, merge.pair, batch)?;
+    let editions = edition_contributions::naming(connection, merge.pair.from())?;
+    let also = edition_contributions::naming(connection, merge.pair.into())?;
+    for edition in &editions {
+        let before = keeping.edition_links(connection, *edition)?;
+        merge_contributions(connection, &OF_EDITION, edition.0, from, into)?;
+        keeping.edition(connection, *edition, &before)?;
+    }
     for work in &changed {
         let before = keeping.links(connection, *work)?;
         match merge.pair {
-            MergedPair::Agents { .. } => merge_contributions(connection, *work, from, into)?,
+            MergedPair::Agents { .. } => {
+                merge_contributions(connection, &OF_WORK, work.0, from, into)?;
+            }
             MergedPair::Subjects { .. } => merge_subjects(connection, *work, from, into)?,
         }
         keeping.work(connection, *work, &before)?;
@@ -153,33 +185,20 @@ pub(crate) fn merge_in_batch(
     crate::authority_own_identifiers::write(connection, merge.pair.into(), &identifiers)
         .map_err(StoreError::from)?;
     keeping.finish(connection)?;
-    // Earlier merges into the removed authority now lead to the one kept (edge case 4).
-    connection
-        .execute(
-            "UPDATE authority_merges SET kept = ?3 WHERE class = ?1 AND kept = ?2",
-            params![class.name, from, into],
-        )
-        .map_err(StoreError::from)?;
-    connection
-        .execute(
-            "INSERT OR REPLACE INTO authority_merges (class, removed, kept, audit_seq)
-             VALUES (?1, ?2, ?3, ?4)",
-            params![class.name, from, into, tx.audit_seq()],
-        )
-        .map_err(StoreError::from)?;
-    // The removed authority's "Not the same" marks go with it (item 18).
-    connection
-        .execute(
-            "DELETE FROM authority_distinct WHERE class = ?1 AND (low = ?2 OR high = ?2)",
-            params![class.name, from],
-        )
-        .map_err(StoreError::from)?;
-    connection
-        .execute(class.delete, params![from])
-        .map_err(StoreError::from)?;
+    remove_merged(tx, class, from, into)?;
     let mut all = changed.clone();
     all.extend(touched.into_iter().filter(|work| !changed.contains(work)));
     works_changed(tx, &all)?;
+    edition_contributions::changed(tx, editions.iter().chain(&also), &all)?;
+    // A Work one of whose editions named it counts as a Work that did (authorities.md,
+    // item 94).
+    let mut changed = changed;
+    for edition in &editions {
+        let work = edition_contributions::work_of(connection, *edition)?;
+        if !changed.contains(&work) {
+            changed.push(work);
+        }
+    }
     Ok(CatalogOutput::AuthoritiesMerged {
         kept: merge.pair.into(),
         entry: tx.audit_seq(),
@@ -259,20 +278,108 @@ fn stay_and_gone(one: &Link, other: &Link) -> (Link, Link) {
     }
 }
 
-/// The contributions of `work` naming `from` name `into`, in place; one that doubles a
+/// The statements of the contributions of a Work or of an Instance: constants, never built
+/// from input. `?1` is the owner.
+pub(crate) struct Contributions {
+    /// Position, agent, role, role term and main-entry mark of each, in order.
+    read: &'static str,
+    /// `?2` a position, `?3` the agent it names now.
+    rename: &'static str,
+    /// `?2` the one that stays, `?3` the one that goes: joins the identifiers.
+    join: &'static str,
+    /// `?2` the one that goes.
+    remove: &'static str,
+    /// `?2` the one that stays, `?3` its agent, `?4` whether it is the main entry.
+    keep: &'static str,
+}
+
+/// The statements of `Contributions` for a table, the one of its identifiers and the column
+/// of its owner.
+macro_rules! contributions_of {
+    ($table:literal, $identifiers:literal, $owner:literal, $main:literal, $keep:literal) => {
+        Contributions {
+            read: concat!(
+                "SELECT position, agent_id, role, role_term, ",
+                $main,
+                " FROM ",
+                $table,
+                " WHERE ",
+                $owner,
+                " = ?1 ORDER BY position"
+            ),
+            rename: concat!(
+                "UPDATE ",
+                $table,
+                " SET agent_id = ?3 WHERE ",
+                $owner,
+                " = ?1 AND position = ?2"
+            ),
+            join: concat!(
+                "INSERT INTO ",
+                $identifiers,
+                " (",
+                $owner,
+                ", contribution, position, kind, value)
+                 SELECT ?1, ?2,
+                        (SELECT coalesce(max(position), -1) FROM ",
+                $identifiers,
+                " WHERE ",
+                $owner,
+                " = ?1 AND contribution = ?2) + row_number() OVER (ORDER BY g.position),
+                        g.kind, g.value
+                 FROM ",
+                $identifiers,
+                " g WHERE g.",
+                $owner,
+                " = ?1 AND g.contribution = ?3 AND NOT EXISTS (SELECT 1 FROM ",
+                $identifiers,
+                " s WHERE s.",
+                $owner,
+                " = ?1 AND s.contribution = ?2 AND s.kind = g.kind AND s.value = g.value)"
+            ),
+            remove: concat!(
+                "DELETE FROM ",
+                $table,
+                " WHERE ",
+                $owner,
+                " = ?1 AND position = ?2"
+            ),
+            keep: $keep,
+        }
+    };
+}
+
+/// The contributions of a Work.
+pub(crate) const OF_WORK: Contributions = contributions_of!(
+    "contributions",
+    "contribution_identifiers",
+    "work_id",
+    "is_primary",
+    "UPDATE contributions SET agent_id = ?3, is_primary = ?4
+     WHERE work_id = ?1 AND position = ?2"
+);
+/// The contributions of one Instance, none of which is a main entry.
+const OF_EDITION: Contributions = contributions_of!(
+    "instance_contributions",
+    "instance_contribution_identifiers",
+    "instance_id",
+    "0",
+    "UPDATE instance_contributions SET agent_id = ?3
+     WHERE instance_id = ?1 AND position = ?2 AND ?4 = 0"
+);
+
+/// The contributions of `owner` naming `from` name `into`, in place; one that doubles a
 /// contribution of `into` in the same role goes (items 3 and 4).
 pub(crate) fn merge_contributions(
     connection: &Connection,
-    work: WorkId,
+    sql: &Contributions,
+    owner: i64,
     from: i64,
     into: i64,
 ) -> Result<(), StoreError> {
-    let mut statement = connection.prepare_cached(
-        "SELECT position, agent_id, role, role_term, is_primary FROM contributions
-         WHERE work_id = ?1 ORDER BY position",
-    )?;
+    let mut statement = connection.prepare_cached(sql.read)?;
     let mut links: Vec<Link> = statement
-        .query_map(params![work.0], |row| {
+        .query_map(params![owner], |row| {
             Ok(Link {
                 position: row.get(0)?,
                 authority: row.get(1)?,
@@ -300,38 +407,18 @@ pub(crate) fn merge_contributions(
             })
             .cloned();
         let Some(twin) = twin else {
-            connection.execute(
-                "UPDATE contributions SET agent_id = ?3 WHERE work_id = ?1 AND position = ?2",
-                params![work.0, position, into],
-            )?;
+            connection.execute(sql.rename, params![owner, position, into])?;
             if let Some(moved) = links.iter_mut().find(|l| l.position == position) {
                 moved.authority = into;
             }
             continue;
         };
         let (stay, gone) = stay_and_gone(&link, &twin);
+        connection.execute(sql.join, params![owner, stay.position, gone.position])?;
+        connection.execute(sql.remove, params![owner, gone.position])?;
         connection.execute(
-            "INSERT INTO contribution_identifiers (work_id, contribution, position, kind, value)
-             SELECT ?1, ?2,
-                    (SELECT coalesce(max(position), -1) FROM contribution_identifiers
-                     WHERE work_id = ?1 AND contribution = ?2)
-                    + row_number() OVER (ORDER BY g.position),
-                    g.kind, g.value
-             FROM contribution_identifiers g
-             WHERE g.work_id = ?1 AND g.contribution = ?3
-               AND NOT EXISTS (SELECT 1 FROM contribution_identifiers s
-                               WHERE s.work_id = ?1 AND s.contribution = ?2
-                                 AND s.kind = g.kind AND s.value = g.value)",
-            params![work.0, stay.position, gone.position],
-        )?;
-        connection.execute(
-            "DELETE FROM contributions WHERE work_id = ?1 AND position = ?2",
-            params![work.0, gone.position],
-        )?;
-        connection.execute(
-            "UPDATE contributions SET agent_id = ?3, is_primary = ?4
-             WHERE work_id = ?1 AND position = ?2",
-            params![work.0, stay.position, into, stay.primary || gone.primary],
+            sql.keep,
+            params![owner, stay.position, into, stay.primary || gone.primary],
         )?;
         links.retain(|l| l.position != gone.position);
         if let Some(kept) = links.iter_mut().find(|l| l.position == stay.position) {
@@ -449,8 +536,8 @@ pub(crate) fn named_by_both(
 ) -> Result<usize, rusqlite::Error> {
     let (sql, from, into) = match pair {
         MergedPair::Agents { from, into } => (
-            "SELECT count(DISTINCT a.work_id) FROM contributions a
-             JOIN contributions b ON b.work_id = a.work_id
+            "SELECT count(DISTINCT a.work_id) FROM authority_uses a
+             JOIN authority_uses b ON b.work_id = a.work_id
              WHERE a.agent_id = ?1 AND b.agent_id = ?2",
             from.0,
             into.0,
@@ -542,12 +629,17 @@ pub(crate) fn duplicate_input(connection: &Connection) -> Result<DuplicateInput,
     for (sql, agent) in [
         (
             "SELECT a.id, a.kind, a.heading, coalesce(u.works, 0), l.value FROM agents a
-             LEFT JOIN (SELECT agent_id, count(DISTINCT work_id) AS works FROM contributions
+             LEFT JOIN (SELECT agent_id, count(DISTINCT work_id) AS works FROM authority_uses
                         GROUP BY agent_id) u ON u.agent_id = a.id
-             LEFT JOIN (SELECT c.agent_id, min(i.value) AS value FROM contribution_identifiers i
-                        JOIN contributions c ON c.work_id = i.work_id
-                         AND c.position = i.contribution
-                        GROUP BY c.agent_id) l ON l.agent_id = a.id",
+             LEFT JOIN (SELECT agent_id, min(value) AS value FROM (
+                            SELECT c.agent_id, i.value FROM contribution_identifiers i
+                            JOIN contributions c ON c.work_id = i.work_id
+                                                AND c.position = i.contribution
+                            UNION ALL
+                            SELECT c.agent_id, i.value FROM instance_contribution_identifiers i
+                            JOIN instance_contributions c ON c.instance_id = i.instance_id
+                                                         AND c.position = i.contribution)
+                        GROUP BY agent_id) l ON l.agent_id = a.id",
             true,
         ),
         (
@@ -613,10 +705,16 @@ pub(crate) fn shared_identifiers(
         .collect();
     let mut agents = connection.prepare(
         "SELECT a.kind, a.heading,
-                (SELECT count(DISTINCT work_id) FROM contributions WHERE agent_id = a.id),
-                (SELECT min(i.value) FROM contributions c JOIN contribution_identifiers i
-                   ON i.work_id = c.work_id AND i.contribution = c.position
-                 WHERE c.agent_id = a.id)
+                (SELECT count(DISTINCT work_id) FROM authority_uses WHERE agent_id = a.id),
+                (SELECT min(value) FROM (
+                    SELECT i.value FROM contributions c JOIN contribution_identifiers i
+                      ON i.work_id = c.work_id AND i.contribution = c.position
+                    WHERE c.agent_id = a.id
+                    UNION ALL
+                    SELECT i.value FROM instance_contributions c
+                    JOIN instance_contribution_identifiers i
+                      ON i.instance_id = c.instance_id AND i.contribution = c.position
+                    WHERE c.agent_id = a.id))
          FROM agents a WHERE a.id = ?1",
     )?;
     let mut subjects = connection.prepare(
@@ -680,6 +778,9 @@ fn identifiers(connection: &Connection) -> Result<Vec<(String, LinkedAuthority)>
         (
             "SELECT DISTINCT i.value, c.agent_id FROM contribution_identifiers i
              JOIN contributions c ON c.work_id = i.work_id AND c.position = i.contribution
+             UNION SELECT i.value, c.agent_id FROM instance_contribution_identifiers i
+             JOIN instance_contributions c ON c.instance_id = i.instance_id
+                                          AND c.position = i.contribution
              UNION SELECT i.value, n.agent_id FROM authority_identifiers i
              JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NOT NULL
              UNION SELECT '(' || agency || ')' || external_id, agent_id FROM authority_nodes

@@ -23,8 +23,11 @@ pub struct LeftOut {
     pub work: Description,
     /// Classes and statements of the Instance.
     pub instance: Description,
-    /// Contributors whose role did not go, in order.
+    /// Contributors of the Work whose role did not go, in order.
     pub roles: Vec<NewContribution>,
+    /// The contributors of this Instance alone, whom MARC does not have yet
+    /// (authorities.md, item 97).
+    pub edition_contributions: Vec<NewContribution>,
     /// Links to other Works of this catalog, which are numbers of this catalog alone.
     pub relations: usize,
 }
@@ -38,6 +41,7 @@ impl LeftOut {
             && self.instance.classes.is_empty()
             && self.instance.statements.is_empty()
             && self.roles.is_empty()
+            && self.edition_contributions.is_empty()
             && self.relations == 0
     }
 }
@@ -61,7 +65,9 @@ pub fn left_out_of<S: RecordSource + ?Sized>(
     let Some(stored) = stored_record(source, instance)? else {
         return Ok(None);
     };
-    Ok(Some(left_out(&stored.record, format, limits)?))
+    let mut left = left_out(&stored.record, format, limits)?;
+    left.edition_contributions = stored.edition_contributions;
+    Ok(Some(left))
 }
 
 /// What an export of several records leaves out.
@@ -136,6 +142,7 @@ pub fn left_out(
             .filter(|wanted| !sent.role(wanted, &back.contributions))
             .cloned()
             .collect(),
+        edition_contributions: Vec::new(),
         relations: record.relations.len(),
     })
 }

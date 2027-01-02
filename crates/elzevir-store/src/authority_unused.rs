@@ -23,7 +23,7 @@ struct Class {
     with_records: &'static str,
     /// `?1` the authority: its `row_version` and heading.
     row: &'static str,
-    /// `?1` the authority: 1 when a Work names it.
+    /// `?1` the authority: 1 when a Work or an Instance names it.
     in_use: &'static str,
     /// `?1` the authority: 1 when an authority record keeps it.
     recorded: &'static str,
@@ -36,13 +36,13 @@ const AGENT: Class = Class {
     unused: "SELECT a.id, a.kind, a.heading, a.row_version, NULL,
                     (SELECT count(*) FROM agent_variants v WHERE v.agent_id = a.id)
              FROM agents a
-             WHERE NOT EXISTS (SELECT 1 FROM contributions c WHERE c.agent_id = a.id)
+             WHERE NOT EXISTS (SELECT 1 FROM authority_uses u WHERE u.agent_id = a.id)
                AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)",
     with_records: "SELECT count(*) FROM agents a
-                   WHERE NOT EXISTS (SELECT 1 FROM contributions c WHERE c.agent_id = a.id)
+                   WHERE NOT EXISTS (SELECT 1 FROM authority_uses u WHERE u.agent_id = a.id)
                      AND EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)",
     row: "SELECT row_version, heading FROM agents WHERE id = ?1",
-    in_use: "SELECT 1 FROM contributions WHERE agent_id = ?1 LIMIT 1",
+    in_use: "SELECT 1 FROM authority_uses WHERE agent_id = ?1 LIMIT 1",
     recorded: "SELECT 1 FROM authority_nodes WHERE agent_id = ?1",
     delete: "DELETE FROM agents WHERE id = ?1",
 };

@@ -96,7 +96,7 @@ fn agents(c: &Connection, prefix: &str, limit: usize) -> Result<Vec<AgentSuggest
            OR id IN (SELECT agent_id FROM agent_variants WHERE heading LIKE ?1 ESCAPE '\\')
            ORDER BY heading COLLATE NOCASE, kind LIMIT ?2)
          SELECT id, heading, kind, identity,
-                (SELECT count(DISTINCT work_id) FROM contributions WHERE agent_id = found.id) AS works
+                (SELECT count(DISTINCT work_id) FROM authority_uses WHERE agent_id = found.id) AS works
          FROM found ORDER BY heading COLLATE NOCASE, works DESC, kind, id",
     )?;
     let rows = statement.query_map(params![starts_with(prefix), limit_of(limit)], agent_row)?;
@@ -106,7 +106,7 @@ fn agents(c: &Connection, prefix: &str, limit: usize) -> Result<Vec<AgentSuggest
 fn agents_by_id(c: &Connection, ids: &str) -> Result<Vec<AgentSuggestion>, ReadFailure> {
     let mut statement = c.prepare_cached(
         "SELECT id, heading, kind, identity,
-                (SELECT count(DISTINCT work_id) FROM contributions WHERE agent_id = agents.id)
+                (SELECT count(DISTINCT work_id) FROM authority_uses WHERE agent_id = agents.id)
          FROM agents WHERE id IN (SELECT value FROM json_each(?1))",
     )?;
     let rows = statement.query_map([ids], agent_row)?;

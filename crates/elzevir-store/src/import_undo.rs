@@ -513,7 +513,7 @@ fn give_back(
                 EntityImage::Instance(after),
                 Parts::Instance(parts),
             ) => {
-                whole &= write_instance(connection, before, &parts)?.is_empty();
+                whole &= write_instance(connection, before, &parts, changed.seq)?.is_empty();
                 titled = parts.contains(&InstancePart::Title);
                 source_back(connection, batch, before, after)?;
             }

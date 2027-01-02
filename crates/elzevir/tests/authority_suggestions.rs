@@ -339,7 +339,7 @@ fn authorities_stored_before_the_index_are_queued_once_by_its_migration() {
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
-    assert_eq!(triggers.len(), 22);
+    assert_eq!(triggers.len(), 26);
     for trigger in &triggers {
         connection
             .execute_batch(&format!("DROP TRIGGER {trigger};"))

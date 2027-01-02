@@ -10,7 +10,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 /// `?1` the authority: the Works that name it, each once, by title as the
 /// listing sorts titles.
 const AGENT_WORKS: &str = "SELECT w.id FROM works w
-     WHERE w.id IN (SELECT work_id FROM contributions WHERE agent_id = ?1)
+     WHERE w.id IN (SELECT work_id FROM authority_uses WHERE agent_id = ?1)
      ORDER BY w.sort_key, w.id";
 const SUBJECT_WORKS: &str = "SELECT w.id FROM works w
      WHERE w.id IN (SELECT work_id FROM work_subjects WHERE subject_id = ?1)

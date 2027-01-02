@@ -296,9 +296,11 @@ pub(super) fn described_instance(
                 suggestions: Vec::new(),
                 reading_entries: Vec::new(),
                 online_titles: Vec::new(),
+                contributions: Vec::new(),
             })
         },
     )?;
+    image.contributions = crate::edition_contributions::images(connection, id)?;
     image.identifiers = identifiers(connection, id)?;
     image.notes = notes(connection, id)?;
     image.description = read_description(connection, entity(EntityKind::Instance, id.0))?;

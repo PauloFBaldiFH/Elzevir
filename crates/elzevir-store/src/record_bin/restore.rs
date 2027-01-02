@@ -31,6 +31,7 @@ use crate::catalog::{
     optional_term, record_changed, refused, reindex,
 };
 use crate::courses::lists::{Of, point_back};
+use crate::edition_contributions;
 use crate::shelf_rules::note_passing;
 use crate::statements::store_description;
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -141,7 +142,7 @@ pub(crate) fn restore(tx: &WriteTx<'_>, command: &Restore) -> Checked<CatalogOut
         EntityImage::Hub(hub) => restore_hub(connection, &hub, &mut progress)?,
         EntityImage::Work(work) => restore_work(connection, &work, since, &mut progress)?,
         EntityImage::Instance(instance) => {
-            restore_instance(tx, &instance, &mut progress)?;
+            restore_instance(tx, &instance, since, &mut progress)?;
             restore_items(
                 connection,
                 (instance.id, since),
@@ -248,7 +249,9 @@ fn all_back(tx: &WriteTx<'_>, gone: Vec<EntityRef>) -> Checked<Restored> {
         match image {
             EntityImage::Hub(hub) => restore_hub(connection, &hub, &mut progress)?,
             EntityImage::Work(work) => restore_work(connection, &work, since, &mut progress)?,
-            EntityImage::Instance(instance) => restore_instance(tx, &instance, &mut progress)?,
+            EntityImage::Instance(instance) => {
+                restore_instance(tx, &instance, since, &mut progress)?;
+            }
             EntityImage::Item(mut item) => {
                 item.instance = standing(connection, item.instance)?;
                 let back = restore_item_if_fits(connection, &item, since, &mut progress)?;
@@ -538,6 +541,30 @@ pub(super) fn name_contributors(
     Ok(())
 }
 
+/// Links the contributors of the edition `instance` to the agents that stand for them
+/// (authorities.md, item 96).
+pub(super) fn name_edition_contributors(
+    connection: &Connection,
+    instance: &InstanceImage,
+    since: i64,
+    unfits: &mut Unfits,
+) -> Checked<()> {
+    for (contribution, position) in instance.contributions.iter().zip(0_i64..) {
+        let agent = fitting::agent(connection, &contribution.agent, since, unfits)?;
+        edition_contributions::insert(
+            connection,
+            (instance.id, position),
+            agent,
+            (
+                contribution.role.as_deref(),
+                contribution.role_term.as_deref(),
+            ),
+            &contribution.identifiers,
+        )?;
+    }
+    Ok(())
+}
+
 /// Links the subjects of `work` to the ones that stand for them.
 pub(super) fn name_subjects(
     connection: &Connection,
@@ -595,6 +622,7 @@ pub(super) fn work_of(
 fn restore_instance(
     tx: &WriteTx<'_>,
     instance: &InstanceImage,
+    since: i64,
     progress: &mut Progress,
 ) -> Checked<()> {
     let connection = tx.connection();
@@ -623,6 +651,7 @@ fn restore_instance(
         .map_err(storage)?;
     insert_identifiers(connection, id, &instance.identifiers)?;
     insert_notes(connection, id, &instance.notes)?;
+    name_edition_contributors(connection, instance, since, &mut progress.unfits)?;
     let subject = entity(EntityKind::Instance, id);
     progress.link(subject, &instance.description, &[]);
     restore_origins(connection, instance)?;

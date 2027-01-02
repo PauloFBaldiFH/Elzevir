@@ -16,7 +16,7 @@ use elzevir_domain::catalog::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::authority_impact::{AGENT_WORKS, SUBJECT_WORKS};
+use crate::authority_impact::{AGENT_OWN_WORKS, AGENT_RECORDS, SUBJECT_OWN_WORKS, SUBJECT_RECORDS};
 use crate::authority_own_identifiers as own_identifiers;
 use crate::authority_search_terms as search_terms;
 use crate::catalog::{
@@ -108,7 +108,7 @@ pub(crate) fn update_agent(
         "UPDATE agents SET row_version = row_version + 1 WHERE id = ?1 RETURNING row_version",
         agent.0,
     )?;
-    records_changed(tx, AGENT_WORKS, agent.0)?;
+    records_changed(tx, (AGENT_OWN_WORKS, AGENT_RECORDS), agent.0)?;
     crate::authority_relatives::heading_changed(tx, LinkedAuthority::Agent(agent))?;
     Ok(CatalogOutput::AgentUpdated { agent, row_version })
 }
@@ -212,7 +212,7 @@ pub(crate) fn update_subject(
         "UPDATE subjects SET row_version = row_version + 1 WHERE id = ?1 RETURNING row_version",
         subject.0,
     )?;
-    records_changed(tx, SUBJECT_WORKS, subject.0)?;
+    records_changed(tx, (SUBJECT_OWN_WORKS, SUBJECT_RECORDS), subject.0)?;
     crate::authority_relatives::heading_changed(tx, LinkedAuthority::Subject(subject))?;
     Ok(CatalogOutput::SubjectUpdated {
         subject,
@@ -334,21 +334,25 @@ pub(crate) fn renamed(
     authority: LinkedAuthority,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     match authority {
-        LinkedAuthority::Agent(agent) => records_changed(tx, AGENT_WORKS, agent.0),
-        LinkedAuthority::Subject(subject) => records_changed(tx, SUBJECT_WORKS, subject.0),
+        LinkedAuthority::Agent(agent) => {
+            records_changed(tx, (AGENT_OWN_WORKS, AGENT_RECORDS), agent.0)
+        }
+        LinkedAuthority::Subject(subject) => {
+            records_changed(tx, (SUBJECT_OWN_WORKS, SUBJECT_RECORDS), subject.0)
+        }
     }
 }
 
-/// Every Work `works` (a constant selecting Work ids by `?1`) names and every Instance of
-/// them get a new version, and the Instances are reindexed: open forms are refused
+/// Every Work `works` and every Instance `records` (constants selecting ids by `?1`) name get
+/// a new version, and the Instances are reindexed: open forms are refused
 /// instead of writing the old heading back, and the OPAC cache by version renders again.
 fn records_changed(
     tx: &WriteTx<'_>,
-    works: &'static str,
+    (works, records): (&'static str, &'static str),
     id: i64,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    // `works` is one of the constants above, never input.
+    // Both are constants of `authority_impact`, never input.
     connection
         .execute(
             &format!("UPDATE works SET row_version = row_version + 1 WHERE id IN ({works})"),
@@ -357,9 +361,7 @@ fn records_changed(
         .map_err(StoreError::from)?;
     let instances: Vec<i64> = {
         let mut statement = connection
-            .prepare_cached(&format!(
-                "SELECT id FROM instances WHERE work_id IN ({works}) ORDER BY id"
-            ))
+            .prepare_cached(&format!("SELECT id FROM ({records}) ORDER BY id"))
             .map_err(StoreError::from)?;
         statement
             .query_map(params![id], |row| row.get(0))
@@ -392,34 +394,9 @@ pub(crate) fn link_authority(
             relator,
             identifier,
         } => {
-            let linked = exists_with(
-                connection,
-                "SELECT 1 FROM contributions c JOIN agents a ON a.id = c.agent_id
-                 LEFT JOIN terms t ON t.id = c.role
-                 WHERE c.work_id = ?1 AND a.kind = ?2 AND a.heading = ?3
-                   AND coalesce(t.code, '') = coalesce(?4, '')",
-                params![work.0, kind.code(), heading, relator],
-            )?;
-            if linked {
-                return Err(refused(CatalogRefusal::AlreadyLinked(heading.clone())));
-            }
-            let contribution = NewContribution {
-                kind: *kind,
-                heading: heading.clone(),
-                role: relator.clone(),
-                role_term: None,
-                primary: false,
-                name_parts: Vec::new(),
-                identifiers: authority_record(identifier.as_deref()),
-                authority: None,
-            };
-            let next = next_position(
-                connection,
-                "SELECT coalesce(max(position) + 1, 0) FROM contributions WHERE work_id = ?1",
-                work.0,
-            )?;
-            check(tx, Some(work.0), std::slice::from_ref(&contribution), &[])?;
-            link_contributions_at(connection, work.0, next, &[contribution])?;
+            let identifier = identifier.as_deref();
+            let contribution = contribution(*kind, heading, relator.as_ref(), identifier);
+            link_to_work(tx, work, &contribution)?;
         }
         AuthorityRole::Subject {
             kind,
@@ -427,17 +404,6 @@ pub(crate) fn link_authority(
             thesaurus,
             identifier,
         } => {
-            let linked = exists_with(
-                connection,
-                "SELECT 1 FROM work_subjects w JOIN subjects s ON s.id = w.subject_id
-                 LEFT JOIN terms t ON t.id = s.thesaurus
-                 WHERE w.work_id = ?1 AND s.kind = ?2 AND s.heading = ?3
-                   AND coalesce(t.code, '') = coalesce(?4, '')",
-                params![work.0, kind.code(), heading, thesaurus],
-            )?;
-            if linked {
-                return Err(refused(CatalogRefusal::AlreadyLinked(heading.clone())));
-            }
             let subject = NewSubject {
                 kind: *kind,
                 heading: heading.clone(),
@@ -448,13 +414,23 @@ pub(crate) fn link_authority(
                 identifiers: authority_record(identifier.as_deref()),
                 authority: None,
             };
-            let next = next_position(
-                connection,
-                "SELECT coalesce(max(position) + 1, 0) FROM work_subjects WHERE work_id = ?1",
-                work.0,
-            )?;
-            check(tx, Some(work.0), &[], std::slice::from_ref(&subject))?;
-            link_subjects_at(connection, work.0, next, &[subject])?;
+            link_subject_to_work(tx, work, &subject)?;
+        }
+        AuthorityRole::EditionContribution {
+            instance,
+            kind,
+            heading,
+            relator,
+            identifier,
+        } => {
+            let identifier = identifier.as_deref();
+            let contribution = contribution(*kind, heading, relator.as_ref(), identifier);
+            let row_version =
+                crate::edition_contributions::link(tx, work, *instance, &contribution)?;
+            return Ok(CatalogOutput::InstanceUpdated {
+                instance: *instance,
+                row_version,
+            });
         }
         AuthorityRole::PublicationPlace { instance, heading } => {
             return publication_place(tx, link.work, *instance, heading);
@@ -479,6 +455,85 @@ pub(crate) fn link_authority(
         record_changed(tx, InstanceId(instance))?;
     }
     Ok(CatalogOutput::WorkUpdated { work, row_version })
+}
+
+/// The contribution a link writes: never the main entry.
+fn contribution(
+    kind: AgentKind,
+    heading: &str,
+    relator: Option<&String>,
+    identifier: Option<&str>,
+) -> NewContribution {
+    NewContribution {
+        kind,
+        heading: heading.to_owned(),
+        role: relator.cloned(),
+        role_term: None,
+        primary: false,
+        name_parts: Vec::new(),
+        identifiers: authority_record(identifier),
+        authority: None,
+    }
+}
+
+/// `contribution` after the other contributors of `work`, unless it has that one.
+fn link_to_work(
+    tx: &WriteTx<'_>,
+    work: WorkId,
+    contribution: &NewContribution,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let (kind, heading, role) = (contribution.kind, &contribution.heading, &contribution.role);
+    let linked = exists_with(
+        connection,
+        "SELECT 1 FROM contributions c JOIN agents a ON a.id = c.agent_id
+         LEFT JOIN terms t ON t.id = c.role
+         WHERE c.work_id = ?1 AND a.kind = ?2 AND a.heading = ?3
+           AND coalesce(t.code, '') = coalesce(?4, '')",
+        params![work.0, kind.code(), heading, role],
+    )?;
+    if linked {
+        return Err(refused(CatalogRefusal::AlreadyLinked(heading.clone())));
+    }
+    let next = next_position(
+        connection,
+        "SELECT coalesce(max(position) + 1, 0) FROM contributions WHERE work_id = ?1",
+        work.0,
+    )?;
+    let contributions = std::slice::from_ref(contribution);
+    check(tx, Some(work.0), contributions, &[])?;
+    link_contributions_at(connection, work.0, next, contributions)?;
+    Ok(())
+}
+
+/// `subject` after the other subjects of `work`, unless it has that one.
+fn link_subject_to_work(
+    tx: &WriteTx<'_>,
+    work: WorkId,
+    subject: &NewSubject,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let (kind, heading, thesaurus) = (subject.kind, &subject.heading, &subject.thesaurus);
+    let linked = exists_with(
+        connection,
+        "SELECT 1 FROM work_subjects w JOIN subjects s ON s.id = w.subject_id
+         LEFT JOIN terms t ON t.id = s.thesaurus
+         WHERE w.work_id = ?1 AND s.kind = ?2 AND s.heading = ?3
+           AND coalesce(t.code, '') = coalesce(?4, '')",
+        params![work.0, kind.code(), heading, thesaurus],
+    )?;
+    if linked {
+        return Err(refused(CatalogRefusal::AlreadyLinked(heading.clone())));
+    }
+    let next = next_position(
+        connection,
+        "SELECT coalesce(max(position) + 1, 0) FROM work_subjects WHERE work_id = ?1",
+        work.0,
+    )?;
+    let subjects = std::slice::from_ref(subject);
+    check(tx, Some(work.0), &[], subjects)?;
+    link_subjects_at(connection, work.0, next, subjects)?;
+    Ok(())
 }
 
 /// The `$0` of an authority approved from a source, if any (fontes-de-autoridade.md,
@@ -603,10 +658,12 @@ impl AuthorityReader for ElzevirStore {
             .read(|c| {
                 c.query_row(
                     "SELECT kind, heading, row_version,
-                            (SELECT count(DISTINCT work_id) FROM contributions
+                            (SELECT count(DISTINCT work_id) FROM authority_uses
                              WHERE agent_id = agents.id),
-                            (SELECT count(*) FROM instances WHERE work_id IN
-                                (SELECT work_id FROM contributions WHERE agent_id = agents.id))
+                            (SELECT count(DISTINCT i.id) FROM authority_uses u
+                             JOIN instances i ON i.work_id = u.work_id
+                                             AND coalesce(u.instance_id, i.id) = i.id
+                             WHERE u.agent_id = agents.id)
                      FROM agents WHERE id = ?1",
                     params![id.0],
                     |row| {
@@ -642,6 +699,10 @@ impl AuthorityReader for ElzevirStore {
                         "SELECT DISTINCT i.kind, i.value FROM contribution_identifiers i
                          JOIN contributions c ON c.work_id = i.work_id
                                              AND c.position = i.contribution
+                         WHERE c.agent_id = ?1
+                         UNION SELECT i.kind, i.value FROM instance_contribution_identifiers i
+                         JOIN instance_contributions c ON c.instance_id = i.instance_id
+                                                      AND c.position = i.contribution
                          WHERE c.agent_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
                          JOIN authority_nodes n ON n.id=i.node_id WHERE n.agent_id=?1
                          UNION SELECT kind, value FROM agent_own_identifiers WHERE agent_id = ?1

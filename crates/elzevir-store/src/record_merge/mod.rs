@@ -83,7 +83,7 @@ pub(crate) fn merge_instances(tx: &WriteTx<'_>, merge: &InstanceMerge) -> Checke
     let number = host_links::stored_number(connection, absorbed.0)?;
     let owners = host_links::owners(connection, absorbed.0, number.as_ref())?;
     let parts = instance_parts(&before, &merged);
-    write_instance(connection, &merged, &parts)?;
+    write_instance(connection, &merged, &parts, tx.audit_seq())?;
     crate::opac_rules::remember_visibility(connection, absorbed).map_err(StoreError::from)?;
     let queue = moving::queues(connection, kept, absorbed)?;
     let moved = moving::to_kept(connection, kept, absorbed)?;

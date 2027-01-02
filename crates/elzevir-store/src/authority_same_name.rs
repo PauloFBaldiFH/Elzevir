@@ -135,7 +135,7 @@ pub(crate) fn works(
     for (other, _) in others(connection, authority, name_of(&heading))? {
         let (sql, id) = match other {
             LinkedAuthority::Agent(id) => (
-                "SELECT work_id FROM contributions WHERE agent_id = ?1",
+                "SELECT work_id FROM authority_uses WHERE agent_id = ?1",
                 id.0,
             ),
             LinkedAuthority::Subject(id) => (

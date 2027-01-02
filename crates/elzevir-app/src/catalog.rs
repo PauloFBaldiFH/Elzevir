@@ -282,6 +282,21 @@ pub enum AuthorityRole {
         #[serde(default)]
         identifier: Option<String>,
     },
+    /// A contributor of one Instance of the Work (`bf:contribution` of a `bf:Instance`),
+    /// such as who illustrated only that edition (authorities.md, items 90 to 97).
+    EditionContribution {
+        /// The Instance, which must be of the Work.
+        instance: InstanceId,
+        /// The kind of agent.
+        kind: AgentKind,
+        /// Its authorized heading.
+        heading: String,
+        /// The relator code, such as `ill`.
+        relator: Option<String>,
+        /// The control number of the authority record it was approved from, kept as `$0`.
+        #[serde(default)]
+        identifier: Option<String>,
+    },
     /// The place of publication of one Instance of the Work (`bf:place` of its
     /// `bf:provisionActivity`): only a place.
     PublicationPlace {
@@ -1253,6 +1268,8 @@ pub enum CatalogOutput {
     AuthorityUnlinked {
         /// The Works, in the order of the command.
         works: Vec<WorkId>,
+        /// The Instances whose own link went, in the order of the command.
+        editions: Vec<InstanceId>,
     },
     /// Two authorities were merged into `kept`.
     AuthoritiesMerged {

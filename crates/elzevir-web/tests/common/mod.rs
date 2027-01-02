@@ -693,6 +693,7 @@ fn link_read(
 ) -> Result<i64, elzevir_app::editing::EditFailed> {
     use elzevir_app::catalog::{AuthorityRole as Role, CatalogRefusal};
     let (Role::Contribution { heading, .. }
+    | Role::EditionContribution { heading, .. }
     | Role::Subject { heading, .. }
     | Role::PublicationPlace { heading, .. }) = &link.role;
     if heading == "Linked" {
@@ -714,6 +715,9 @@ fn unlink_read(
 ) -> Result<i64, elzevir_app::editing::EditFailed> {
     use elzevir_app::catalog::CatalogRefusal;
     use elzevir_app::editing::EditFailed;
+    if let ([], Some(first)) = (unlink.works.as_slice(), unlink.editions.first()) {
+        return Ok(i64::from(first.version == 4));
+    }
     let Some(first) = unlink.works.first() else {
         return Err(EditFailed::Refused(CatalogRefusal::NothingToUnlink));
     };
@@ -1131,6 +1135,30 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
                 "Assis, Machado de, 1839-1908",
                 true,
             ),
+            // Named only by one edition of the first Work.
+            LinkedAuthority::Agent(id) if id.0 == 3 => {
+                return Ok(Some(elzevir_app::authority_unlink::UnlinkingAuthority {
+                    kind: UnlinkingKind::Agent(elzevir_domain::catalog::AgentKind::Person),
+                    heading: "Ramos, Ana".to_owned(),
+                    works: vec![UnlinkingWork {
+                        work: WorkId(1),
+                        version: 1,
+                        title: "Dom Casmurro".to_owned(),
+                        roles: Vec::new(),
+                        main: false,
+                        instances: 2,
+                        named: false,
+                        editions: vec![elzevir_app::authority_unlink::UnlinkingEdition {
+                            instance: InstanceId(10),
+                            version: 4,
+                            title: "Dom Casmurro".to_owned(),
+                            edition: Some("2nd ed.".to_owned()),
+                            date: Some("1900".to_owned()),
+                            roles: vec!["translator".to_owned()],
+                        }],
+                    }],
+                }));
+            }
             LinkedAuthority::Subject(id) if id.0 == 1 => (
                 UnlinkingKind::Subject(elzevir_domain::catalog::SubjectKind::Topic),
                 "Romance brasileiro",
@@ -1155,6 +1183,8 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
                 roles: if agent { roles } else { Vec::new() },
                 main,
                 instances: 2,
+                named: true,
+                editions: Vec::new(),
             })
         };
         Ok(Some(elzevir_app::authority_unlink::UnlinkingAuthority {
@@ -2069,6 +2099,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         },
         Edit::Unlink(unlink) => CatalogOutput::AuthorityUnlinked {
             works: unlink.works.iter().map(|w| w.work).collect(),
+            editions: unlink.editions.iter().map(|e| e.instance).collect(),
         },
         Edit::NameInWork(change) => work_updated(change.work.work),
         Edit::Merge(merge) => merged(merge),

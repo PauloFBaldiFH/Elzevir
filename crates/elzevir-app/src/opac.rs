@@ -538,6 +538,11 @@ pub fn family<L: CatalogListing + ?Sized>(
     for work in &mut family.works {
         work.instances.retain(|instance| instance.is_seen(sight));
         for instance in &mut work.instances {
+            // Who contributed to one edition is on the staff canvas only (authorities.md,
+            // item 93).
+            instance.agents.clear();
+        }
+        for instance in &mut work.instances {
             instance
                 .items
                 .retain(|item| sight.sees_item(item.opac_hidden));

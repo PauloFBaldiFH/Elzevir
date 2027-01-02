@@ -26,7 +26,7 @@ use elzevir_app::field_search::FieldQuery;
 use elzevir_app::items::ItemGridSource;
 use elzevir_app::listing::{
     self, CatalogListing, FamilyCursor, FamilyHead, FamilyRow, InstanceRow, ItemPill, Match,
-    OwnItems, Scan, SignalCount, WorkRow,
+    OwnItems, Scan, ShownAgent, SignalCount, WorkRow,
 };
 use elzevir_app::quality_rules::QualityRules;
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
@@ -1295,38 +1295,77 @@ fn joined(t: &I18n, roles: &[String]) -> Option<String> {
     (!roles.is_empty()).then(|| names.collect::<Vec<_>>().join(", "))
 }
 
-/// The cords from a Work's authorities: its main entry, other contributors and subjects,
-/// each given its block in `column` once, whichever Works name it (listing.md, item 45j).
-fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) -> Vec<Cord> {
-    let mut cords = Vec::new();
-    let mut add = |fields: Option<String>, line: AuthorityLine, says: CordRole| {
-        let known = column
-            .iter()
-            .find(|a| a.subject == line.subject && a.name == line.name && a.fields == fields)
-            .map(|known| known.key);
-        let key = known.unwrap_or_else(|| {
-            let key = column.len();
-            column.push(AuthorityLine {
-                key,
-                fields,
-                ..line
-            });
-            key
+/// The cord to the block of `line` in `column`, added there when it has none yet.
+fn cord_to(
+    column: &mut Vec<AuthorityLine>,
+    fields: Option<String>,
+    line: AuthorityLine,
+    says: CordRole,
+) -> Cord {
+    let known = column
+        .iter()
+        .find(|a| a.subject == line.subject && a.name == line.name && a.fields == fields)
+        .map(|known| known.key);
+    let key = known.unwrap_or_else(|| {
+        let key = column.len();
+        column.push(AuthorityLine {
+            key,
+            fields,
+            ..line
         });
-        cords.push(Cord {
-            node: format!("a{key}"),
-            label_key: says.label_key,
-            lacks_role: says.contribution && says.role.is_none(),
-            role: says.role,
-        });
-    };
-    let agent_line = |name: &str, kind: AgentKind| AuthorityLine {
+        key
+    });
+    Cord {
+        node: format!("a{key}"),
+        label_key: says.label_key,
+        lacks_role: says.contribution && says.role.is_none(),
+        role: says.role,
+    }
+}
+
+fn agent_line(name: &str, kind: AgentKind) -> AuthorityLine {
+    AuthorityLine {
         key: 0,
         name: name.to_owned(),
         fields: None,
         pill_key: "staff-badge-agent",
         subject: false,
         icon: agent_icon(kind),
+    }
+}
+
+/// A contributor that is not the main entry: where its block edits it, the block, and what
+/// its cord says.
+fn contributor(agent: &ShownAgent, t: &I18n) -> (Option<String>, AuthorityLine, CordRole) {
+    (
+        Some(format!("/equipe/acervo/autoridade/{}/campos", agent.id.0)),
+        agent_line(&agent.heading, agent.kind),
+        CordRole {
+            label_key: "staff-cord-contributor",
+            role: joined(t, &agent.roles),
+            contribution: true,
+        },
+    )
+}
+
+/// The cords from the contributors of one edition (authorities.md, item 93).
+fn edition_cords(instance: &InstanceRow, column: &mut Vec<AuthorityLine>, t: &I18n) -> Vec<Cord> {
+    instance
+        .agents
+        .iter()
+        .map(|agent| {
+            let (fields, line, says) = contributor(agent, t);
+            cord_to(column, fields, line, says)
+        })
+        .collect()
+}
+
+/// The cords from a Work's authorities: its main entry, other contributors and subjects,
+/// each given its block in `column` once, whichever Works name it (listing.md, item 45j).
+fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) -> Vec<Cord> {
+    let mut cords = Vec::new();
+    let mut add = |fields: Option<String>, line: AuthorityLine, says: CordRole| {
+        cords.push(cord_to(column, fields, line, says));
     };
     if let Some((kind, name)) = &work.main_contributor {
         let fields = work
@@ -1344,16 +1383,8 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) ->
         add(fields, agent_line(name, *kind), says);
     }
     for agent in &work.other_agents {
-        let fields = Some(format!("/equipe/acervo/autoridade/{}/campos", agent.id.0));
-        add(
-            fields,
-            agent_line(&agent.heading, agent.kind),
-            CordRole {
-                label_key: "staff-cord-contributor",
-                role: joined(t, &agent.roles),
-                contribution: true,
-            },
-        );
+        let (fields, line, says) = contributor(agent, t);
+        add(fields, line, says);
     }
     for subject in &work.subjects {
         let line = AuthorityLine {
@@ -1403,7 +1434,11 @@ pub(crate) fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n, today: D
                 });
             }
             cords.extend(authority_cords(work, &mut authorities, t));
-            work_line(work, cords, codes, (t, today))
+            let mut line = work_line(work, cords, codes, (t, today));
+            for (shown, instance) in line.instances.iter_mut().zip(&work.instances) {
+                shown.cords = edition_cords(instance, &mut authorities, t);
+            }
+            line
         })
         .collect();
     let instances = || row.works.iter().flat_map(|work| work.instances.iter());
@@ -1504,6 +1539,7 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n, today: Dat
     );
     InstanceLine {
         id: instance.id.0,
+        cords: Vec::new(),
         title: instance.title.clone(),
         edition: instance.edition.clone(),
         imprint,

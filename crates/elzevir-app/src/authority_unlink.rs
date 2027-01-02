@@ -2,7 +2,7 @@
 //! Unlinking a shared authority from Works (docs/specs/catalog/authorities.md, items 17
 //! to 27): the Works lose their edge to the agent or subject, which stays.
 
-use elzevir_domain::catalog::{AgentId, AgentKind, SubjectId, SubjectKind, WorkId};
+use elzevir_domain::catalog::{AgentId, AgentKind, InstanceId, SubjectId, SubjectKind, WorkId};
 use serde::{Deserialize, Serialize};
 
 /// Most Works one dialog lists and one command unlinks (item 17).
@@ -35,6 +35,18 @@ pub struct AuthorityUnlink {
     pub authority: LinkedAuthority,
     /// The Works, each once.
     pub works: Vec<UnlinkedWork>,
+    /// The Instances whose own link goes, each once (item 95).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub editions: Vec<UnlinkedEdition>,
+}
+
+/// An Instance to unlink the agent from, at the `row_version` the dialog read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnlinkedEdition {
+    /// The Instance.
+    pub instance: InstanceId,
+    /// Its `row_version` when the dialog read it.
+    pub version: i64,
 }
 
 /// A Work as the unlink dialog lists it (item 18).
@@ -53,6 +65,27 @@ pub struct UnlinkingWork {
     pub main: bool,
     /// How many Instances it has: the records the unlink reindexes.
     pub instances: usize,
+    /// Whether the Work itself names the authority, and not only an Instance of it.
+    pub named: bool,
+    /// Its Instances that name the agent, in id order (item 95).
+    pub editions: Vec<UnlinkingEdition>,
+}
+
+/// An Instance that names the agent, as the dialogs list it (item 95).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnlinkingEdition {
+    /// The Instance.
+    pub instance: InstanceId,
+    /// Its `row_version`, sent back with the command.
+    pub version: i64,
+    /// Its title.
+    pub title: String,
+    /// Its edition statement.
+    pub edition: Option<String>,
+    /// Its date of publication.
+    pub date: Option<String>,
+    /// The roles the agent has in it, each once, in order.
+    pub roles: Vec<String>,
 }
 
 /// The authority and the Works that name it, as the unlink dialog shows them.

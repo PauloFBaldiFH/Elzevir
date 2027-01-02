@@ -1948,6 +1948,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("submissions/decisions.sql"),
     // 531: what a message to who sent a work says of it (the same, item 21).
     include_str!("submissions/notices.sql"),
+    // 532: the contributors of one edition (authorities.md, items 90 to 97).
+    include_str!("instance_contributions.sql"),
 ];
 
 /// The migration that creates `match_keys`.

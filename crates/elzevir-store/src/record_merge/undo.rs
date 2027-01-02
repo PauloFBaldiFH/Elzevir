@@ -138,7 +138,7 @@ fn instances(tx: &WriteTx<'_>, merge: &Merge) -> Checked<CatalogOutput> {
     let parts = instance_parts(&manifest.before, &manifest.after);
     add(
         &mut unfit,
-        write_instance(connection, &manifest.before, &parts)?,
+        write_instance(connection, &manifest.before, &parts, merge.deletion)?,
     );
     refresh_identifier_keys(
         connection,

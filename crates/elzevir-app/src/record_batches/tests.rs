@@ -112,6 +112,7 @@ fn instance() -> InstanceImage {
         opac_hidden: false,
         identifiers: Vec::new(),
         notes: vec![note("Doado em 1999", Some(NoteVisibility::Staff))],
+        contributions: Vec::new(),
         description: Description::default(),
         linking_entries_read: true,
         match_keys: Vec::new(),

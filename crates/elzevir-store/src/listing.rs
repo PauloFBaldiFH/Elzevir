@@ -495,22 +495,51 @@ fn subjects_of(
 
 /// The contributors of these Works, by Work, in contribution order.
 fn agents_of(c: &Connection, works: &[i64]) -> Result<BTreeMap<i64, Vec<ShownAgent>>, ReadFailure> {
-    const ROLE: &str = role_said!("contributions", "terms");
+    grouped_agents(
+        c,
+        concat!(
+            "SELECT work_id, agents.id, agents.kind, agents.heading, ",
+            role_said!("contributions", "terms"),
+            " FROM contributions
+              JOIN agents ON agents.id = contributions.agent_id
+              LEFT JOIN terms ON terms.id = contributions.role
+              WHERE work_id IN ($ids) ORDER BY work_id, position"
+        ),
+        works,
+    )
+}
+
+/// The contributors of these editions, by Instance, in order (authorities.md, item 93).
+fn edition_agents_of(
+    c: &Connection,
+    editions: &[i64],
+) -> Result<BTreeMap<i64, Vec<ShownAgent>>, ReadFailure> {
+    grouped_agents(
+        c,
+        concat!(
+            "SELECT instance_id, agents.id, agents.kind, agents.heading, ",
+            role_said!("instance_contributions", "terms"),
+            " FROM instance_contributions
+              JOIN agents ON agents.id = instance_contributions.agent_id
+              LEFT JOIN terms ON terms.id = instance_contributions.role
+              WHERE instance_id IN ($ids) ORDER BY instance_id, position"
+        ),
+        editions,
+    )
+}
+
+/// The agents `sql` reads for `owners`, whose place in it is `$ids`.
+fn grouped_agents(
+    c: &Connection,
+    sql: &str,
+    owners: &[i64],
+) -> Result<BTreeMap<i64, Vec<ShownAgent>>, ReadFailure> {
     let mut grouped: BTreeMap<i64, Vec<ShownAgent>> = BTreeMap::new();
-    if works.is_empty() {
+    if owners.is_empty() {
         return Ok(grouped);
     }
-    let sql = format!(
-        "SELECT work_id, agents.id, agents.kind, agents.heading,
-                {ROLE}
-         FROM contributions
-         JOIN agents ON agents.id = contributions.agent_id
-         LEFT JOIN terms ON terms.id = contributions.role
-         WHERE work_id IN ({}) ORDER BY work_id, position",
-        placeholders(works.len())
-    );
-    let mut statement = c.prepare(&sql)?;
-    let mut rows = statement.query(params_from_iter(works))?;
+    let mut statement = c.prepare(&sql.replace("$ids", &placeholders(owners.len())))?;
+    let mut rows = statement.query(params_from_iter(owners))?;
     while let Some(row) = rows.next()? {
         let code: u8 = row.get(2)?;
         let kind = AgentKind::from_code(code).ok_or(ReadFailure::UnknownCode {
@@ -533,15 +562,18 @@ fn share_agents(work: &mut FamilyWork, agents: Vec<ShownAgent>) {
     for agent in agents {
         if Some(agent.id) == work.main_agent {
             add_roles(&mut work.main_roles, agent.roles);
-        } else if let Some(known) = work
-            .other_agents
-            .iter_mut()
-            .find(|known| known.id == agent.id)
-        {
-            add_roles(&mut known.roles, agent.roles);
         } else {
-            work.other_agents.push(agent);
+            share_agent(&mut work.other_agents, agent);
         }
+    }
+}
+
+/// Adds `agent` to `shown`, or its roles to the one already there.
+fn share_agent(shown: &mut Vec<ShownAgent>, agent: ShownAgent) {
+    if let Some(known) = shown.iter_mut().find(|known| known.id == agent.id) {
+        add_roles(&mut known.roles, agent.roles);
+    } else {
+        shown.push(agent);
     }
 }
 
@@ -597,6 +629,7 @@ fn instances_of(
                 material: Material::default(),
                 isbn: row.get(7)?,
                 items: Vec::new(),
+                agents: Vec::new(),
                 opac_hidden: flagged,
                 elsewhere: 0,
                 hidden_by_rule: row.get::<_, bool>(11)? && !flagged,
@@ -605,7 +638,11 @@ fn instances_of(
     }
     let ids: Vec<i64> = found.iter().map(|(_, instance)| instance.id.0).collect();
     let mut items = items_of(c, &ids)?;
+    let mut agents = edition_agents_of(c, &ids)?;
     for (work, mut instance) in found {
+        for agent in agents.remove(&instance.id.0).unwrap_or_default() {
+            share_agent(&mut instance.agents, agent);
+        }
         let described = |entity, id| read_description(c, EntityRef { entity, id });
         let edition = described(EntityKind::Instance, instance.id.0)?;
         instance.material = material_of(&described(EntityKind::Work, work)?, &edition);

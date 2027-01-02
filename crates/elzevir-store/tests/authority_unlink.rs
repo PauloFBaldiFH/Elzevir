@@ -201,7 +201,11 @@ fn unlink(
         .collect();
     submit(
         store,
-        CatalogCommand::UnlinkAuthority(Box::new(AuthorityUnlink { authority, works })),
+        CatalogCommand::UnlinkAuthority(Box::new(AuthorityUnlink {
+            authority,
+            works,
+            editions: Vec::new(),
+        })),
     )
 }
 
@@ -227,7 +231,10 @@ fn an_added_contributor_goes_with_its_identifiers_and_the_agent_stays() {
 
     assert_eq!(
         output,
-        WriteOutput::Catalog(CatalogOutput::AuthorityUnlinked { works: vec![work] })
+        WriteOutput::Catalog(CatalogOutput::AuthorityUnlinked {
+            works: vec![work],
+            editions: Vec::new()
+        })
     );
     assert_eq!(
         headings(&store, work),
@@ -321,7 +328,8 @@ fn a_subject_shared_by_two_works_leaves_both_in_one_command() {
     assert_eq!(
         output,
         WriteOutput::Catalog(CatalogOutput::AuthorityUnlinked {
-            works: vec![second, first]
+            works: vec![second, first],
+            editions: Vec::new(),
         })
     );
     for work in [first, second] {
@@ -388,6 +396,7 @@ fn a_refusal_writes_nothing() {
                 work: first,
                 version: before - 1,
             }],
+            editions: Vec::new(),
         })),
     );
     assert!(matches!(

@@ -122,6 +122,7 @@ mod donors;
 mod due_notices;
 mod due_preview;
 mod editing;
+mod edition_contributions;
 mod editor;
 mod effects;
 mod elsewhere;

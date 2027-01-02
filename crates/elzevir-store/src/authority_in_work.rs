@@ -7,7 +7,7 @@ use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::authority_merge::{merge_contributions, merge_subjects};
+use crate::authority_merge::{OF_WORK, merge_contributions, merge_subjects};
 use crate::authority_unlink::{changed, named_by};
 use crate::catalog::refused;
 use crate::next_id::next_id;
@@ -113,7 +113,9 @@ pub(crate) fn name_in_work(
         .execute(class.forget, params![work.0, from])
         .map_err(StoreError::from)?;
     match change.authority {
-        LinkedAuthority::Agent(_) => merge_contributions(connection, work, from, into)?,
+        LinkedAuthority::Agent(_) => {
+            merge_contributions(connection, &OF_WORK, work.0, from, into)?;
+        }
         LinkedAuthority::Subject(_) => merge_subjects(connection, work, from, into)?,
     }
     let row_version = changed(tx, work)?;
