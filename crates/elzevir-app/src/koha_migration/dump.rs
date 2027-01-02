@@ -447,6 +447,12 @@ pub(super) enum Table {
     RotationStages,
     /// `stockrotationitems` (the same item).
     RotationItems,
+    /// `housebound_profile` (home-delivery.md, item 18).
+    HomeProfiles,
+    /// `housebound_role` (the same item).
+    HomeHelpers,
+    /// `housebound_visit` (the same item).
+    HomeVisits,
     /// `library_float_limits` (rotation.md, item 26).
     ItemLimits,
     /// `account_debit_types_branches`, which sell each article (sales.md, item 23).
@@ -1049,6 +1055,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "OAI-PMH:HarvestEmailReport",
     "UseBranchTransferLimits",
     "StockRotation",
+    "HouseboundModule",
     "BranchTransferLimitsType",
     "StaticHoldsQueueWeight",
     "ChildNeedsGuarantor",
@@ -1203,6 +1210,28 @@ impl Table {
             ],
             Self::RotationItems => &["itemnumber_id", "stage_id", "indemand", "fresh"],
             Self::ItemLimits => &["branchcode", "itemtype", "float_limit"],
+            Self::HomeProfiles => &[
+                "borrowernumber",
+                "day",
+                "frequency",
+                "fav_itemtypes",
+                "fav_subjects",
+                "fav_authors",
+                "notes",
+            ],
+            Self::HomeHelpers => &[
+                "borrowernumber_id",
+                "housebound_chooser",
+                "housebound_deliverer",
+            ],
+            Self::HomeVisits => &[
+                "id",
+                "borrowernumber",
+                "appointment_date",
+                "day_segment",
+                "chooser_brwnumber",
+                "deliverer_brwnumber",
+            ],
             Self::OverlayRules => &[
                 "id", "tag", "module", "filter", "add", "append", "remove", "delete",
             ],
@@ -1661,6 +1690,7 @@ impl Table {
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
             Self::Borrowers
+            | Self::HomeProfiles
             | Self::Debarments
             | Self::Messages
             | Self::PolicyAnswers
@@ -1692,6 +1722,7 @@ impl Table {
             Self::Rotations => "rota_id",
             Self::RotationStages => "stage_id",
             Self::RotationItems => "itemnumber_id",
+            Self::HomeHelpers => "borrowernumber_id",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
             Self::CoverImages => "imagenumber",
@@ -1768,6 +1799,7 @@ impl Table {
             | Self::BranchGroups
             | Self::OverlayRules
             | Self::ArticleRequests
+            | Self::HomeVisits
             | Self::Tickets => "id",
         }
     }
@@ -1978,6 +2010,9 @@ fn module_table(name: &str) -> Option<Table> {
         "stockrotationstages" => Some(Table::RotationStages),
         "stockrotationitems" => Some(Table::RotationItems),
         "library_float_limits" => Some(Table::ItemLimits),
+        "housebound_profile" => Some(Table::HomeProfiles),
+        "housebound_role" => Some(Table::HomeHelpers),
+        "housebound_visit" => Some(Table::HomeVisits),
         "bookings" => Some(Table::Bookings),
         "item_bundles" => Some(Table::ItemBundles),
         "item_groups" => Some(Table::ItemGroups),

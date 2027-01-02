@@ -163,6 +163,13 @@ pub enum VendorChangeRefusal {
         /// How many name it.
         count: u64,
     },
+    /// Connections by EDIFACT are with the vendor, so it cannot be deleted
+    /// (docs/specs/acquisitions/edifact.md, item 27).
+    #[error("{count} connections are with the vendor")]
+    HasEdi {
+        /// How many are.
+        count: u64,
+    },
     /// The currency registry has no such currency (item 15).
     #[error("there is no currency {0}")]
     UnknownCurrency(CurrencyCode),
@@ -209,6 +216,7 @@ impl VendorChangeRefusal {
             Self::HasBaskets { .. } => "vendor-error-has-baskets",
             Self::HasInvoices { .. } => "vendor-error-has-invoices",
             Self::HasOnline { .. } => "vendor-error-has-online",
+            Self::HasEdi { .. } => "vendor-error-has-edi",
             Self::UnknownCurrency(_) => "vendor-error-unknown-currency",
             Self::ArchivedCurrency(_) => "vendor-error-archived-currency",
             Self::UnlistedPaymentMethod => "vendor-error-unlisted-payment-method",

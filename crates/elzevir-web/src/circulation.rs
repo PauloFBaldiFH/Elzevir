@@ -1254,6 +1254,7 @@ pub(crate) async fn page(
         may_merge: session.identity.can(Permission::MergePatrons),
         may_restrict: session.identity.can(Permission::ManageRestrictions),
         may_discharge: beside.may_discharge,
+        at_home: crate::home_delivery::offered(state, session),
         serial_alerts: beside.serial_alerts,
         bookings: beside.bookings,
         routing_lists: beside.routing_lists,

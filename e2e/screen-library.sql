@@ -75,6 +75,12 @@ INSERT INTO circulation_rules (kind, value) VALUES ('article_requests', 'yes');
 INSERT INTO interlibrary_requests (id, direction, kind, state, patron_id, branch_id, title, container, searched, asked_on, shelf)
   SELECT 100 + i, 'ours', 'copy', 'asked', 1, 1, 'Fictional article ' || i, 'Fictional journal', 'fictional article ' || i || ' fictional journal', '2026-12-10', 1 FROM n WHERE i <= 60;
 INSERT INTO article_copies (request_id, instance_id, title, format) SELECT 100 + i, 1, 'Fictional journal', 'paper' FROM n WHERE i <= 60;
+-- Books taken to patrons at home, and who takes them.
+INSERT INTO home_delivery_profiles (patron_id, weekday, weeks, materials, subjects, authors, note, agreed_on, until)
+  SELECT i, 5, 2, 'Large print', 'Fictional gardens', '', 'Fictional gate', date('now'), date('now', '+300 days') FROM n WHERE i <= 60;
+INSERT INTO home_delivery_helpers (patron_id, chooses, delivers) SELECT i, 1, 1 FROM n WHERE i BETWEEN 61 AND 120;
+INSERT INTO home_delivery_visits (id, patron_id, day, part) SELECT i, i, date('now', '+2 days'), 'morning' FROM n WHERE i <= 60;
+INSERT INTO home_delivery_visit_helpers (visit_id, task, patron_id) VALUES (1, 'choose', 61), (1, 'deliver', 62);
 INSERT INTO online_agreements (id, name, description, state, closed_because, intent, is_perpetual, note)
   SELECT i, 'Fictional agreement ' || i, '', 'active', '', 'review', 0, '' FROM n WHERE i <= 60;
 INSERT INTO online_agreement_periods (agreement_id, position, start_day, end_day, notice_day, note)
@@ -110,6 +116,12 @@ INSERT INTO offline_lines (id, file_id, identity, branch_id, made_at, act, card,
 
 -- Acquisitions.
 INSERT INTO vendors (id, name, active, notes) SELECT i, 'Fictional Books ' || i, 1, '' FROM n WHERE i <= 60;
+-- A connection with a vendor by EDIFACT, with messages that wait, and one with none yet.
+INSERT INTO edi_connections (id, description, vendor_id, code, given_by, quotes, responses, invoices, is_on)
+  VALUES (1, 'Fictional connection', 1, 'LIV', '91', 0, 1, 0, 1), (2, 'Fictional connection with no message', 2, 'LIV2', '91', 1, 1, 1, 1);
+INSERT INTO edi_files (id, name, bytes, received_at) VALUES (1, 'response.edi', CAST('UNB+UNOC:3+LIV:91+BIB:92+270105:1849+R1''UNH+M1+ORDRSP:D:96A:UN:EAN005''BGM+231+DOC1+4''LIN+1+5''IMD+L+050+:::A fictional title''QTY+21:1''UNS+S''CNT+2:1''UNT+8+M1''UNZ+1+R1''' AS BLOB), '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO edi_messages (id, connection_id, file_id, interchange_at, message_at, sender, interchange, reference, kind, number, lines, warnings, is_test)
+  SELECT i, 1, 1, 0, 0, 'LIV', 'R' || i, 'M1', 'response', 'DOC' || i, 1, 0, 0 FROM n WHERE i <= 60;
 INSERT INTO vendor_contracts (id, vendor_id, name, start_day, end_day) VALUES (1, 1, 'Yearly', date('now', '-100 days'), date('now', '+200 days'));
 INSERT INTO budgets (id, description, first_day, last_day, active, locked) VALUES
   (1, 'Fictional budget', date('now', '-100 days'), date('now', '+200 days'), 1, 0),

@@ -69,6 +69,8 @@ const fn name_key(module: Module) -> &'static str {
         Module::Cash => "module-cash",
         Module::Sales => "module-sales",
         Module::Rotation => "module-rotation",
+        Module::Edi => "module-edi",
+        Module::HomeDelivery => "module-home-delivery",
         Module::ArticleCopies => "module-article-copies",
         Module::CourseReserves => "module-course-reserves",
         Module::InterlibraryLoan => "module-interlibrary-loan",
@@ -89,6 +91,8 @@ const fn about_key(module: Module) -> &'static str {
         Module::Cash => "module-cash-about",
         Module::Sales => "module-sales-about",
         Module::Rotation => "module-rotation-about",
+        Module::Edi => "module-edi-about",
+        Module::HomeDelivery => "module-home-delivery-about",
         Module::ArticleCopies => "module-article-copies-about",
         Module::CourseReserves => "module-course-reserves-about",
         Module::InterlibraryLoan => "module-interlibrary-loan-about",
@@ -121,6 +125,8 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::SelfService(stations) => return station_changes(t, stations, on),
         ModuleUse::Sales(articles) => return sales_changes(t, articles, on),
         ModuleUse::Rotation(items) => return rotation_changes(t, items, on),
+        ModuleUse::Edi(waiting) => return edi_changes(t, waiting, on),
+        ModuleUse::HomeDelivery(patrons) => return home_delivery_changes(t, patrons, on),
         ModuleUse::ArticleCopies(open) => return copies_changes(t, open, on),
         ModuleUse::AcademicDeposits(kept) => return sent_changes(t, kept, on),
     };
@@ -309,6 +315,39 @@ fn copies_open(t: &I18n, open: u64) -> String {
     t.get_numbers("module-article-copies-open", &[("copies", open)])
 }
 
+/// The same for the messages of vendors (docs/specs/acquisitions/edifact.md, item 23).
+fn edi_changes(t: &I18n, waiting: u64, on: bool) -> Vec<String> {
+    vec![if on {
+        t.get("module-edi-on")
+    } else if waiting > 0 {
+        messages_wait(t, waiting)
+    } else {
+        t.get("module-edi-off")
+    }]
+}
+
+/// That messages wait, and the module stays on.
+fn messages_wait(t: &I18n, waiting: u64) -> String {
+    t.get_numbers("module-edi-waiting", &[("messages", waiting)])
+}
+
+/// The same for the patrons who get books at home
+/// (docs/specs/circulation/home-delivery.md, item 1).
+fn home_delivery_changes(t: &I18n, patrons: u64, on: bool) -> Vec<String> {
+    vec![if on {
+        t.get("module-home-delivery-on")
+    } else if patrons > 0 {
+        patrons_at_home(t, patrons)
+    } else {
+        t.get("module-home-delivery-off")
+    }]
+}
+
+/// That patrons are in the service, and the module stays on.
+fn patrons_at_home(t: &I18n, patrons: u64) -> String {
+    t.get_numbers("module-home-delivery-used", &[("patrons", patrons)])
+}
+
 /// The same for the Items on a rotation (docs/specs/circulation/rotation.md, item 1).
 fn rotation_changes(t: &I18n, items: u64, on: bool) -> Vec<String> {
     if on {
@@ -339,6 +378,13 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         ModuleUse::Bookings(open) if *open > 0 => {
             Some((crate::bookings::PATH, t.get("module-bookings-way")))
         }
+        ModuleUse::Edi(waiting) if *waiting > 0 => {
+            Some((crate::edi::PATH, t.get("module-edi-way")))
+        }
+        ModuleUse::HomeDelivery(patrons) if *patrons > 0 => Some((
+            crate::home_delivery::PATH,
+            t.get("module-home-delivery-way"),
+        )),
         ModuleUse::ArticleCopies(open) if *open > 0 => {
             Some((crate::copies::PATH, t.get("module-article-copies-way")))
         }
@@ -347,6 +393,8 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         | ModuleUse::SelfService(_)
         | ModuleUse::Sales(_)
         | ModuleUse::Rotation(_)
+        | ModuleUse::Edi(_)
+        | ModuleUse::HomeDelivery(_)
         | ModuleUse::ArticleCopies(_)
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
@@ -512,6 +560,8 @@ async fn change(
                 ModuleRefusal::SalesNeedCash => t.get("modules-error-sales-need-cash"),
                 ModuleRefusal::CashHoldsSales => t.get("modules-error-cash-holds-sales"),
                 ModuleRefusal::OpenCopies(open) => copies_open(t, open),
+                ModuleRefusal::WaitingMessages(waiting) => messages_wait(t, waiting),
+                ModuleRefusal::PatronsAtHome(patrons) => patrons_at_home(t, patrons),
                 ModuleRefusal::OpenRecalls(open) => open_recalls(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenBookings(open) => open_bookings(t, open).unwrap_or_default(),
                 ModuleRefusal::OpenRequests(open) => open_requests(t, open).unwrap_or_default(),

@@ -135,6 +135,7 @@ mod draft_comparing;
 mod draft_station;
 mod due_notices;
 mod duplicates;
+mod edi;
 mod editing;
 mod enrolment_ending;
 mod enrolment_fee;
@@ -167,6 +168,7 @@ mod hold_slip;
 mod hold_volume_form;
 mod holds_to_pull;
 mod home_carousel;
+mod home_delivery;
 mod host_choice;
 mod host_field;
 mod host_parts;
@@ -2843,6 +2845,8 @@ fn block_routes() -> Router<AppState> {
         .merge(cash::routes())
         .merge(sales::routes())
         .merge(rotations::routes())
+        .merge(edi::routes())
+        .merge(home_delivery::routes())
         .merge(copies::routes())
         .merge(courses::routes())
         .merge(courses::portal::routes())

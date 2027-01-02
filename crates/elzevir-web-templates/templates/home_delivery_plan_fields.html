@@ -1,0 +1,9 @@
+{# What the library keeps of a patron who gets books at home (home-delivery.md, item 3). #}
+  <label>{{ t.get("at-home-day") }} <select name="dia" autofocus>{% for day in plan.days %}<option value="{{ day.id }}"{% if day.selected %} selected{% endif %}>{{ day.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("at-home-weeks") }} <input type="number" name="semanas" value="{{ plan.weeks }}" min="0" max="52" required aria-describedby="home-weeks-hint"></label>
+  <p class="form-hint" id="home-weeks-hint">{{ t.get("at-home-weeks-hint") }}</p>
+  <label>{{ t.get("at-home-materials") }} <textarea name="materiais" maxlength="1000" rows="2">{{ plan.materials }}</textarea></label>
+  <label>{{ t.get("at-home-subjects") }} <textarea name="assuntos" maxlength="1000" rows="2">{{ plan.subjects }}</textarea></label>
+  <label>{{ t.get("at-home-authors") }} <textarea name="autores" maxlength="1000" rows="2">{{ plan.authors }}</textarea></label>
+  <p class="form-hint" id="home-note-hint"><strong>{{ t.get("at-home-note-hint") }}</strong></p>
+  <label>{{ t.get("at-home-note") }} <textarea name="observacao" maxlength="1000" rows="3" aria-describedby="home-note-hint">{{ plan.note }}</textarea></label>

@@ -1273,7 +1273,7 @@ Conditional items have a place and start only when an outside condition holds: t
 | `W7-06` | Usage and cost per use (COUNTER) | `W7-04`, `W4-01` | ADR 0044 | N2 |
 | `H-01b` | Item booking, in whole days and then by the hour | `W7-01`, `W2-28`; `U-03` for hours only | ADR 0042 | N3 |
 | `W7-03` | Point of sale ([spec](../specs/circulation/sales.md)) | `W7-02` | ADR 0043 | N3 for the sum; N2 for the rest |
-| `W7-07` | EDIFACT: orders and responses. Part 1, the reader and the writer: [EDIFACT](../specs/acquisitions/edifact.md) | `W7-01`, `W4-14` | [ADR 0045](../adr/0045-edifact-at-the-boundary.md) (`T-ADR-17`) | N3 for the text; awaiting a vendor in test mode |
+| `W7-07` | EDIFACT: orders and responses. Part 1, the reader and the writer; part 2, the connections and the messages received: [EDIFACT](../specs/acquisitions/edifact.md) | `W7-01`, `W4-14` | [ADR 0045](../adr/0045-edifact-at-the-boundary.md) (`T-ADR-17`) | N3 for the text; awaiting a vendor in test mode |
 | `W7-08` | EDIFACT: quotes, invoices, and collection of files | `W7-07` | ADR 0045 | N3 for the reading; awaiting a vendor in test mode |
 | `H-03` | Offline circulation inside the desktop application | `W6-02` | ADR 0041 | N2 |
 
@@ -1284,7 +1284,7 @@ Conditional items have a place and start only when an outside condition holds: t
 | `W7-09` | Balancing the collection among branches: stock rotation and floating limits ([spec](../specs/circulation/rotation.md)) | `R-04`, `R-05` | — | N3 for the plan of a rota and the branch chosen by the limits; N2 for the rest |
 | `W7-10` | Several desks in one branch, where a hold waits, and both from Koha: [desks of a branch](../specs/circulation/branch-desks.md) | `R-04` | — | N2 |
 | `W7-11` | Copies of articles, over the interlibrary request ([spec](../specs/circulation/article-copies.md)) | `W6-03` | ADR 0040 | N3 for the limit and the fee; N2 for the rest |
-| `W7-12` | Home delivery | `W7-01` | Review of sensitive data with Paulo | N2, awaiting N4 |
+| `W7-12` | Home delivery: **complete** ([home delivery](../specs/circulation/home-delivery.md)). The data kept is what Paulo chose on 2027-01-01 | `W7-01` | Review of sensitive data with Paulo | N2, awaiting N4 |
 | `H-02` | Self-service in the browser. Part 1, the stations: [self-service](../specs/circulation/self-service.md) | `W7-01`; `W2-01`, on `main` | — | N2, awaiting N4 |
 | `W7-13` | Kits with counted pieces and with pieces that have a barcode, complete: [kits](../specs/circulation/kits.md) | — | — | N3 for pieces with barcodes; N2 for the list |
 | `W7-14` | Holding a volume of a work in several volumes | `W4-13` | — | N3 |

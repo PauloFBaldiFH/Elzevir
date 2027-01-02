@@ -100,6 +100,8 @@
 /equipe/aquisicao/doacoes/nova: gifts
 /equipe/aquisicao/doadores: gifts
 /equipe/aquisicao/doadores/novo: gifts
+/equipe/aquisicao/edi: edi_messages
+/equipe/aquisicao/edi/conexoes: edi_connections
 /equipe/aquisicao/formas-de-pagamento: vendors
 /equipe/aquisicao/fornecedores: vendors
 /equipe/aquisicao/fornecedores/novo: vendors
@@ -133,6 +135,7 @@
 /equipe/circulacao/devolucao: operate_desk
 /equipe/circulacao/emprestimo-entre-bibliotecas: interlibrary_view interlibrary_requests
 /equipe/circulacao/emprestimo-entre-bibliotecas/lotes: interlibrary_view interlibrary_requests
+/equipe/circulacao/entrega-em-casa: home_delivery
 /equipe/circulacao/exemplar: circulation_back_office
 /equipe/circulacao/filas: holds
 /equipe/circulacao/formas-de-pagamento: money_policy
@@ -197,10 +200,10 @@
 /equipe/mapa: everyone
 /equipe/minha-entrada: everyone
 /equipe/minha-senha: everyone
-/equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups gifts online_collection_view online_agreements online_packages
+/equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups gifts edi_connections edi_messages online_collection_view online_agreements online_packages
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
-/equipe/modulo/circulacao: circulation_policy cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds cash_sessions article_copies course_reserves course_items_add course_items_remove interlibrary_partners interlibrary_view interlibrary_requests
+/equipe/modulo/circulacao: circulation_policy cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds cash_sessions home_delivery article_copies course_reserves course_items_add course_items_remove interlibrary_partners interlibrary_view interlibrary_requests
 /equipe/modulo/leitores: operate_desk see_patrons edit_patrons anonymize_patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: opac_appearance opac_style news_and_pages

@@ -145,6 +145,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronsChoosePickup => "patrons_choose_pickup",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::CourseEndNoticeDays => "course_end_notice_days",
+        ChoiceKey::ConsentMonths => "consent_months",
+        ChoiceKey::PastVisitDays => "past_visit_days",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",
         ChoiceKey::OpeningHours => "opening_hours",

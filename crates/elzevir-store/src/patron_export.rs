@@ -135,6 +135,24 @@ const LISTS: &[(&str, &str)] = &[
          FROM patron_discharges d LEFT JOIN branches b ON b.id = d.branch_id
          WHERE d.patron_id = ?1 ORDER BY d.id",
     ),
+    // Books at home: what the library keeps of it, the visits, and whether they help
+    // (home-delivery.md, item 15). Who helps in a visit is somebody else's data.
+    (
+        "home_delivery",
+        "SELECT weekday, weeks, materials, subjects, authors, note, agreed_on, until
+         FROM home_delivery_profiles WHERE patron_id = ?1",
+    ),
+    (
+        "home_delivery_visits",
+        "SELECT day, part FROM home_delivery_visits WHERE patron_id = ?1 ORDER BY day, id",
+    ),
+    (
+        "home_delivery_helper",
+        "SELECT h.chooses, h.delivers,
+                (SELECT count(DISTINCT visit_id) FROM home_delivery_visit_helpers
+                 WHERE patron_id = h.patron_id) AS visits
+         FROM home_delivery_helpers h WHERE h.patron_id = ?1",
+    ),
     (
         "restrictions",
         "SELECT * FROM patron_restrictions WHERE patron_id = ?1 ORDER BY id",

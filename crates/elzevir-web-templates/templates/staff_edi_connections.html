@@ -1,0 +1,18 @@
+{# The connections with vendors (docs/specs/acquisitions/edifact.md, item 25). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("edi-connections") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link">{% if messages %}<a href="/equipe/aquisicao/edi">{{ t.get("edi-title") }}</a> · {% endif %}<a href="/equipe/aquisicao/edi/codigos">{{ t.get("edi-own-codes") }}</a></p>
+<h1 tabindex="-1" autofocus>{{ t.get("edi-connections") }}</h1>
+<p class="form-hint">{{ t.get("edi-connections-hint") }}</p>
+<p><a class="vendors-add" href="/equipe/aquisicao/edi/conexoes/nova">{{ t.get("edi-connection-new") }}</a></p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="muted"><span>{{ total }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-edi-connections") }}</span>{% endif %}</p>
+{% if !rows.is_empty() %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("edi-description") }}</th><th scope="col">{{ t.get("edi-vendor") }}</th><th scope="col">{{ t.get("edi-code") }}</th><th scope="col">{{ t.get("edi-comes") }}</th><th scope="col">{{ t.get("cash-state") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.description }}</a></th><td>{{ row.vendor }}</td><td>{{ row.code }}</td><td>{{ row.comes }}</td><td>{% if row.on %}{{ t.get("edi-on") }}{% else %}{{ t.get("edi-off") }}{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+</div>
+{% endblock %}

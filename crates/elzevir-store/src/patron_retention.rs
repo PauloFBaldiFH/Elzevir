@@ -106,6 +106,9 @@ pub(crate) fn apply(
     applied.history +=
         crate::last_borrowers::retain(connection, policy, (today, kept_from.as_deref()))
             .map_err(StoreError::from)?;
+    // Books at home, whatever period the library set for the rest (home-delivery.md, items 7
+    // and 12).
+    crate::home_delivery::retain(connection, policy, today).map_err(StoreError::from)?;
     // What other systems called (docs/specs/operations/staff-api.md, item 29).
     crate::system_accounts::delete_old_calls(connection, today).map_err(StoreError::from)?;
     // Works begun and left behind (docs/specs/repository/academic-output.md, item 18).

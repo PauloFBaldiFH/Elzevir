@@ -370,6 +370,8 @@ impl<'a> Words<'a> {
                 self.of_batch(number, undone),
             ),
             What::Cash(command) => (crate::cash::logged(t, &command), Vec::new()),
+            What::Edi(command) => (crate::edi::logged(t, &command), Vec::new()),
+            What::HomeDelivery(command) => (crate::home_delivery::logged(t, &command), Vec::new()),
             What::Rotation(command) => (crate::rotations::logged(t, &command), Vec::new()),
             What::Sales(command) => (crate::sales::logged(t, &command), Vec::new()),
             What::Interlibrary(command) => {

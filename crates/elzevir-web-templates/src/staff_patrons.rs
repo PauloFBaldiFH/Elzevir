@@ -202,6 +202,9 @@ pub struct StaffPatron<'a> {
     /// Whether the record leads to the statements that the patron owes nothing
     /// (docs/specs/circulation/discharge.md, items 10 and 11).
     pub may_discharge: bool,
+    /// Whether the record leads to the books taken to the patron at home
+    /// (docs/specs/circulation/home-delivery.md, item 2). It says nothing of whether they are.
+    pub at_home: bool,
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,

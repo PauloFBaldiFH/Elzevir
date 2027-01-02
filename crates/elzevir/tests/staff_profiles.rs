@@ -513,7 +513,7 @@ fn each_permission_explains_itself_and_the_page_asks_for_a_choice() {
              ('course_reserves', 1, 1), ('interlibrary_loan', 1, 1),
              ('electronic_resources', 1, 1), ('recalls', 1, 1),
              ('bookings', 1, 1), ('sales', 1, 1), ('academic_deposits', 1, 1),
-             ('rotation', 1, 1), ('article_copies', 1, 1);",
+             ('rotation', 1, 1), ('article_copies', 1, 1), ('edi', 1, 1), ('home_delivery', 1, 1);",
     )
     .unwrap();
     drop(db);

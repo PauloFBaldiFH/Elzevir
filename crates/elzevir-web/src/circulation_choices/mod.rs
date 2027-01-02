@@ -768,6 +768,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ApiRenewalsFor => row.api_renewals_for.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::CourseEndNoticeDays => row.course_end_notice_days.is_some(),
+        ChoiceKey::ConsentMonths => row.consent_months.is_some(),
+        ChoiceKey::PastVisitDays => row.past_visit_days.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OpeningHours => row.opening_hours.is_some(),
         ChoiceKey::HoldByVolume => row.hold_by_volume.is_some(),

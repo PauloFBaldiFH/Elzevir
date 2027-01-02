@@ -459,6 +459,12 @@ pub enum What {
     /// What was done at a cash register
     /// (docs/specs/circulation/cash-register.md, item 42).
     Cash(crate::cash::CashCommand),
+    /// What was done to a connection with a vendor or to a message of it
+    /// (docs/specs/acquisitions/edifact.md, item 35).
+    Edi(crate::edi::EdiCommand),
+    /// What was done to the service of books at home
+    /// (docs/specs/circulation/home-delivery.md, item 16).
+    HomeDelivery(crate::home_delivery::HomeDeliveryCommand),
     /// What was done to a rotation or to the Items on it
     /// (docs/specs/circulation/rotation.md, item 17).
     Rotation(crate::rotations::RotationCommand),
@@ -806,6 +812,8 @@ fn of_a_module(command: &WriteCommand) -> Option<What> {
     match command {
         WriteCommand::Cash(command) => Some(What::Cash(command.clone())),
         WriteCommand::Rotation(command) => Some(What::Rotation(command.clone())),
+        WriteCommand::Edi(command) => Some(What::Edi(command.clone())),
+        WriteCommand::HomeDelivery(command) => Some(What::HomeDelivery(command.clone())),
         WriteCommand::Sales(command) => Some(What::Sales(command.clone())),
         WriteCommand::Courses(command) => Some(What::Courses(command.clone())),
         WriteCommand::Interlibrary(command) => Some(What::Interlibrary(command.clone())),
