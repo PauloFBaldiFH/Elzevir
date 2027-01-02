@@ -15,6 +15,7 @@ use super::{Server, assert_status, library, selected_desk, sign_in, start, value
 use crate::store_access::{open, submit};
 
 mod batches;
+mod copies;
 mod costs;
 mod labels;
 mod notices;

@@ -353,6 +353,7 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         K::Lengthunit => choices(&["days", "hours"]),
         K::Hardduedatecompare => choices(&["-1", "0", "1"]),
         K::OnShelfRecalls => choices(&["any", "all"]),
+        K::ArticleRequests => choices(&["no", "yes", "bib_only", "item_only"]),
         K::Onshelfholds => choices(&["0", "1", "2"]),
         K::Opacitemholds => choices(&["Y", "N", "F"]),
         K::Holdallowed => choices(&[
@@ -410,6 +411,7 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         | K::Maxissueqty
         | K::Maxonsiteissueqty
         | K::Maxsuspensiondays
+        | K::OpenArticleRequestsLimit
         | K::PatronMaxissueqty
         | K::PatronMaxonsiteissueqty
         | K::RecallsAllowed
@@ -429,8 +431,6 @@ fn check_format(kind: RuleKind, value: &str) -> Result<(), RuleValueError> {
         | K::RentalFeeHourly
         | K::Note
         | K::ArticleRequestFee
-        | K::ArticleRequests
-        | K::OpenArticleRequestsLimit
         | K::RecallOverdueFine
         | K::UnseenRenewalsAllowed => Ok(()),
     }
@@ -467,7 +467,8 @@ pub enum AbsentModule {
     /// Item bookings, until evolution card H-01b gave its rules their effect. No kind is hidden
     /// for it any more; switch reports stored before still name it.
     Bookings,
-    /// Article requests (out of scope, doc 03, Block B).
+    /// Copies of articles, until evolution item W7-11 gave their rules their effect. No kind is
+    /// hidden for it any more; switch reports stored before still name it.
     ArticleRequests,
     /// Renewals counted as "unseen" (Koha's `UnseenRenewals`), which nothing triggers.
     UnseenRenewals,
@@ -539,11 +540,11 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::RecallDueDateInterval
         | K::RecallOverdueFine
         | K::RecallShelfTime
-        | K::WaitingHoldCancellation => RuleEffect::Decides,
+        | K::WaitingHoldCancellation
+        | K::ArticleRequests
+        | K::ArticleRequestFee
+        | K::OpenArticleRequestsLimit => RuleEffect::Decides,
         K::Note => RuleEffect::Note,
-        K::ArticleRequests | K::ArticleRequestFee | K::OpenArticleRequestsLimit => {
-            RuleEffect::Hidden(AbsentModule::ArticleRequests)
-        }
         K::UnseenRenewalsAllowed => RuleEffect::Hidden(AbsentModule::UnseenRenewals),
     }
 }
@@ -806,19 +807,19 @@ mod tests {
     }
 
     #[test]
-    fn the_declared_effects_count_61_shown_and_4_hidden() {
+    fn the_declared_effects_count_64_shown_and_1_hidden() {
         let effects: Vec<RuleEffect> = RuleKind::ALL
             .iter()
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
         assert_eq!(effects.len(), 66);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 61);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 64);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),
             0
         );
-        assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 4);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 1);
     }
 }

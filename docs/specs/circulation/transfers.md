@@ -70,8 +70,8 @@ The pages need the permission of the transfers page (item 9) and name no patron.
 - The pickup branches offered on the hold forms: every branch is offered, and a branch the Item may not reach is refused when the hold is placed (item 15). Koha leaves it out of the list (`Koha::Item::pickup_locations`, `opac-reserve.pl`).
 - The computed hold queue (`HoldsQueue`): Elzevir has none ([holds](holds.md), section 6).
 - Limits by collection (`BranchTransferLimitsType` `ccode`, Koha's default): in the Elzevir a collection belongs to one branch, so only policies limit (Paulo, 2026-12-04).
-- A checkout of an Item lent to another patron at a branch it may not return from (Koha: `RETURN_IMPOSSIBLE`), and float limits (`UseLibraryFloatLimits`).
-- Transfers asked for but not sent, and Koha's queue of transfers of one Item (stock rotation and rotating collections): only the one Koha follows comes, and only when sent (item 17).
+- A checkout of an Item lent to another patron at a branch it may not return from (Koha: `RETURN_IMPOSSIBLE`). Koha's limits of a floating collection are in [balancing the collection](rotation.md), items 19 to 24.
+- Transfers asked for but not sent, and Koha's queue of transfers of one Item (rotating collections, and [rotation](rotation.md), which here asks nothing until the Item leaves): only the one Koha follows comes, and only when sent (item 17).
 - Cancellation reasons and the history of cancelled and arrived transfers: Elzevir keeps neither.
 - Setting the Item aside for the hold from this page (Koha: `SetTransit`), cancelling the hold from here (`KillWaiting`, `KillReserved`), recalls and stock rotation.
 

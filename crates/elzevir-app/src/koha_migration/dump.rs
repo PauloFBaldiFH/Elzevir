@@ -147,6 +147,32 @@ const CASH_REGISTERS: &[&str] = &[
     "archived",
 ];
 
+/// The columns kept of `article_requests`.
+const ARTICLE_REQUESTS: &[&str] = &[
+    "id",
+    "borrowernumber",
+    "biblionumber",
+    "itemnumber",
+    "branchcode",
+    "title",
+    "author",
+    "volume",
+    "issue",
+    "date",
+    "pages",
+    "chapters",
+    "patron_notes",
+    "status",
+    "notes",
+    "format",
+    "urls",
+    "cancellation_reason",
+    "debit_id",
+    "created_on",
+    "updated_on",
+    "toc_request",
+];
+
 /// The columns kept of `illrequests`.
 const REQUESTS: &[&str] = &[
     "illrequest_id",
@@ -413,6 +439,14 @@ pub(super) enum Table {
     /// `account_debit_types`, for the debts that do not count to the limit (koha-cutover.md,
     /// item 11c).
     DebitTypes,
+    /// `stockrotationrotas` (rotation.md, item 25).
+    Rotations,
+    /// `stockrotationstages` (the same item).
+    RotationStages,
+    /// `stockrotationitems` (the same item).
+    RotationItems,
+    /// `library_float_limits` (rotation.md, item 26).
+    ItemLimits,
     /// `account_debit_types_branches`, which sell each article (sales.md, item 23).
     DebitTypeBranches,
     /// `marc_overlay_rules`: which fields an import may change (record-matching.md, item 25).
@@ -421,6 +455,8 @@ pub(super) enum Table {
     CashRegisters,
     /// `cash_register_actions`, the cash-ups.
     CashRegisterActions,
+    /// `article_requests` (article-copies.md, item 26).
+    ArticleRequests,
     /// `illrequests` (interlibrary-loan.md, item 87).
     Requests,
     /// `illrequestattributes`, what was asked for.
@@ -991,12 +1027,20 @@ const TRANSFERS: &[&str] = &[
     "reason",
 ];
 
+/// Whether the transfer `cells` tell was made by a rotation.
+fn rotated(cells: &[(&str, Option<Vec<u8>>)]) -> bool {
+    cells.iter().any(|(column, value)| {
+        *column == "reason" && value.as_deref() == Some(b"StockrotationAdvance".as_slice())
+    })
+}
+
 /// The preferences the switch reads from `systempreferences`; the others are
 /// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15;
 /// staff-profiles.md, item 41).
 pub(super) const READ_PREFERENCES: &[&str] = &[
     "OAI-PMH:HarvestEmailReport",
     "UseBranchTransferLimits",
+    "StockRotation",
     "BranchTransferLimitsType",
     "StaticHoldsQueueWeight",
     "ChildNeedsGuarantor",
@@ -1021,6 +1065,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "RecallsMaxPickUpDelay",
     "ERMModule",
     "ILLModule",
+    "ArticleRequests",
     "ILLPartnerCode",
     "ILLHiddenRequestStatuses",
     "ILLModuleDisclaimerByType",
@@ -1137,6 +1182,16 @@ impl Table {
                 "archived",
             ],
             Self::DebitTypeBranches => &["debit_type_code", "branchcode"],
+            Self::Rotations => &["rota_id", "title", "description", "cyclical", "active"],
+            Self::RotationStages => &[
+                "stage_id",
+                "position",
+                "rota_id",
+                "branchcode_id",
+                "duration",
+            ],
+            Self::RotationItems => &["itemnumber_id", "stage_id", "indemand", "fresh"],
+            Self::ItemLimits => &["branchcode", "itemtype", "float_limit"],
             Self::OverlayRules => &[
                 "id", "tag", "module", "filter", "add", "append", "remove", "delete",
             ],
@@ -1150,6 +1205,7 @@ impl Table {
                 "timestamp",
             ],
             Self::Requests => REQUESTS,
+            Self::ArticleRequests => ARTICLE_REQUESTS,
             Self::RequestAttributes => &["illrequest_id", "type", "value"],
             Self::RequestComments => &["illrequest_id", "borrowernumber", "comment", "timestamp"],
             Self::OnlineAgreements => &[
@@ -1603,7 +1659,7 @@ impl Table {
             Self::ItemBundles => "item",
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
-            Self::ItemTypes => "itemtype",
+            Self::ItemTypes | Self::ItemLimits => "itemtype",
             Self::OverdueRules | Self::OverdueTransports => "overduerules_id",
             Self::Preferences => "variable",
             Self::Transfers => "branchtransfer_id",
@@ -1615,6 +1671,9 @@ impl Table {
             | Self::RequestBatchStatuses => "code",
             Self::AttributeTypeBranches => "bat_code",
             Self::DebitTypeBranches => "debit_type_code",
+            Self::Rotations => "rota_id",
+            Self::RotationStages => "stage_id",
+            Self::RotationItems => "itemnumber_id",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
             Self::CoverImages => "imagenumber",
@@ -1690,6 +1749,7 @@ impl Table {
             | Self::Letters
             | Self::BranchGroups
             | Self::OverlayRules
+            | Self::ArticleRequests
             | Self::Tickets => "id",
         }
     }
@@ -1890,11 +1950,16 @@ fn online_table(name: &str) -> Option<Table> {
 fn module_table(name: &str) -> Option<Table> {
     match name {
         "illrequests" => Some(Table::Requests),
+        "article_requests" => Some(Table::ArticleRequests),
         "illrequestattributes" => Some(Table::RequestAttributes),
         "illcomments" => Some(Table::RequestComments),
         "illbatches" => Some(Table::RequestBatches),
         "illbatch_statuses" => Some(Table::RequestBatchStatuses),
         "recalls" => Some(Table::Recalls),
+        "stockrotationrotas" => Some(Table::Rotations),
+        "stockrotationstages" => Some(Table::RotationStages),
+        "stockrotationitems" => Some(Table::RotationItems),
+        "library_float_limits" => Some(Table::ItemLimits),
         "bookings" => Some(Table::Bookings),
         "item_bundles" => Some(Table::ItemBundles),
         "courses" => Some(Table::Courses),
@@ -2079,11 +2144,12 @@ impl Target for KohaTables {
             }
         }
         // Of `branchtransfers` only the open ones come: the others are history the Elzevir
-        // does not keep.
+        // does not keep, but for the last day a rotation moved an Item (rotation.md, item 25).
+        let says =
+            |name: &str| (cells.iter()).any(|(column, value)| *column == name && value.is_some());
         if table == Table::Transfers
-            && cells.iter().any(|(column, value)| {
-                matches!(*column, "datearrived" | "datecancelled") && value.is_some()
-            })
+            && (says("datearrived") || says("datecancelled"))
+            && !(says("datearrived") && rotated(&cells))
         {
             return Ok(());
         }

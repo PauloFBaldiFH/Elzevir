@@ -312,6 +312,19 @@ const FATES: &[(&str, Fate)] = &[
         ),
     ),
     (
+        "article_copies",
+        Elsewhere(
+            "an open request keeps the record, and an ended one keeps its title \
+             (article-copies.md, item 24)",
+        ),
+    ),
+    (
+        "rotation_items",
+        Elsewhere(
+            "an Item that leaves its rotation does not come back to it (rotation.md, item 18)",
+        ),
+    ),
+    (
         "returned_loans",
         Elsewhere("history, which keeps the number"),
     ),

@@ -15,6 +15,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::batches::BatchId;
+use super::copies::CopyRefusal;
 use super::partner_answers::{MessageId, MessageKept};
 use super::partner_mail::PartnerMail;
 use super::partner_told::Told;
@@ -113,6 +114,8 @@ pub enum RequestField {
     Issue,
     /// The pages.
     Pages,
+    /// The chapters, of a copy from our shelves.
+    Chapters,
     /// The note for the staff.
     Note,
     /// The number the partner gave the request.
@@ -130,7 +133,7 @@ impl RequestField {
         match self {
             Self::Title | Self::Container | Self::Reason => 500,
             Self::Author | Self::Publisher => 200,
-            Self::Edition => 100,
+            Self::Edition | Self::Chapters => 100,
             Self::Year | Self::Volume | Self::Issue | Self::Pages => 50,
             Self::Number | Self::Reference => 60,
             Self::Note | Self::Comment => 1_000,
@@ -653,6 +656,9 @@ pub enum RequestRefusal {
     /// The rules of the desk do not let our book go, or ask first (item 42).
     #[error(transparent)]
     NotLent(Box<CirculationRefusal>),
+    /// A copy from our own shelves is not asked for or delivered.
+    #[error(transparent)]
+    Copy(#[from] CopyRefusal),
 }
 
 /// Where the book of a partner is, as its loans say (item 34).
@@ -767,7 +773,8 @@ impl Next {
         match (state, direction) {
             (RequestState::Asked, _) => Self::Decide,
             (RequestState::Approved, Direction::Ours) => Self::Ask,
-            (RequestState::Approved, Direction::Theirs) => Self::Supply,
+            // A copy from our own shelves has a queue of its own.
+            (RequestState::Approved, Direction::Theirs | Direction::Shelf) => Self::Supply,
             (RequestState::Sent, _) => Self::Answer,
             (RequestState::Promised, _) => Self::Arrival,
             (RequestState::Received, _) => match place {

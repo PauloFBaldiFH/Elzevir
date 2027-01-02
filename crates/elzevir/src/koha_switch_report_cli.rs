@@ -112,6 +112,8 @@ const fn step_name(step: SwitchStep) -> &'static str {
         SwitchStep::NoticeLanguages => "the language of the notices of each patron",
         SwitchStep::CashRegisters => "the cash registers",
         SwitchStep::Sales => "the point of sale",
+        SwitchStep::ArticleCopies => "the copies of articles",
+        SwitchStep::Rotation => "the rotations of items among branches",
         SwitchStep::InterlibraryLoan => "the requests to other libraries",
         SwitchStep::CourseReserves => "the course reserves",
         SwitchStep::Bookings => "the bookings",

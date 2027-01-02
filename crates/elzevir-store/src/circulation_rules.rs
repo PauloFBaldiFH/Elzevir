@@ -162,6 +162,9 @@ fn decide(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             transfers::cancel(connection, *transfer, &policy)
         }
         CirculationCommand::SetTransferLimits(change) => transfers::set_limits(connection, change),
+        CirculationCommand::SetItemLimits(change) => {
+            crate::rotations::limits::set(connection, change)
+        }
         CirculationCommand::SetLossCharge(change) => crate::loss_charges::set(connection, change),
         CirculationCommand::ChangeDeskStatus(change) => {
             crate::desk_statuses::change(connection, change)

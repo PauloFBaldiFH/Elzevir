@@ -50,6 +50,9 @@ pub struct StaffCatalog<'a> {
     /// Whether an Instance's card leads to its bookings, for who manages them
     /// (docs/specs/circulation/bookings.md, item 19).
     pub booking: ListAdding,
+    /// Whether an Instance's card leads to asking for a copy of something in it
+    /// (docs/specs/circulation/article-copies.md, item 14).
+    pub copying: ListAdding,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.

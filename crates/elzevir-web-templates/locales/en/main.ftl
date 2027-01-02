@@ -131,6 +131,7 @@ list-order-surname = By surname, from A to Z
 list-order-call-number = by call number
 list-order-call-batch = Those left out first, then by title
 list-order-pull = in the order the branches are asked
+list-order-rotation = by stage, then by title, from A to Z
 bar-ai = AI
 help-title = AI · Local help
 help-loading = Looking up instructions…
@@ -2724,6 +2725,7 @@ past-import-why-kept-host-or-part = Another record is part of it, or it is part 
 past-import-why-kept-deposit = It has a deposit of digital files
 past-import-why-kept-linked = Another description names it
 past-import-why-kept-order = It is on an order
+past-import-why-kept-copy-asked = A patron waits for a copy of an article in it
 import-removed = The original file and saved edits were deleted.
 import-download = Download report (JSON)
 import-more-refusals = Additional refusal locations are in the downloaded report.
@@ -4024,6 +4026,8 @@ koha-switch-step-languages = Read by the switch for the languages of the OPAC an
 koha-switch-step-notice-languages = Read by the switch for the language of the notices of each patron.
 koha-switch-step-cash-registers = Read by the switch to turn on the module Cash register.
 koha-switch-step-sales = Read by the switch to turn on the module Point of sale, when Koha used the cash registers too.
+koha-switch-step-article-copies = the copies of articles, and whether their module is on
+koha-switch-step-rotation = Read by the switch to turn on the module Collection rotation.
 koha-switch-step-interlibrary = Read by the switch to bring the partner libraries and the requests, and to turn on the module Interlibrary loan.
 koha-switch-step-course-reserves = Read by the switch to turn on the module Course reserves.
 koha-switch-step-bookings = Read by the switch to turn on the module Bookings, when Koha had something to book.
@@ -4384,13 +4388,11 @@ koha-left-topic-item-types-returned-alone = circulation policies whose items Koh
 koha-left-topic-account-notes = lines of the accounts of patrons whose note, or who wrote them, stays in Koha
 koha-left-topic-branches-reply-to = branches with their own address for replies to e-mail; here replies go to the branch's e-mail
 koha-left-topic-interlibrary-loans = messages other library systems sent about interlibrary loans
-koha-left-topic-article-requests = article requests
 koha-left-topic-clubs = patron clubs
 koha-left-topic-curbside-pickups = curbside pickups
 koha-left-topic-housebound = housebound patrons
 koha-left-topic-electronic-resources = saved reports about the usage of electronic resources
 koha-left-topic-preservation = preservation trains and processings
-koha-left-topic-stock-rotation = stock rotation plans
 koha-left-topic-rotating-collections = rotating collections
 koha-left-topic-charge-types = kinds of charge and credit the library made
 koha-left-topic-patron-lists = lists of patrons
@@ -4407,7 +4409,7 @@ koha-left-topic-vendor-issues = issues noted about vendors
 koha-left-topic-order-watchers = people told when an order line arrives
 koha-left-topic-desks = desks
 koha-left-topic-branch-limits = values, circulation policies and categories limited to branches
-koha-left-topic-transfer-costs = float limits and transfer costs
+koha-left-topic-transfer-costs = transfer costs
 koha-left-topic-silenced-messages = checkouts and returns that send no message
 koha-left-topic-cities = cities offered for addresses
 koha-left-topic-quotes = quotes of the day
@@ -4524,6 +4526,8 @@ choice-hold-by-volume-search = hold, volume, volumes, part, number, enumeration,
 choice-hold-item-in-kit = May an item that is in a kit be held by itself? With "Yes", the hold waits until the item is taken out of the kit.
 choice-hold-item-in-kit-search = hold, kit, piece, pieces, item, box, by itself
 choice-hold-item-in-kit-no-origin = Koha has no preference for it. It always accepts the hold, and the item is not set aside while it is in the kit.
+choice-item-limits = Does a returned book go to the branch that has the fewest for its size?
+choice-item-limits-search = rotation, floating collection, float, limit, branch, return, balance, UseLibraryFloatLimits
 choice-default-pickup = Which pickup branch does a hold placed by the staff start with?
 choice-default-pickup-loggedinlibrary = The branch where the staff member works
 choice-default-pickup-homebranch = The home branch of the Item
@@ -4996,6 +5000,43 @@ choice-copy-terms-answers-search = interlibrary, copy, terms, answers, ILLModule
 choice-interlibrary-terms-no-origin = Koha has the terms of every kind in a single preference, and not one for each.
 choice-status-names = Which names of its own does the library give to where a request to another library is? Write one on each line. To show it to the patron, add a vertical bar and what they read: At the binder | Being prepared.
 choice-status-names-search = interlibrary, request, state, status, name, label
+choice-copies-wanted = What has to be filled in to ask for a copy of an article, when the title or an Item may be asked for?
+choice-copies-wanted-search = article, copy, required, field, form, ArticleRequestsMandatoryFields
+choice-copies-wanted-title = Title
+choice-copies-wanted-author = Author
+choice-copies-wanted-volume = Volume
+choice-copies-wanted-issue = Issue
+choice-copies-wanted-date = Date
+choice-copies-wanted-pages = Pages
+choice-copies-wanted-chapters = Chapters
+choice-copies-wanted-of-title = What has to be filled in to ask for a copy of an article, when only the title may be asked for?
+choice-copies-wanted-of-title-search = article, copy, required, field, title, ArticleRequestsMandatoryFieldsRecordOnly
+choice-copies-wanted-of-title-title = Title
+choice-copies-wanted-of-title-author = Author
+choice-copies-wanted-of-title-volume = Volume
+choice-copies-wanted-of-title-issue = Issue
+choice-copies-wanted-of-title-date = Date
+choice-copies-wanted-of-title-pages = Pages
+choice-copies-wanted-of-title-chapters = Chapters
+choice-copies-wanted-of-item = What has to be filled in to ask for a copy of an article, when an item has to be chosen?
+choice-copies-wanted-of-item-search = article, copy, required, field, item, ArticleRequestsMandatoryFieldsItemOnly
+choice-copies-wanted-of-item-title = Title
+choice-copies-wanted-of-item-author = Author
+choice-copies-wanted-of-item-volume = Volume
+choice-copies-wanted-of-item-issue = Issue
+choice-copies-wanted-of-item-date = Date
+choice-copies-wanted-of-item-pages = Pages
+choice-copies-wanted-of-item-chapters = Chapters
+choice-copies-formats = How does the library make copies of articles?
+choice-copies-formats-search = article, copy, paper, photocopy, file, scan, ArticleRequestsSupportedFormats
+choice-copies-formats-paper = On paper
+choice-copies-formats-file = As a file
+choice-copies-follow-host = Does an article in the catalog with no item of its own lead to the journal or book it is in, to ask for a copy?
+choice-copies-follow-host-search = article, copy, analytics, host, journal, ArticleRequestsOpacHostRedirection
+choice-copies-link = In the results of a search, who sees the link to ask for a copy?
+choice-copies-link-search = article, copy, link, results, ArticleRequestsLinkControl
+choice-copies-link-calc = Who may ask for a copy of that title
+choice-copies-link-always = Everyone, for every title
 choice-status-names-no-origin = In Koha these names are a list of authorised values, and not a preference.
 choice-preview-suggested-titles = { $titles ->
     [0] No title was asked for yet.
@@ -6116,6 +6157,11 @@ notices-text-ill-request-update = News of a request to another library
 notices-text-ill-request-cancel = Request to another library given up, to the library
 notices-text-ill-request-modified = Message of a request changed, to the library
 notices-text-ill-partner-req = Request to a partner library
+notices-text-ar-requested = Copy of an article asked for
+notices-text-ar-pending = Copy of an article approved
+notices-text-ar-processing = Copy of an article being made
+notices-text-ar-completed = Copy of an article ready
+notices-text-ar-canceled = Copy of an article that will not be made
 notices-text-suggestion-accepted = Purchase suggestion accepted
 notices-text-suggestion-rejected = Purchase suggestion declined
 notices-text-suggestion-ordered = Purchase suggestion ordered
@@ -6160,6 +6206,7 @@ notices-sample-title-2 = Rivers of the Interior
 notices-sample-note = Page 32 is torn.
 notices-sample-news = The partner library says it will arrive next week.
 notices-sample-work = The table of contents does not match the pages of the file.
+notices-sample-copy-file = https://library.example/copies/12.pdf
 notices-sample-request-note = Any edition will do.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Out of print
@@ -8817,6 +8864,7 @@ network-hint = Each number opens its list. Late counts the items on their way fo
 network-branch = Branch
 network-to-pull = Holds to pull
 network-unlisted = Sent on no shipment
+network-rotating = To send on a rotation
 network-coming = On their way there
 network-late = Late
 network-page-title = Branches side by side
@@ -8835,6 +8883,9 @@ transfer-reason-return-to-home = Back to its home branch
 transfer-reason-return-to-holding = Back to where it was
 transfer-reason-reserve = For a hold
 transfer-reason-cancel-reserve = A hold past its pickup day was cancelled
+transfer-reason-next-stage = Its days at the stage of the rotation are over
+transfer-reason-to-stage = To its stage on the rotation
+transfer-reason-item-limit = To the branch with the fewest for its limit
 transfer-error-barcode = No item has this barcode.
 transfer-error-branch = That branch does not exist.
 transfer-error-same-branch = The item is already at that branch.
@@ -8913,6 +8964,13 @@ transfer-limits-from-to = From / to
 transfer-limits-saved = Transfer limits saved.
 transfer-limits-no-policy = There is no circulation policy yet, and limits are set for each policy.
 transfer-limits-link = Transfer limits
+item-limits-title = How many items each branch is for
+item-limits-hint = For a collection that stays where it is returned. When a book of this policy is returned, it goes to the branch that has the fewest for its number. Leave a branch empty to keep it out of this; write 0 for it to send its returns away and receive none.
+item-limits-off = The library does not follow these numbers yet. Switch them on under Administration, in the rules between branches.
+item-limits-most = Items
+item-limits-save = Save the numbers
+item-limits-saved = Numbers saved.
+item-limits-refused = Nothing was saved. Write whole numbers from 0 to { $most }, or leave the field empty.
 checkin-error-return-elsewhere = Nothing was returned: the library chose at which branches this item is returned (Administration > Policy choices, “Rules between branches”), and this is not one of them.
 checkin-error-transfer-limit = A transfer limit keeps this item from going back from this branch; return it where it belongs.
 checkin-error-returned-in-future = The return date given is later than now. Give the day the item came back, or leave the date empty for now.
@@ -10287,6 +10345,28 @@ trail-article-changed = Now { $name }. Price: { $price }
 trail-sale-back = Back to the sale
 trail-sale-made = Sold for { $amount }
 trail-sale-refunded = { $amount } given back: { $reason }
+trail-rotation-about = Rotation { $name }
+trail-rotation-gone = Rotation number { $number }, which no longer exists
+trail-rotation-back = Back to the rotation
+trail-rotation-added = Added as { $name }
+trail-rotation-changed = Changed: { $name }
+trail-rotation-on = Switched on
+trail-rotation-off = Switched off
+trail-rotation-stages = { $count ->
+    [one] Left with one stage
+   *[other] Left with { $count } stages
+}
+trail-rotation-removed = Removed. Its items stayed where they stood
+trail-rotation-items-added = { $count ->
+    [one] One item added
+   *[other] { $count } items added
+}
+trail-rotation-items-removed = { $count ->
+    [one] One item taken out
+   *[other] { $count } items taken out
+}
+trail-rotation-longer = An item stays longer at its stage, or no longer does
+trail-rotation-sent = Sent on by the rotation
 trail-partner-about = Partner library { $name }
 trail-partner-gone = Partner library number { $number }, which no longer exists
 trail-partner-added = Added as { $name }
@@ -10528,6 +10608,7 @@ trail-circ-change-branch-group = Group of branches changed
 trail-circ-change-branch-desk = Desk of a branch changed
 trail-circ-set-pull-order = Order of the branches that pull changed
 trail-circ-set-transfer-limits = Transfer limits changed
+trail-circ-set-item-limits = Number of items each branch is for changed
 trail-circ-set-loss-charge = Charge for lost Items changed
 trail-circ-change-desk-status = Status at the desk changed
 trail-circ-change-shelf-rule = Location at the desk changed
@@ -10872,6 +10953,233 @@ articles-in-use = In use
 articles-price-asked = Asked at each sale
 articles-price-hint = Leave it empty to have the price asked at each sale.
 articles-saved = Article saved.
+
+# Copies of articles from the library's own shelves (docs/specs/circulation/article-copies.md).
+copies-title = Copies of articles
+copies-hint = Copies of articles, chapters and tables of contents patrons asked for, made from what is on the shelves of the library. Open one to approve it, make it and deliver it.
+copies-new = Ask for a copy
+copies-change = Correct the request
+copies-slip = Slip of the copy
+copies-tab-asked = To decide
+copies-tab-to-make = To make
+copies-tab-making = Being made
+copies-tab-ended = Finished
+copies-search = Search the copies
+copies-search-hint = By title, author, journal or book, number of the request or card of the patron.
+copies-total = { $count ->
+    [one] { $count } copy
+   *[other] { $count } copies
+}
+copies-none = There is no copy here.
+copies-none-found = No copy here fits. Look in the other steps, choose all branches, or search with fewer words.
+list-order-article-copies = The one asked for first comes first; among the finished, the last one to finish.
+copies-what = Article or chapter
+copies-record = Journal or book
+copies-call-number = Call number
+copies-barcode = Barcode
+copies-about = Request number { $number } · { $format }
+copies-paper = On paper
+copies-file = As a file
+copies-format = How you want it
+copies-only-as = How it is made: { $format }
+copies-item = Which item
+copies-any-item = The library chooses
+copies-title-of = Title of the article or chapter
+copies-title-hint = Left empty, the request has the title of the journal or book.
+copies-date = Date
+copies-chapters = Chapters
+copies-contents = Only the table of contents
+copies-yes = yes
+copies-of = From
+copies-fee = It costs { $amount }, charged when you ask.
+copies-no-fee = It costs nothing.
+copies-go-on = Go on
+copies-other-card = Another patron
+copies-from-record = A copy is asked for from the record of the journal or book. Find it in the catalog and choose "Ask for a copy" on its card.
+copies-find-record = Find it in the catalog
+copies-past-limit = Make this request even so, past the limit
+copies-again = Not saved yet: this patron already has an open request that seems to be for the same article, number { $number }. If it is another one, save again to confirm.
+copies-created = Copy asked for.
+copies-state-asked = Waiting for the library to decide
+copies-state-approved = Approved, to be made
+copies-state-making = Being made
+copies-state-ready = Delivered
+copies-state-refused = Refused
+copies-state-cancelled = Cancelled
+copies-do-approve = Approve
+copies-do-make = Start making it
+copies-do-deliver = It was delivered
+copies-do-refuse = Refuse
+copies-do-cancel = Cancel the request
+copies-was-approved = Approved. The patron is told with the next notices.
+copies-was-made = Being made.
+copies-was-delivered = Delivered, and finished.
+copies-was-ended = The request ended. What was charged for it was taken off the account of the patron, and what was already paid became a credit.
+copies-reason-hint = The patron reads this reason in the message and on their account. What was charged is given back.
+copies-files = Address of each file
+copies-files-hint = One in each line, { $most } at most, starting with https://. The patron reads them on their account and in the message. Elzevir keeps no file of a copy.
+copies-unsent = What you typed was not recorded, because somebody took this step first. Copy it if you still need it.
+copies-open-file = Open file { $number }
+copies-gave-up = Request cancelled. What was charged for it was given back.
+copies-own-title = My copies of articles
+copies-own-hint = Say which part you want copied. The library makes it from its own shelves.
+copies-own-none = You have not asked for any copy. To ask for one, open the page of the journal or book in the catalog.
+copies-own-record = From: { $title }
+copies-own-again = You already have an open request that seems to be for the same article, number { $number }. If it is another one, send it again to confirm.
+copies-refused-title = Not done: this record is not in the catalog any more. Find the journal or book again.
+copies-refused-not-of-this = No copy may be asked for from this record. Source: the circulation rule "Article requests", for the category of the patron and this kind of item. Next: ask at the desk, or have who keeps the rules change it.
+copies-refused-choose-item = Not saved: here an item has to be chosen, as the circulation rule says. Choose one from the list.
+copies-refused-title-alone = Not saved: here the library chooses the item, as the circulation rule says. Leave the item empty.
+copies-refused-not-this-item = Not saved: this item may not be copied now. Choose another one from the list.
+copies-refused-limit = { $limit ->
+    [0] No copy may be asked for. Source: the circulation rule "Open article requests", which is 0 for this category.
+    [one] The limit of { $limit } copy is reached, counting the open requests and those delivered today. Source: the circulation rule "Open article requests". Next: wait for one to be delivered, and ask again tomorrow.
+   *[other] The limit of { $limit } copies is reached, counting the open requests and those delivered today. Source: the circulation rule "Open article requests". Next: wait for one to be delivered, and ask again tomorrow.
+}
+copies-refused-fee = Not sent yet: what a copy costs changed after this page opened. { $fee } Send it again to go on.
+copies-refused-way = Not saved: the library does not make copies this way: { $format }. Choose another one.
+copies-refused-wanted = Not saved: the library asks for the field "{ $field }". Fill it in.
+copies-refused-file = Not done: one of the addresses is not a web address, is too long, or there are more than { $most }. Write one in each line, starting with https://.
+copies-refused-ended = Not done: this request is finished ({ $state }) and no longer changes. Ask for another copy if it is still wanted.
+copies-refused-expired = Not sent: your enrolment ended on { $day }, and the library takes requests here only from who is enrolled. Next: renew the enrolment.
+trail-copies-about = Copy of { $name }
+trail-copies-gone = Copy number { $name }
+trail-copies-asked = Asked for a copy for a patron: { $title }
+trail-copies-own-asked = The patron asked for a copy on the catalog: { $title }
+trail-copies-approved = Approved the copy
+trail-copies-made = Started making the copy
+trail-copies-delivered = Delivered the copy
+trail-copies-refused = Refused the copy: { $reason }
+trail-copies-cancelled = Cancelled the copy: { $reason }
+trail-copies-changed = Corrected the request
+trail-copies-commented = Added a comment
+trail-copies-gave-up = The patron cancelled the request on the catalog
+delete-block-open-copy = See the request
+
+# The rotations of items among branches (docs/specs/circulation/rotation.md).
+rotation-title = Collection rotation
+rotation-hint = A rotation takes books from branch to branch on a plan, so that a small collection is new again in each one.
+rotation-new = Add a rotation
+rotation-count = { $count ->
+    [0] No rotation yet
+    [one] One rotation
+   *[other] { $count } rotations
+}
+rotation-name = Name
+rotation-note = Note for the staff
+rotation-details = What it is
+rotation-starts-again = After the last stage, start again at the first
+rotation-changes-home = Each stage becomes the home branch of the item
+rotation-changes-home-hint = Unticked, the item keeps its home branch and its rules while it travels.
+rotation-on = On
+rotation-off = Off
+rotation-on-hint = Its items are sent when their days at a stage are over.
+rotation-off-hint = Its items go nowhere until it is switched on.
+rotation-switch-on = Switch it on
+rotation-switch-off = Switch it off
+rotation-stages = Stages
+rotation-stage = Stage
+rotation-stage-count = { $count ->
+    [one] One stage
+   *[other] { $count } stages
+}
+rotation-stages-hint = Where the items go, in this order, and for how many days they stay at each. Write another order to move a stage.
+rotation-stage-place = Order
+rotation-stage-branch = Branch
+rotation-stage-days = Days
+rotation-stage-none = No stage
+rotation-stage-take-out = Take this stage out
+rotation-stages-save = Save the stages
+rotation-items = Items
+rotation-items-count = { $count ->
+    [0] No item on this rotation yet
+    [one] One item
+   *[other] { $count } items
+}
+rotation-barcodes = Barcodes of the items to add
+rotation-barcodes-hint = One on each line. They start at the first stage. An item of another rotation moves to this one.
+rotation-add-items = Add the items
+rotation-tick = Choose
+rotation-leaves = Leaves the stage on
+rotation-not-arrived = Did not arrive yet
+rotation-demand = In demand
+rotation-keep-longer = Keep it longer
+rotation-longer = Stays for the same days once more
+rotation-longer-undo = Do not keep it longer
+rotation-item-on-loan = On loan
+rotation-item-travels = On its way
+rotation-item-elsewhere = It is at { $branch }
+rotation-remove-items = Take the chosen ones out of the rotation
+rotation-pages = Pages of the items
+rotation-remove = Remove the rotation
+rotation-removing = { $count ->
+    [0] No item is on it. This cannot be undone.
+    [one] One item is on it, and stays where it is. This cannot be undone.
+   *[other] { $count } items are on it, and stay where they are. This cannot be undone.
+}
+rotation-remove-confirm = Remove it
+rotation-saved = Rotation saved.
+rotation-removed = Rotation removed.
+rotation-added = { $count ->
+    [0] No item was added.
+    [one] One item added.
+   *[other] { $count } items added.
+}
+rotation-unknown-barcodes = No item has these barcodes: { $barcodes }. Check them and add them again.
+rotation-taken-out = { $count ->
+    [0] No item was taken out.
+    [one] One item taken out of the rotation.
+   *[other] { $count } items taken out of the rotation.
+}
+rotation-kept = Saved. The day the item leaves is in the list.
+rotation-due-title = Items to send on a rotation
+rotation-due-hint = These items stand on the shelves of the branch and the rotation asks them elsewhere. Untick those you did not find, and send the others.
+rotation-due-count = { $count ->
+    [0] No item to send today
+    [one] One item to send
+   *[other] { $count } items to send
+}
+rotation-stays = Stays here
+rotation-why-ended = The rotation ended for it
+rotation-why-ended-home = The rotation ended for it, and it goes back to its home branch
+rotation-barred = A transfer limit does not let it go there. Change the limit, or take the item out of the rotation.
+rotation-send = Send the chosen ones
+rotation-sent = { $count ->
+    [0] No item was sent.
+    [one] One item sent.
+   *[other] { $count } items sent.
+}
+rotation-sent-stayed = { $count ->
+    [one] One item stays at this branch: its next stage is here, or the rotation ended for it.
+   *[other] { $count } items stay at this branch: their next stage is here, or the rotation ended for them.
+}
+rotation-sent-changed = { $count ->
+    [one] One item changed while the page was open, and was left.
+   *[other] { $count } items changed while the page was open, and were left.
+}
+rotation-sent-held = { $count ->
+    [one] One item was left because a hold waits for it. Check it in to set it aside.
+   *[other] { $count } items were left because holds wait for them. Check them in to set them aside.
+}
+rotation-sent-barred = { $count ->
+    [one] One item was left because a transfer limit does not let it go.
+   *[other] { $count } items were left because transfer limits do not let them go.
+}
+rotation-refused-bad-name = Nothing was saved. The rotation needs a name of up to { $most } characters.
+rotation-refused-name-taken = Nothing was saved. Another rotation has this name. Write another name.
+rotation-refused-long-note = Nothing was saved. The note has more than { $most } characters. Make it shorter.
+rotation-refused-too-many = Nothing was saved. The library has { $most } rotations, as many as it may. Remove one first.
+rotation-refused-unknown = The rotation was not found. Go back to the list.
+rotation-refused-stale = Nothing was saved. Somebody changed this rotation while you were here. Load the page again and make your change over theirs.
+rotation-refused-unknown-stage = Nothing was saved. A stage or a branch no longer exists. Load the page again.
+rotation-refused-too-many-stages = Nothing was saved. A rotation has at most { $most } stages.
+rotation-refused-bad-days = Nothing was saved. Each stage needs its days, from 1 to { $most }, and its order, as whole numbers.
+rotation-refused-stage-in-use = Nothing was saved. The stage at { $branch } has items on it: { $items }. Take them out of the rotation, or wait until they leave, and then take the stage out.
+rotation-refused-no-stage = Nothing was done. The rotation has no stage yet. Add one first.
+rotation-refused-no-items = Nothing was done. No item was chosen.
+rotation-refused-too-many-items = Nothing was done. At most { $most } items at a time. Do it in parts.
+rotation-refused-not-on-it = Nothing was done. The item is no longer on this rotation. Load the page again.
+rotation-refused-not-arrived = Nothing was done. The item did not arrive at its first stage yet, so its days did not start.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
 
@@ -11224,6 +11532,11 @@ notice-mobile-serial-alert = { $library }: new issue of { $title }: { $issue }, 
 notice-mobile-request-arrived = { $library }: the book you asked for has arrived: { $title }. Come and pick it up.
 notice-mobile-request-unavailable = { $library }: we could not get { $title }. Reason: { $reason }
 notice-mobile-request-news = { $library }: about { $title }: { $message }
+notice-mobile-copy-asked = { $library }: we received your request for a copy of { $title }.
+notice-mobile-copy-approved = { $library }: the copy of { $title } will be made.
+notice-mobile-copy-being-made = { $library }: the copy of { $title } is being made.
+notice-mobile-copy-ready = { $library }: the copy of { $title } is ready. { $files }
+notice-mobile-copy-not-made = { $library }: the copy of { $title } will not be made. Reason: { $reason }
 notice-serial-alert-subject = New issue available: { $title }
 notice-serial-alert-body =
     Dear { $name },
@@ -11318,6 +11631,60 @@ notice-request-news-body =
     { $title }
 
     { $message }
+
+    { $library }
+notice-copy-asked-subject = We received your request for a copy
+notice-copy-asked-body =
+    Dear { $name },
+
+    The library received your request for a copy:
+
+    { $title }
+    Request number { $number }
+
+    { $library }
+notice-copy-approved-subject = Your copy will be made
+notice-copy-approved-body =
+    Dear { $name },
+
+    The library will make the copy you asked for:
+
+    { $title }
+    Request number { $number }
+
+    { $library }
+notice-copy-being-made-subject = Your copy is being made
+notice-copy-being-made-body =
+    Dear { $name },
+
+    The library is making the copy you asked for:
+
+    { $title }
+    Request number { $number }
+
+    { $library }
+notice-copy-ready-subject = Your copy is ready
+notice-copy-ready-body =
+    Dear { $name },
+
+    The copy you asked for is ready at { $library }:
+
+    { $title }
+    Request number { $number }
+
+    { $files }
+
+    { $library }
+notice-copy-not-made-subject = Your copy will not be made
+notice-copy-not-made-body =
+    Dear { $name },
+
+    The library will not make the copy you asked for:
+
+    { $title }
+    Request number { $number }
+
+    Reason: { $reason }
 
     { $library }
 notice-request-given-up-subject = Request number { $number } is no longer wanted
@@ -11545,6 +11912,7 @@ opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-sign-in-links = Your sign-in with the institution's login
 opac-privacy-kept-suggestions = Your purchase suggestions
 opac-privacy-kept-interlibrary-requests = Books and copies the library asks from other libraries for you
+opac-privacy-kept-article-copies = Copies of articles the library makes for you from its own shelves
 opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
 opac-privacy-kept-page-problems = Problems you reported in the pages of the site
 opac-privacy-kept-lists = Lists you keep or that are shared with you
@@ -13926,6 +14294,28 @@ studio-field-course-complementary = Complementary
 studio-field-course-any-edition = Any edition serves
 studio-field-course-copies = Items of the title
 studio-field-course-aside = Items of the title set aside for the period
+studio-entity-copy = Copy of an article
+studio-relation-copy-branch = Branch of the copy
+studio-relation-copy-instance = Journal or book it is copied from
+studio-relation-copy-item = Item it is copied from
+studio-field-copy-id = Number of the copy
+studio-field-copy-state = Where the copy is
+studio-field-copy-format = How the copy is made
+studio-field-copy-record = Journal or book of the article
+studio-field-copy-title = Title of the article or chapter
+studio-field-copy-author = Author of the article or chapter
+studio-field-copy-volume = Volume of the article
+studio-field-copy-issue = Issue of the article
+studio-field-copy-date = Date given for the article
+studio-field-copy-pages = Pages to copy
+studio-field-copy-chapters = Chapters to copy
+studio-field-copy-contents = Only the table of contents
+studio-field-copy-asked-on = Copy asked for on
+studio-field-copy-finished = Copy has ended
+studio-field-copy-finished-on = Copy ended on
+studio-field-copy-days = Days until the copy was delivered
+studio-field-copy-reason = Reason the copy was refused or cancelled
+studio-field-copy-on-opac = Copy asked for on the OPAC
 studio-entity-ill-request = Request between libraries
 studio-entity-ill-ask = Request put to a partner library
 studio-entity-ill-partner = Partner library
@@ -14169,6 +14559,10 @@ studio-sql-scope = A query reads the whole collection and joins the relations be
 studio-sql-values = Amounts are in cents, yes is 1 and no is 0, days are written as 2026-01-31, and the names of a fixed list are the terms of BIBFRAME. The day of the run is :today.
 studio-sql-relations = What a query can read
 studio-sql-joining = Each relation has one row for each of what it names. A column that leads to another relation holds the id of its row, as in JOIN work ON work.id = instance.work.
+studio-sql-relation-count = { $count ->
+    [one] { $count } relation
+   *[other] { $count } relations
+}
 studio-sql-leads-to = id of a row of
 studio-sql-source = This is the query of revision { $revision }. Saving makes it the latest one.
 studio-sql-copied = This is the query of “{ $name }”, revision { $revision }. Give the copy a name of its own and save it.
@@ -15664,6 +16058,9 @@ staff-permission-sale_articles = Articles for sale: add, change, and archive
 staff-permission-refund_sales = Give back the money of a sale
 staff-permission-close_cash_of_others = Close the cash register of others: count what somebody else opened, and give the reason of a large difference
 staff-permission-cash_registers = Keep the list of cash registers
+staff-permission-rotation_plans = Collection rotation: add, change and remove rotations
+staff-permission-rotation_items = Collection rotation: add items, take them out and keep them longer
+staff-permission-article_copies = Copies of articles: see who asked, make them and deliver them
 staff-permission-course_reserves = Course reserves: keep courses and periods
 staff-permission-course_items_add = Course reserves: set Items aside
 staff-permission-course_items_remove = Course reserves: take Items out
@@ -15755,6 +16152,9 @@ staff-permission-about-sale_articles = Opens Articles for sale, in Administratio
 staff-permission-about-refund_sales = Shows "Give money back" on the page of a sale. The money leaves an open register.
 staff-permission-about-close_cash_of_others = Goes together with the cash register. For whoever answers for the money of the desk.
 staff-permission-about-cash_registers = Opens Cash registers, in Administration: names, usual change, the default of each branch, and archiving.
+staff-permission-about-rotation_plans = Opens Collection rotation, in Administration, with the stages of each rotation. Sending the books is with the permission of the desk.
+staff-permission-about-rotation_items = Opens Collection rotation, in Administration, to choose the items of each rotation.
+staff-permission-about-article_copies = Opens Copies of articles, in Circulation
 staff-permission-about-course_reserves = Opens Courses, in Circulation: names, days, teachers, and switching a period off.
 staff-permission-about-course_items_add = Sets Items aside for a course, and chooses which policy and place they have meanwhile.
 staff-permission-about-course_items_remove = Takes Items out of a course before its last day.
@@ -18587,6 +18987,23 @@ module-sales-off = { $articles ->
     [0] The page that sells and the list of articles leave. No article is in use.
     [one] The page that sells and the list of articles leave. One article in use is kept, with every sale, and comes back with the module.
    *[other] The page that sells and the list of articles leave. The { $articles } articles in use are kept, with every sale, and come back with the module.
+}
+module-article-copies = Copies of articles
+module-article-copies-about = A patron asks for the copy of an article, a chapter or a table of contents of something on the library's own shelves, on paper or as a file. The circulation rules say who may ask, for what, how many and what it costs.
+module-article-copies-on = The Circulation hub gains the list of the copies asked for, with a permission of its own. Nobody may ask until a circulation rule says what may be copied.
+module-article-copies-off = The list of the copies, the links that ask for one and the page of each patron go away. What was asked for stays kept.
+module-article-copies-way = Open the copies
+module-article-copies-open = { $copies ->
+    [one] { $copies } copy of an article is open. Deliver it or give it up, and then switch off.
+   *[other] { $copies } copies of articles are open. Deliver them or give them up, and then switch off.
+}
+module-rotation = Collection rotation
+module-rotation-about = Takes books from branch to branch on a plan, for so many days at each one. It is for a library with more than one branch.
+module-rotation-on = Administration gains the rotations, with two permissions, and Circulation the list of what each branch sends. No book moves until a rotation is switched on.
+module-rotation-off = { $items ->
+    [0] The rotations and the list of what to send leave. No item is on a rotation that is on.
+    [one] The rotations and the list of what to send leave. One item stops where it is, and its plan stays for when the module comes back.
+   *[other] The rotations and the list of what to send leave. { $items } items stop where they are, and their plans stay for when the module comes back.
 }
 module-interlibrary-loan = Interlibrary loan
 module-interlibrary-loan-about = Keeps the requests for books and copies between this library and others outside it, and the libraries they are exchanged with. The branches of your own library do not need it.
@@ -23802,6 +24219,7 @@ item-batches-keep-host-or-part = It hosts parts or is a part of another record
 item-batches-keep-deposit = It has a deposit in the digital repository
 item-batches-keep-linked = Another description links to this record
 item-batches-keep-order = An order line that is not cancelled buys it
+item-batches-keep-copy-asked = A patron waits for a copy of an article in it
 
 capture-photos-open = Read photographs
 capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.

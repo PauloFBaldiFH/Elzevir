@@ -1171,6 +1171,23 @@ fn loan_count_fields(text: &str) -> Option<crate::circulation_settings::ChoiceVa
     OptionSet::of(fields?.into_iter().map(LoanCountField::koha_name)).map(ChoiceValue::OptionSet)
 }
 
+/// The formats of `ArticleRequestsSupportedFormats`, paper first; with none it knows, on
+/// paper.
+///
+/// Koha: `C4::Context::multivalue_preference`
+fn copy_formats(text: &str) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::article_copies::CopyFormat;
+    let mut formats: Vec<CopyFormat> = text
+        .split([',', '|'])
+        .filter_map(|name| CopyFormat::of_koha(name.trim()))
+        .collect();
+    if formats.is_empty() {
+        formats.push(CopyFormat::Paper);
+    }
+    OptionSet::of(formats.into_iter().map(CopyFormat::as_str)).map(ChoiceValue::OptionSet)
+}
+
 /// Koha's name of the field of the suggestion form that `choice` is about.
 ///
 /// Koha: `opac-suggestions.tt`, which names the columns of its table.
@@ -1283,6 +1300,10 @@ fn choice_value(
             matches!(value, ChoiceValue::WholeNumber(count)
                 if crate::circulation_settings::number_fits(choice, *count))
         });
+    }
+    if choice == ChoiceKey::CopiesFormats {
+        // Koha makes a photocopy of whatever its list does not say (article-copies.md, item 11).
+        return copy_formats(read(name));
     }
     if choice == ChoiceKey::OrderColumns {
         // Each of Koha's layouts has the tax columns; one it does not have is not brought.

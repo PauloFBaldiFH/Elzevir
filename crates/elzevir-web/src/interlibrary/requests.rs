@@ -109,7 +109,7 @@ pub(super) fn failed(error: &RequestError) -> Response {
 }
 
 /// What the last operation left for `page`.
-pub(super) fn left(
+pub(crate) fn left(
     state: &AppState,
     headers: &HeaderMap,
     session: &ActiveSession,
@@ -122,7 +122,7 @@ pub(super) fn left(
 }
 
 /// Leaves `said` for the page at `address` and goes there.
-pub(super) fn go(
+pub(crate) fn go(
     state: &AppState,
     (headers, session): (&HeaderMap, &ActiveSession),
     address: &str,
@@ -135,7 +135,7 @@ pub(super) fn go(
 }
 
 /// The page, with the status of a refusal when it says one.
-pub(super) fn answered(page: &impl askama::Template, refused: bool) -> Response {
+pub(crate) fn answered(page: &impl askama::Template, refused: bool) -> Response {
     let mut response = render(page);
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -144,7 +144,7 @@ pub(super) fn answered(page: &impl askama::Template, refused: bool) -> Response 
 }
 
 /// The branches the account works at, with `chosen`, or the one it is at, selected.
-pub(super) async fn branches(
+pub(crate) async fn branches(
     state: &AppState,
     session: &ActiveSession,
     chosen: Option<BranchId>,
@@ -827,7 +827,7 @@ pub(super) async fn history(
 /// What a step asks for, and whether it leads to what was asked for.
 const fn asks(step: Step) -> (IllAsks, bool) {
     match step {
-        Step::Approve | Step::SendBack | Step::Deliver => (IllAsks::Nothing, true),
+        Step::Approve | Step::Make | Step::SendBack | Step::Deliver => (IllAsks::Nothing, true),
         Step::Receive => (IllAsks::Arrival, true),
         Step::Send => (IllAsks::Sending, true),
         Step::Ask => (IllAsks::Partner, true),
@@ -1352,8 +1352,8 @@ impl Done {
                 reference: reference(),
             }),
             Step::SendBack => Act::SendBack,
-            // A book of ours is no act: it goes by the rules of the desk.
-            Step::Send | Step::Lose => return None,
+            // A book of ours is no act: it goes by the rules of the desk. A copy has its own page.
+            Step::Send | Step::Lose | Step::Make => return None,
             Step::Deliver => Act::Deliver,
             Step::Cancel => Act::Cancel { reason: reason() },
             Step::Reopen => Act::Reopen,

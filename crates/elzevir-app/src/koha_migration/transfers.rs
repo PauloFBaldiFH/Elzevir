@@ -58,7 +58,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
     let rows = tables.get(&Table::Transfers).map_or(&[][..], Vec::as_slice);
     let barcodes = barcodes(tables);
     let mut current: BTreeMap<u64, Read> = BTreeMap::new();
-    for row in rows {
+    // One that arrived is there for the rotations.
+    for row in (rows.iter()).filter(|row| text(row, "datearrived").is_none()) {
         let id = number(text(row, "branchtransfer_id").as_deref()).unwrap_or(0);
         let Some(item) = row_item(row, &barcodes) else {
             plan.transfers_left.push((id, TransferLeftover::Incomplete));

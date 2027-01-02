@@ -296,39 +296,32 @@
       "nota": "It says when the default values of a MARC framework apply. The library keeps its own default values, one set for each content type, and they fill new records only, marked until confirmed (record-creation.md, items 37 to 46)."
     },
     "ArticleRequests": {
-      "destino": "planejada",
-      "item": "W7-11",
-      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
+      "destino": "interface",
+      "nota": "The module of the copies of articles is turned on under Administration > Modules (docs/specs/circulation/article-copies.md, item 1). The switch reads the preference, brings the requests with their charges, and turns the module on when Koha had it on."
     },
     "ArticleRequestsLinkControl": {
-      "destino": "planejada",
-      "item": "W7-11",
-      "nota": "The link to ask for a copy will show only where a copy can be asked for."
+      "destino": "escolha",
+      "nota": "`opac.copies.copies_link` of data/elzevir/policy-choices.json (docs/specs/circulation/article-copies.md, section 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ArticleRequestsMandatoryFields": {
-      "destino": "planejada",
-      "item": "W7-11",
-      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
+      "destino": "escolha",
+      "nota": "`opac.copies.copies_wanted` of data/elzevir/policy-choices.json (docs/specs/circulation/article-copies.md, section 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ArticleRequestsMandatoryFieldsItemOnly": {
-      "destino": "planejada",
-      "item": "W7-11",
-      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
+      "destino": "escolha",
+      "nota": "`opac.copies.copies_wanted_of_item` of data/elzevir/policy-choices.json (docs/specs/circulation/article-copies.md, section 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ArticleRequestsMandatoryFieldsRecordOnly": {
-      "destino": "planejada",
-      "item": "W7-11",
-      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
+      "destino": "escolha",
+      "nota": "`opac.copies.copies_wanted_of_title` of data/elzevir/policy-choices.json (docs/specs/circulation/article-copies.md, section 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ArticleRequestsOpacHostRedirection": {
-      "destino": "planejada",
-      "item": "W7-11",
-      "nota": "A part leads to its host, whose Items serve the copy."
+      "destino": "escolha",
+      "nota": "`opac.copies.copies_follow_host` of data/elzevir/policy-choices.json (docs/specs/circulation/article-copies.md, section 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ArticleRequestsSupportedFormats": {
-      "destino": "planejada",
-      "item": "W7-11",
-      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
+      "destino": "escolha",
+      "nota": "`opac.copies.copies_formats` of data/elzevir/policy-choices.json (docs/specs/circulation/article-copies.md, section 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AudioAlerts": {
       "destino": "escolha",
@@ -3321,9 +3314,8 @@
       "nota": "`circulation.loans.loan_count_fields` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/loan-counts.md), set under Administration > Policy choices. The switch saves the fields Koha had when they are among the five that group Items; one that names another column of the Item stays in the report."
     },
     "StockRotation": {
-      "destino": "planejada",
-      "item": "W7-09",
-      "nota": "Rotation among branches and the limit of a floating collection answer the same question, where a book should stand, and come in one card, over the transfers of `R-04`."
+      "destino": "interface",
+      "nota": "The module of the rotation is turned on under Administration > Modules (docs/specs/circulation/rotation.md, item 1). The switch reads the preference, brings the rotations with their stages and Items, and turns the module on when Koha had it on."
     },
     "StoreLastBorrower": {
       "destino": "escolha",
@@ -3722,9 +3714,8 @@
       "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "UseLibraryFloatLimits": {
-      "destino": "planejada",
-      "item": "W7-09",
-      "nota": "Rotation among branches and the limit of a floating collection answer the same question, where a book should stand, and come in one card, over the transfers of `R-04`."
+      "destino": "escolha",
+      "nota": "`circulation.branches.item_limits` of data/elzevir/policy-choices.json (docs/specs/circulation/rotation.md, item 19), set under Administration > Policy choices. The limits themselves are kept with the transfer limits."
     },
     "UseLocationAsAQInSIP": {
       "destino": "escolha",

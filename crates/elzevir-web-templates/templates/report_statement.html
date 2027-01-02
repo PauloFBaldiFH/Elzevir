@@ -46,6 +46,7 @@
 {% call shared::lines(result, csrf, action, t) %}{% endcall %}{% endif %}
 <section aria-labelledby="sql-relations"><h2 id="sql-relations">{{ t.get("studio-sql-relations") }}</h2>
 <p>{{ t.get("studio-sql-joining") }}</p>
+<p class="muted"><span>{{ t.get_numbers("studio-sql-relation-count", [("count", relations.len() as u64)]) }}</span> · <span data-order>{{ t.get("list-order-name") }}</span></p>
 {% for relation in relations %}<details><summary><code>{{ relation.name }}</code> · {{ relation.label }}</summary>
 <dl>{% for column in relation.columns %}
 <dt><code>{{ column.name }}</code></dt><dd>{{ column.label }}{% if let Some(leads_to) = column.leads_to %} · {{ t.get("studio-sql-leads-to") }} <code>{{ leads_to }}</code>{% endif %}</dd>{% endfor %}

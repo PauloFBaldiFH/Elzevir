@@ -74,6 +74,9 @@ pub(crate) const fn why_key(why: TransferWhy) -> &'static str {
         TransferWhy::ToHolding => "transfer-reason-return-to-holding",
         TransferWhy::ForHold => "transfer-reason-reserve",
         TransferWhy::HoldCancelled => "transfer-reason-cancel-reserve",
+        TransferWhy::NextStage => "transfer-reason-next-stage",
+        TransferWhy::ToStage => "transfer-reason-to-stage",
+        TransferWhy::ItemLimit => "transfer-reason-item-limit",
     }
 }
 
@@ -95,7 +98,11 @@ fn incoming_row(
 }
 
 /// What waits at each branch, where there is more than one (item 25).
-fn network_rows(work: Vec<BranchWork>, (late_after, today): (u32, Date)) -> Vec<NetworkRow> {
+fn network_rows(
+    work: Vec<BranchWork>,
+    rotating: Option<Vec<usize>>,
+    (late_after, today): (u32, Date),
+) -> Vec<NetworkRow> {
     if work.len() < 2 {
         return Vec::new();
     }
@@ -103,8 +110,10 @@ fn network_rows(work: Vec<BranchWork>, (late_after, today): (u32, Date)) -> Vec<
         let sent = one.coming.iter();
         sent.filter(|sent| is_late(sent, late_after, today)).count()
     };
+    let mut rotating = rotating.into_iter().flatten();
     work.into_iter()
         .map(|one| NetworkRow {
+            rotating: rotating.next(),
             late: late(&one),
             coming: one.coming.len(),
             branch: one.branch.0,
@@ -197,6 +206,8 @@ async fn page(
             selected: Some(BranchId(desk.id)) == to,
         })
         .collect();
+    let branches = work.iter().map(|one| one.branch).collect();
+    let rotating = crate::rotations::to_send(state, branches, days.1).await;
     let refused = view.notices.iter().any(|notice| notice.refused) && view.anyway.is_none();
     let mut response = render(&StaffTransfers {
         t,
@@ -210,7 +221,8 @@ async fn page(
             .into_iter()
             .map(|transfer| incoming_row(t, transfer, days))
             .collect(),
-        network: network_rows(work, days),
+        network: network_rows(work, rotating, days),
+        sends_on_rotation: crate::rotations::sends(state, session),
         one_pulls: policy.pull_by().value == PullBy::OneBranch,
     });
     if refused && response.status() == StatusCode::OK {

@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/interlibrary-loan.md, ADR 0040).
 
 pub mod batches;
+pub mod copies;
 pub mod own;
 pub mod partner_answers;
 pub mod partner_mail;
@@ -17,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::staff::Permission;
 use batches::{BatchCommand, BatchId, BatchRefusal};
+use copies::CopyCommand;
 use partner_answers::{Heard, NotKept};
 use partners::{PartnerCommand, PartnerId, PartnerRefusal};
 use requests::{RequestCommand, RequestId, RequestRefusal};
@@ -34,6 +36,8 @@ pub enum InterlibraryCommand {
     Batch(BatchCommand),
     /// What a partner says by its system (section 16).
     Heard(Box<Heard>),
+    /// Of a copy from our own shelves (docs/specs/circulation/article-copies.md).
+    Copy(CopyCommand),
 }
 
 impl InterlibraryCommand {
@@ -46,6 +50,7 @@ impl InterlibraryCommand {
             Self::Own(command) => command.kind(),
             Self::Batch(command) => command.kind(),
             Self::Heard(_) => Heard::KIND,
+            Self::Copy(command) => command.kind(),
         }
     }
 
@@ -68,7 +73,9 @@ impl InterlibraryCommand {
                 ..
             }) => *partner,
             Self::Heard(heard) => Some(heard.partner),
-            Self::Request(_) | Self::Partner(_) | Self::Own(_) | Self::Batch(_) => None,
+            Self::Request(_) | Self::Partner(_) | Self::Own(_) | Self::Batch(_) | Self::Copy(_) => {
+                None
+            }
         }
     }
 
@@ -82,6 +89,7 @@ impl InterlibraryCommand {
             Self::Request(_) | Self::Own(_) | Self::Batch(_) | Self::Heard(_) => {
                 Permission::InterlibraryRequests
             }
+            Self::Copy(_) => Permission::ArticleCopies,
         }
     }
 }
@@ -101,6 +109,8 @@ pub enum InterlibraryOutput {
     Heard(RequestId, Option<Step>),
     /// Our book went to a partner, with what the desk is told of it, or was lost there.
     Ours(RequestId, ItemId, Vec<elzevir_domain::checkout::Alert>),
+    /// A copy from our own shelves was asked for, or changed.
+    Copy(RequestId),
 }
 
 /// Why a command did not happen. Nothing was written.

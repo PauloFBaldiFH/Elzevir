@@ -1,0 +1,29 @@
+{# What a branch sends on a rotation (docs/specs/circulation/rotation.md, items 10 and 11). #}
+{% extends "staff_base.html" %}
+{% block scope %}devolucao{% endblock %}
+{% block title %}{{ t.get("rotation-due-title") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<h1 tabindex="-1" autofocus>{{ t.get("rotation-due-title") }}</h1>
+<p class="form-hint">{{ t.get("rotation-due-hint") }}</p>
+<p><a href="/equipe/circulacao/remessas?biblioteca={{ branch }}">{{ t.get("shipment-title") }}</a>{% if keeps %} · <a href="/equipe/admin/rodizios">{{ t.get("rotation-title") }}</a>{% endif %}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if branches.len() > 1 %}<form method="get" action="/equipe/circulacao/rodizio" class="waiting-filter">
+  <label>{{ t.get("rotation-stage-branch") }} <select name="biblioteca">{% for one in branches %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("transfer-show") }}</button>
+</form>{% endif %}
+<p class="muted"><span>{{ total }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-stands") }}</span>{% endif %}</p>
+{% if !rows.is_empty() %}<form method="post" action="/equipe/circulacao/rodizio">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="biblioteca" value="{{ branch }}">
+<input type="hidden" name="pagina" value="{{ page }}">
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("rotation-tick") }}</th><th scope="col">{{ t.get("courses-back-stands") }}</th><th scope="col">{{ t.get("checkout-barcode") }}</th><th scope="col">{{ t.get("courses-item-title") }}</th><th scope="col">{{ t.get("courses-back-goes") }}</th><th scope="col">{{ t.get("transfer-reason") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><td>{% if row.barred %}—{% else %}<input type="checkbox" name="exemplar" value="{{ row.id }}" checked aria-label="{{ t.get("rotation-tick") }}: {{ row.barcode }}">{% endif %}</td><td>{{ row.shelf }}</td><th scope="row"><a href="{{ row.href }}">{{ row.barcode }}</a></th><td>{{ row.title }}</td><td><strong>{{ row.goes }}</strong>{% if row.barred %}<div>{{ t.get("rotation-barred") }}</div>{% endif %}</td><td>{{ row.why }}<div class="muted">{{ row.rotation }}</div></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+<div class="form-actions"><button type="submit">{{ t.get("rotation-send") }}</button></div>
+</form>{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("rotation-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

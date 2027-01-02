@@ -24,7 +24,7 @@ const PATRON_ROWS: usize = 24;
 /// Those to the library.
 const STAFF_ROWS: usize = 64;
 
-const MAIL: &str = "leitora@example.org";
+pub(super) const MAIL: &str = "leitora@example.org";
 const PHONE: &str = "5511900000000";
 
 impl Library {
@@ -36,7 +36,7 @@ impl Library {
     }
 
     /// Ana's addresses, and by which ways she wants the message.
-    fn ana_has(&self, email: &str, phone: &str, wants: &str) {
+    pub(super) fn ana_has(&self, email: &str, phone: &str, wants: &str) {
         let ana = self.ana.0;
         self.sql(&format!(
             "UPDATE patrons SET email = nullif('{email}', ''), mobile_number = nullif('{phone}', '')

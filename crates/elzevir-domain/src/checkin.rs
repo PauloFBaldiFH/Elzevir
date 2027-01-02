@@ -8,6 +8,7 @@
 use jiff::Zoned;
 
 use crate::catalog::BranchId;
+use crate::rotation::MoveReason;
 use crate::rule_branch::{ItemPlaces, ReturnAt};
 
 /// Where an Item goes back to after a checkin (the `returnbranch` rule).
@@ -19,6 +20,11 @@ pub enum ReturnPolicy {
     Holding,
     /// It stays where it was returned (`noreturn`).
     Stays,
+    /// To the branch of its stage on a rotation, whatever the rule says
+    /// (docs/specs/circulation/rotation.md, item 12).
+    Rotates(BranchId, MoveReason),
+    /// To the branch with the fewest Items for its limit (item 21 there).
+    Emptiest(BranchId),
 }
 
 impl ReturnPolicy {
@@ -47,6 +53,11 @@ pub enum TransferReason {
     ReturnToHome,
     /// Back to the branch that held it (Koha: `ReturnToHolding`).
     ReturnToHolding,
+    /// On to the next stage of its rotation, or to the one it is at (Koha:
+    /// `StockrotationAdvance` and `StockrotationRepatriation`).
+    Rotation(MoveReason),
+    /// To the branch with the fewest Items for its limit (Koha: `LibraryFloatLimit`).
+    ItemLimit,
 }
 
 /// A transfer of the Item that has not arrived yet.
@@ -242,6 +253,7 @@ pub const fn return_branch(
         ReturnPolicy::Home => home,
         ReturnPolicy::Holding => holding,
         ReturnPolicy::Stays => desk,
+        ReturnPolicy::Rotates(to, _) | ReturnPolicy::Emptiest(to) => to,
     }
 }
 
@@ -290,6 +302,8 @@ pub fn checkin(
         ReturnPolicy::Home => Some(TransferReason::ReturnToHome),
         ReturnPolicy::Holding => Some(TransferReason::ReturnToHolding),
         ReturnPolicy::Stays => None,
+        ReturnPolicy::Rotates(_, why) => Some(TransferReason::Rotation(why)),
+        ReturnPolicy::Emptiest(_) => Some(TransferReason::ItemLimit),
     };
     // An Item that arrives for a hold no longer there goes back in the same reading: the
     // return rules decide, as if it had not travelled (check-in.md, item 8a).
@@ -308,7 +322,8 @@ pub fn checkin(
                 && loan != LoanOutcome::KeptLost
                 && lost != LostOutcome::StaysLost =>
         {
-            if settings.automatic_return {
+            // The plan of a rotation is the library's order to send it.
+            if settings.automatic_return || matches!(reason, TransferReason::Rotation(_)) {
                 Destination::Sent {
                     to: return_to,
                     reason,

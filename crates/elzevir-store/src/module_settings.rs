@@ -42,6 +42,39 @@ fn read(connection: &Connection) -> rusqlite::Result<Vec<ModuleState>> {
         .collect()
 }
 
+/// What is open in `module` and keeps it from being turned off.
+fn still_open(connection: &Connection, module: Module) -> rusqlite::Result<Option<ModuleRefusal>> {
+    let (open, refusal): (_, fn(_) -> _) = match module {
+        Module::InterlibraryLoan => (
+            crate::interlibrary::in_use(connection)?.open,
+            ModuleRefusal::OpenRequests,
+        ),
+        Module::Recalls => (
+            crate::recalls::count(connection)?,
+            ModuleRefusal::OpenRecalls,
+        ),
+        Module::Bookings => (
+            crate::bookings::count(connection)?,
+            ModuleRefusal::OpenBookings,
+        ),
+        Module::ArticleCopies => (
+            crate::interlibrary::open_copies(connection)?,
+            ModuleRefusal::OpenCopies,
+        ),
+        Module::Offline
+        | Module::Cash
+        | Module::CourseReserves
+        | Module::SelfService
+        | Module::Sales
+        | Module::Rotation
+        | Module::ElectronicResources
+        | Module::StaffApi
+        | Module::AcademicDeposits
+        | Module::Repository => return Ok(None),
+    };
+    Ok((open > 0).then(|| refusal(open)))
+}
+
 /// Applies a change of a module.
 pub(crate) fn apply(
     tx: &WriteTx<'_>,
@@ -88,23 +121,8 @@ pub(crate) fn apply(
             return refused(ModuleRefusal::CourseRules(in_force));
         }
     }
-    if module == Module::InterlibraryLoan && !on {
-        let kept = crate::interlibrary::in_use(connection).map_err(StoreError::from)?;
-        if kept.open > 0 {
-            return refused(ModuleRefusal::OpenRequests(kept.open));
-        }
-    }
-    if module == Module::Recalls && !on {
-        let open = crate::recalls::count(connection).map_err(StoreError::from)?;
-        if open > 0 {
-            return refused(ModuleRefusal::OpenRecalls(open));
-        }
-    }
-    if module == Module::Bookings && !on {
-        let open = crate::bookings::count(connection).map_err(StoreError::from)?;
-        if open > 0 {
-            return refused(ModuleRefusal::OpenBookings(open));
-        }
+    if !on && let Some(refusal) = still_open(connection, module).map_err(StoreError::from)? {
+        return refused(refusal);
     }
     if module == Module::Sales && on && !is_on(Module::Cash) {
         return refused(ModuleRefusal::SalesNeedCash);
@@ -129,6 +147,8 @@ pub(crate) fn apply(
         | Module::Bookings
         | Module::SelfService
         | Module::Sales
+        | Module::Rotation
+        | Module::ArticleCopies
         | Module::StaffApi
         | Module::AcademicDeposits => write(),
         // What the search says can be read online follows the module (item 41).
@@ -251,6 +271,10 @@ impl ModuleSettings for ElzevirStore {
                 Module::Recalls => crate::recalls::count(connection).map(ModuleUse::Recalls),
                 Module::Bookings => crate::bookings::count(connection).map(ModuleUse::Bookings),
                 Module::Sales => crate::sales::in_use(connection).map(ModuleUse::Sales),
+                Module::Rotation => crate::rotations::in_use(connection).map(ModuleUse::Rotation),
+                Module::ArticleCopies => {
+                    crate::interlibrary::open_copies(connection).map(ModuleUse::ArticleCopies)
+                }
                 Module::SelfService => {
                     crate::self_service::in_use(connection).map(ModuleUse::SelfService)
                 }

@@ -306,6 +306,54 @@
       "permissions": []
     },
     {
+      "key": "rotation",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "rotations/"
+      ],
+      "routes": [
+        "/equipe/circulacao/rodizio",
+        "/equipe/admin/rodizios",
+        "/equipe/admin/rodizios/novo",
+        "/equipe/admin/rodizios/{rotation}",
+        "/equipe/admin/rodizios/{rotation}/historico"
+      ],
+      "commands": [
+        "rotation."
+      ],
+      "choices": [],
+      "permissions": [
+        "rotation_plans",
+        "rotation_items"
+      ]
+    },
+    {
+      "key": "article_copies",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "copies/"
+      ],
+      "routes": [
+        "/equipe/circulacao/copias",
+        "/equipe/circulacao/copias/nova",
+        "/equipe/circulacao/copias/{request}",
+        "/equipe/circulacao/copias/{request}/alterar",
+        "/equipe/circulacao/copias/{request}/comprovante",
+        "/equipe/circulacao/copias/{request}/historico",
+        "/conta/copias",
+        "/conta/copias/nova"
+      ],
+      "commands": [
+        "article_copies."
+      ],
+      "choices": ["opac.copies."],
+      "permissions": [
+        "article_copies"
+      ]
+    },
+    {
       "key": "sales",
       "starts_on": false,
       "hub": null,

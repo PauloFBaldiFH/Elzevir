@@ -368,6 +368,8 @@ pub struct CirculationRow {
     pub opening_hours: Option<ConsiderLibraryHours>,
     /// `circulation.holds.hold_by_volume` (Koha: `EnableItemGroupHolds`).
     pub hold_by_volume: Option<bool>,
+    /// `circulation.returns.item_limits` (Koha: `UseLibraryFloatLimits`).
+    pub item_limits: Option<bool>,
     /// `circulation.holds.hold_item_in_kit`, which Koha does not have.
     pub hold_item_in_kit: Option<bool>,
     /// `circulation.recalls.recall_goes_first`, which Koha does not have.
@@ -721,6 +723,7 @@ impl CirculationRow {
         offline_payments: None,
         opening_hours: None,
         hold_by_volume: None,
+        item_limits: None,
         hold_item_in_kit: None,
         recall_goes_first: None,
         difference_closed_alone: None,
@@ -964,6 +967,7 @@ pub struct CirculationPolicy {
     offline_payments: Resolved<bool>,
     opening_hours: Resolved<ConsiderLibraryHours>,
     hold_by_volume: Resolved<bool>,
+    item_limits: Resolved<bool>,
     hold_item_in_kit: Resolved<bool>,
     recall_goes_first: Resolved<bool>,
     difference_closed_alone: Resolved<MoneyLimit>,
@@ -1422,6 +1426,10 @@ impl CirculationPolicy {
             hold_by_volume: saved_or_koha(
                 row.saved(row.hold_by_volume),
                 koha_boolean(ChoiceKey::HoldByVolume),
+            ),
+            item_limits: saved_or_koha(
+                row.saved(row.item_limits),
+                koha_boolean(ChoiceKey::ItemLimits),
             ),
             hold_item_in_kit: saved_or_koha(
                 row.saved(row.hold_item_in_kit),

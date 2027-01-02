@@ -14,6 +14,7 @@ use elzevir_data::policy_choice::{
 use elzevir_domain::account::{CreditType, DebitType};
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::article_copies::{CopyField, CopyFormat, CopyLink};
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::category_move::OnCategoryChange;
@@ -1434,6 +1435,24 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::CopyTerms => written(policies.opac.copy_terms()),
         ChoiceKey::CopyTermsAnswers => written(policies.opac.copy_terms_answers()),
         ChoiceKey::StatusNames => written(policies.opac.status_names()),
+        ChoiceKey::CopiesWanted => {
+            let chosen = policies.opac.copies_wanted();
+            set_of(chosen.value.iter().map(CopyField::as_str), chosen.source)
+        }
+        ChoiceKey::CopiesWantedOfTitle => {
+            let chosen = policies.opac.copies_wanted_of_title();
+            set_of(chosen.value.iter().map(CopyField::as_str), chosen.source)
+        }
+        ChoiceKey::CopiesWantedOfItem => {
+            let chosen = policies.opac.copies_wanted_of_item();
+            set_of(chosen.value.iter().map(CopyField::as_str), chosen.source)
+        }
+        ChoiceKey::CopiesFormats => {
+            let chosen = policies.opac.copies_formats();
+            set_of(chosen.value.iter().map(CopyFormat::as_str), chosen.source)
+        }
+        ChoiceKey::CopiesFollowHost => boolean(policies.opac.copies_follow_host()),
+        ChoiceKey::CopiesLink => named_by(policies.opac.copies_link(), CopyLink::as_str),
         ChoiceKey::OthersSuggestions => boolean(policies.opac.others_suggestions()),
         ChoiceKey::VisitorSuggestions => boolean(policies.opac.visitor_suggestions()),
         ChoiceKey::PurchaseSuggestions => boolean(policies.opac.purchase_suggestions()),
@@ -1653,6 +1672,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             named_by(policy.opening_hours(), ConsiderLibraryHours::koha_name)
         }
         ChoiceKey::HoldByVolume => boolean(policy.hold_by_volume()),
+        ChoiceKey::ItemLimits => boolean(policy.item_limits()),
         ChoiceKey::HoldItemInKit => boolean(policy.hold_item_in_kit()),
         ChoiceKey::RecallGoesFirst => boolean(policy.recall_goes_first()),
         ChoiceKey::DifferenceClosedAlone => money(policy.difference_closed_alone()),

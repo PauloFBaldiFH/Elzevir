@@ -21,6 +21,7 @@ use elzevir_app::record_lists::{
     LibraryListChange, LibraryListCommand, LibraryListRefusal, LibraryLists, ListId, list_mark,
 };
 use elzevir_app::registries::{BranchContact, RegistryChange, RegistryRefusal};
+use elzevir_app::rotations::{ItemLimitsChange, item_limits_mark};
 use elzevir_app::staff::Permission;
 use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileId, ProfileName, ProfileRefusal, StaffProfiles,
@@ -454,6 +455,24 @@ fn the_transfer_limits_of_a_policy() {
         [&|read| limit(vec![(CENTRAL, north)], read), &|read| {
             limit(vec![(north, CENTRAL)], read)
         }],
+        CirculationRefusal::Stale,
+    );
+}
+
+#[test]
+fn the_limits_of_items_by_branch() {
+    let library = library();
+    let policy = library.store.codes().unwrap().policies[0].id;
+    let limit = |most, read| {
+        WriteCommand::Circulation(CirculationCommand::SetItemLimits(ItemLimitsChange {
+            policy,
+            limits: vec![(CENTRAL, most)],
+            read,
+        }))
+    };
+    library.keeps_the_first(
+        |store| item_limits_mark(&store.item_limits(policy).unwrap()),
+        [&|read| limit(3, read), &|read| limit(4, read)],
         CirculationRefusal::Stale,
     );
 }

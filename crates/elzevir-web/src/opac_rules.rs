@@ -61,6 +61,14 @@ impl Viewer {
         }
     }
 
+    /// The staff, at a desk of the library.
+    pub(crate) const fn desk() -> Self {
+        Self {
+            patron: None,
+            inside: true,
+        }
+    }
+
     /// `patron`, wherever they are.
     pub(crate) const fn patron(patron: PatronId) -> Self {
         Self {

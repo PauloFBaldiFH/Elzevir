@@ -15,6 +15,8 @@ pub struct NetworkRow {
     pub name: String,
     /// The holds it is to pull the copy of.
     pub to_pull: u32,
+    /// The Items it is to send on a rotation; none with the module off.
+    pub rotating: Option<usize>,
     /// The Items sent from it on no shipment.
     pub unlisted: u32,
     /// The Items on their way to it.
@@ -47,6 +49,8 @@ pub struct StaffTransfers<'a> {
     pub network: Vec<NetworkRow>,
     /// Whether one branch pulls for each hold, so that each has a number to pull.
     pub one_pulls: bool,
+    /// Whether the account sends Items on a rotation.
+    pub sends_on_rotation: bool,
 }
 
 /// One transfer to receive.
@@ -196,12 +200,29 @@ pub struct StaffTransferLimits<'a> {
     pub policy: i64,
     /// The branches, as the columns: where an Item goes.
     pub destinations: Vec<String>,
+    /// How many Items of the policy each branch is for.
+    pub item_limits: Vec<ItemLimitField>,
+    /// The mark of the limits of Items by branch.
+    pub items_read: String,
+    /// Whether the library follows those limits.
+    pub follows_item_limits: bool,
     /// One row per branch an Item leaves from.
     pub rows: Vec<LimitRow>,
     /// The mark of the limits as read, which the form sends back.
     pub read: String,
     /// What the last change did.
     pub notices: Vec<Notice>,
+}
+
+/// How many Items of a policy a branch is for (docs/specs/circulation/rotation.md, item 20).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemLimitField {
+    /// The branch.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// The limit, as typed; empty for none.
+    pub most: String,
 }
 
 /// The branch an Item leaves from, and whether it may go to each branch.

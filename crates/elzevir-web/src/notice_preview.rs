@@ -306,21 +306,7 @@ impl Sample<'_> {
                 barcode: "0001".to_owned(),
                 note: self.t.get("notices-sample-note"),
             }),
-            NoticeTextKind::Request(notice) => NoticeAbout::Request(RequestAbout {
-                notice,
-                number: 12,
-                title: self.t.get("notices-sample-title-1"),
-                author: given("notices-sample-author").unwrap_or_default(),
-                said: match notice {
-                    RequestNotice::Arrived | RequestNotice::GivenUp => String::new(),
-                    RequestNotice::Unavailable => self.t.get("notices-sample-reason"),
-                    RequestNotice::News => self.t.get("notices-sample-news"),
-                    RequestNotice::NoteChanged => {
-                        given("notices-sample-request-note").unwrap_or_default()
-                    }
-                },
-                card: self.t.get("card-sample-1-card-number"),
-            }),
+            NoticeTextKind::Request(notice) => NoticeAbout::Request(self.request(notice, complete)),
             NoticeTextKind::Work(notice) => NoticeAbout::Work(self.work(notice, complete)),
             NoticeTextKind::Suggestion(decision) => NoticeAbout::Suggestion(SuggestionAbout {
                 decision,
@@ -358,6 +344,37 @@ impl Sample<'_> {
                 return None;
             }
         })
+    }
+
+    /// A request between libraries or for a copy, with what is said of it.
+    fn request(&self, notice: RequestNotice, complete: bool) -> RequestAbout {
+        let given = |key: &str| {
+            if complete {
+                self.t.get(key)
+            } else {
+                String::new()
+            }
+        };
+        RequestAbout {
+            notice,
+            number: 12,
+            title: self.t.get("notices-sample-title-1"),
+            author: given("notices-sample-author"),
+            said: match notice {
+                RequestNotice::Arrived
+                | RequestNotice::GivenUp
+                | RequestNotice::CopyAsked
+                | RequestNotice::CopyApproved
+                | RequestNotice::CopyBeingMade => String::new(),
+                RequestNotice::CopyReady => given("notices-sample-copy-file"),
+                RequestNotice::Unavailable | RequestNotice::CopyNotMade => {
+                    self.t.get("notices-sample-reason")
+                }
+                RequestNotice::News => self.t.get("notices-sample-news"),
+                RequestNotice::NoteChanged => given("notices-sample-request-note"),
+            },
+            card: self.t.get("card-sample-1-card-number"),
+        }
     }
 
     /// A work sent to the repository, with what the library says of it.

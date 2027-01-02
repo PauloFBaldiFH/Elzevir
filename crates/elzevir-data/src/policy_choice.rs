@@ -476,6 +476,14 @@ mod tests {
                         "{}",
                         choice.key()
                     ),
+                    // Koha has codes for the formats, and this has names (`koha_defaults`,
+                    // article-copies.md): its photocopy is the copy on paper.
+                    ChoiceType::OptionSet { koha_default, .. }
+                        if *name == "ArticleRequestsSupportedFormats" =>
+                    {
+                        assert_eq!(preference.default, "PHOTOCOPY");
+                        assert_eq!(koha_default, ["paper"]);
+                    }
                     ChoiceType::OptionSet {
                         values,
                         koha_default,

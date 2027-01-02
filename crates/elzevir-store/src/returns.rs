@@ -11,12 +11,14 @@ use elzevir_app::loans::{
     checked_barcode,
 };
 use elzevir_app::shelf_rules::ShelfMove;
+use elzevir_app::transfers::TransferWhy;
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::branch_group::{BranchGroup, share_returns};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkin::{
-    CheckinFacts, CheckinRefusal as DomainRefusal, CheckinSettings, Destination, LoanOutcome,
-    LostOutcome, OpenTransfer, ReturnPolicy, TransferReason, checkin as decide, return_branch,
+    Checkin, CheckinFacts, CheckinRefusal as DomainRefusal, CheckinSettings, Destination,
+    LoanOutcome, LostOutcome, OpenTransfer, ReturnPolicy, TransferReason, checkin as decide,
+    return_branch,
 };
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
@@ -42,6 +44,7 @@ use crate::lost_found::FoundAt;
 use crate::notices::end_overdue_restriction;
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
 use crate::restrictions::{suspend, suspension};
+use crate::rotations::{AtDesk, Planned};
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -60,7 +63,7 @@ pub(crate) struct Item {
     pub(crate) id: i64,
     pub(crate) home: BranchId,
     pub(crate) holding: BranchId,
-    policy: PolicyId,
+    pub(crate) policy: PolicyId,
     withdrawn: i64,
     pub(crate) lost: i64,
     replacement_price: Option<i64>,
@@ -299,7 +302,7 @@ fn return_policy(
     (rules, rules_of, groups): (&[CirculationRule], ReturnRules, &[BranchGroup]),
     item: &Item,
     desk: BranchId,
-) -> ReturnPolicy {
+) -> (ReturnPolicy, bool) {
     let places = ItemPlaces {
         home: item.home,
         holding: item.holding,
@@ -310,10 +313,75 @@ fn return_policy(
         policy: Some(item.policy),
     };
     let rule = effective_rule(rules, RuleKind::Returnbranch, &at);
-    ReturnPolicy::from_rule(
-        rule.map(|rule| rule.value.as_str()),
-        share_returns(groups, item.home, desk),
+    let value = rule.map(|rule| rule.value.as_str());
+    (
+        ReturnPolicy::from_rule(value, share_returns(groups, item.home, desk)),
+        value == Some("returnbylibrarygroup"),
     )
+}
+
+/// Where the Item returned at the desk goes: where its rotation says, else where the return rule
+/// does, and from there to the emptiest branch when the library limits the Items of each
+/// (docs/specs/circulation/rotation.md, items 12 and 21).
+///
+/// Koha: `C4::Circulation::AddReturn` (`UseLibraryFloatLimits`)
+fn goes_by(
+    connection: &Connection,
+    (rules, circulation): (&[CirculationRule], &CirculationPolicy),
+    item: &Item,
+    request: &CheckinRequest,
+) -> rusqlite::Result<(ReturnPolicy, Option<Planned>)> {
+    let desk = request.desk;
+    let may_go =
+        |to| crate::transfers::blocked(connection, item.policy, desk, to).map(|blocked| !blocked);
+    // One that was withdrawn stands on no shelf, and its plan waits.
+    if item.withdrawn == 0
+        && let Some((policy, planned)) =
+            crate::rotations::at_desk(connection, &at_desk(item, request), may_go)?
+    {
+        return Ok((policy, Some(planned)));
+    }
+    let rules_of = circulation.return_rules_of().value;
+    let groups = crate::branch_groups::groups(connection)?;
+    let (policy, in_group) = return_policy((rules, rules_of, &groups), item, desk);
+    let stays = return_branch(policy, desk, item.home, item.holding) == desk;
+    if !stays || !circulation.item_limits().value {
+        return Ok((policy, None));
+    }
+    let emptiest =
+        crate::rotations::limits::elsewhere(connection, (item.id, item.policy), desk, |to| {
+            Ok(may_go(to)? && (!in_group || share_returns(&groups, to, desk)))
+        })?;
+    Ok((emptiest.map_or(policy, ReturnPolicy::Emptiest), None))
+}
+
+/// The Item at the desk, as its plan needs it.
+fn at_desk(item: &Item, request: &CheckinRequest) -> AtDesk {
+    AtDesk {
+        item: item.id,
+        home: item.home,
+        desk: request.desk,
+        today: request.at.date(),
+    }
+}
+
+/// What the plan of the Item did becomes what is stored. A hold and a journey to another branch
+/// make it wait, and so does a lost Item that stays lost.
+fn follow_plan(
+    connection: &Connection,
+    planned: Option<&Planned>,
+    (item, request): (&Item, &CheckinRequest),
+    (done, held): (&Checkin, bool),
+) -> rusqlite::Result<()> {
+    let Some(planned) = planned else {
+        return Ok(());
+    };
+    let elsewhere = matches!(done.destination, Destination::WrongBranch { .. });
+    if elsewhere || done.lost == LostOutcome::StaysLost || held && !planned.arrives() {
+        return Ok(());
+    }
+    let left = matches!(done.destination, Destination::Sent { .. });
+    crate::rotations::follow(connection, &at_desk(item, request), planned, left)
 }
 
 /// Suspends the patron of a late return, and returns when their suspension ends.
@@ -497,6 +565,8 @@ fn reason_name(reason: TransferReason) -> &'static str {
     match reason {
         TransferReason::ReturnToHome => "ReturnToHome",
         TransferReason::ReturnToHolding => "ReturnToHolding",
+        TransferReason::Rotation(why) => crate::rotations::reason(why),
+        TransferReason::ItemLimit => TransferWhy::ItemLimit.stored(),
     }
 }
 
@@ -572,9 +642,8 @@ pub(crate) fn checkin_with(
     let days = (today, circulation.holds_counted_until(today));
     let there = (request.desk, days, circulation);
     let hold = hold_answered(connection, &rules, &item, there).map_err(storage)?;
-    let rules_of = circulation.return_rules_of().value;
-    let groups = crate::branch_groups::groups(connection).map_err(storage)?;
-    let policy = return_policy((&rules, rules_of, &groups), &item, request.desk);
+    let (policy, planned) =
+        goes_by(connection, (&rules, circulation), &item, request).map_err(storage)?;
     let to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
         crate::transfers::blocked(connection, item.policy, request.desk, to).map_err(storage)?;
@@ -609,6 +678,8 @@ pub(crate) fn checkin_with(
     let lost_found =
         received(connection, &rules, (item.id, found), request, circulation).map_err(storage)?;
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
+    let went = (&done, hold.is_some());
+    follow_plan(connection, planned.as_ref(), (&item, request), went).map_err(storage)?;
     let from_partner = back_from_partner(connection, item.id, late).map_err(storage)?;
     let in_house = done.loan == LoanOutcome::NotOnLoan && from_partner.is_none();
     let (repeats, local_use) =

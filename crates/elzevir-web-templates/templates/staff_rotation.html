@@ -1,0 +1,79 @@
+{# A rotation with its stages and Items (docs/specs/circulation/rotation.md, items 2 to 5, 14 and 15). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% macro line(stage, at) %}<tr><td><input type="hidden" name="etapa" value="{{ stage.id }}"><input type="number" name="ordem" value="{{ stage.place }}" min="1" max="999" aria-label="{{ t.get("rotation-stage-place") }}: {{ at }}"></td><td><select name="unidade" aria-label="{{ t.get("rotation-stage-branch") }}: {{ at }}"><option value="">{% if stage.id.is_empty() %}{{ t.get("rotation-stage-none") }}{% else %}{{ t.get("rotation-stage-take-out") }}{% endif %}</option>{% for branch in stage.branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></td><td><input type="number" name="dias" value="{{ stage.days }}" min="1" max="3650" aria-label="{{ t.get("rotation-stage-days") }}: {{ at }}"></td><td>{% if !stage.id.is_empty() %}{{ stage.items }}{% endif %}</td></tr>{% endmacro %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/admin/rodizios">{{ t.get("rotation-title") }}</a>{% if kept.is_some() %} · <a href="{{ action }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}</p>
+<h1 tabindex="-1"{% if kept.is_some() && !moves %} autofocus{% endif %}>{{ heading }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(kept) = kept %}
+<p><strong>{% if kept.on %}{{ t.get("rotation-on") }}{% else %}{{ t.get("rotation-off") }}{% endif %}</strong>. {% if kept.on %}{{ t.get("rotation-on-hint") }}{% else %}{{ t.get("rotation-off-hint") }}{% endif %}</p>
+{% if plans %}<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ kept.row_version }}">
+  <button type="submit" name="acao" value="{% if kept.on %}desligar{% else %}ligar{% endif %}" class="quiet">{% if kept.on %}{{ t.get("rotation-switch-off") }}{% else %}{{ t.get("rotation-switch-on") }}{% endif %}</button>
+</form>{% endif %}
+{% endif %}
+{% if plans %}<section{% if kept.is_some() %} aria-labelledby="rotation-details"{% endif %}>{% if kept.is_some() %}<h2 id="rotation-details">{{ t.get("rotation-details") }}</h2>{% endif %}
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(kept) = kept %}<input type="hidden" name="versao" value="{{ kept.row_version }}">{% endif %}
+  <label>{{ t.get("rotation-name") }} <input type="text" name="nome" value="{{ fields.name }}" maxlength="100" required{% if kept.is_none() %} autofocus{% endif %}></label>
+  <label>{{ t.get("rotation-note") }} <textarea name="nota" rows="2" maxlength="500">{{ fields.note }}</textarea></label>
+  <label><input type="checkbox" name="recomeca" value="1"{% if fields.starts_again %} checked{% endif %}> {{ t.get("rotation-starts-again") }}</label>
+  <label><input type="checkbox" name="muda" value="1"{% if fields.changes_home %} checked{% endif %} aria-describedby="rotation-home-hint"> {{ t.get("rotation-changes-home") }}</label>
+  <p class="form-hint" id="rotation-home-hint">{{ t.get("rotation-changes-home-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("cash-registers-save") }}</button></div>
+</form></section>{% else if !fields.note.is_empty() %}<p>{{ fields.note }}</p>{% endif %}
+{% if let Some(kept) = kept %}
+<section aria-labelledby="rotation-stages"><h2 id="rotation-stages">{{ t.get("rotation-stages") }}</h2>
+<p class="muted">{{ kept.stage_total }}</p>
+{% if plans %}<p class="form-hint" id="rotation-stages-hint">{{ t.get("rotation-stages-hint") }}</p>
+<form method="post" action="{{ action }}" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ kept.row_version }}">
+  <div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("rotation-stage-place") }}</th><th scope="col">{{ t.get("rotation-stage-branch") }}</th><th scope="col">{{ t.get("rotation-stage-days") }}</th><th scope="col">{{ t.get("rotation-items") }}</th></tr></thead>
+  <tbody>{% for stage in kept.stages %}{% if !stage.id.is_empty() %}{% call line(stage, loop.index) %}{% endcall %}{% endif %}
+  {% endfor %}</tbody>
+  {# The lines that add a stage are none of those it has. #}
+  <tfoot>{% for stage in kept.stages %}{% if stage.id.is_empty() %}{% call line(stage, loop.index) %}{% endcall %}{% endif %}
+  {% endfor %}</tfoot>
+  </table></div>
+  <div class="form-actions"><button type="submit" name="acao" value="etapas">{{ t.get("rotation-stages-save") }}</button></div>
+</form>{% else %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("rotation-stage-branch") }}</th><th scope="col">{{ t.get("rotation-stage-days") }}</th><th scope="col">{{ t.get("rotation-items") }}</th></tr></thead>
+  <tbody>{% for stage in kept.stages %}{% if !stage.id.is_empty() %}<tr><th scope="row">{% for branch in stage.branches %}{% if branch.selected %}{{ branch.name }}{% endif %}{% endfor %}</th><td>{{ stage.days }}</td><td>{{ stage.items }}</td></tr>{% endif %}{% endfor %}</tbody>
+</table></div>{% endif %}</section>
+<section aria-labelledby="rotation-items"><h2 id="rotation-items">{{ t.get("rotation-items") }}</h2>
+{% if moves %}<form method="post" action="{{ action }}" class="content-form" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="pagina" value="{{ kept.page }}">
+  <label>{{ t.get("rotation-barcodes") }} <textarea name="codigos" rows="4" aria-describedby="rotation-barcodes-hint" autofocus>{{ kept.barcodes }}</textarea></label>
+  <p class="form-hint" id="rotation-barcodes-hint">{{ t.get("rotation-barcodes-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="adicionar">{{ t.get("rotation-add-items") }}</button></div>
+</form>{% endif %}
+<p class="muted"><span>{{ kept.total }}</span>{% if !kept.rows.is_empty() %} · <span data-order>{{ t.get("list-order-rotation") }}</span>{% endif %}</p>
+{% if !kept.rows.is_empty() %}<form method="post" action="{{ action }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="pagina" value="{{ kept.page }}">
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr>{% if moves %}<th scope="col">{{ t.get("rotation-tick") }}</th>{% endif %}<th scope="col">{{ t.get("checkout-barcode") }}</th><th scope="col">{{ t.get("transfer-item") }}</th><th scope="col">{{ t.get("rotation-stage") }}</th><th scope="col">{{ t.get("rotation-leaves") }}</th>{% if moves %}<th scope="col">{{ t.get("rotation-demand") }}</th>{% endif %}</tr></thead>
+  <tbody>{% for row in kept.rows %}<tr>{% if moves %}<td><input type="checkbox" name="exemplar" value="{{ row.id }}" aria-label="{{ t.get("rotation-tick") }}: {{ row.barcode }}"></td>{% endif %}<th scope="row"><a href="{{ row.href }}">{{ row.barcode }}</a></th><td>{{ row.title }}{% if !row.call_number.is_empty() %}<div class="muted">{{ row.call_number }}</div>{% endif %}</td><td>{{ row.stage }}{% if let Some(place) = row.place %}<div class="muted">{{ place }}</div>{% endif %}</td><td>{{ row.leaves }}{% if row.longer %}<div class="muted">{{ t.get("rotation-longer") }}</div>{% endif %}</td>{% if moves %}<td><button type="submit" name="acao" value="manter:{{ row.id }}" class="quiet" aria-label="{% if row.longer %}{{ t.get("rotation-longer-undo") }}{% else %}{{ t.get("rotation-keep-longer") }}{% endif %}: {{ row.barcode }}">{% if row.longer %}{{ t.get("rotation-longer-undo") }}{% else %}{{ t.get("rotation-keep-longer") }}{% endif %}</button></td>{% endif %}</tr>
+  {% endfor %}</tbody>
+</table></div>
+{% if moves %}<div class="form-actions"><button type="submit" name="acao" value="tirar" class="quiet">{{ t.get("rotation-remove-items") }}</button></div>{% endif %}
+</form>{% endif %}
+{% if kept.previous.is_some() || kept.next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("rotation-pages") }}">{% if let Some(previous) = kept.previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = kept.next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</section>
+{% if plans %}<details><summary>{{ t.get("rotation-remove") }}</summary>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ kept.row_version }}">
+  <p>{{ kept.removing }}</p>
+  <button type="submit" name="acao" value="remover" class="danger">{{ t.get("rotation-remove-confirm") }}</button>
+</form></details>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

@@ -17,16 +17,32 @@ pub enum RequestNotice {
     GivenUp,
     /// The patron changed what they say, to the library (Koha: `ILL_REQUEST_MODIFIED`).
     NoteChanged,
+    /// A copy from our shelves was asked for, to the patron (Koha: `AR_REQUESTED`;
+    /// docs/specs/circulation/article-copies.md, item 19).
+    CopyAsked,
+    /// It will be made, to the patron (Koha: `AR_PENDING`).
+    CopyApproved,
+    /// It is being made, to the patron (Koha: `AR_PROCESSING`).
+    CopyBeingMade,
+    /// It is ready, to the patron, with where the file is (Koha: `AR_COMPLETED`).
+    CopyReady,
+    /// It will not be made, to the patron (Koha: `AR_CANCELED`).
+    CopyNotMade,
 }
 
 impl RequestNotice {
     /// Every one.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 10] = [
         Self::Arrived,
         Self::Unavailable,
         Self::News,
         Self::GivenUp,
         Self::NoteChanged,
+        Self::CopyAsked,
+        Self::CopyApproved,
+        Self::CopyBeingMade,
+        Self::CopyReady,
+        Self::CopyNotMade,
     ];
 
     /// Its name where it is stored, which is Koha's.
@@ -38,6 +54,11 @@ impl RequestNotice {
             Self::News => "ILL_REQUEST_UPDATE",
             Self::GivenUp => "ILL_REQUEST_CANCEL",
             Self::NoteChanged => "ILL_REQUEST_MODIFIED",
+            Self::CopyAsked => "AR_REQUESTED",
+            Self::CopyApproved => "AR_PENDING",
+            Self::CopyBeingMade => "AR_PROCESSING",
+            Self::CopyReady => "AR_COMPLETED",
+            Self::CopyNotMade => "AR_CANCELED",
         }
     }
 
@@ -51,8 +72,13 @@ impl RequestNotice {
     #[must_use]
     pub const fn said(self) -> Option<&'static str> {
         match self {
-            Self::Arrived | Self::GivenUp => None,
-            Self::Unavailable => Some("reason"),
+            Self::Arrived
+            | Self::GivenUp
+            | Self::CopyAsked
+            | Self::CopyApproved
+            | Self::CopyBeingMade => None,
+            Self::Unavailable | Self::CopyNotMade => Some("reason"),
+            Self::CopyReady => Some("files"),
             Self::News => Some("message"),
             Self::NoteChanged => Some("note"),
         }
@@ -91,7 +117,14 @@ impl RequestMails {
         match notice {
             RequestNotice::GivenUp => self.given_up,
             RequestNotice::NoteChanged => self.note_changed,
-            RequestNotice::Arrived | RequestNotice::Unavailable | RequestNotice::News => false,
+            RequestNotice::Arrived
+            | RequestNotice::Unavailable
+            | RequestNotice::News
+            | RequestNotice::CopyAsked
+            | RequestNotice::CopyApproved
+            | RequestNotice::CopyBeingMade
+            | RequestNotice::CopyReady
+            | RequestNotice::CopyNotMade => false,
         }
     }
 

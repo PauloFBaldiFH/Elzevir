@@ -11,6 +11,7 @@ use elzevir_app::marc_mapping::WarningField;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::totals::PriceRounding;
+use elzevir_domain::article_copies::{CopyFields, CopyFormats, CopyLink};
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::author_facts::ShownFacts;
 use elzevir_domain::barcode_filter::BarcodeFilter;
@@ -186,7 +187,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     registration_mail_address, hidden_records_networks, hidden_notes,
                     author_information, patrons_by_institution_only,
                     sent_work_kinds, sent_embargo_months, sent_file_megabytes, sent_only_pdf,
-                    sent_declaration
+                    sent_declaration,
+                    copies_wanted, copies_wanted_of_title, copies_wanted_of_item,
+                    copies_formats, copies_follow_host, copies_link
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -224,6 +227,12 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     copy_terms: text(row, 55)?,
                     copy_terms_answers: text(row, 56)?,
                     status_names: text(row, 58)?,
+                    copies_wanted: text(row, 71)?.as_deref().map(CopyFields::from_text),
+                    copies_wanted_of_title: text(row, 72)?.as_deref().map(CopyFields::from_text),
+                    copies_wanted_of_item: text(row, 73)?.as_deref().map(CopyFields::from_text),
+                    copies_formats: text(row, 74)?.as_deref().map(CopyFormats::from_text),
+                    copies_follow_host: flag(row, 75)?,
+                    copies_link: named(row, 76, CopyLink::from_name)?,
                     self_registration_unique_email: flag(row, 59)?,
                     registration_mail: named(row, 60, RegistrationMail::from_name)?,
                     registration_mail_address: text(row, 61)?,
@@ -533,7 +542,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
                     copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin, confirm_parts,
                     debts_not_counted, recall_goes_first, opening_hours, hold_by_volume,
-                    hold_item_in_kit, own_device_loans, own_device_with_debt
+                    hold_item_in_kit, own_device_loans, own_device_with_debt, item_limits
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -747,6 +756,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_item_in_kit: flag(row, 186)?,
                     own_device_loans: named(row, 187, OwnDeviceLoans::from_name)?,
                     own_device_with_debt: flag(row, 188)?,
+                    item_limits: flag(row, 189)?,
                 })
             },
         )

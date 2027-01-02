@@ -442,6 +442,9 @@ impl<'a> Builder<'a> {
 /// Its loans are read as any other.
 fn ours(entity: &Entity, alias: &str) -> Option<String> {
     let lent = match entity.stored.table()? {
+        // A copy from our own shelves is a request with a report and a permission of its own
+        // (docs/specs/circulation/article-copies.md, item 22).
+        "interlibrary_requests" => "SELECT request_id FROM article_copies",
         "items" => "SELECT item_id FROM interlibrary_arrivals WHERE item_id IS NOT NULL",
         "instances" => {
             "SELECT instance_id FROM interlibrary_arrivals WHERE instance_id IS NOT NULL"

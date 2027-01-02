@@ -11,11 +11,14 @@ pub enum Direction {
     Ours,
     /// A partner asks us.
     Theirs,
+    /// A patron of ours asks for a copy from our own shelves
+    /// (docs/specs/circulation/article-copies.md).
+    Shelf,
 }
 
 impl Direction {
-    /// Both.
-    pub const ALL: [Self; 2] = [Self::Ours, Self::Theirs];
+    /// Every one.
+    pub const ALL: [Self; 3] = [Self::Ours, Self::Theirs, Self::Shelf];
 
     /// Its name where it is stored.
     #[must_use]
@@ -23,6 +26,7 @@ impl Direction {
         match self {
             Self::Ours => "ours",
             Self::Theirs => "theirs",
+            Self::Shelf => "shelf",
         }
     }
 
@@ -32,7 +36,20 @@ impl Direction {
         match self {
             Self::Ours => 1,
             Self::Theirs => 2,
+            Self::Shelf => 3,
         }
+    }
+
+    /// Whether a patron of ours asked.
+    #[must_use]
+    pub const fn for_patron(self) -> bool {
+        matches!(self, Self::Ours | Self::Shelf)
+    }
+
+    /// The one stored as `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|one| one.as_str() == name)
     }
 }
 
@@ -77,7 +94,7 @@ pub enum RequestState {
     Approved,
     /// A partner was asked.
     Sent,
-    /// The partner will send it.
+    /// Whoever supplies it is at it: the partner will send it, or we are making the copy.
     Promised,
     /// The book of the partner is here, or with the patron (item 34).
     Received,
@@ -200,6 +217,8 @@ pub enum Step {
     Send,
     /// The partner will not give our book back.
     Lose,
+    /// We are making the copy.
+    Make,
     /// The copy was delivered.
     Deliver,
     /// It is given up.
@@ -210,8 +229,9 @@ pub enum Step {
 
 impl Step {
     /// Every step, in the order a page offers them.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Approve,
+        Self::Make,
         Self::Ask,
         Self::Receive,
         Self::SendBack,
@@ -236,12 +256,12 @@ impl Step {
 }
 
 /// The state a new request starts in: one a member of the staff writes for a patron is
-/// decided already (item 20).
+/// decided already (item 20). Koha leaves one from our own shelves to be decided.
 #[must_use]
 pub const fn first_state(direction: Direction) -> RequestState {
     match direction {
         Direction::Ours => RequestState::Approved,
-        Direction::Theirs => RequestState::Asked,
+        Direction::Theirs | Direction::Shelf => RequestState::Asked,
     }
 }
 
@@ -253,6 +273,12 @@ pub const fn after(
     step: Step,
 ) -> Option<RequestState> {
     use {Direction as D, RequestKind as K, RequestState as S};
+    if matches!(direction, D::Shelf) {
+        return match kind {
+            K::Copy => after_from_shelf(state, step),
+            K::Loan => None,
+        };
+    }
     match (step, direction, state) {
         (Step::Approve, _, S::Asked)
         | (Step::PartnerRefuses, D::Ours, S::Sent | S::Promised)
@@ -280,6 +306,22 @@ pub const fn after(
         (Step::Lose, D::Theirs, S::AtPartner) => Some(S::Cancelled),
         (Step::Cancel, _, open) if open.is_open() => Some(S::Cancelled),
         (Step::Reopen, D::Theirs, S::Refused | S::Cancelled) => Some(S::Asked),
+        _ => None,
+    }
+}
+
+/// The same for a copy from our own shelves, which is never taken up again
+/// (docs/specs/circulation/article-copies.md, item 15).
+///
+/// Koha: `Koha::ArticleRequest::set_pending`, `process`, `complete` and `cancel`.
+const fn after_from_shelf(state: RequestState, step: Step) -> Option<RequestState> {
+    use RequestState as S;
+    match (step, state) {
+        (Step::Approve, S::Asked) => Some(S::Approved),
+        (Step::Make, S::Asked | S::Approved) => Some(S::Promised),
+        (Step::Deliver, S::Asked | S::Approved | S::Promised) => Some(S::Delivered),
+        (Step::Refuse, S::Asked) => Some(S::Refused),
+        (Step::Cancel, S::Asked | S::Approved | S::Promised) => Some(S::Cancelled),
         _ => None,
     }
 }
@@ -361,6 +403,27 @@ mod tests {
             }
         }
         assert_eq!(RequestState::from_name("lent"), None);
+    }
+
+    #[test]
+    fn a_copy_from_our_shelves_is_made_or_ends() {
+        use {RequestState as S, Step as T};
+        let fits = |state| fit((Direction::Shelf, RequestKind::Copy), state);
+        assert_eq!(
+            fits(S::Asked),
+            [T::Approve, T::Make, T::Deliver, T::Refuse, T::Cancel]
+        );
+        assert_eq!(fits(S::Approved), [T::Make, T::Deliver, T::Cancel]);
+        assert_eq!(fits(S::Promised), [T::Deliver, T::Cancel]);
+        for ended in [S::Delivered, S::Refused, S::Cancelled, S::Sent] {
+            assert_eq!(fits(ended), []);
+        }
+        for state in RequestState::ALL {
+            assert_eq!(fit((Direction::Shelf, RequestKind::Loan), state), []);
+        }
+        for direction in Direction::ALL {
+            assert_eq!(Direction::from_name(direction.as_str()), Some(direction));
+        }
     }
 
     #[test]

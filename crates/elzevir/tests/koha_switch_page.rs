@@ -147,7 +147,7 @@ fn dump() -> String {
              CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);\n\
              INSERT INTO `systempreferences` VALUES ('ExpireReservesMaxPickUpDelay','1'),\
              ('PatronAnonymizeDelay','three years'),('SMSSendPassword','fictional'),\
-             ('virtualshelves','0'),('ArticleRequests','1'),('MARCOrgCode','XX-Fic'),\
+             ('virtualshelves','0'),('SMSSendDriver','Fictional'),('MARCOrgCode','XX-Fic'),\
              ('maxoutstanding','5'),('useDaysMode','Days'),('ReservesMaxPickUpDelay','3'),('ReturnBeforeExpiry','1'),{locals};\n\
              CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
              `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
@@ -425,7 +425,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "  MARCOrgCode: policy choice staff.catalog.organization_code, saved by switch-from-koha",
         "policy choices: staff.catalog.organization_code = XX-Fic from MARCOrgCode",
         "stored without effect, in [koha_legacy] (1):",
-        "  ArticleRequests: Elzevir does not have the setting for it yet",
+        "  SMSSendDriver: Elzevir does not have the setting for it yet",
         "not brought (58):",
         "  LocalPreference01: not a Koha 26.05 preference",
         "  PatronAnonymizeDelay: [privacy] anonymize_expired_days does not take this value; until the library sets it: Blank: kept forever",
@@ -944,7 +944,7 @@ fn the_page_shows_the_lists(data: &Path) {
         "Applied (9)",
         "Stored without effect (2)",
         "Not brought (61)",
-        "<td>ArticleRequests</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
+        "<td>SMSSendDriver</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
         "Unseen renewals allowed (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
     ] {
         assert!(stored.contains(text), "{text} not in\n{stored}");

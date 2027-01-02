@@ -4,7 +4,7 @@
 {% block content %}
 <div class="patrons">
 <h1>{{ t.get("transfer-title") }}</h1>
-<p class="form-hint"><a href="/equipe/circulacao/remessas">{{ t.get("shipment-title") }}</a> · <a href="/equipe/circulacao/limites">{{ t.get("transfer-limits-link") }}</a></p>
+<p class="form-hint"><a href="/equipe/circulacao/remessas">{{ t.get("shipment-title") }}</a> · <a href="/equipe/circulacao/limites">{{ t.get("transfer-limits-link") }}</a>{% if sends_on_rotation %} · <a href="/equipe/circulacao/rodizio">{{ t.get("rotation-due-title") }}</a>{% endif %}</p>
 <form method="get" action="/equipe/circulacao/transferencias" class="checkout-box">
   <label for="transfer-desk">{{ t.get("circulation-desk") }}</label>
   <select id="transfer-desk" name="biblioteca">{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
@@ -43,9 +43,9 @@
 {% if !network.is_empty() %}<h2 id="rede">{{ t.get("network-title") }}</h2>
 <p class="form-hint">{{ t.get("network-hint") }}</p>
 <table class="codes-table">
-<thead><tr><th scope="col">{{ t.get("network-branch") }}</th>{% if one_pulls %}<th scope="col">{{ t.get("network-to-pull") }}</th>{% endif %}<th scope="col">{{ t.get("network-unlisted") }}</th><th scope="col">{{ t.get("network-coming") }}</th><th scope="col">{{ t.get("network-late") }}</th></tr></thead>
+<thead><tr><th scope="col">{{ t.get("network-branch") }}</th>{% if one_pulls %}<th scope="col">{{ t.get("network-to-pull") }}</th>{% endif %}{% if sends_on_rotation %}<th scope="col">{{ t.get("network-rotating") }}</th>{% endif %}<th scope="col">{{ t.get("network-unlisted") }}</th><th scope="col">{{ t.get("network-coming") }}</th><th scope="col">{{ t.get("network-late") }}</th></tr></thead>
 <tbody>
-{% for row in network %}<tr{% if row.late > 0 %} class="transfer-late"{% endif %}><th scope="row">{{ row.name }}</th>{% if one_pulls %}<td><a href="/equipe/circulacao/separar?biblioteca={{ row.branch }}">{{ row.to_pull }}</a></td>{% endif %}<td><a href="/equipe/circulacao/remessas?biblioteca={{ row.branch }}">{{ row.unlisted }}</a></td><td><a href="/equipe/circulacao/transferencias?biblioteca={{ row.branch }}">{{ row.coming }}</a></td><td>{% if row.late > 0 %}<strong>{{ row.late }}</strong>{% else %}0{% endif %}</td></tr>
+{% for row in network %}<tr{% if row.late > 0 %} class="transfer-late"{% endif %}><th scope="row">{{ row.name }}</th>{% if one_pulls %}<td><a href="/equipe/circulacao/separar?biblioteca={{ row.branch }}">{{ row.to_pull }}</a></td>{% endif %}{% if sends_on_rotation %}<td>{% if let Some(rotating) = row.rotating %}<a href="/equipe/circulacao/rodizio?biblioteca={{ row.branch }}">{{ rotating }}</a>{% endif %}</td>{% endif %}<td><a href="/equipe/circulacao/remessas?biblioteca={{ row.branch }}">{{ row.unlisted }}</a></td><td><a href="/equipe/circulacao/transferencias?biblioteca={{ row.branch }}">{{ row.coming }}</a></td><td>{% if row.late > 0 %}<strong>{{ row.late }}</strong>{% else %}0{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>{% endif %}
 </div>

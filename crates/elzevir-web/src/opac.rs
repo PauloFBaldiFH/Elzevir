@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The public catalog pages: search and record (docs/specs/opac/search-and-record.md).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askama::Template;
@@ -603,10 +603,7 @@ pub(crate) async fn search(
     let params =
         SearchParams::from_pairs(&pairs, state.modules.repository().is_some()).starting(&state);
     let ports = state.inner.opac.clone();
-    let repository = state
-        .modules
-        .repository()
-        .map(|access| Arc::clone(&access.port));
+    let repository = (state.modules.repository()).map(|access| Arc::clone(&access.port));
     let viewer = crate::opac_rules::viewer(&state, &headers);
     let worker_state = state.clone();
     let authorities = state.authority_lookup.clone();
@@ -659,6 +656,7 @@ pub(crate) async fn search(
         // Covers that cannot be read leave the placeholders (covers.md, item 9).
         let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
         let beside = BesideRows::of(&worker_state, &instances);
+        let copied = crate::copies::led_from(&worker_state, viewer.patron, &instances, true);
         let library_pages = library_pages
             .map(LibraryPagesLookup::find)
             .unwrap_or_default();
@@ -671,7 +669,14 @@ pub(crate) async fn search(
             .unwrap_or_default();
         let asks = asks.filter(|_| params.only_words());
         let loose = crate::opac_online::loose(&worker_state, &params.q, asks);
-        let shown = (headings, (suggestion, fewer), library_pages, seen, loose);
+        let shown = (
+            headings,
+            (suggestion, fewer),
+            library_pages,
+            seen,
+            loose,
+            copied,
+        );
         let read = (results, beside, (counts, codes), params, (shown, sight));
         Ok::<_, opac::OpacError>(Found::Results(Box::new(read)))
     })
@@ -681,14 +686,16 @@ pub(crate) async fn search(
         Ok(Ok(Found::Record(record))) => return to_record(record, list_only),
         _ => return unavailable(),
     };
-    let (headings, (suggestion, fewer), library_pages, seen, (loose, depends_on_reader)) = shown;
+    let (headings, (suggestion, fewer), library_pages, seen, (loose, depends_on_reader), copied) =
+        shown;
     if results.total == 0 {
         params.count_missed(&state);
     }
     let (counts, codes) = &panel;
     let refined = Some(refinement(&state, &params, counts.as_ref(), codes));
     let holding = crate::opac_several_holds::offered(&state).await;
-    let mut page = results_page(&state, &results, &beside, refined, (headings, holding));
+    let with = (headings, holding, &copied);
+    let mut page = results_page(&state, &results, &beside, refined, with);
     page.suggestion = suggestion;
     page.fewer = fewer;
     page.library_pages = library_pages;
@@ -696,7 +703,9 @@ pub(crate) async fn search(
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
     page.keeping = crate::opac_rules::own_searches::keeping(&state, &headers).await;
     page.place = params.looking_in(&state.inner.i18n, codes);
-    let by_patron = params.own_branch.is_some() || depends_on_reader;
+    // Who signed in has the links of their own category.
+    let copies_of_patron = viewer.patron.is_some() && !copied.is_empty();
+    let by_patron = params.own_branch.is_some() || depends_on_reader || copies_of_patron;
     results_answer(&page, list_only, sight, by_patron)
 }
 
@@ -1008,6 +1017,7 @@ pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
         coins: crate::found_by::row_coins(&row.hit),
         saving: false,
         picking: false,
+        copy_url: None,
     }
 }
 
@@ -1016,7 +1026,7 @@ fn results_page<'a>(
     results: &'a ResultsPage,
     beside: &BesideRows,
     refinement: Option<Refinement>,
-    (headings, holding): (Option<HeadingsView>, bool),
+    (headings, holding, copied): (Option<HeadingsView>, bool, &HashSet<InstanceId>),
 ) -> OpacResults<'a> {
     let scope = results.scope;
     // Patron lists and holds are of catalog records (docs/specs/opac/lists.md, item 19).
@@ -1031,6 +1041,8 @@ fn results_page<'a>(
         .map(|row| ResultLine {
             saving: picked.saving,
             picking: picked.any(),
+            copy_url: (copied.contains(&row.hit.instance))
+                .then(|| crate::copies::address_of(row.hit.instance)),
             ..result_line(row, beside)
         })
         .collect();
@@ -1176,6 +1188,7 @@ pub(crate) async fn record_page(
         let reading_lists = crate::courses::portal::asking(&worker_state, id, signed_in);
         let authors = crate::opac_authors::of(&worker_state, id);
         let access = crate::opac_online::of(&worker_state, id, &record.addresses, asks);
+        let copied = crate::copies::led_from(&worker_state, viewer.patron, &[id], false);
         Ok::<_, ()>(Some((
             record,
             items,
@@ -1187,7 +1200,7 @@ pub(crate) async fn record_page(
                 links,
                 subscriptions,
                 on_the_way,
-                (reading_lists, authors, access),
+                (reading_lists, authors, access, !copied.is_empty()),
             ),
             crate::record_reports::offered(&worker_state, id),
             sight,
@@ -1196,8 +1209,8 @@ pub(crate) async fn record_page(
     .await;
     match rendered {
         Ok(Ok(Some((record, items, family, (deposit, opens_on), blocks, report_url, sight)))) => {
-            let (covers, hosts, links, subscriptions, on_the_way, (reading_lists, authors, access)) =
-                blocks;
+            let (covers, hosts, links, subscriptions, on_the_way, reading) = blocks;
+            let (reading_lists, authors, access, copied) = reading;
             let online = record.online || !access.block.subscribed.is_empty();
             let t = &state.inner.i18n;
             let origin = crate::catalog::request_origin(&state, headers);
@@ -1212,9 +1225,7 @@ pub(crate) async fn record_page(
                 work_fields: &record.work_fields,
                 edition_fields: &record.edition_fields,
                 id: id.0,
-                deposit_url: deposit
-                    .as_ref()
-                    .map(|page| format!("/repository/{:032x}", page.id.0)),
+                deposit_url: deposit.as_ref().map(deposit_address),
                 opens_on: opens_on.map(|day| shown(t, day)),
                 licence: deposit.as_ref().and_then(|page| licence_shown(t, page)),
                 files: deposit
@@ -1227,6 +1238,7 @@ pub(crate) async fn record_page(
                 suggest_url: crate::visitor_suggestions::form_address(&state, id),
                 elsewhere_url: (t.asks_elsewhere() && items.is_empty() && !online)
                     .then(|| crate::interlibrary::portal::address_of(id)),
+                copy_url: copied.then(|| crate::copies::address_of(id)),
                 // A list keeps public records only.
                 list_url: (state.keeps_patron_lists() && record.public)
                     .then(|| format!("/conta/listas/adicionar?registro={}", id.0)),
@@ -1254,6 +1266,11 @@ pub(crate) async fn record_page(
         Ok(Ok(None)) => missing(&state, id, viewer, |kept| format!("/record/{kept}")).await,
         _ => unavailable(),
     }
+}
+
+/// Where the page of a deposit is.
+fn deposit_address(page: &DepositPage) -> String {
+    format!("/repository/{:032x}", page.id.0)
 }
 
 /// The Instances the record page of `id` shows: those of its family, and itself.

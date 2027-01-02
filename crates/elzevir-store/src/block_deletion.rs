@@ -395,6 +395,7 @@ fn record_reasons(
         found.push(match (reason, keeper) {
             (KeepRecord::Subscription, Keeper::Row(id)) => KeptFor::Subscription(id),
             (KeepRecord::Order, Keeper::Row(id)) => KeptFor::Order(id),
+            (KeepRecord::CopyAsked, Keeper::Row(id)) => KeptFor::CopyAsked(id),
             (_, Keeper::Row(_)) => KeptFor::Deposit,
             (KeepRecord::HostOrPart, Keeper::Block(other)) => {
                 KeptFor::HostOrPart(neighbor(connection, other)?)

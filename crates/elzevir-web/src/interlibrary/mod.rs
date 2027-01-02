@@ -23,10 +23,10 @@ mod partner_system;
 mod partner_told;
 mod partners;
 pub(crate) mod portal;
-mod requests;
+pub(crate) mod requests;
 mod sendings;
 mod system_ask;
-mod words;
+pub(crate) mod words;
 
 pub(crate) use costs::charge_about;
 
@@ -149,6 +149,7 @@ pub(crate) fn logged(t: &I18n, command: &InterlibraryCommand, asked: Option<&str
     match command {
         InterlibraryCommand::Partner(command) => partners::logged(t, command),
         InterlibraryCommand::Request(command) => words::logged(t, command, asked),
+        InterlibraryCommand::Copy(command) => crate::copies::logged(t, command),
         InterlibraryCommand::Own(command) => words::logged_own(t, command),
         InterlibraryCommand::Batch(command) => batches::logged(t, command),
         InterlibraryCommand::Heard(heard) => {

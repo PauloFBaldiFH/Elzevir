@@ -1370,6 +1370,17 @@ pub trait LoanDesk: Send + Sync {
         policy: elzevir_domain::catalog::PolicyId,
     ) -> Result<Vec<(BranchId, BranchId)>, CirculationDeskError>;
 
+    /// How many Items of a policy each branch is for; a branch without a limit is not there
+    /// (docs/specs/circulation/rotation.md, item 20).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn item_limits(
+        &self,
+        policy: elzevir_domain::catalog::PolicyId,
+    ) -> Result<Vec<(BranchId, u32)>, CirculationDeskError>;
+
     /// The branch an Item is at, as the desk of a checkout from its pill.
     ///
     /// # Errors
