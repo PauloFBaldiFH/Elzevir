@@ -221,6 +221,18 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
         StaysThere,
         &["name", "password", "key_file"],
     ),
+    (
+        "marc_order_accounts",
+        OfKoha,
+        &[
+            "overlay_action",
+            "nomatch_action",
+            "item_action",
+            "parse_items",
+            "record_type",
+            "encoding",
+        ],
+    ),
     ("vendor_edi_accounts", OfKoha, &["last_activity"]),
     ("housebound_profile", StaysThere, &["referral"]),
     (

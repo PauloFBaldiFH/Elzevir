@@ -1,3 +1,5 @@
+-- Undo migration 545 (the rules for MARC files of orders).
+DROP TABLE edi_order_rules;
 -- Undo migration 544 (the authority records set aside by a merge).
 DROP VIEW authority_record_keys;
 DROP TABLE authority_records_aside;

@@ -248,6 +248,22 @@ fn by_control_number(
     Ok(ids.into_iter().map(InstanceId).collect())
 }
 
+/// The stored records that `record` is by `rule`, for what only looks at them.
+pub(crate) fn candidates(
+    c: &Connection,
+    record: &NewRecord,
+    rule: elzevir_domain::catalog::MatchRule,
+) -> Result<BTreeSet<InstanceId>, StoreError> {
+    if rule == elzevir_domain::catalog::MatchRule::ControlNumber {
+        return by_control_number(c, record);
+    }
+    let mut ids = BTreeSet::new();
+    for key in match_keys(record).iter().filter(|key| key.rule == rule) {
+        ids.extend(candidate_ids(c, key, None)?);
+    }
+    Ok(ids)
+}
+
 fn known_provenance(
     c: &Connection,
     id: InstanceId,

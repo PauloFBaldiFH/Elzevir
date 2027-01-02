@@ -2,16 +2,18 @@
 //! What is said of the connections, of the messages, and of what was refused.
 
 use elzevir_app::edi::{
-    Answer, EdiCommand, EdiKind, EdiRefusal, EdifactError, Fault, FaultKind, GivenBy, LeftOut,
-    LineFate, LineSeen, LineTrouble, MAX_CODE, MAX_CONNECTIONS, MAX_DESCRIPTION, MAX_DIRECTORY,
-    MAX_MESSAGES, MAX_ORDER_NUMBER, MAX_REASON, MAX_USER, MessageSeen, Standing, Trouble,
-    VendorSaid, WhyLeftOut, WhyNothing,
+    Answer, EdiCommand, EdiKind, EdiMessage, EdiRefusal, EdifactError, Fault, FaultKind, GivenBy,
+    LeftOut, LineFate, LineSeen, LineTrouble, MAX_CODE, MAX_CONNECTIONS, MAX_DESCRIPTION,
+    MAX_DIRECTORY, MAX_MESSAGES, MAX_ORDER_NUMBER, MAX_ORDER_RECORDS, MAX_REASON, MAX_RULE_VALUE,
+    MAX_RULES, MAX_USER, MessageSeen, RecordTrouble, Standing, Trouble, VendorSaid, WhyLeftOut,
+    WhyNothing,
 };
 use elzevir_app::invoices::InvoiceChangeRefusal;
 use elzevir_domain::acquisitions::receipt::ReceiptRefusal;
 use elzevir_web_templates::I18n;
 
 use crate::cash::counted;
+use crate::order_file_page::{file_problem_text, problem_text};
 use crate::patrons::shown;
 
 /// What a message is for.
@@ -31,6 +33,15 @@ pub(super) fn heading(t: &I18n, kind: EdiKind, number: &str) -> String {
         EdiKind::Invoice => "edi-invoice-number",
     };
     t.get_with(key, "number", number)
+}
+
+/// A message by what it is and its number, or a MARC file by its name.
+pub(super) fn document(t: &I18n, message: &EdiMessage) -> String {
+    if message.marc {
+        t.get_with("edi-marc-file", "name", &message.file_name)
+    } else {
+        heading(t, message.kind, &message.number)
+    }
 }
 
 /// Who gives a code.
@@ -77,6 +88,16 @@ pub(super) fn said(t: &I18n, refusal: &EdiRefusal) -> String {
         EdiRefusal::OfBasket(basket, why) => t.get_texts(
             "edi-refused-of-basket",
             &[("basket", &basket.0.to_string()), ("why", &said(t, why))],
+        ),
+        EdiRefusal::BadField => t.get("edi-refused-field"),
+        EdiRefusal::BadRuleValue => most("edi-refused-rule-value", MAX_RULE_VALUE),
+        EdiRefusal::UnknownRule => t.get("edi-refused-unknown-rule"),
+        EdiRefusal::TooManyRules => most("edi-refused-too-many-rules", MAX_RULES),
+        EdiRefusal::MarcOfWhom => t.get("edi-refused-marc-of-whom"),
+        EdiRefusal::NoRecords => t.get("edi-refused-no-records"),
+        EdiRefusal::TooManyRecords => t.get_numbers(
+            "edi-refused-too-many-records",
+            &[("most", MAX_ORDER_RECORDS)],
         ),
         EdiRefusal::CodeTwice(code) => t.get_with("edi-refused-code-twice", "code", code),
         EdiRefusal::UnknownVendor => t.get("edi-refused-unknown-vendor"),
@@ -181,6 +202,16 @@ pub(super) fn line_trouble(t: &I18n, trouble: &LineTrouble) -> String {
             ("waiting", waiting.to_string()),
         ),
         LineTrouble::NoPrice => t.get("edi-line-no-price"),
+        LineTrouble::BarcodeTaken(barcode) => {
+            t.get_with("edi-line-barcode-taken", "barcode", barcode)
+        }
+        LineTrouble::Record(RecordTrouble::Unreadable) => t.get("edi-line-unreadable"),
+        LineTrouble::Record(RecordTrouble::Fields(why)) => {
+            t.get_with("edi-line-of-file", "why", &file_problem_text(t, why))
+        }
+        LineTrouble::Record(RecordTrouble::Value(why)) => {
+            t.get_with("edi-line-of-file", "why", &problem_text(t, why))
+        }
     }
 }
 
@@ -360,6 +391,10 @@ pub(crate) fn logged(t: &I18n, command: &EdiCommand) -> String {
         }
         EdiCommand::ConfirmKey { key, .. } => t.get_with("trail-edi-key-confirmed", "key", key),
         EdiCommand::RemoveServer { .. } => t.get("trail-edi-server-removed"),
+        EdiCommand::SetRule { says, .. } => {
+            t.get_with("trail-edi-rule-set", "name", says.description.trim())
+        }
+        EdiCommand::RemoveRule { .. } => t.get("trail-edi-rule-removed"),
         EdiCommand::SetOwnCodes { codes, .. } => counted(t, "trail-edi-own-codes", codes.len()),
         EdiCommand::Receive(file) => t.get_with("trail-edi-received", "file", &file.name),
         EdiCommand::Respond { .. } => t.get("trail-edi-responded"),

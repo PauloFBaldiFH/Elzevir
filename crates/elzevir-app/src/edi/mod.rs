@@ -6,6 +6,7 @@
 
 mod exchange;
 mod invoice;
+mod marc;
 mod order;
 mod quote;
 mod response;
@@ -34,13 +35,17 @@ pub use exchange::{
 pub use invoice::{
     CopyPrice, InvoiceLineRead, InvoiceRead, InvoiceSeen, InvoicedLine, InvoicedOrder,
 };
+pub use marc::{
+    FindsBy, MARC_REFERENCE, MAX_ORDER_RECORDS, MAX_RULE_VALUE, MAX_RULES, MarcQuote, MarcTerms,
+    OrderRule, OrderRuleId, RecordTrouble, SharedMarcTerms, StoredRule, is_marc, marc_extension,
+};
 pub use order::{
     BasketOrders, CopyKnown, CopyPlace, EdiOrder, EdiOrderId, Goes, LineFacts, OrderFacts,
     OrderFile, OrderNumber, OrdersBy, OrdersGo, line_of,
 };
 pub use quote::{
-    Asks, CopyAsked, LibraryTerms, LineTrouble, Picked, QuoteLine, QuoteRead, QuoteSeen,
-    QuotedLine, QuotedOrder, QuotedTitle, VendorRef, copies_asked,
+    Asks, CopyAsked, LibraryTerms, LineRecord, LineTrouble, Picked, QuoteLine, QuoteRead,
+    QuoteSeen, QuotedLine, QuotedOrder, QuotedTitle, VendorRef, copies_asked,
 };
 pub use response::{CANCELLED, LineFate, MAX_SAID, VendorSaid, WhyNothing, kept as kept_words};
 pub use seen::{Answer, LineSeen, MessageSeen, Trouble, seen};
@@ -280,6 +285,9 @@ pub struct ReceivedFile {
     pub bytes: Vec<u8>,
     /// Its messages.
     pub messages: Vec<FoundMessage>,
+    /// The connection it came by, when it is of MARC and so does not say it.
+    #[serde(default)]
+    pub of: Option<EdiConnectionId>,
 }
 
 impl ReceivedFile {
@@ -318,6 +326,7 @@ impl ReceivedFile {
             name: name.take(MAX_FILE_NAME).collect(),
             bytes,
             messages,
+            of: None,
         })
     }
 }
@@ -370,6 +379,26 @@ pub enum EdiCommand {
         connection: EdiConnectionId,
         /// The version the person read.
         row_version: i64,
+    },
+    /// Adds a rule for the MARC files of a connection, or changes one (order-files.md, item 7).
+    SetRule {
+        /// The connection.
+        connection: EdiConnectionId,
+        /// The version the person read.
+        row_version: i64,
+        /// The rule changed; none to add one.
+        rule: Option<OrderRuleId>,
+        /// What it says.
+        says: OrderRule,
+    },
+    /// Removes a rule.
+    RemoveRule {
+        /// The connection.
+        connection: EdiConnectionId,
+        /// The version the person read.
+        row_version: i64,
+        /// The rule.
+        rule: OrderRuleId,
     },
     /// Leaves the library with these codes (item 28).
     SetOwnCodes {
@@ -493,6 +522,8 @@ impl EdiCommand {
             Self::SetServer { .. } => "edi.set_server",
             Self::ConfirmKey { .. } => "edi.confirm_key",
             Self::RemoveServer { .. } => "edi.remove_server",
+            Self::SetRule { .. } => "edi.set_rule",
+            Self::RemoveRule { .. } => "edi.remove_rule",
             Self::SetOwnCodes { .. } => "edi.own_codes",
             Self::Receive(_) => "edi.receive",
             Self::Stand { .. } => "edi.stand",
@@ -516,6 +547,8 @@ impl EdiCommand {
             | Self::SetServer { .. }
             | Self::ConfirmKey { .. }
             | Self::RemoveServer { .. }
+            | Self::SetRule { .. }
+            | Self::RemoveRule { .. }
             | Self::SetOwnCodes { .. }
             | Self::Exchanged { .. } => Permission::EdiConnections,
             // The writer checks who manages each basket too.
@@ -557,6 +590,17 @@ impl EdiCommand {
                 details: details.checked()?,
                 secret: secret.clone(),
             },
+            Self::SetRule {
+                connection,
+                row_version,
+                rule,
+                says,
+            } => Self::SetRule {
+                connection: *connection,
+                row_version: *row_version,
+                rule: *rule,
+                says: says.checked()?,
+            },
             Self::SetOwnCodes { codes, read } => Self::SetOwnCodes {
                 codes: own_codes(codes)?,
                 read: read.clone(),
@@ -579,6 +623,7 @@ impl EdiCommand {
             Self::Remove { .. }
             | Self::ConfirmKey { .. }
             | Self::RemoveServer { .. }
+            | Self::RemoveRule { .. }
             | Self::Receive(_)
             | Self::Stand { .. }
             | Self::Respond { .. }
@@ -772,6 +817,27 @@ pub enum EdiRefusal {
     /// The connection has no server.
     #[error("the connection has no server")]
     NoServer,
+    /// What should be a field and a subfield is not.
+    #[error("a field is written as 949$a")]
+    BadField,
+    /// A rule has the field without the value, the value without the field, or one too long.
+    #[error("the field and the value go together, with at most {MAX_RULE_VALUE} characters")]
+    BadRuleValue,
+    /// The connection has no such rule.
+    #[error("there is no such rule")]
+    UnknownRule,
+    /// There are too many rules.
+    #[error("at most {MAX_RULES} rules a connection")]
+    TooManyRules,
+    /// Nobody said whose the MARC file is.
+    #[error("a MARC file does not say whose it is")]
+    MarcOfWhom,
+    /// The file has no MARC record that can be read.
+    #[error("the file has no MARC record")]
+    NoRecords,
+    /// The file has too many records.
+    #[error("at most {MAX_ORDER_RECORDS} records a file")]
+    TooManyRecords,
     /// A code, or a branch, is there twice among those of the library.
     #[error("the code {0} or its branch is there twice")]
     CodeTwice(String),
@@ -931,6 +997,8 @@ pub struct EdiMessage {
     pub vendor: VendorId,
     /// The name of the vendor.
     pub vendor_name: String,
+    /// It is a file of MARC records, and not a message of EDIFACT (order-files.md).
+    pub marc: bool,
     /// What it is for.
     pub kind: EdiKind,
     /// The number of the document.
@@ -1005,6 +1073,13 @@ pub trait Edi: Send + Sync {
     ///
     /// [`EdiError::Unavailable`] when storage fails.
     fn own_codes(&self) -> Result<Vec<OwnCode>, EdiError>;
+
+    /// The rules of a connection for its MARC files, in the order they take them.
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    fn order_rules(&self, connection: EdiConnectionId) -> Result<Vec<StoredRule>, EdiError>;
 
     /// The messages that stand as `standing`, one of [`Standing::stored`], the newest first,
     /// from the one at `offset`, at most [`MESSAGE_PAGE_SIZE`].

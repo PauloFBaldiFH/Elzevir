@@ -12,6 +12,7 @@ use std::time::SystemTime;
 use elzevir_app::edi::{
     Edi, EdiCommand, EdiConnection, EdiConnectionId, EdiError, EdiOrderId, EdiOutput, EdiRefusal,
     Exchange, Fault, FaultKind, LeftOut, MAX_FILE, MAX_TAKEN, ReceivedFile, Way, WhyLeftOut,
+    is_marc,
 };
 use elzevir_app::modules::Module;
 use elzevir_app::tasks::{TaskEnd, TaskSwitch};
@@ -143,7 +144,7 @@ fn take_all(port: &ElzevirStore, places: &Places) -> Result<(u64, Rounds), EdiEr
     for exchange in port.exchanges()? {
         let round = rounds.entry(exchange.connection).or_default();
         match places.open(port, &exchange) {
-            Ok(mut place) => taken += take(port, &mut *place, round)?,
+            Ok(mut place) => taken += take((port, exchange.connection), &mut *place, round)?,
             Err(kind) => round.fault(kind, ""),
         }
     }
@@ -151,7 +152,11 @@ fn take_all(port: &ElzevirStore, places: &Places) -> Result<(u64, Rounds), EdiEr
 }
 
 /// Takes the files of one place (items 81, 82 and 96). One with something wrong stays there.
-fn take(port: &dyn Edi, place: &mut dyn Place, round: &mut Round) -> Result<u64, EdiError> {
+fn take(
+    (port, connection): (&dyn Edi, EdiConnectionId),
+    place: &mut dyn Place,
+    round: &mut Round,
+) -> Result<u64, EdiError> {
     let names = match place.waiting(SystemTime::now(), MAX_TAKEN) {
         Ok(names) => names,
         Err(stop) => {
@@ -165,7 +170,7 @@ fn take(port: &dyn Edi, place: &mut dyn Place, round: &mut Round) -> Result<u64,
             Err(stop) if round.stopped(stop, (FaultKind::NotOpened, &name)) => continue,
             Err(_) => break,
             Ok(None) => Some(FaultKind::TooLarge),
-            Ok(Some(bytes)) => receive(port, &name, bytes)?,
+            Ok(Some(bytes)) => receive((port, connection), &name, bytes)?,
         };
         if let Some(kind) = wrong {
             round.fault(kind, &name);
@@ -181,10 +186,24 @@ fn take(port: &dyn Edi, place: &mut dyn Place, round: &mut Round) -> Result<u64,
 }
 
 /// Keeps the messages of a file, or says why the file stays where it is.
-fn receive(port: &dyn Edi, name: &str, bytes: Vec<u8>) -> Result<Option<FaultKind>, EdiError> {
-    let file = match ReceivedFile::read(name, bytes) {
+///
+/// A MARC file does not say whose it is: it is of the connection it came by
+/// (order-files.md, item 1).
+fn receive(
+    (port, connection): (&dyn Edi, EdiConnectionId),
+    name: &str,
+    bytes: Vec<u8>,
+) -> Result<Option<FaultKind>, EdiError> {
+    let read = if is_marc(&bytes) {
+        ReceivedFile::of_marc(name, bytes, connection)
+    } else {
+        ReceivedFile::read(name, bytes)
+    };
+    let file = match read {
         Ok(file) => file,
-        Err(EdiRefusal::TooManyMessages) => return Ok(Some(FaultKind::TooLarge)),
+        Err(EdiRefusal::TooManyMessages | EdiRefusal::TooManyRecords) => {
+            return Ok(Some(FaultKind::TooLarge));
+        }
         Err(_) => return Ok(Some(FaultKind::Unreadable)),
     };
     let left = match port.change_edi_by_itself(EdiCommand::Receive(file)) {

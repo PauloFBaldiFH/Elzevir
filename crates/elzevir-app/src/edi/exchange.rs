@@ -238,6 +238,7 @@ impl QuoteSeen {
         !self.lines.is_empty()
             && self.bad_currency.is_none()
             && self.namesake.is_none()
+            && !self.no_rule
             && !(self.asks.fund || self.asks.branch || self.asks.policy)
             && (self.lines.iter()).all(|line| line.orders.is_ok() && line.unknown.is_empty())
     }

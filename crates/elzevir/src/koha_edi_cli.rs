@@ -36,10 +36,11 @@ pub(crate) fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, S
         };
         files.add(write);
     }
-    if read.used {
+    let used = read.used || done.rules > 0;
+    if used {
         crate::koha_cash_cli::turn_on(store, Module::Edi)?;
     }
-    Ok(report(read, &done) + &messages(read, files) + &module(read.used))
+    Ok(report(read, &done) + &rules(read, &done) + &messages(read, files) + &module(used))
 }
 
 /// What came, what did not, and what is left for somebody to do.
@@ -111,6 +112,45 @@ fn report(read: &KohaEdi, done: &KohaEdiMigrated) -> String {
         lines.push(
             "  invoices waited for nobody in Koha: here each message waits until somebody \
              applies it, unless the connection says otherwise"
+                .to_owned(),
+        );
+    }
+    lines.join("\n") + "\n"
+}
+
+/// What came of the accounts of MARC files of orders (order-files.md, items 13 and 14).
+fn rules(read: &KohaEdi, done: &KohaEdiMigrated) -> String {
+    let left = read.rules_left + done.rules_left;
+    if done.rules + done.rules_existing + left == 0 {
+        return String::new();
+    }
+    let mut lines = vec![format!(
+        "rules for MARC files of orders: {} brought, {} already here; {} connections made for \
+         them",
+        done.rules, done.rules_existing, done.connections_for_files
+    )];
+    let said = [
+        (
+            left,
+            "accounts left out: their vendor did not come, or they look at what is no field",
+        ),
+        (
+            done.rules_without_fund,
+            "rules came without their fund, which did not come",
+        ),
+    ];
+    for (count, what) in said {
+        if count > 0 {
+            lines.push(format!("  {count} {what}"));
+        }
+    }
+    if done.rules > 0 {
+        lines.extend(read.folders.iter().map(|(rule, folder)| {
+            format!("  {rule}: its files were in {folder}, in the server of Koha")
+        }));
+        lines.push(
+            "  choose the folder on the page of each connection; no basket is made by itself \
+             until somebody turns it on there"
                 .to_owned(),
         );
     }

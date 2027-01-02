@@ -3,7 +3,7 @@
 //! (docs/specs/acquisitions/edifact.md, items 91 to 98).
 
 use elzevir_app::edi::{
-    EdiConnectionId, EdiRefusal, EdiServer, SecretKind, ServerDetails, ServerKind,
+    EdiConnectionId, EdiOutput, EdiRefusal, EdiServer, SecretKind, ServerDetails, ServerKind,
 };
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
@@ -56,7 +56,7 @@ pub(super) fn set(
     (id, version): (EdiConnectionId, i64),
     details: &ServerDetails,
     secret: Option<String>,
-) -> Result<(), Failed> {
+) -> Result<EdiOutput, Failed> {
     connection_version(db, id, version)?;
     let by_folder = db
         .prepare_cached("SELECT 1 FROM edi_connections WHERE id = ?1 AND folder IS NOT NULL")
@@ -101,7 +101,7 @@ pub(super) fn confirm(
     db: &Connection,
     (id, version): (EdiConnectionId, i64),
     key: &str,
-) -> Result<(), Failed> {
+) -> Result<EdiOutput, Failed> {
     connection_version(db, id, version)?;
     let found = db
         .execute_cached(
@@ -116,7 +116,10 @@ pub(super) fn confirm(
 }
 
 /// Leaves a connection with no server.
-pub(super) fn remove(db: &Connection, (id, version): (EdiConnectionId, i64)) -> Result<(), Failed> {
+pub(super) fn remove(
+    db: &Connection,
+    (id, version): (EdiConnectionId, i64),
+) -> Result<EdiOutput, Failed> {
     connection_version(db, id, version)?;
     let found = db
         .execute_cached("DELETE FROM edi_servers WHERE connection_id = ?1", [id.0])
@@ -128,12 +131,12 @@ pub(super) fn remove(db: &Connection, (id, version): (EdiConnectionId, i64)) -> 
 }
 
 /// The connection is another one now, and what was told was of it as it was.
-fn changed(db: &Connection, id: EdiConnectionId) -> Result<(), Failed> {
+fn changed(db: &Connection, id: EdiConnectionId) -> Result<EdiOutput, Failed> {
     db.execute_cached(
         "UPDATE edi_connections SET row_version = row_version + 1 WHERE id = ?1",
         [id.0],
     )
     .and_then(|_| db.execute_cached("DELETE FROM edi_faults WHERE connection_id = ?1", [id.0]))
     .map_err(storage)?;
-    Ok(())
+    Ok(EdiOutput::Connection(id))
 }

@@ -117,7 +117,8 @@ pub(crate) fn connections_of_vendor(db: &Connection, vendor: VendorId) -> rusqli
 /// A message `m`, as [`of`] reads it.
 const MESSAGE: &str = "SELECT m.id, m.row_version, m.connection_id, v.id, v.name, m.kind,
         m.number, m.order_number, m.lines, m.warnings, m.is_test, f.name, f.received_at,
-        m.standing, m.reason, m.applied, o.basket_id, o.invoice_id
+        m.standing, m.reason, m.applied, o.basket_id, o.invoice_id,
+        m.reference = 'MARC' AND length(m.interchange) = 64
      FROM edi_messages m
      JOIN edi_connections c ON c.id = m.connection_id
      JOIN vendors v ON v.id = c.vendor_id
@@ -145,6 +146,7 @@ fn of(row: &Row<'_>) -> rusqlite::Result<EdiMessage> {
         connection: EdiConnectionId(row.get(2)?),
         vendor: VendorId(row.get(3)?),
         vendor_name: row.get(4)?,
+        marc: row.get(18)?,
         kind: EdiKind::of(&kind).ok_or_else(|| unknown(5, &kind))?,
         number: row.get(6)?,
         order_number: row.get(7)?,

@@ -14,6 +14,7 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use super::{Server, assert_status, csrf, library, request, sign_in, start, submit};
 
 mod files;
+mod marc;
 mod purchases;
 mod servers;
 #[expect(
@@ -72,13 +73,21 @@ impl Person {
     }
 
     fn sends(&self, name: &str, file: &str) -> String {
+        self.sends_of(None, name, file)
+    }
+
+    /// Sends a file, saying the connection it is of.
+    fn sends_of(&self, connection: Option<&str>, name: &str, file: &str) -> String {
         let form = format!(
             "{}Content-Type: multipart/form-data; boundary={BOUNDARY}\r\n",
             self.cookie
         );
         let part = format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=");
+        let of = connection.map_or_else(String::new, |connection| {
+            format!("{part}\"conexao\"\r\n\r\n{connection}\r\n")
+        });
         let body = format!(
-            "{part}\"csrf\"\r\n\r\n{}\r\n{part}\"arquivo\"; filename=\"{name}\"\r\n\
+            "{part}\"csrf\"\r\n\r\n{}\r\n{of}{part}\"arquivo\"; filename=\"{name}\"\r\n\
              Content-Type: application/octet-stream\r\n\r\n{file}\r\n--{BOUNDARY}--\r\n",
             self.token()
         );

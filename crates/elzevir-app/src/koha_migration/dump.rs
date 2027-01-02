@@ -459,6 +459,8 @@ pub(super) enum Table {
     OwnEdiCodes,
     /// `file_transports` (item 104).
     FileServers,
+    /// `marc_order_accounts` (order-files.md, item 13).
+    MarcOrderAccounts,
     /// `edifact_messages` (item 107).
     EdiMessages,
     /// `library_float_limits` (rotation.md, item 26).
@@ -1243,6 +1245,7 @@ impl Table {
             Self::EdiAccounts => EDI_ACCOUNTS,
             Self::OwnEdiCodes => &["ee_id", "branchcode", "ean", "id_code_qualifier"],
             Self::FileServers => FILE_SERVERS,
+            Self::MarcOrderAccounts => MARC_ORDER_ACCOUNTS,
             Self::EdiMessages => EDI_MESSAGES,
             Self::HomeVisits => &[
                 "id",
@@ -1823,6 +1826,7 @@ impl Table {
             | Self::ArticleRequests
             | Self::HomeVisits
             | Self::EdiAccounts
+            | Self::MarcOrderAccounts
             | Self::EdiMessages
             | Self::Tickets => "id",
         }
@@ -1846,6 +1850,19 @@ const EDI_ACCOUNTS: &[&str] = &[
     "plugin",
     "file_transport_id",
     "po_is_basketname",
+];
+
+/// Those of `marc_order_accounts` (order-files.md, item 13).
+const MARC_ORDER_ACCOUNTS: &[&str] = &[
+    "id",
+    "description",
+    "vendor_id",
+    "budget_id",
+    "download_directory",
+    "matcher_id",
+    "match_field",
+    "match_value",
+    "basket_name_field",
 ];
 
 /// Those of `edifact_messages` (item 107).
@@ -2094,6 +2111,7 @@ fn module_table(name: &str) -> Option<Table> {
         "vendor_edi_accounts" => Some(Table::EdiAccounts),
         "edifact_ean" => Some(Table::OwnEdiCodes),
         "file_transports" => Some(Table::FileServers),
+        "marc_order_accounts" => Some(Table::MarcOrderAccounts),
         "edifact_messages" => Some(Table::EdiMessages),
         "bookings" => Some(Table::Bookings),
         "item_bundles" => Some(Table::ItemBundles),

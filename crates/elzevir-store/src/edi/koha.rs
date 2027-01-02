@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `koha.bring_edi` and `koha.bring_edi_files`: the EDIFACT accounts of Koha and the messages it
-//! received (docs/specs/acquisitions/edifact.md, items 100 to 107), and the order lines that vendors know by the number Koha gave them (item 105).
+//! received (docs/specs/acquisitions/edifact.md, items 100 to 107), the accounts of its MARC files of orders
+//! (docs/specs/acquisitions/order-files.md, item 13), and the order lines that vendors know by
+//! the number Koha gave them (item 105).
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::edi::{
-    Alone, ConnectionDetails, EdiConnectionId, EdiRefusal, MAX_DESCRIPTION, OrdersGo,
+    Alone, ConnectionDetails, EdiConnectionId, EdiKind, EdiRefusal, GivenBy, MAX_DESCRIPTION,
+    OrderRule, OrdersBy, OrdersGo,
 };
 use elzevir_app::koha_migration::{
     KohaEdiBatch, KohaEdiConnection, KohaEdiFile, KohaEdiFilesMigrated, KohaEdiMigrated,
-    KohaMessageStands, KohaOwnCode,
+    KohaMessageStands, KohaOrderRule, KohaOwnCode,
 };
 use elzevir_app::order_lines::LineId;
 use elzevir_app::vendors::VendorId;
@@ -34,6 +37,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, batch: &KohaEdiBatch) -> Result<WriteOutpu
     }
     for code in &batch.codes {
         add_code(db, code, &mut done)?;
+    }
+    for rule in &batch.rules {
+        add_rule(db, rule, &mut done)?;
     }
     Ok(WriteOutput::KohaEdiBrought(done))
 }
@@ -124,6 +130,85 @@ fn add(
         done.servers += 1;
     }
     Ok(())
+}
+
+/// An account of MARC files, as a rule of the connection of its vendor by which quotes come.
+fn add_rule(
+    db: &Connection,
+    koha: &KohaOrderRule,
+    done: &mut KohaEdiMigrated,
+) -> Result<(), Failed> {
+    let here = db
+        .prepare_cached("SELECT 1 FROM edi_order_rules WHERE koha_account = ?1")
+        .and_then(|mut query| query.exists([koha.account]))
+        .map_err(storage)?;
+    if here {
+        done.rules_existing += 1;
+        return Ok(());
+    }
+    let Some(vendor) = brought(db, VENDOR, VENDOR_KEY, koha.vendor)? else {
+        done.rules_left += 1;
+        return Ok(());
+    };
+    let fund = match koha.fund {
+        Some(fund) => brought(db, FUND, FUND_KEY, fund)?,
+        None => None,
+    };
+    let rule = OrderRule {
+        fund: fund.map(FundId),
+        ..koha.rule.clone()
+    };
+    let connection = match quoting(db, vendor).map_err(storage)? {
+        Some(connection) => connection,
+        None => match connect(db, &for_files(koha, vendor)) {
+            Ok(connection) => {
+                done.connections_for_files += 1;
+                connection
+            }
+            Err(CommandFailed::Rejected(WriteRefusal::Edi(_))) => {
+                done.rules_left += 1;
+                return Ok(());
+            }
+            Err(other) => return Err(other),
+        },
+    };
+    match super::rules::add(db, connection, &rule, Some(koha.account)) {
+        Ok(()) => {
+            done.rules += 1;
+            done.rules_without_fund += usize::from(koha.fund.is_some() && fund.is_none());
+            Ok(())
+        }
+        Err(CommandFailed::Rejected(WriteRefusal::Edi(_))) => {
+            done.rules_left += 1;
+            Ok(())
+        }
+        Err(other) => Err(other),
+    }
+}
+
+/// The oldest connection of `vendor` that brings quotes.
+fn quoting(db: &Connection, vendor: i64) -> rusqlite::Result<Option<EdiConnectionId>> {
+    db.query_row_cached(
+        "SELECT id FROM edi_connections WHERE vendor_id = ?1 AND quotes ORDER BY id LIMIT 1",
+        [vendor],
+        |row| row.get(0).map(EdiConnectionId),
+    )
+    .optional()
+}
+
+/// The connection of a vendor that sends files and has no code of the trade.
+fn for_files(koha: &KohaOrderRule, vendor: i64) -> ConnectionDetails {
+    ConnectionDetails {
+        description: koha.rule.description.clone(),
+        vendor: VendorId(vendor),
+        code: koha.code(),
+        given_by: GivenBy::Library,
+        kinds: vec![EdiKind::Quote],
+        on: true,
+        orders: OrdersBy::default(),
+        delivery_fund: None,
+        alone: Alone::default(),
+    }
 }
 
 fn first_version(db: &Connection, id: EdiConnectionId) -> Result<i64, Failed> {

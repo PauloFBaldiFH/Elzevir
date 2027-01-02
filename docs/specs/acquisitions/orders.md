@@ -174,4 +174,4 @@ Prices, tax values, fund amounts, the lines moved at the year close and the swit
 
 ## 5. Out of this version
 
-EDIFACT orders and quotes, which are in [EDIFACT with vendors](edifact.md); additional fields on lines; `sort1` and `sort2`; `BasketConfirmations`; and `MarcOrderingAutomation`. The spreadsheets of a basket and of a group (`GetBasketAsCSV`, `GetBasketGroupAsCSV`) are in [order sheets](order-sheets.md), and the documents attached to a basket in [documents of a purchase](purchase-documents.md), and the library's own fields on a basket in [the library's own fields](purchase-fields.md).
+EDIFACT orders and quotes, which are in [EDIFACT with vendors](edifact.md); additional fields on lines; `sort1` and `sort2`; and `BasketConfirmations`. MARC files that come by themselves (`MarcOrderingAutomation`) are in [MARC files of orders](order-files.md). The spreadsheets of a basket and of a group (`GetBasketAsCSV`, `GetBasketGroupAsCSV`) are in [order sheets](order-sheets.md), and the documents attached to a basket in [documents of a purchase](purchase-documents.md), and the library's own fields on a basket in [the library's own fields](purchase-fields.md).

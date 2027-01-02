@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Baskets of the quotes of vendors (docs/specs/acquisitions/edifact.md, items 58 to 68).
+//! A MARC file of orders is one of them (docs/specs/acquisitions/order-files.md).
 //! One plan is made of a quote, for its page to show and for the writer to follow.
+
+use std::collections::BTreeSet;
 
 use elzevir_app::baskets::{BasketCommand, BasketHeader, BasketId, BasketOutput};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::edi::{
-    Asks, EdiKind, EdiMessage, EdiMessageId, EdiOutput, EdiRefusal, LibraryTerms, LineTrouble,
-    OrderNumber, OrdersBy, Picked, QuoteLine, QuoteRead, QuoteSeen, QuotedLine, QuotedOrder,
-    QuotedTitle, VendorRef,
+    Asks, CopyPlace, EdiKind, EdiMessage, EdiMessageId, EdiOutput, EdiRefusal, LibraryTerms,
+    LineRecord, LineTrouble, MarcQuote, OrderNumber, OrderRule, OrdersBy, Picked, QuoteLine,
+    QuoteRead, QuoteSeen, QuotedLine, QuotedOrder, QuotedTitle, VendorRef,
 };
+use elzevir_app::import::ImportOptions;
 use elzevir_app::matching::identifier_key;
 use elzevir_app::order_line_items::{LineCopies, OrderItems, made_on_ordering};
 use elzevir_app::order_lines::{FundCheck, LineCommand, LineId, LineOrder, LineOutput};
@@ -20,8 +24,9 @@ use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::distribution::{BranchCopies, Distribution};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{LineDraft, MAX_QUANTITY};
+use elzevir_domain::acquisitions::order_price::file_unit_price;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
-use elzevir_domain::catalog::{BranchId, IdentifierKind, InstanceId};
+use elzevir_domain::catalog::{BranchId, IdentifierKind, InstanceId, MatchRule};
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use super::codes::{self, CopyFound, Lacks};
@@ -35,6 +40,8 @@ struct Order {
     fund: FundId,
     fund_code: String,
     copies: u16,
+    /// What one costs, when its copies say it: the last of them.
+    price: Option<Amount>,
     /// The branches of the copies that say one.
     branches: Vec<BranchCopies>,
     /// The Items to make now; none when the basket makes them later.
@@ -58,12 +65,53 @@ struct Plan {
     bad_currency: Option<String>,
     currency: Option<CurrencyCode>,
     lines: Vec<(QuoteLine, Planned)>,
+    /// How its titles are found.
+    finds: Finds,
+    /// The rule that takes a MARC file, and whether there are rules and none does.
+    rule: Option<String>,
+    no_rule: bool,
+}
+
+/// How a title is found in the catalog.
+#[derive(Debug, Clone, Copy)]
+enum Finds {
+    /// By the numbers of the line (edifact.md, item 60).
+    Numbers,
+    /// By what the rule says (order-files.md, item 8).
+    By(MatchRule),
+    /// Each is a new one.
+    Never,
+}
+
+impl Finds {
+    /// The oldest record for `line`, its title, and whether there is another.
+    fn find(
+        self,
+        db: &Connection,
+        line: &QuoteLine,
+    ) -> rusqlite::Result<Option<(InstanceId, String, bool)>> {
+        let rule = match self {
+            Self::Numbers => return record_with(db, &line.numbers),
+            Self::Never => return Ok(None),
+            Self::By(rule) => rule,
+        };
+        let LineRecord::Whole(record) = &line.record else {
+            return Ok(None);
+        };
+        let found = crate::matching::candidates(db, record, rule)
+            .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
+        match found.first() {
+            Some(first) => Ok(Some((*first, title_of(db, first.0)?, found.len() > 1))),
+            None => Ok(None),
+        }
+    }
 }
 
 /// The name a basket takes from a quote (item 59).
-fn name(message: &EdiMessage, read: &QuoteRead, by: OrdersBy) -> String {
+fn name(message: &EdiMessage, (read, by_rule): (&QuoteRead, Option<&str>), by: OrdersBy) -> String {
     let order = (read.order_number.as_deref()).filter(|_| by.number == OrderNumber::Name);
     let name = [
+        by_rule.unwrap_or_default(),
         order.unwrap_or_default(),
         &message.number,
         &message.file_name,
@@ -86,16 +134,23 @@ struct Planner<'a> {
     terms: &'a LibraryTerms,
     /// Whether the basket makes its Items on ordering.
     makes_items: bool,
+    finds: Finds,
+    /// The fund of the rule, for the copies that name none that can be used.
+    rule_fund: Option<(FundId, String)>,
+    /// The barcodes of the lines before, in a file that says them.
+    barcodes: BTreeSet<String>,
 }
 
 impl Planner<'_> {
     /// What `line` becomes, and what is asked for it.
-    fn line(&self, line: &QuoteLine, asks: &mut Asks) -> rusqlite::Result<Planned> {
-        let title = record_with(self.db, &line.numbers)?;
+    fn line(&mut self, line: &QuoteLine, asks: &mut Asks) -> rusqlite::Result<Planned> {
+        let title = self.finds.find(self.db, line)?;
         let mut unknown = Vec::new();
-        let orders = if title.is_none() && line.record.title.is_empty() {
+        let orders = if let Some(trouble) = &line.trouble {
+            Err(trouble.clone())
+        } else if title.is_none() && line.record.title().is_empty() {
             Err(LineTrouble::NoTitle)
-        } else if title.is_none() && line.record.record().is_err() {
+        } else if title.is_none() && line.record.record().is_none() {
             Err(LineTrouble::BadRecord)
         } else if !(1..=MAX_QUANTITY).contains(&line.quantity) {
             Err(LineTrouble::BadQuantity(line.quantity))
@@ -113,7 +168,7 @@ impl Planner<'_> {
 
     /// The order lines of `line`, one for each fund of its copies (item 62).
     fn orders(
-        &self,
+        &mut self,
         line: &QuoteLine,
         asks: &mut Asks,
         unknown: &mut Vec<String>,
@@ -131,17 +186,32 @@ impl Planner<'_> {
         for alike in copies.chunk_by(|one, next| one == next) {
             let Some(asked) = alike.first() else { continue };
             let fund = codes::fund(self.db, self.actor, &asked.fund)?;
-            if fund.is_none() {
-                asks.fund = true;
+            let named = fund.is_some();
+            let fund = fund.or_else(|| self.rule_fund.clone());
+            if !named {
+                asks.fund |= fund.is_none();
                 unknown.extend((!asked.fund.is_empty()).then(|| asked.fund.clone()));
             }
             let copy = CopyFound::of(self.db, asked, self.by, self.picked.branch)?;
             unknown.extend(copy.unknown.iter().cloned());
+            let barcode = match &copy.barcode {
+                Some(written) if line.of_file && self.makes_items => {
+                    let read = crate::policy::scanned_barcode(self.db, written)?.into_owned();
+                    let given = !self.barcodes.insert(read.to_lowercase());
+                    if given || alike.len() > 1 || crate::order_line_items::taken(self.db, &read)? {
+                        trouble = trouble.or(Some(LineTrouble::BarcodeTaken(read)));
+                        None
+                    } else {
+                        Some(read)
+                    }
+                }
+                _ => None,
+            };
             let item = if self.makes_items {
                 let (branch, policy) = copy.lacks();
                 asks.branch |= branch;
                 asks.policy |= policy;
-                match copy.item(self.picked, self.terms, None) {
+                match copy.item(self.picked, self.terms, barcode) {
                     Ok(item) => Some(item),
                     Err(lacks) => {
                         trouble = trouble.or(Some(match lacks {
@@ -164,6 +234,7 @@ impl Planner<'_> {
                     fund,
                     fund_code: code,
                     copies: 0,
+                    price: None,
                     branches: Vec::new(),
                     items: Vec::new(),
                     rotations: Vec::new(),
@@ -175,6 +246,7 @@ impl Planner<'_> {
             };
             let count = u16::try_from(alike.len()).unwrap_or(u16::MAX);
             order.copies = order.copies.saturating_add(count);
+            order.price = asked.price;
             add_branch(&mut order.branches, copy.branch, count);
             if let Some(item) = item {
                 order.items.extend(std::iter::repeat_n(item, alike.len()));
@@ -221,15 +293,76 @@ fn record_with(
                 .collect::<rusqlite::Result<_>>()?,
         };
         if let Some(first) = found.first() {
-            let title = db.query_row_cached(
-                "SELECT w.title FROM instances i JOIN works w ON w.id = i.work_id WHERE i.id = ?1",
-                [first],
-                |row| row.get(0),
-            )?;
-            return Ok(Some((InstanceId(*first), title, found.len() > 1)));
+            return Ok(Some((
+                InstanceId(*first),
+                title_of(db, *first)?,
+                found.len() > 1,
+            )));
         }
     }
     Ok(None)
+}
+
+fn title_of(db: &Connection, instance: i64) -> rusqlite::Result<String> {
+    db.query_row_cached(
+        "SELECT w.title FROM instances i JOIN works w ON w.id = i.work_id WHERE i.id = ?1",
+        [instance],
+        |row| row.get(0),
+    )
+}
+
+/// A quote as it was read, with what the rule of a MARC file says of it.
+struct Opened {
+    quote: QuoteRead,
+    rule: Option<OrderRule>,
+    no_rule: bool,
+    finds: Finds,
+    name: Option<String>,
+}
+
+/// Reads the quote `message`; `None` when its file no longer does.
+fn open(
+    db: &Connection,
+    message: &EdiMessage,
+    terms: &LibraryTerms,
+) -> rusqlite::Result<Option<Opened>> {
+    let Some(file) = read::file(db, message.id)? else {
+        return Ok(None);
+    };
+    if !message.marc {
+        return Ok(QuoteRead::of(&file.bytes, file.at).map(|quote| Opened {
+            quote,
+            rule: None,
+            no_rule: false,
+            finds: Finds::Numbers,
+            name: None,
+        }));
+    }
+    let options = ImportOptions {
+        translations: crate::koha_types::read(db)
+            .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?,
+        warning_field: crate::policy::warning_field(db)?,
+        ..ImportOptions::default()
+    };
+    let Some(MarcQuote { read, first }) = MarcQuote::of(&file.bytes, &terms.marc, &options) else {
+        return Ok(None);
+    };
+    let rules = super::rules::of(db, message.connection)?;
+    let no_rules = rules.is_empty();
+    let rule = (rules.into_iter().map(|stored| stored.rule))
+        .find(|rule| first.as_ref().is_some_and(|first| rule.takes(first)));
+    Ok(Some(Opened {
+        quote: read,
+        no_rule: rule.is_none() && !no_rules,
+        finds: match &rule {
+            None => Finds::Numbers,
+            Some(rule) => rule
+                .finds
+                .map_or(Finds::Never, |finds| Finds::By(finds.rule())),
+        },
+        name: (rule.as_ref().zip(first.as_ref())).and_then(|(rule, first)| rule.basket_name(first)),
+        rule,
+    }))
 }
 
 /// What becomes of the quote `message`; `None` when its file no longer reads.
@@ -239,16 +372,29 @@ fn plan(
     actor: Option<StaffId>,
     (picked, terms): (&Picked, &LibraryTerms),
 ) -> rusqlite::Result<Option<Plan>> {
-    let file = read::file(db, message.id)?;
-    let Some(quote) = file.and_then(|file| QuoteRead::of(&file.bytes, file.at)) else {
+    let Some(opened) = open(db, message, terms)? else {
         return Ok(None);
     };
-    let by = super::orders::by_of(db, message.connection)?;
+    let quote = opened.quote;
+    let mut by = super::orders::by_of(db, message.connection)?;
+    if message.marc {
+        // A MARC file says which is which (order-files.md, item 4).
+        by.sequence = Some(CopyPlace::Sublocation);
+        by.sublocation = Some(CopyPlace::Collection);
+    }
     let picked_fund = match picked.fund {
         Some(fund) => codes::code_of_fund(db, fund)?.map(|code| (fund, code)),
         None => None,
     };
-    let planner = Planner {
+    let rule_fund = match opened.rule.as_ref().and_then(|rule| rule.fund) {
+        // The fund of the same code in the budget that is open now.
+        Some(fund) => match codes::code_of_fund(db, fund)? {
+            Some(code) => codes::fund(db, actor, &code)?,
+            None => None,
+        },
+        None => None,
+    };
+    let mut planner = Planner {
         db,
         actor,
         by,
@@ -256,10 +402,13 @@ fn plan(
         picked_fund,
         terms,
         makes_items: made_on_ordering(None, terms.items_made, false),
+        finds: opened.finds,
+        rule_fund,
+        barcodes: BTreeSet::new(),
     };
     let offered = quote.currency.is_empty() || codes::currency(db, &quote.currency)?.is_some();
     let mut asks = Asks::default();
-    let name = name(message, &quote, by);
+    let name = name(message, (&quote, opened.name.as_deref()), by);
     let (currency, bad_currency) = if offered {
         (CurrencyCode::parse(&quote.currency).ok(), None)
     } else {
@@ -276,6 +425,9 @@ fn plan(
         bad_currency,
         currency,
         lines,
+        finds: opened.finds,
+        rule: opened.rule.map(|rule| rule.description),
+        no_rule: opened.no_rule,
     }))
 }
 
@@ -305,8 +457,10 @@ pub(super) fn seen(
         asks: plan.asks,
         namesake,
         bad_currency: plan.bad_currency,
+        no_rule: plan.no_rule,
+        rule: plan.rule,
         lines: (plan.lines.into_iter())
-            .map(|(_, line)| QuotedLine {
+            .map(|(read, line)| QuotedLine {
                 title: match line.title {
                     Some((instance, title, others)) => QuotedTitle::Found {
                         instance,
@@ -321,6 +475,7 @@ pub(super) fn seen(
                             fund: order.fund,
                             fund_code: order.fund_code,
                             copies: order.copies,
+                            price: (order.price.or(read.price)).filter(|_| read.of_file),
                         })
                         .collect()
                 }),
@@ -373,7 +528,7 @@ pub(super) fn make_basket(
         let trouble = |why| refused(EdiRefusal::LineInTrouble(at + 1, why));
         let orders = planned.orders.map_err(trouble)?;
         // A line before may have made the record.
-        let mut instance = (record_with(db, &line.numbers).map_err(storage)?).map(|(id, ..)| id);
+        let mut instance = (plan.finds.find(db, &line).map_err(storage)?).map(|(id, ..)| id);
         for mut order in orders {
             let rotations = std::mem::take(&mut order.rotations);
             let what = of_line(&line, order, (&usual, plan.currency), terms);
@@ -390,9 +545,8 @@ pub(super) fn make_basket(
                 },
                 None => LineCommand::AddWithRecord {
                     basket,
-                    record: Box::new(
-                        (line.record.record()).map_err(|_| trouble(LineTrouble::BadRecord))?,
-                    ),
+                    record: (line.record.record())
+                        .ok_or_else(|| trouble(LineTrouble::BadRecord))?,
                     order: what,
                     rounding: terms.rounding,
                     today: terms.today,
@@ -463,17 +617,24 @@ fn of_line(
     (usual, currency): (&Usual, Option<CurrencyCode>),
     terms: &LibraryTerms,
 ) -> LineOrder {
+    let discount = line.discount.unwrap_or(usual.discount);
+    let price = order.price.or(line.price);
+    let unit = if line.of_file {
+        price.map(|price| file_unit_price(price, discount))
+    } else {
+        line.unit
+    };
     LineOrder {
         fund: order.fund,
         currency,
         terms: LineDraft {
             quantity: order.copies,
-            list_price: line.price.or(line.unit).unwrap_or(Amount::ZERO),
-            discount: usual.discount,
+            list_price: price.or(unit).unwrap_or(Amount::ZERO),
+            discount,
             tax_rate: usual.tax_rate,
-            replacement: None,
-            unit: line.unit,
-            uncertain: line.price.or(line.unit).is_none(),
+            replacement: line.replacement,
+            unit,
+            uncertain: price.or(unit).is_none(),
             note: line.note.clone(),
             vendor_note: line.vendor_note.clone(),
             delivery_on: None,

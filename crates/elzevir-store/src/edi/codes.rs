@@ -8,8 +8,9 @@ use elzevir_app::items::ItemFields;
 use elzevir_app::order_line_items::LineCopies;
 use elzevir_app::rotations::RotationId;
 use elzevir_app::staff::StaffId;
+use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::fund::{FundCode, FundId};
-use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, Money, PolicyId, SublocationId};
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::cached::CachedStatements;
@@ -24,6 +25,10 @@ pub(super) struct CopyFound {
     sublocation: Option<SublocationId>,
     collection: Option<CollectionId>,
     shelfmark: Option<String>,
+    /// The branch it is at, its number and its price, which only a MARC file says.
+    holding: Option<BranchId>,
+    number: Option<String>,
+    price: Option<Amount>,
     /// The barcode the vendor put in it.
     pub(super) barcode: Option<String>,
     /// The rotation it goes on.
@@ -53,6 +58,7 @@ impl CopyFound {
             Ok(id)
         };
         let said = known(Coded::Branch, None, &asked.branch)?.map(BranchId);
+        let holding = known(Coded::Branch, None, &asked.holding)?.map(BranchId);
         let policy = known(Coded::Policy, None, &asked.kind)?.map(PolicyId);
         let (mut sublocation, mut collection) = (None, None);
         if let Some(branch) = said.or(branch) {
@@ -89,6 +95,9 @@ impl CopyFound {
             policy,
             sublocation,
             collection,
+            holding,
+            number: some(&asked.number),
+            price: asked.price,
             shelfmark: some(&asked.shelfmark),
             barcode: some(&asked.barcode),
             rotation,
@@ -111,13 +120,13 @@ impl CopyFound {
                 barcode,
                 inventory_number: None,
                 home_branch: branch,
-                holding_branch: branch,
+                holding_branch: self.holding.unwrap_or(branch),
                 policy,
                 call_number: self.shelfmark.clone(),
                 location: self.sublocation,
                 collection: self.collection,
-                copy_number: None,
-                price: None,
+                copy_number: self.number.clone(),
+                price: self.price.map(|price| Money(price.cents())),
             },
             auto_barcode: terms.auto_barcode,
             acquired_on: terms.today,
