@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of authorities that no Work names, with Delete
-//! (docs/specs/catalog/authority-merge.md, items 23 to 27).
+//! (docs/specs/catalog/authority-merge.md, items 23 to 27 and 77).
 
 use std::sync::Arc;
 
@@ -37,6 +37,34 @@ pub(crate) struct PageQuery {
     /// How many authorities the delete that led here took.
     #[serde(default)]
     excluidas: Option<u64>,
+    /// `sim` for the authorities that have a record (item 77).
+    #[serde(default)]
+    registro: Option<String>,
+}
+
+/// Which of the two lists: the authorities without a record, or those with one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Listed {
+    #[default]
+    Bare,
+    Recorded,
+}
+
+impl Listed {
+    fn named(text: Option<&str>) -> Self {
+        if text == Some("sim") {
+            Self::Recorded
+        } else {
+            Self::Bare
+        }
+    }
+
+    fn rows(self, found: &UnusedAuthorities) -> &[UnusedAuthority] {
+        match self {
+            Self::Bare => &found.rows,
+            Self::Recorded => &found.recorded,
+        }
+    }
 }
 
 /// How the form names an authority with the version read: `a12.3` for agent 12 at version
@@ -64,6 +92,7 @@ fn parse_key(text: &str) -> Option<(LinkedAuthority, i64)> {
 struct DeleteForm {
     csrf: String,
     page: usize,
+    listed: Listed,
     keys: Vec<(LinkedAuthority, i64)>,
 }
 
@@ -78,6 +107,7 @@ fn delete_form(pairs: Vec<(String, String)>) -> Option<DeleteForm> {
         match name.as_str() {
             "csrf" => form.csrf = value,
             "pagina" => form.page = value.parse().unwrap_or(1),
+            "registro" => form.listed = Listed::named(Some(&value)),
             "one" => one = Some(parse_key(&value)?),
             "key" => form.keys.push(parse_key(&value)?),
             // Other fields are not the list's; they change nothing.
@@ -91,12 +121,16 @@ fn delete_form(pairs: Vec<(String, String)>) -> Option<DeleteForm> {
     Some(form)
 }
 
-fn page_path(page: usize, deleted: usize) -> String {
+fn page_path(listed: Listed, page: usize, deleted: usize) -> String {
     let page = page.max(1);
+    let records = match listed {
+        Listed::Bare => "",
+        Listed::Recorded => "registro=sim&",
+    };
     if deleted > 0 {
-        format!("{PATH}?pagina={page}&excluidas={deleted}")
+        format!("{PATH}?{records}pagina={page}&excluidas={deleted}")
     } else {
-        format!("{PATH}?pagina={page}")
+        format!("{PATH}?{records}pagina={page}")
     }
 }
 
@@ -146,12 +180,12 @@ async fn read(state: &AppState) -> Option<UnusedAuthorities> {
 fn page(
     state: &AppState,
     csrf: &str,
-    found: UnusedAuthorities,
-    page: usize,
+    found: &UnusedAuthorities,
+    (listed, page): (Listed, usize),
     notice: Option<UnusedNotice>,
 ) -> Response {
     let t = &state.inner.i18n;
-    let rows = sorted(found.rows);
+    let rows = sorted(listed.rows(found).to_vec());
     let start = (page - 1).saturating_mul(ROWS_PER_PAGE);
     render(&UnusedAuthoritiesPage {
         t,
@@ -165,7 +199,8 @@ fn page(
         page,
         total: rows.len(),
         more: rows.len() > start.saturating_add(ROWS_PER_PAGE),
-        with_records: found.with_records,
+        records: listed == Listed::Recorded,
+        with_records: u64::try_from(found.recorded.len()).unwrap_or(u64::MAX),
         notice,
     })
 }
@@ -195,9 +230,10 @@ pub(crate) async fn list(
     });
     // A page past the end, as after deleting the last rows of the last page, shows the
     // last page that has rows.
-    let last = found.rows.len().div_ceil(ROWS_PER_PAGE).max(1);
+    let listed = Listed::named(query.registro.as_deref());
+    let last = listed.rows(&found).len().div_ceil(ROWS_PER_PAGE).max(1);
     let shown = query.pagina.unwrap_or(1).clamp(1, last);
-    page(&state, &session.csrf, found, shown, notice)
+    page(&state, &session.csrf, &found, (listed, shown), notice)
 }
 
 /// The message a refused delete shows, and its status (item 27).
@@ -246,10 +282,10 @@ pub(crate) async fn delete(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let current = form.page.max(1);
+    let current = (form.listed, form.page.max(1));
     if form.keys.is_empty() {
         let notice = UnusedNotice::Refused(t.get("unused-authorities-nothing"));
-        let mut response = page(&state, &session.csrf, found, current, Some(notice));
+        let mut response = page(&state, &session.csrf, &found, current, Some(notice));
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
         return response;
     }
@@ -261,8 +297,9 @@ pub(crate) async fn delete(
         .map(|(authority, version)| DeletedAuthority {
             authority: *authority,
             version: *version,
-            heading: found
-                .rows
+            heading: form
+                .listed
+                .rows(&found)
                 .iter()
                 .find(|row| row.authority == *authority)
                 .map(|row| row.heading.clone())
@@ -272,18 +309,22 @@ pub(crate) async fn delete(
     let Some(deletion) = AuthorityDeletion::new(authorities) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    let deletion = match form.listed {
+        Listed::Bare => deletion,
+        Listed::Recorded => deletion.and_records(),
+    };
     let count = deletion.authorities.len();
     let editor = Arc::clone(&state.inner.staff_ports.editor);
     let actor = session.identity.id;
     let edit = Edit::DeleteUnused(Box::new(deletion));
     match tokio::task::spawn_blocking(move || editor.apply(actor, edit)).await {
-        Ok(Ok(_)) => Redirect::to(&page_path(current, count)).into_response(),
+        Ok(Ok(_)) => Redirect::to(&page_path(current.0, current.1, count)).into_response(),
         Ok(Err(EditFailed::Refused(refused))) => {
             let (status, text) = refusal(t, &refused);
             let mut response = page(
                 &state,
                 &session.csrf,
-                found,
+                &found,
                 current,
                 Some(UnusedNotice::Refused(text)),
             );
@@ -334,7 +375,17 @@ mod tests {
         for bad in ["x1.1", "a1", "a.1", "a1.x", "s1.2.3"] {
             assert!(delete_form(pairs(&[("key", bad)])).is_none(), "{bad}");
         }
-        assert_eq!(page_path(0, 0), format!("{PATH}?pagina=1"));
-        assert_eq!(page_path(3, 2), format!("{PATH}?pagina=3&excluidas=2"));
+        assert_eq!(page_path(Listed::Bare, 0, 0), format!("{PATH}?pagina=1"));
+        assert_eq!(
+            page_path(Listed::Bare, 3, 2),
+            format!("{PATH}?pagina=3&excluidas=2")
+        );
+        // The list of those with a record goes back to itself.
+        let recorded = delete_form(pairs(&[("registro", "sim"), ("key", "a9.1")])).unwrap();
+        assert_eq!(recorded.listed, Listed::Recorded);
+        assert_eq!(
+            page_path(recorded.listed, 1, 1),
+            format!("{PATH}?registro=sim&pagina=1&excluidas=1")
+        );
     }
 }

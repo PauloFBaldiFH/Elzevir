@@ -15,7 +15,7 @@ pub const ROWS_PER_PAGE: usize = 100;
 /// Most authorities one delete command names (item 25).
 pub const MAX_DELETED: usize = 200;
 
-/// An agent or a subject that no Work names and no authority record keeps.
+/// An agent or a subject that no Work names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnusedAuthority {
     /// The authority.
@@ -38,8 +38,9 @@ pub struct UnusedAuthority {
 pub struct UnusedAuthorities {
     /// The unused authorities, in the list's order ([`sorted`]).
     pub rows: Vec<UnusedAuthority>,
-    /// How many unused authorities an authority record keeps, left out (item 24).
-    pub with_records: u64,
+    /// Those that have an authority record, each once, in a list of their own (items 24 and
+    /// 77).
+    pub recorded: Vec<UnusedAuthority>,
 }
 
 /// Puts the rows in the list's order: heading with accents and case folded, agents before
@@ -72,6 +73,10 @@ pub struct DeletedAuthority {
 pub struct AuthorityDeletion {
     /// The authorities, each once.
     pub authorities: Vec<DeletedAuthority>,
+    /// Whether their authority records go too, with the other authority each describes
+    /// (item 77); without it, one that has a record is refused.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub with_records: bool,
 }
 
 impl AuthorityDeletion {
@@ -88,7 +93,21 @@ impl AuthorityDeletion {
         (!authorities.is_empty()
             && authorities.len() <= MAX_DELETED
             && distinct.len() == authorities.len())
-        .then_some(Self { authorities })
+        .then_some(Self {
+            authorities,
+            with_records: false,
+        })
+    }
+}
+
+impl AuthorityDeletion {
+    /// The same, with the authority records of those that have one (item 77).
+    #[must_use]
+    pub fn and_records(self) -> Self {
+        Self {
+            with_records: true,
+            ..self
+        }
     }
 }
 

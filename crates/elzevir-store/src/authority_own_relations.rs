@@ -226,7 +226,12 @@ pub(crate) fn merge(
     let all: Vec<OwnRelation> = all.into_iter().map(|(_, relation)| relation).collect();
     write(connection, removed, &[]).map_err(StoreError::from)?;
     write(connection, kept, &all).map_err(StoreError::from)?;
-    circle(connection, kept, kept)
+    no_circle(connection, kept)
+}
+
+/// Refuses when `authority` is above itself (item 122).
+pub(crate) fn no_circle(connection: &Connection, authority: LinkedAuthority) -> Checked<()> {
+    circle(connection, authority, authority)
 }
 
 /// Refuses when `end` is above `start`.

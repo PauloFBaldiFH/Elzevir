@@ -621,9 +621,9 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::MoveWork(movement) => movement.version,
             Edit::Unlink(unlink) => unlink_read(unlink)?,
             Edit::NameInWork(change) => name_read(change)?,
-            // Version 9 of the kept authority stands for one with its own record too.
+            // Version 9 of the kept authority stands for one of another kind by now.
             Edit::Merge(merge) if merge.into_version == 9 => {
-                return Err(EditFailed::Refused(CatalogRefusal::MergeBothHaveRecords));
+                return Err(EditFailed::Refused(CatalogRefusal::MergeKindDiffers));
             }
             Edit::Merge(merge) => merge.from_version,
             Edit::Distinct(marked) => distinct_read(marked.one)?,
@@ -1241,6 +1241,19 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         Ok(1)
     }
 
+    /// Agents 1 and 2 each have a record; that of the first is a subject of three Works too.
+    fn two_records(
+        &self,
+        pair: elzevir_app::authority_merge::MergedPair,
+    ) -> Result<Option<elzevir_app::authority_merge::TwoRecords>, CatalogReadError> {
+        use elzevir_app::authority_merge::{MergedPair, TwoRecords};
+        let both = matches!(pair, MergedPair::Agents { from, into } if from.0 + into.0 == 3);
+        Ok(both.then_some(TwoRecords {
+            other_works: 3,
+            same_class: true,
+        }))
+    }
+
     /// Agent 20 is named by a record that also lists the spelling of catalog agent 21; two
     /// records share the name of catalog agent 22.
     fn link_input(&self) -> Result<elzevir_app::authority_linking::LinkInput, CatalogReadError> {
@@ -1445,7 +1458,12 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
                 row(LinkedAuthority::Agent(AgentId(7)), "Cardoso, Rui", None, 0),
                 row(LinkedAuthority::Agent(AgentId(5)), "Botelho, Ana", None, 2),
             ],
-            with_records: 1,
+            recorded: vec![row(
+                LinkedAuthority::Agent(AgentId(9)),
+                "Dantas, Eva",
+                None,
+                1,
+            )],
         })
     }
 

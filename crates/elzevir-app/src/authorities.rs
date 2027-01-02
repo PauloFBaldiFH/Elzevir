@@ -196,6 +196,17 @@ pub trait AuthorityReader: Send + Sync {
         pair: crate::authority_merge::MergedPair,
     ) -> Result<usize, CatalogReadError>;
 
+    /// What the merge of `pair` does to their records when both have one (authority-merge.md,
+    /// items 70 to 75).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn two_records(
+        &self,
+        pair: crate::authority_merge::MergedPair,
+    ) -> Result<Option<crate::authority_merge::TwoRecords>, CatalogReadError>;
+
     /// The authority a merge kept for `removed`, following later merges, or `None` when
     /// no merge removed it (authority-merge.md, item 7).
     ///

@@ -15,6 +15,7 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_domain::catalog::{AgentId, BatchId, InstanceId, SubjectId, WorkId};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::authority_records_aside::{self as records_aside, Record};
 use crate::authority_unmerge::{Keeping, open_batch};
 use crate::catalog::{record_changed, refused};
 use crate::edition_contributions;
@@ -28,8 +29,6 @@ struct Class {
     row: &'static str,
     /// `?1` the authority: the Works that name it.
     works: &'static str,
-    /// `?1` the authority: its independent authority record, if any.
-    record: &'static str,
     /// `?1` removed, `?2` kept, `?3` kept's new version: moves the record (item 6).
     move_record: &'static str,
     /// `?1` the authority: its variant forms, in order.
@@ -48,7 +47,6 @@ const AGENT: Class = Class {
     name: "agent",
     row: "SELECT kind, row_version, heading FROM agents WHERE id = ?1",
     works: "SELECT DISTINCT work_id FROM contributions WHERE agent_id = ?1",
-    record: "SELECT id FROM authority_nodes WHERE agent_id = ?1",
     move_record: "UPDATE authority_nodes SET agent_id = ?2, agent_version = ?3 WHERE agent_id = ?1",
     variants: "SELECT heading FROM agent_variants WHERE agent_id = ?1 ORDER BY position",
     add_variant: "INSERT INTO agent_variants (agent_id, position, heading) VALUES (?1, ?2, ?3)",
@@ -61,7 +59,6 @@ const SUBJECT: Class = Class {
     name: "subject",
     row: "SELECT kind, row_version, heading FROM subjects WHERE id = ?1",
     works: "SELECT DISTINCT work_id FROM work_subjects WHERE subject_id = ?1",
-    record: "SELECT id FROM authority_nodes WHERE subject_id = ?1",
     move_record: "UPDATE authority_nodes SET subject_id = ?2, subject_version = ?3
                   WHERE subject_id = ?1",
     variants: "SELECT heading FROM subject_variants WHERE subject_id = ?1 ORDER BY position",
@@ -112,6 +109,13 @@ fn remove_merged(tx: &WriteTx<'_>, class: &Class, from: i64, into: i64) -> Resul
     Ok(())
 }
 
+const fn class_of_pair(pair: MergedPair) -> (&'static Class, i64, i64) {
+    match pair {
+        MergedPair::Agents { from, into } => (&AGENT, from.0, into.0),
+        MergedPair::Subjects { from, into } => (&SUBJECT, from.0, into.0),
+    }
+}
+
 /// [`merge_authorities`] as part of `batch`.
 pub(crate) fn merge_in_batch(
     tx: &WriteTx<'_>,
@@ -119,10 +123,7 @@ pub(crate) fn merge_in_batch(
     batch: BatchId,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    let (class, from, into) = match merge.pair {
-        MergedPair::Agents { from, into } => (&AGENT, from.0, into.0),
-        MergedPair::Subjects { from, into } => (&SUBJECT, from.0, into.0),
-    };
+    let (class, from, into) = class_of_pair(merge.pair);
     if from == into {
         return Err(refused(CatalogRefusal::MergeIntoItself));
     }
@@ -146,17 +147,94 @@ pub(crate) fn merge_in_batch(
         return Err(refused(CatalogRefusal::MergeKindDiffers));
     }
     let records = (
-        record(connection, class, from)?,
-        record(connection, class, into)?,
+        Record::of(connection, merge.pair.from()).map_err(StoreError::from)?,
+        Record::of(connection, merge.pair.into()).map_err(StoreError::from)?,
     );
-    if records.0.is_some() && records.1.is_some() {
-        return Err(refused(CatalogRefusal::MergeBothHaveRecords));
+    if let (Some(gone), Some(stays)) = records {
+        return merge_records(tx, merge.pair, (gone, stays), batch);
     }
+    let keeping = Keeping::start(tx, merge.pair, batch)?;
+    let moved = move_into(tx, merge.pair, (&removed, &kept), keeping)?;
+    Ok(CatalogOutput::AuthoritiesMerged {
+        kept: merge.pair.into(),
+        entry: tx.audit_seq(),
+        removed: merge.pair.from(),
+        works: moved,
+    })
+}
+
+/// Merges two authorities that each have a record: one record is one authority, so its agent
+/// and its subject merge together, and the record of the one removed is set aside (items 70
+/// to 72).
+fn merge_records(
+    tx: &WriteTx<'_>,
+    pair: MergedPair,
+    (gone, stays): (Record, Record),
+    batch: BatchId,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let mut pairs = vec![MergedPair::Subjects {
+        from: gone.subject,
+        into: stays.subject,
+    }];
+    match (gone.agent, stays.agent) {
+        (Some(from), Some(into)) => pairs.push(MergedPair::Agents { from, into }),
+        (None, None) => {}
+        // The record of a name and that of a title of the same author.
+        _ => return Err(refused(CatalogRefusal::MergeKindDiffers)),
+    }
+    let mut halves = Vec::with_capacity(pairs.len());
+    for pair in pairs {
+        let (class, from, into) = class_of_pair(pair);
+        let read = |id| {
+            row(connection, class, id)?
+                .ok_or_else(|| StoreError::Serialize("a record names no authority".to_owned()))
+        };
+        let (removed, kept) = (read(from)?, read(into)?);
+        if removed.kind != kept.kind {
+            return Err(refused(CatalogRefusal::MergeKindDiffers));
+        }
+        // Both are read before the record goes, which is where part of it is.
+        halves.push((pair, removed, kept, Keeping::start(tx, pair, batch)?));
+    }
+    let aside = records_aside::set_aside(connection, gone, stays)?;
+    let mut works: Vec<WorkId> = Vec::new();
+    for (half, removed, kept, mut keeping) in halves {
+        keeping.record_aside(aside, gone.other_half(half.from()));
+        for work in move_into(tx, half, (&removed, &kept), keeping)? {
+            if !works.contains(&work) {
+                works.push(work);
+            }
+        }
+    }
+    // The relations of the two records are one's now (authorities.md, item 122).
+    crate::authority_own_relations::no_circle(connection, pair.into())?;
+    works.sort_by_key(|work| work.0);
+    Ok(CatalogOutput::AuthoritiesMerged {
+        kept: pair.into(),
+        entry: tx.audit_seq(),
+        removed: pair.from(),
+        works,
+    })
+}
+
+/// The links, the names and the rest of the authority removed go to the one kept, and it is
+/// deleted: the Works whose links changed. At most one of the two has a record.
+fn move_into(
+    tx: &WriteTx<'_>,
+    pair: MergedPair,
+    (removed, kept): (&Row, &Row),
+    keeping: Keeping,
+) -> Result<Vec<WorkId>, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let (class, from, into) = class_of_pair(pair);
+    let moves_record = Record::of(connection, pair.from())
+        .map_err(StoreError::from)?
+        .is_some();
     let changed = works(connection, class, from)?;
     let touched = works(connection, class, into)?;
-    let keeping = Keeping::start(tx, merge.pair, batch)?;
-    let editions = edition_contributions::naming(connection, merge.pair.from())?;
-    let also = edition_contributions::naming(connection, merge.pair.into())?;
+    let editions = edition_contributions::naming(connection, pair.from())?;
+    let also = edition_contributions::naming(connection, pair.into())?;
     for edition in &editions {
         let before = keeping.edition_links(connection, *edition)?;
         merge_contributions(connection, class.of_edition, edition.0, from, into)?;
@@ -164,7 +242,7 @@ pub(crate) fn merge_in_batch(
     }
     for work in &changed {
         let before = keeping.links(connection, *work)?;
-        match merge.pair {
+        match pair {
             MergedPair::Agents { .. } => {
                 merge_contributions(connection, &OF_WORK, work.0, from, into)?;
             }
@@ -172,25 +250,31 @@ pub(crate) fn merge_in_batch(
         }
         keeping.work(connection, *work, &before)?;
     }
-    add_variants(connection, class, from, into, &removed, &kept)?;
-    crate::authority_search_terms::merge(connection, merge.pair.from(), merge.pair.into())?;
-    crate::authority_notes::merge(connection, merge.pair.from(), merge.pair.into())
+    add_variants(connection, class, from, into, removed, kept)?;
+    crate::authority_search_terms::merge(connection, pair.from(), pair.into())?;
+    crate::authority_notes::merge(connection, pair.from(), pair.into())
         .map_err(StoreError::from)?;
     let identifiers =
-        crate::authority_own_identifiers::of_both(connection, merge.pair.into(), merge.pair.from())
+        crate::authority_own_identifiers::of_both(connection, pair.into(), pair.from())
             .map_err(StoreError::from)?;
+    let in_step = records_aside::in_step(connection, pair.into())
+        .map_err(StoreError::from)?
+        .unwrap_or_default();
     let version: i64 = connection
         .query_row(class.bump, params![into], |row| row.get(0))
         .map_err(StoreError::from)?;
-    if records.0.is_some() {
+    if in_step {
+        records_aside::keep_in_step(connection, pair.into()).map_err(StoreError::from)?;
+    }
+    if moves_record {
         connection
             .execute(class.move_record, params![from, into, version])
             .map_err(StoreError::from)?;
     }
     // After the record moved, which is where the identifiers of an authority with one are.
-    crate::authority_own_identifiers::write(connection, merge.pair.into(), &identifiers)
+    crate::authority_own_identifiers::write(connection, pair.into(), &identifiers)
         .map_err(StoreError::from)?;
-    crate::authority_own_relations::merge(connection, merge.pair.from(), merge.pair.into())?;
+    crate::authority_own_relations::merge(connection, pair.from(), pair.into())?;
     keeping.finish(connection)?;
     remove_merged(tx, class, from, into)?;
     let mut all = changed.clone();
@@ -206,12 +290,7 @@ pub(crate) fn merge_in_batch(
             changed.push(work);
         }
     }
-    Ok(CatalogOutput::AuthoritiesMerged {
-        kept: merge.pair.into(),
-        entry: tx.audit_seq(),
-        removed: merge.pair.from(),
-        works: changed,
-    })
+    Ok(changed)
 }
 
 /// Gives `works` and their Instances new versions, and tells the index (item 8).
@@ -238,12 +317,6 @@ fn row(connection: &Connection, class: &Class, id: i64) -> Result<Option<Row>, S
                 heading: row.get(2)?,
             })
         })
-        .optional()?)
-}
-
-fn record(connection: &Connection, class: &Class, id: i64) -> Result<Option<i64>, StoreError> {
-    Ok(connection
-        .query_row(class.record, params![id], |row| row.get(0))
         .optional()?)
 }
 

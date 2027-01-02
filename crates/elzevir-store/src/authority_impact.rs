@@ -131,9 +131,13 @@ struct Statements {
     roles: &'static str,
 }
 
-/// How many Works a new heading of `authority` changes.
-pub(crate) fn works(c: &Connection, authority: LinkedAuthority) -> rusqlite::Result<usize> {
-    let (Statements { works, .. }, id) = statements(authority, ImpactScope::Correction);
+/// How many Works a new heading of `authority` changes, or a merge of it alone.
+pub(crate) fn works(
+    c: &Connection,
+    authority: LinkedAuthority,
+    scope: ImpactScope,
+) -> rusqlite::Result<usize> {
+    let (Statements { works, .. }, id) = statements(authority, scope);
     counted(c, &format!("SELECT count(*) FROM ({works})"), id)
 }
 

@@ -21,25 +21,25 @@ use crate::block::delete;
 use crate::library::{Answer, Library, at};
 
 /// Two spellings of a person, a third, and one more.
-const ANA: i64 = 900;
-const ANA_FULL: i64 = 901;
-const BIA: i64 = 902;
-const CAIO: i64 = 903;
+pub(crate) const ANA: i64 = 900;
+pub(crate) const ANA_FULL: i64 = 901;
+pub(crate) const BIA: i64 = 902;
+pub(crate) const CAIO: i64 = 903;
 /// Two spellings of a topic and another.
-const SEA: i64 = 910;
-const SEAS: i64 = 911;
-const OCEAN: i64 = 912;
+pub(crate) const SEA: i64 = 910;
+pub(crate) const SEAS: i64 = 911;
+pub(crate) const OCEAN: i64 = 912;
 
-const fn agent(id: i64) -> LinkedAuthority {
+pub(crate) const fn agent(id: i64) -> LinkedAuthority {
     LinkedAuthority::Agent(AgentId(id))
 }
 
-const fn subject(id: i64) -> LinkedAuthority {
+pub(crate) const fn subject(id: i64) -> LinkedAuthority {
     LinkedAuthority::Subject(SubjectId(id))
 }
 
 /// Everything a merge of authorities touches, but for the versions.
-const EVERYTHING: &str = "
+pub(crate) const EVERYTHING: &str = "
     SELECT group_concat(line, char(10)) FROM (
     SELECT 'agent ' || id || ' ' || kind || ' ' || heading || ' ' || identity || ' '
            || name_parts AS line FROM agents WHERE id >= 900
@@ -79,7 +79,7 @@ const EVERYTHING: &str = "
 
 /// Ana, written two ways, writes and illustrates; both spellings are in the first Work in
 /// the same role. The same for the sea among the subjects.
-fn library() -> Library {
+pub(crate) fn library() -> Library {
     let library = Library::new();
     let (one, two) = (library.full.work, library.full.other_work);
     library.write(&format!(
@@ -118,17 +118,17 @@ fn library() -> Library {
 }
 
 impl Library {
-    fn everything(&self) -> String {
+    pub(crate) fn everything(&self) -> String {
         self.line(EVERYTHING)
     }
 
-    fn line(&self, sql: &str) -> String {
+    pub(crate) fn line(&self, sql: &str) -> String {
         self.connection()
             .query_row(sql, [], |row| row.get(0))
             .unwrap()
     }
 
-    fn join(&self, from: LinkedAuthority, into: LinkedAuthority) -> i64 {
+    pub(crate) fn join(&self, from: LinkedAuthority, into: LinkedAuthority) -> i64 {
         let (pair, table, from, into) = match (from, into) {
             (LinkedAuthority::Agent(from), LinkedAuthority::Agent(into)) => {
                 Ok((MergedPair::Agents { from, into }, "agents", from.0, into.0))
@@ -151,14 +151,14 @@ impl Library {
         self.last()
     }
 
-    fn part(&self, merge: i64, removed: LinkedAuthority) -> Answer {
+    pub(crate) fn part(&self, merge: i64, removed: LinkedAuthority) -> Answer {
         self.run(CatalogCommand::UndoAuthorityMerge(UndoAuthorityMerge {
             merge,
             removed,
         }))
     }
 
-    fn parted(&self, merge: i64, removed: LinkedAuthority) -> AuthoritiesApart {
+    pub(crate) fn parted(&self, merge: i64, removed: LinkedAuthority) -> AuthoritiesApart {
         match self.part(merge, removed).unwrap() {
             CatalogOutput::AuthoritiesApart(apart) => Ok(apart),
             other => Err(other),
@@ -166,7 +166,7 @@ impl Library {
         .unwrap()
     }
 
-    fn names(&self, work: i64) -> String {
+    pub(crate) fn names(&self, work: i64) -> String {
         self.line(&format!(
             "SELECT group_concat(agent_id || ':' || coalesce(role_term, ''), ' ') FROM
                  (SELECT agent_id, role_term FROM contributions WHERE work_id = {work}
@@ -175,7 +175,7 @@ impl Library {
     }
 }
 
-fn why(answer: Answer) -> AuthorityUnmergeRefusal {
+pub(crate) fn why(answer: Answer) -> AuthorityUnmergeRefusal {
     match answer {
         Err(CommandFailed::Rejected(WriteRefusal::Catalog(CatalogRefusal::AuthorityUnmerge(
             why,
@@ -421,6 +421,7 @@ fn a_heading_taken_since_and_a_kept_one_deleted_stand_in_the_way() {
                     version: library.version("agents", BIA),
                     heading: "Imaginária, Bia".to_owned(),
                 }],
+                with_records: false,
             },
         )))
         .unwrap();

@@ -329,6 +329,10 @@ jobs:
         if: matrix.part == 3
         working-directory: e2e
         run: npm run see-references -- ../target/debug/elzevir chromium firefox
+      - name: Check the merge and the deletion of authorities with a record in Chromium and Firefox
+        if: matrix.part == 3
+        working-directory: e2e
+        run: npm run authority-records -- ../target/debug/elzevir chromium firefox
       - name: Check the preview of a notice's text in Chromium and Firefox
         if: matrix.part == 3
         working-directory: e2e

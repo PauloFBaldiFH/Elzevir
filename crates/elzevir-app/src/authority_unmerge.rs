@@ -225,7 +225,7 @@ impl<T: Clone + PartialEq> Joined<T> {
 }
 
 /// The format of the manifest this build writes.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 /// What a merge of two authorities keeps, but for the links of the Works (item 56).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -252,10 +252,23 @@ pub struct AuthorityManifest {
     pub withdrawn: Vec<AuthorityLink>,
     /// The authority record that moved, by its number.
     pub record: Option<i64>,
+    /// The authority record that was set aside, when both had one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aside: Option<RecordAside>,
     /// The authorities whose addresses led to the one removed.
     pub led_here: Vec<i64>,
     /// The authorities marked as not the same as the one removed.
     pub distinct: Vec<i64>,
+}
+
+/// The record of the authority removed, when the one kept had another (item 70).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordAside {
+    /// The row that keeps it.
+    pub row: i64,
+    /// The other authority of the same record, which the same entry merged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<LinkedAuthority>,
 }
 
 /// An authority as its row had it, which goes back to the same database.

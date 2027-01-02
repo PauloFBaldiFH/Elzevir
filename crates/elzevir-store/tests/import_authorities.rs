@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Authority provenance, native identities and reciprocal links in one real store.
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
 use elzevir_app::{
     commands::{WriteCommand, WriteOutput},
     import::authority::{self, Plan},
@@ -69,6 +74,119 @@ fn a_private_authority_document_creates_native_homonyms_and_reciprocal_reference
         ),
         0
     );
+}
+
+/// The file of the two records, with `variant` where the first names its variant form.
+fn two_records(variant: &str) -> authority::Document {
+    let xml = String::from_utf8(XML.to_vec())
+        .unwrap()
+        .replace("Variante de teste", variant)
+        .into_bytes();
+    let plan = Plan::parse(
+        format!(
+            r#"{{"version":1,"source_sha256":"{}","reader":"marcxml"}}"#,
+            authority::digest(&xml)
+        )
+        .as_bytes(),
+    )
+    .unwrap();
+    authority::document(xml, plan).unwrap()
+}
+
+/// docs/specs/catalog/authority-merge.md, item 73.
+#[test]
+fn a_record_set_aside_by_a_merge_goes_on_naming_the_one_kept() {
+    use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
+    use elzevir_app::catalog::CatalogCommand;
+    use elzevir_domain::catalog::AgentId;
+    let dir = tempfile::tempdir().unwrap();
+    let (store, db) = local_catalog(dir.path()).unwrap();
+    let document = two_records("Variante de teste");
+    let review = |document: &authority::Document| {
+        store
+            .readers()
+            .review_authorities(2, "installation", document)
+    };
+    let confirm = || {
+        store
+            .submit_as(
+                2,
+                WriteCommand::ImportAuthorities(Box::new(authority::Command {
+                    origin: "installation".into(),
+                    document: document.clone(),
+                    stamp: review(&document).unwrap().stamp,
+                })),
+            )
+            .unwrap()
+            .wait()
+            .unwrap();
+    };
+    confirm();
+    let agent = |number: &str| {
+        db.query_row(
+            "SELECT n.agent_id, a.row_version FROM authority_record_keys k
+             JOIN authority_nodes n ON n.id = k.node JOIN agents a ON a.id = n.agent_id
+             WHERE k.external_id = ?1",
+            [number],
+            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+        )
+        .unwrap()
+    };
+    let ((from, from_version), (into, into_version)) = (agent("A1"), agent("A2"));
+    store
+        .submit_as(
+            2,
+            WriteCommand::Catalog(CatalogCommand::MergeAuthorities(Box::new(AuthorityMerge {
+                pair: MergedPair::Agents {
+                    from: AgentId(from),
+                    into: AgentId(into),
+                },
+                from_version,
+                into_version,
+            }))),
+        )
+        .unwrap()
+        .wait()
+        .unwrap();
+
+    // The same file again changes nothing.
+    let again = review(&document).unwrap();
+    assert_eq!((again.create, again.unchanged), (0, 2));
+    let count = |sql| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    let evidence = count("SELECT count(*) FROM authority_evidence");
+    confirm();
+    assert_eq!(count("SELECT count(*) FROM authority_evidence"), evidence);
+    assert_eq!(count("SELECT count(*) FROM authority_nodes"), 1);
+    assert_eq!(count("SELECT count(*) FROM agents"), 1);
+    assert_eq!(count("SELECT count(*) FROM authority_relations"), 0);
+
+    // Changed since, it has to be reconciled, as any other.
+    let changed = review(&two_records("Outra variante de teste"));
+    assert!(changed.unwrap_err().contains("record 1: changed authority"));
+
+    // And a title that names it by its number is by the one kept.
+    import_authority_named(&store, "(example)A1");
+    assert_eq!(
+        db.query_row("SELECT agent_id FROM contributions", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        into
+    );
+}
+
+fn import_authority_named(store: &ElzevirStore, control: &str) {
+    use elzevir_app::import::{ImportOptions, import_marcxml};
+    let xml = format!(
+        r#"<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 a 4500</leader>
+        <datafield tag="100" ind1="1" ind2=" "><subfield code="a">Another form</subfield><subfield code="0">{control}</subfield></datafield>
+        <datafield tag="245" ind1="0" ind2="0"><subfield code="a">A title</subfield></datafield>
+        </record>"#
+    );
+    let options = ImportOptions {
+        origin: Some("installation".into()),
+        ..ImportOptions::default()
+    };
+    import_marcxml(xml.as_bytes(), store, &options).unwrap();
 }
 
 #[test]

@@ -281,8 +281,12 @@ fn check_reach(
     let Some(read) = read else {
         return Ok(());
     };
-    let current =
-        crate::authority_impact::works(connection, authority).map_err(StoreError::from)?;
+    let current = crate::authority_impact::works(
+        connection,
+        authority,
+        elzevir_app::authority_impact::ImpactScope::Correction,
+    )
+    .map_err(StoreError::from)?;
     if current == read {
         Ok(())
     } else {
@@ -881,6 +885,15 @@ impl AuthorityReader for ElzevirStore {
     ) -> Result<usize, CatalogReadError> {
         self.readers()
             .read(|c| crate::authority_merge::named_by_both(c, pair))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn two_records(
+        &self,
+        pair: elzevir_app::authority_merge::MergedPair,
+    ) -> Result<Option<elzevir_app::authority_merge::TwoRecords>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_records_aside::two_records(c, pair))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

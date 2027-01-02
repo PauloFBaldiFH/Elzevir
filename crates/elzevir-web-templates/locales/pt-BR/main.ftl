@@ -17889,6 +17889,11 @@ merge-both = { $count ->
 }
 merge-variant = “{ $removed }” vira forma variante de “{ $kept }”, e a busca por esse nome continua achando estes registros.
 merge-deleted = A autoridade que sai é apagada, e os links para ela levam à que fica.
+merge-two-records = As duas têm registro de autoridade. O registro da que sai é guardado à parte, e as formas variantes, os identificadores, as notas e as relações dele vão para a que fica. { $works ->
+    [0] A fusão pode ser desfeita.
+    [one] Esse registro também descreve uma autoridade que uma obra cita, e ela é fundida junto. A fusão pode ser desfeita.
+   *[other] Esse registro também descreve uma autoridade que { $works } obras citam, e ela é fundida junto. A fusão pode ser desfeita.
+}
 merge-swap = Inverter
 merge-swap-label = Manter esta e tirar a outra
 merge-confirm = Fundir
@@ -17897,7 +17902,6 @@ merge-failed = Não foi possível fundir as autoridades. Tente de novo.
 merge-not-found = Nenhuma autoridade da mesma classe começa assim.
 merge-error-itself = Escolha outra autoridade: esta é a mesma.
 merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa, tópico com tópico.
-merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
 merge-with-it = Fundir com ela…
 
 ## Fundir blocos do acervo (docs/specs/catalog/record-merge.md, seção 8)
@@ -18193,8 +18197,8 @@ unused-authorities-total = { $count ->
    *[other] { $count } autoridades sem uso
 }
 unused-authorities-records = { $count ->
-    [one] Mais uma tem registro de autoridade próprio e aguarda vinculação, por isso não aparece.
-   *[other] Mais { $count } têm registro de autoridade próprio e aguardam vinculação, por isso não aparecem.
+    [one] Mais uma tem registro de autoridade próprio, por isso não está nesta lista.
+   *[other] Mais { $count } têm registro de autoridade próprio, por isso não estão nesta lista.
 }
 unused-authorities-variants = { $count ->
     [one] 1 forma variante
@@ -18213,6 +18217,11 @@ unused-authorities-in-use = Uma obra agora cita “{ $heading }”. Nada foi apa
 unused-authorities-has-record = “{ $heading }” tem registro de autoridade próprio. Nada foi apagado.
 unused-authorities-outdated = A lista estava desatualizada. Nada foi apagado; ela foi recarregada.
 unused-authorities-nothing = Selecione ao menos uma autoridade para apagar.
+unused-records-title = Autoridades com registro que nenhuma obra cita
+unused-records-hint = Elas podem ser o arquivo de autoridades da biblioteca à espera dos cabeçalhos. Apagar uma delas apaga também o registro e não pode ser desfeito aqui; o arquivo de onde ela veio continua guardado e pode ser importado de novo.
+unused-records-link = Ver quais são
+unused-records-back = Autoridades sem registro
+unused-records-delete-label = Apagar esta autoridade e o registro dela
 tool-authority-linking = Ligar títulos a registros de autoridade
 authority-linking-title = Ligar títulos a registros de autoridade
 authority-linking-hint = Títulos do acervo que repetem a forma autorizada ou uma variante de um único registro de autoridade passam para a autoridade desse registro: as obras vão junto e o nome antigo fica como forma variante. Nada é gravado até você confirmar.
