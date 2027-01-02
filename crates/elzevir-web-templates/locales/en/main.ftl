@@ -6732,6 +6732,7 @@ task-off-long-overdue = Off in this library: a very late loan stays open. Whoeve
 task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turned on, or with the period changed, it waits a day before it starts. The choice is in Administration, Bin period.
 task-off-covers = Off in this library: no outside source of covers is asked. Whoever looks after the server chooses the sources in the section [covers] of elzevir.toml.
 task-off-harvests = No repository is marked to be harvested every day. Whoever keeps the list of repositories marks it, in Catalog, Import records.
+task-off-edi-files = The module is off, or no connection has a folder or applies anything by itself. Whoever keeps the connections chooses it, in Acquisitions, EDIFACT, Connections with vendors.
 task-off-backup = No days chosen: a backup is made only when somebody asks. Whoever looks after the server chooses the days in the server’s panel, Backup.
 task-off-remote-copy = Off: no copy leaves this computer by itself. If the computer breaks, the backups on it are lost too. Whoever looks after the server chooses the place in the server’s panel, Backup.
 task-off-restore-rehearsal = Waits for the first backup made on this server.
@@ -7132,6 +7133,8 @@ task-name-online-access = Access to electronic resources
 task-about-online-access = Tells the search which subscribed titles began or stopped being open to read.
 task-name-embargoes = End of embargoes
 task-about-embargoes = Publishes the deposits whose embargo is over.
+task-name-edi-files = Files of vendors by EDIFACT
+task-about-edi-files = Receives what is in the folders of the vendors, applies what the library chose to apply by itself, and puts the orders there.
 task-name-bin-purge = Bin
 task-about-bin-purge = Deletes for good what is past the period of the bin.
 task-name-import-batches = Import batches
@@ -10397,6 +10400,16 @@ trail-edi-received = Received in the file { $file }
 trail-edi-waits-again = Waits again
 trail-edi-done = Dealt with
 trail-edi-set-aside = Set aside: { $reason }
+trail-edi-responded = Response applied to the orders
+trail-edi-ordered = Order by EDIFACT made
+trail-edi-alone = { $what }, by Elzevir itself
+trail-edi-exchanged = { $count ->
+    [0] Files of the folder looked at
+    [one] { $count } order put in the folder of the vendor
+   *[other] { $count } orders put in the folder of the vendor
+}
+trail-edi-basket-made = Basket made of the quote
+trail-edi-invoice-received = Received by the invoice
 trail-rotation-about = Rotation { $name }
 trail-rotation-gone = Rotation number { $number }, which no longer exists
 trail-rotation-back = Back to the rotation
@@ -11323,7 +11336,7 @@ edi-connection-new = New connection
 edi-connection-saved = Connection saved.
 edi-connection-removed = Connection removed.
 edi-connection-remove = Remove the connection
-edi-connection-removing = No message came from it. The vendor stays.
+edi-connection-removing = No message came from it or went by it. The vendor stays.
 edi-connection-remove-confirm = Remove
 list-order-edi-codes = the whole library, then each branch from A to Z
 list-order-edi-connections = by vendor, from A to Z
@@ -11331,6 +11344,120 @@ list-order-edi-lines = in the order of the message
 edi-download = The file as it came
 edi-troubles = Look at this first
 edi-not-applied = Nothing here changes an order, a fund or an item. Do in the basket or in the invoice what the message asks for, and then say that it was dealt with.
+edi-to-apply = Under each line is what applying the response does to the order. Look it over, and apply it whole. What a line does not change is left for you to do by hand.
+edi-was-applied = The response was applied to the orders, and is not applied again.
+edi-apply = Apply to the orders
+edi-see-basket = See the basket
+edi-see-record = See the record
+edi-see-invoice = See the invoice
+edi-pick = Use
+edi-pick-line = Use line { $line }
+edi-asks = What is missing in the message
+edi-asks-hint = It is used for the copies that do not say it, or that say a code the library does not have.
+edi-quote-to-apply = Under each line is what it becomes. Clear the ones the library will not buy, and make the basket. It stays open for you to look over, and nothing goes to the vendor yet.
+edi-quote-was-applied = The basket of this quote was made, and is not made again.
+edi-quote-who = Nothing here was ordered yet. Who places orders makes the basket of this quote.
+edi-quote-make = Make the basket
+edi-quote-record-found = In the catalog: { $title }
+edi-quote-record-others = More than one record has this number. The oldest is used.
+edi-quote-record-made = Not in the catalog: a record is made with what the quote says of the title.
+edi-quote-orders = Copies: { $copies }, from the fund { $fund }.
+edi-quote-namesake = The vendor already has a basket called { $name }, number { $basket }. See whether this quote was ordered by hand.
+edi-quote-done = { $count ->
+    [one] The basket was made, with one line.
+   *[other] The basket was made, with { $count } lines.
+}
+edi-quote-records-made = { $count ->
+    [0] No record had to be made.
+    [one] One record was made.
+   *[other] { $count } records were made.
+}
+edi-invoice-to-apply = Under each line is the order line it is about. Clear what did not come, and receive. The invoice is made with these lines, and their copies are received.
+edi-invoice-was-applied = This invoice was received, and is not received again. To undo a receipt, open the invoice.
+edi-invoice-who = Nothing here was received yet. Who receives orders does it with this invoice.
+edi-invoice-receive = Receive
+edi-invoice-received-on = Day the copies came
+edi-invoice-order = Order line of { $title }. Copies still to come: { $waiting }.
+edi-invoice-namesake = The vendor already has an invoice with this number. See whether it was received by hand.
+edi-invoice-barcode-taken = Another copy has the barcode { $barcode }. This one is received without it.
+edi-invoice-done = { $count ->
+    [one] The invoice was made, and one copy was received.
+   *[other] The invoice was made, and { $count } copies were received.
+}
+edi-invoice-holds = { $count ->
+    [one] One hold was placed for who suggested the purchase.
+   *[other] { $count } holds were placed for who suggested the purchases.
+}
+edi-unknown-codes = Codes the library does not have: { $codes }
+edi-line-no-title = It cannot be ordered: it has neither a number in the catalog nor a title.
+edi-line-bad-record = It cannot be ordered: what it says of the title makes no record. Order it by hand.
+edi-line-bad-quantity = It cannot be used: it says { $copies } copies.
+edi-line-copies-differ = It cannot be used: it says { $said } copies and describes { $described }. Ask the vendor which is right.
+edi-line-no-fund = The fund is missing. Choose one above.
+edi-line-no-branch = The library of a copy is missing. Choose one above.
+edi-line-no-policy = The circulation policy of a copy is missing. Choose one above.
+edi-line-no-order-line = It cannot be received: it names no order line of the library.
+edi-line-other-vendor = It cannot be received: the order line is of another vendor.
+edi-line-cancelled = It cannot be received: the order line was cancelled.
+edi-line-received = It cannot be received: the order line was already received whole.
+edi-line-not-ordered = It cannot be received: the basket of the order line is still open.
+edi-line-too-many = It cannot be received: it says { $invoiced } copies, and { $waiting } are still to come.
+edi-line-no-price = It cannot be received: it says no price. Receive it by hand.
+edi-refused-not-a-quote = Nothing was done. This message is not a quote.
+edi-refused-not-an-invoice = Nothing can be received by this message: it is a credit note, cancels an invoice, or is not an invoice. Do by hand what it asks for.
+edi-refused-unknown-fund = Nothing was saved. The fund does not exist any more. Choose another.
+edi-refused-currency = The currency of the message, { $currency }, is not among those of the library. Add it to the currencies, and then come back here.
+edi-refused-line = Nothing was done. Line { $line }: { $why }
+edi-refused-basket = Nothing was done. The basket could not be made: { $why }
+edi-refused-invoice = Nothing was done. The invoice could not be made: { $why }
+edi-refused-before-order = the day is before { $day }, when it was ordered. Say the day the copies came.
+edi-orders-answer = Mark the orders that answer a quote
+edi-orders-answer-hint = Some vendors ask for it. The order then says that it answers their quote.
+edi-delivery-fund = Fund that pays the delivery
+edi-delivery-fund-none = None
+edi-delivery-hint = It is charged with what the invoices of this connection say of the delivery.
+edi-alone = What happens by itself
+edi-folder = Folder of the files of this connection
+edi-folder-hint = A name with letters without accents, digits, "-" and "_". Inside it, in the server, what the vendor puts in "in" is received every hour, and the orders go to "out". Leave it empty to send and download the files by hand.
+edi-folder-nowhere = This server has no place for folders yet: whoever looks after it says where they are, in "edi_folder" of "elzevir.toml".
+edi-applies = Apply by itself
+edi-applies-hint = Only what has nothing to look over: everything is found, nothing is missing and nothing warns. The rest waits for somebody, as always.
+edi-applies-for = It is done in the name of { $name }, with the permissions they have. Whoever saves this form takes their place.
+edi-orders-quotes = Close the basket of a quote and make its order too
+edi-orders-quotes-hint = Nobody looks over the basket before the order is made.
+edi-faults = What could not be done in the last round
+edi-fault-no-folder = The folder could not be opened. Whoever looks after the server checks whether it is there and whether Elzevir may write in it.
+edi-fault-not-opened = { $file }: the file could not be opened. Whoever looks after the server checks the permissions of the file.
+edi-fault-too-large = { $file }: the file is too large. Ask the vendor to send it in parts.
+edi-fault-unreadable = { $file }: the file is not whole, or is not EDIFACT. It is tried again every hour. If it stays here, ask the vendor for it again.
+edi-fault-not-kept = { $file }: a message of the file was not kept. Send the file on the page of the messages to see why.
+edi-fault-not-moved = { $file }: the messages were kept, but the file could not leave "in". Whoever looks after the server checks the permissions of the folder.
+edi-fault-not-written = { $file }: the order could not be put in "out". It is tried again every hour.
+edi-fault-may-not = There are messages to apply, and the person in whose name it is done cannot do it any more. Somebody who can receive, order and keep the messages saves this form.
+edi-fate-cancels = Cancels the order line.
+edi-fate-says = What the vendor says is kept in the order line.
+edi-fate-no-such-line = Changes nothing: it names no order line of the library.
+edi-fate-other-vendor = Changes nothing: the order line is of another vendor.
+edi-fate-cancelled-before = Changes nothing: the order line is already cancelled.
+edi-fate-received = Changes nothing: the order line was received.
+edi-applied = Response applied to the orders.
+edi-applied-cancelled = { $count ->
+    [one] One order line cancelled.
+   *[other] { $count } order lines cancelled.
+}
+edi-applied-noted = { $count ->
+    [one] One has what the vendor said of it.
+   *[other] { $count } have what the vendor said of them.
+}
+edi-applied-nothing = { $count ->
+    [one] One line of the response changed nothing.
+   *[other] { $count } lines of the response changed nothing.
+}
+edi-applied-copies-kept = { $count ->
+    [one] One item of a cancelled line is in use and was not deleted.
+   *[other] { $count } items of cancelled lines are in use and were not deleted.
+}
+edi-vendor-said = The vendor said: { $said }
 edi-deal-with = It was dealt with
 edi-dealt-with = The message was dealt with.
 edi-take-back = Let it wait again
@@ -11470,14 +11597,16 @@ edi-refused-bad-code = Nothing was saved. A code takes 1 to { $most } letters, d
 edi-refused-no-kind = Nothing was saved. Tick at least one kind of message that comes from the vendor.
 edi-refused-too-many-connections = Nothing was saved. The library has { $most } connections, the most there can be. Remove one that is not used.
 edi-refused-code-taken = Nothing was saved. The connection { $connection } has this code, and a message finds its vendor by it. Check the code with the vendor.
+edi-refused-folder = Nothing was saved. The name of the folder has up to 50 letters without accents, digits, "-" or "_". Take the other characters out.
+edi-refused-folder-taken = Nothing was saved. The connection { $connection } has this folder, and each one has its own. Choose another name.
 edi-refused-code-twice = Nothing was saved. The code { $code } is there twice. Leave it in one line.
 edi-refused-unknown-vendor = Nothing was saved. Choose the vendor. If it is not on the list, add it among the vendors first.
 edi-refused-unknown-branch = Nothing was saved. One of the branches no longer exists. Load the page again.
 edi-refused-unknown-connection = Nothing was saved. The connection no longer exists.
 edi-refused-stale = Nothing was saved. Somebody changed this after you opened the page. Load it again and repeat what you need.
 edi-refused-has-messages = { $messages ->
-    [one] One message came from this connection, so it is not removed. Switch it off instead.
-   *[other] { $messages } messages came from this connection, so it is not removed. Switch it off instead.
+    [one] One message came from this connection or went by it, so it is not removed. Switch it off instead.
+   *[other] { $messages } messages came from this connection or went by it, so it is not removed. Switch it off instead.
 }
 edi-refused-file-too-large = Nothing was kept. The file has more than 8 MB. Ask the vendor to send it in parts.
 edi-refused-file-too-many-segments = Nothing was kept. The file is longer than what is read at a time. Ask the vendor to send it in parts.
@@ -11491,6 +11620,54 @@ edi-refused-nothing-to-keep = Nothing was kept. Each message was left out:
 edi-refused-unknown-message = Nothing was saved. The message no longer exists.
 edi-refused-bad-reason = Nothing was saved. Say why, in 1 to { $most } characters.
 edi-refused-stands-so = Nothing was saved. The message already stands so.
+edi-orders-by = Orders of the library
+edi-orders-by-hint = The order is made on the page of a closed basket. Start with a test, and agree with the vendor on when they count.
+edi-orders-go = Orders by this connection
+edi-orders-go-no = None
+edi-orders-go-test = As a test
+edi-orders-go-real = For real
+edi-order-number-is = Number of the order
+edi-order-number-basket = The number of the basket
+edi-order-number-name = The name of the basket
+edi-copy-sequence = Goes as the sequence of each copy (LSQ)
+edi-copy-sublocation = Goes as the sublocation of each copy (LSL)
+edi-copy-hint = Fill these in only if the vendor asks for them, as one that delivers the books ready for the shelf does.
+edi-copy-nothing = Nothing
+edi-copy-place-sublocation = The shelving place
+edi-copy-place-collection = The collection
+edi-orders = Order by EDIFACT
+edi-orders-as-test = The connection is set for tests: the vendor does not act upon the orders.
+edi-orders-open = To make the order, close the basket first.
+edi-orders-changed = The basket or the connection changed since the last order. If you make another one, the vendor takes it for a new order: ask them to leave the one before aside.
+edi-orders-another = Make another order anyway
+edi-orders-make = Make the order
+edi-orders-download = Download the file and send it to the vendor in the way agreed with them. Nothing is sent from here.
+edi-orders-made-on = Order { $number }, made on { $moment }
+edi-order-waits = It waits to go to the folder of the vendor, in the next round.
+edi-order-went = It went to the folder of the vendor on { $moment }.
+edi-ordered = Order made. It is on this page, with how it goes to the vendor.
+edi-ordered-again = The order was made before, and nothing changed since: it is the one on the page.
+edi-ordered-unnumbered = { $count ->
+    [one] One title has no ISBN and goes by its title and author. See with the vendor if they find it.
+   *[other] { $count } titles have no ISBN and go by title and author. See with the vendor if they find them.
+}
+edi-refused-not-a-response = Nothing was applied. This message is not the response to an order.
+edi-refused-is-test = Nothing was applied. The vendor marked the message as a test.
+edi-refused-applied = Nothing was saved. The response was already applied to the orders. What is to be undone is undone in the basket.
+edi-refused-not-waiting = Nothing was applied. The message does not wait any more. Let it wait again first.
+edi-refused-nothing-to-apply = Nothing was applied. No line of the message was picked, or none changes an order. Pick at least one, or say that it was dealt with.
+edi-refused-basket-not-yours = Nothing was applied. Basket number { $basket } is managed by somebody else. Ask them, or whoever manages all baskets.
+edi-refused-orders-taken = Nothing was saved. The orders of this vendor already go by the connection { $connection }. Take them from that one first.
+edi-refused-no-orders-connection = No order was made. No connection that is on takes the orders of this vendor. See the connections with vendors.
+edi-refused-unknown-basket = No order was made. The basket no longer exists.
+edi-refused-not-yours = No order was made. This basket is managed by somebody else. Ask them, or whoever manages all baskets.
+edi-refused-basket-open = No order was made. The basket is open. Close it first.
+edi-refused-nothing-ordered = No order was made. No title of the basket is waiting to be received.
+edi-refused-no-own-code = No order was made. Neither the branch that pays for the basket nor the whole library has a code. Fill one in on the codes of the library.
+edi-refused-mixed-currencies = No order was made. The basket has prices in more than one currency. Put each currency in its own basket.
+edi-refused-name-too-long = No order was made. The number of the order is the name of the basket, and it has more than { $most } characters. Shorten the name.
+edi-refused-name-taken = No order was made. The number of the order is the name of the basket, and basket number { $basket }, of the same vendor, has the same name. Change one of them.
+edi-refused-order-changed = No order was made. The basket or the connection changed since the last order. Confirm that you want another one.
 
 # The rotations of items among branches (docs/specs/circulation/rotation.md).
 rotation-title = Collection rotation
@@ -14951,6 +15128,7 @@ studio-field-line-tax = Tax
 studio-field-received-on = Received on
 studio-field-cancelled-on = Cancelled on
 studio-field-cancel-reason = Reason for the cancellation
+studio-field-vendor-said = What the vendor said
 studio-field-line-claimed-on = Last claimed on
 studio-entity-invoice = Invoice
 studio-field-invoice-id = Record number of the invoice

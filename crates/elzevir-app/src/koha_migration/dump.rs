@@ -892,6 +892,7 @@ const ORDER_LINES: &[&str] = &[
     "uncertainprice",
     "order_internalnote",
     "order_vendornote",
+    "suppliers_report",
     "estimated_delivery_date",
     "datecancellationprinted",
     "cancellationreason",

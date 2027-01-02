@@ -923,6 +923,9 @@ struct Acquisitions {
     /// Where vendors' replies to orders go; nowhere else when absent (Koha:
     /// `AcquisitionsDefaultReplyTo`).
     orders_reply_to: Option<String>,
+    /// Where the folders are that files of vendors come and go by; none when absent
+    /// (docs/specs/acquisitions/edifact.md, item 78).
+    edi_folder: Option<PathBuf>,
 }
 
 impl Acquisitions {
@@ -1125,6 +1128,8 @@ pub(crate) struct Loaded {
     /// What the file says of the technical services, where the library saved nothing.
     pub(crate) technical: elzevir_domain::technical_policy::TechnicalFile,
     /// What receiving and undoing a receipt do to the Items' status.
+    /// Where the folders of vendors are (edifact.md, item 78).
+    pub(crate) edi_folder: Option<PathBuf>,
     pub(crate) receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
     /// What a MARC file's records give their lines and Items.
     pub(crate) marc_order: elzevir_app::order_file::MarcOrderMapping,
@@ -1338,6 +1343,7 @@ pub(crate) fn from_text(
             config.opac.serial_issue_count(),
             config.acquisitions.choices(path)?,
         )?,
+        edi_folder: config.acquisitions.edi_folder.clone(),
         receipt_item_statuses: config.acquisitions.item_statuses(),
         marc_order: config.acquisitions.marc_order.clone(),
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),

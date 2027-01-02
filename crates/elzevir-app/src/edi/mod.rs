@@ -1,21 +1,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! EDIFACT with vendors: the connections, the codes of the library, and the messages that
-//! were received (docs/specs/acquisitions/edifact.md, items 23 to 36).
+//! were received (docs/specs/acquisitions/edifact.md, items 23 to 48).
 //!
 //! Koha: `admin/edi_accounts.pl`, `admin/edi_ean_accounts.pl`, `acqui/edifactmsgs.pl`.
 
+mod exchange;
+mod invoice;
+mod order;
+mod quote;
+mod response;
 mod seen;
 
 use crate::vendors::VendorId;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_edifact::{MessageKind, read};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::baskets::{BasketChangeRefusal, BasketId};
+use crate::holds::HoldId;
+use crate::invoices::{InvoiceChangeRefusal, InvoiceId};
+use crate::order_lines::{LineChangeRefusal, LineId};
 use crate::read_mark::ReadMark;
 use crate::staff::{Permission, StaffId};
 
-pub use elzevir_edifact::EdifactError;
+pub use elzevir_edifact::{EdifactError, MAX_NUMBER as MAX_ORDER_NUMBER};
+pub use exchange::{
+    Alone, Exchange, Fault, FaultKind, MAX_TAKEN, Outgoing, ToApply, all_do, order_file_name,
+};
+pub use invoice::{
+    CopyPrice, InvoiceLineRead, InvoiceRead, InvoiceSeen, InvoicedLine, InvoicedOrder,
+};
+pub use order::{
+    BasketOrders, CopyKnown, CopyPlace, EdiOrder, EdiOrderId, Goes, LineFacts, OrderFacts,
+    OrderFile, OrderNumber, OrdersBy, OrdersGo, line_of,
+};
+pub use quote::{
+    Asks, CopyAsked, LibraryTerms, LineTrouble, Picked, QuoteLine, QuoteRead, QuoteSeen,
+    QuotedLine, QuotedOrder, QuotedTitle, VendorRef, copies_asked,
+};
+pub use response::{CANCELLED, LineFate, MAX_SAID, VendorSaid, WhyNothing, kept as kept_words};
 pub use seen::{Answer, LineSeen, MessageSeen, Trouble, seen};
 
 /// The most connections a library keeps.
@@ -150,6 +175,15 @@ pub struct ConnectionDetails {
     pub kinds: Vec<EdiKind>,
     /// Whether it is on.
     pub on: bool,
+    /// How the library's orders go by it (Koha: `orders_enabled`, `po_is_basketname`).
+    #[serde(default)]
+    pub orders: OrdersBy,
+    /// The fund that pays the delivery of its invoices (Koha: `shipment_budget`).
+    #[serde(default)]
+    pub delivery_fund: Option<FundId>,
+    /// What it does with nobody at the page (items 78 to 89).
+    #[serde(default)]
+    pub alone: Alone,
 }
 
 impl ConnectionDetails {
@@ -157,7 +191,8 @@ impl ConnectionDetails {
     ///
     /// # Errors
     ///
-    /// The description or the code is not taken, or nothing comes from it.
+    /// The description or the code is not taken, or nothing comes from it or
+    /// goes by it.
     pub fn checked(&self) -> Result<Self, EdiRefusal> {
         let description = self.description.trim();
         let length = description.chars().count();
@@ -168,12 +203,13 @@ impl ConnectionDetails {
             .into_iter()
             .filter(|kind| self.kinds.contains(kind))
             .collect();
-        if kinds.is_empty() {
+        if kinds.is_empty() && self.orders.go == OrdersGo::No {
             return Err(EdiRefusal::NoKind);
         }
         Ok(Self {
             description: description.to_owned(),
             code: code(&self.code)?,
+            alone: self.alone.checked(&kinds, self.orders.go)?,
             kinds,
             ..*self
         })
@@ -319,6 +355,58 @@ pub enum EdiCommand {
         /// How it stands now.
         standing: Standing,
     },
+    /// Does to the lines of the orders what a response says (item 51).
+    Respond {
+        /// The message.
+        message: EdiMessageId,
+        /// The version the person read.
+        row_version: i64,
+        /// What the vendor says of each line of the message, in words.
+        said: Vec<String>,
+    },
+    /// Makes a basket of a quote (item 58).
+    MakeBasket {
+        /// The message.
+        message: EdiMessageId,
+        /// The version the person read.
+        row_version: i64,
+        /// What the person says of it.
+        picked: Picked,
+        /// What the library settled.
+        terms: LibraryTerms,
+    },
+    /// Makes the invoice of a message and receives its lines (item 69).
+    ReceiveInvoice {
+        /// The message.
+        message: EdiMessageId,
+        /// The version the person read.
+        row_version: i64,
+        /// What the person says of it.
+        picked: Picked,
+        /// The day the copies came.
+        received_on: Date,
+        /// What the library settled.
+        terms: LibraryTerms,
+    },
+    /// Makes the order of a basket (item 39).
+    Order {
+        /// The basket.
+        basket: BasketId,
+        /// Makes another one when the basket changed since the last (item 46).
+        another: bool,
+    },
+    /// Does this with nobody at the page, in the name of an account (item 88).
+    Alone(Box<Self>),
+    /// Keeps what a round did with the folder of a connection (items 83 and 85). Only the
+    /// server says it.
+    Exchanged {
+        /// The connection.
+        connection: EdiConnectionId,
+        /// The orders that went.
+        sent: Vec<EdiOrderId>,
+        /// Everything that could not be done now.
+        faults: Vec<Fault>,
+    },
 }
 
 /// How a message stands (item 34).
@@ -364,6 +452,12 @@ impl EdiCommand {
             Self::SetOwnCodes { .. } => "edi.own_codes",
             Self::Receive(_) => "edi.receive",
             Self::Stand { .. } => "edi.stand",
+            Self::Respond { .. } => "edi.respond",
+            Self::MakeBasket { .. } => "edi.make_basket",
+            Self::ReceiveInvoice { .. } => "edi.receive_invoice",
+            Self::Order { .. } => "edi.order",
+            Self::Alone(command) => command.kind(),
+            Self::Exchanged { .. } => "edi.exchanged",
         }
     }
 
@@ -374,8 +468,14 @@ impl EdiCommand {
             Self::Connect(_)
             | Self::Change { .. }
             | Self::Remove { .. }
-            | Self::SetOwnCodes { .. } => Permission::EdiConnections,
-            Self::Receive(_) | Self::Stand { .. } => Permission::EdiMessages,
+            | Self::SetOwnCodes { .. }
+            | Self::Exchanged { .. } => Permission::EdiConnections,
+            // The writer checks who manages each basket too.
+            Self::Receive(_) | Self::Stand { .. } | Self::Respond { .. } => Permission::EdiMessages,
+            // That of all orders does too, and the writer checks the basket itself.
+            Self::MakeBasket { .. } | Self::Order { .. } => Permission::Orders,
+            Self::ReceiveInvoice { .. } => Permission::ReceiveOrders,
+            Self::Alone(command) => command.permission(),
         }
     }
 
@@ -415,7 +515,15 @@ impl EdiCommand {
                     standing: Standing::SetAside(reason.to_owned()),
                 }
             }
-            Self::Remove { .. } | Self::Receive(_) | Self::Stand { .. } => self.clone(),
+            Self::Remove { .. }
+            | Self::Receive(_)
+            | Self::Stand { .. }
+            | Self::Respond { .. }
+            | Self::MakeBasket { .. }
+            | Self::ReceiveInvoice { .. }
+            | Self::Order { .. }
+            | Self::Alone(_)
+            | Self::Exchanged { .. } => self.clone(),
         })
     }
 }
@@ -483,6 +591,60 @@ pub enum EdiOutput {
     },
     /// How a message stands was said.
     Message(EdiMessageId),
+    /// A response was applied to the orders.
+    Responded {
+        /// The message.
+        message: EdiMessageId,
+        /// The baskets with a line that changed.
+        baskets: Vec<BasketId>,
+        /// How many lines were cancelled.
+        cancelled: usize,
+        /// How many have what the vendor said of them.
+        noted: usize,
+        /// How many lines of the message did nothing.
+        nothing: usize,
+        /// How many copies of the lines cancelled could not be deleted.
+        copies_kept: usize,
+    },
+    /// A basket was made of a quote.
+    BasketMade {
+        /// The message.
+        message: EdiMessageId,
+        /// The basket.
+        basket: BasketId,
+        /// Its lines.
+        lines: Vec<LineId>,
+        /// The records they are of.
+        records: Vec<InstanceId>,
+        /// How many of them were made.
+        made: usize,
+    },
+    /// An invoice was made of a message, and its lines received.
+    InvoiceMade {
+        /// The message.
+        message: EdiMessageId,
+        /// The invoice.
+        invoice: InvoiceId,
+        /// The lines received.
+        lines: Vec<LineId>,
+        /// How many copies.
+        copies: usize,
+        /// The Items received.
+        items: Vec<ItemId>,
+        /// The holds of who suggested the purchases.
+        holds: Vec<HoldId>,
+    },
+    /// The order of a basket was made, or is the same as the last one.
+    Ordered {
+        /// The basket.
+        basket: BasketId,
+        /// The order.
+        order: EdiOrderId,
+        /// Whether it was made before.
+        again: bool,
+        /// How many of its titles have no number (item 42).
+        unnumbered: usize,
+    },
 }
 
 /// Why something was not done.
@@ -503,6 +665,15 @@ pub enum EdiRefusal {
     /// Another connection has the code.
     #[error("the connection {0} has the code")]
     CodeTaken(String),
+    /// The name of the folder is too long, or is none.
+    #[error(
+        "the folder has 1 to {} letters, digits, `-` or `_`",
+        exchange::MAX_FOLDER
+    )]
+    BadFolder,
+    /// Another connection has the folder.
+    #[error("the connection {0} has the folder")]
+    FolderTaken(String),
     /// A code, or a branch, is there twice among those of the library.
     #[error("the code {0} or its branch is there twice")]
     CodeTwice(String),
@@ -512,6 +683,9 @@ pub enum EdiRefusal {
     /// There is no such branch.
     #[error("there is no such branch")]
     UnknownBranch,
+    /// There is no such fund.
+    #[error("there is no such fund")]
+    UnknownFund,
     /// There is no such connection.
     #[error("there is no such connection")]
     UnknownConnection,
@@ -539,6 +713,81 @@ pub enum EdiRefusal {
     /// The message stands so already.
     #[error("the message already stands so")]
     StandsSo,
+    /// The message is not the response to an order.
+    #[error("the message is not a response")]
+    NotAResponse,
+    /// The message is a test.
+    #[error("the message is a test")]
+    IsTest,
+    /// The message was applied to the orders before.
+    #[error("the message was applied to the orders")]
+    Applied,
+    /// The message waits no more.
+    #[error("the message does not wait")]
+    NotWaiting,
+    /// No line of the message does anything.
+    #[error("no line of the message changes an order")]
+    NothingToApply,
+    /// Somebody else manages a basket it would change.
+    #[error("somebody else manages the basket {}", .0.0)]
+    BasketNotYours(BasketId),
+    /// The message is not a quote.
+    #[error("the message is not a quote")]
+    NotAQuote,
+    /// The message is not an invoice that stands (item 76).
+    #[error("the message is not an invoice that stands")]
+    NotAnInvoice,
+    /// The registry does not offer the currency of the message.
+    #[error("the currency {0} is not offered")]
+    CurrencyNotOffered(String),
+    /// A line that was picked cannot be applied.
+    #[error("line {0} cannot be applied: {1}")]
+    LineInTrouble(usize, LineTrouble),
+    /// The basket was refused.
+    #[error(transparent)]
+    Basket(BasketChangeRefusal),
+    /// An order line was refused, of this line of the message, from 1.
+    #[error("line {0}: {1}")]
+    OrderLine(usize, LineChangeRefusal),
+    /// The invoice was refused.
+    #[error(transparent)]
+    Invoice(InvoiceChangeRefusal),
+    /// Receiving a line was refused, of this line of the message, from 1.
+    #[error("line {0}: {1}")]
+    Receipt(usize, InvoiceChangeRefusal),
+    /// Another connection takes the orders of the vendor (item 37).
+    #[error("the orders of the vendor go by the connection {0}")]
+    OrdersTaken(String),
+    /// No connection that is on takes the orders of the vendor.
+    #[error("no connection takes the orders of the vendor")]
+    NoOrdersConnection,
+    /// There is no such basket.
+    #[error("there is no such basket")]
+    UnknownBasket,
+    /// Somebody else manages the basket.
+    #[error("somebody else manages the basket")]
+    NotYours,
+    /// The basket is open.
+    #[error("the basket is open")]
+    BasketOpen,
+    /// No line of the basket waits to be received.
+    #[error("no line of the basket is ordered")]
+    NothingOrdered,
+    /// Neither the branch that pays nor the whole library has a code.
+    #[error("the library has no code for the basket")]
+    NoOwnCode,
+    /// The lines have more than one currency.
+    #[error("the lines have more than one currency")]
+    MixedCurrencies,
+    /// The name of the basket has no room as a number.
+    #[error("the name of the basket is too long for a number")]
+    NameTooLong,
+    /// Another basket of the vendor has the name.
+    #[error("the basket {} has the same name", .0.0)]
+    NameTaken(BasketId),
+    /// The last order made of the basket says other things.
+    #[error("the basket changed since its last order")]
+    OrderChanged,
 }
 
 /// A connection on the list.
@@ -554,6 +803,10 @@ pub struct EdiConnection {
     pub vendor_name: String,
     /// How many messages came from it.
     pub messages: u64,
+    /// In whose name its messages are applied by themselves (item 88).
+    pub in_name_of: Option<String>,
+    /// What could not be done at the last round (item 85).
+    pub faults: Vec<Fault>,
 }
 
 /// A message on the list (item 32).
@@ -587,6 +840,19 @@ pub struct EdiMessage {
     pub received_on: Date,
     /// How it stands.
     pub standing: Standing,
+    /// It was applied to the orders.
+    pub applied: bool,
+    /// What applying it made, while it is there.
+    pub made: Option<Made>,
+}
+
+/// What applying a message made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Made {
+    /// A basket, of a quote.
+    Basket(BasketId),
+    /// An invoice.
+    Invoice(InvoiceId),
 }
 
 /// A page of messages.
@@ -646,12 +912,87 @@ pub trait Edi: Send + Sync {
     /// [`EdiError::Unavailable`] when storage fails.
     fn message(&self, id: EdiMessageId) -> Result<Option<(EdiMessage, MessageSeen)>, EdiError>;
 
+    /// What each line of a response does to the orders, in the order of the message; empty for
+    /// another kind of message.
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    fn fates(&self, id: EdiMessageId) -> Result<Vec<LineFate>, EdiError>;
+
+    /// What applying a quote does, for the staff account `actor` and with what was `picked`;
+    /// `None` for another kind of message.
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    fn quote(
+        &self,
+        id: EdiMessageId,
+        actor: StaffId,
+        picked: &Picked,
+        terms: &LibraryTerms,
+    ) -> Result<Option<QuoteSeen>, EdiError>;
+
+    /// What applying an invoice does, as [`Self::quote`].
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    fn invoice(
+        &self,
+        id: EdiMessageId,
+        picked: &Picked,
+        terms: &LibraryTerms,
+    ) -> Result<Option<InvoiceSeen>, EdiError>;
+
     /// The name and the bytes of the file a message came in.
     ///
     /// # Errors
     ///
     /// [`EdiError::Unavailable`] when storage fails.
     fn file_of(&self, id: EdiMessageId) -> Result<Option<(String, Vec<u8>)>, EdiError>;
+
+    /// What was made of the orders of a basket.
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    fn basket_orders(&self, basket: BasketId) -> Result<BasketOrders, EdiError>;
+
+    /// The name and the bytes of an order made of `basket`.
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    fn order_file(
+        &self,
+        basket: BasketId,
+        order: EdiOrderId,
+    ) -> Result<Option<(String, Vec<u8>)>, EdiError>;
+
+    /// The connections that are on and whose files go by a folder, with what waits to go; none
+    /// while the module is off.
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    fn exchanges(&self) -> Result<Vec<Exchange>, EdiError>;
+
+    /// The messages to apply by themselves, if nothing in them is for a person to look over,
+    /// the oldest first; none while the module is off.
+    ///
+    /// # Errors
+    ///
+    /// [`EdiError::Unavailable`] when storage fails.
+    fn to_apply(&self) -> Result<Vec<ToApply>, EdiError>;
+
+    /// Does what `command` says, for the server itself.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::change_edi`].
+    fn change_edi_by_itself(&self, command: EdiCommand) -> Result<EdiOutput, EdiError>;
 
     /// Does what `command` says, for the staff account `actor`.
     ///

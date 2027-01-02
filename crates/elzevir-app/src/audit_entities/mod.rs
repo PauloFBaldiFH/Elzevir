@@ -1244,6 +1244,42 @@ fn edi(output: &WriteOutput) -> Touched {
             )
             .or(Untouched::Internal),
         Some(EdiOutput::Message(message)) => one(AuditEntity::EdiMessage, message.0),
+        Some(EdiOutput::Responded {
+            message, baskets, ..
+        }) => Touches::default()
+            .ids(AuditEntity::EdiMessage, [message.0])
+            .ids(AuditEntity::Basket, baskets.iter().map(|basket| basket.0))
+            .or(Untouched::Internal),
+        Some(EdiOutput::BasketMade {
+            message,
+            basket,
+            lines,
+            records,
+            made: _,
+        }) => Touches::default()
+            .id(AuditEntity::EdiMessage, message.0)
+            .id(AuditEntity::Basket, basket.0)
+            .ids(AuditEntity::OrderLine, lines.iter().map(|line| line.0))
+            .ids(
+                AuditEntity::Instance,
+                records.iter().map(|instance| instance.0),
+            )
+            .or(Untouched::Internal),
+        Some(EdiOutput::InvoiceMade {
+            message,
+            invoice,
+            lines,
+            copies: _,
+            items,
+            holds,
+        }) => Touches::default()
+            .id(AuditEntity::EdiMessage, message.0)
+            .id(AuditEntity::Invoice, invoice.0)
+            .ids(AuditEntity::OrderLine, lines.iter().map(|line| line.0))
+            .ids(AuditEntity::Item, items.iter().map(|item| item.0))
+            .ids(AuditEntity::Hold, holds.iter().map(|hold| hold.0))
+            .or(Untouched::Internal),
+        Some(EdiOutput::Ordered { basket, .. }) => one(AuditEntity::Basket, basket.0),
         None => Touched::Nothing(Untouched::Internal),
     }
 }

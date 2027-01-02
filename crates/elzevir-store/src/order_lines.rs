@@ -1084,6 +1084,15 @@ impl OrderLines for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn vendor_said(
+        &self,
+        id: BasketId,
+    ) -> Result<std::collections::BTreeMap<LineId, elzevir_app::edi::VendorSaid>, LinesError> {
+        self.readers()
+            .read(|connection| crate::edi::response::of_basket(connection, id))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn transfers(
         &self,
         id: LineId,

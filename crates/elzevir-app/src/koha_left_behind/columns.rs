@@ -68,7 +68,6 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
             "line_item_id",
             "suppliers_reference_number",
             "suppliers_reference_qualifier",
-            "suppliers_report",
         ],
     ),
     ("aqorders_items", OfKoha, &["timestamp"]),

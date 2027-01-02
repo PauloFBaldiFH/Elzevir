@@ -532,8 +532,9 @@ pub use staff_detail_lines::{
 pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDonor, StaffDonors};
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_edi::{
-    EdiChoice, EdiCodeRow, EdiCodesPage, EdiConnectionPage, EdiConnectionRow, EdiConnectionsPage,
-    EdiKept, EdiLineRow, EdiMessagePage, EdiMessageRow, EdiMessagesPage, EdiTab,
+    EdiAlone, EdiApply, EdiChoice, EdiCodeRow, EdiCodesPage, EdiConnectionPage, EdiConnectionRow,
+    EdiConnectionsPage, EdiKept, EdiLineRow, EdiLink, EdiMessagePage, EdiMessageRow,
+    EdiMessagesPage, EdiOrderRow, EdiOrdersPart, EdiPick, EdiTab,
 };
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
@@ -2682,6 +2683,7 @@ mod tests {
             include_str!("../templates/staff_edi_connections.html"),
             include_str!("../templates/staff_edi_message.html"),
             include_str!("../templates/staff_edi_messages.html"),
+            include_str!("../templates/staff_edi_orders.html"),
         ];
         let missing = missing_keys(&t, &templates);
         assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");

@@ -26,29 +26,29 @@ CREATE TABLE `aqorders` (`ordernumber` int, `basketno` int, `biblionumber` int,
   `order_internalnote` longtext, `order_vendornote` longtext,
   `estimated_delivery_date` date, `datecancellationprinted` date,
   `cancellationreason` mediumtext, `subscriptionid` int, `sort1` varchar(80),
-  `sort2` varchar(80));
+  `sort2` varchar(80), `suppliers_report` mediumtext);
 INSERT INTO `aqorders` VALUES
   (10,1,100,NULL,'2027-01-10',7,4,'USD',3,1,'partial',20.000000,10.0000,0.0500,
    2.571429,54.00,51.428571,54.000000,60.000000,48.60,46.285714,48.600000,48.600000,
    46.285714,48.600000,1,'Para a sala infantil','Capa dura','2027-02-01',NULL,NULL,NULL,
-   NULL,NULL),
+   NULL,NULL,'Em estoque'),
   (11,1,101,NULL,NULL,8,4,NULL,2,0,'cancelled',10.000000,0.0000,0.0000,0.000000,10.00,
    10.000000,10.000000,NULL,10.00,10.000000,10.000000,NULL,10.000000,10.000000,0,NULL,
-   NULL,NULL,'2027-01-20','Esgotado',9,'A',NULL),
+   NULL,NULL,'2027-01-20','Esgotado',9,'A',NULL,NULL),
   (12,2,102,NULL,'2027-01-11',NULL,4,NULL,1,0,'ordered',5,NULL,NULL,NULL,5,5,5,NULL,5,5,
-   5,5,5,5,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+   5,5,5,5,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
   (13,NULL,103,NULL,'2027-01-11',NULL,4,NULL,1,0,'new',1,0,0,0,1,1,1,1,1,1,1,1,1,1,0,
-   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
   (14,1,NULL,104,'2027-01-11',NULL,4,NULL,1,0,'cancelled',1,0,0,0,1,1,1,1,1,1,1,1,1,1,
-   0,NULL,NULL,NULL,'2027-01-12',NULL,NULL,NULL,NULL),
+   0,NULL,NULL,NULL,'2027-01-12',NULL,NULL,NULL,NULL,NULL),
   (15,1,105,NULL,'2027-01-11',NULL,NULL,NULL,1,0,'new',1,0,0,0,1,1,1,1,1,1,1,1,1,1,0,
-   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
   (16,1,106,NULL,'2027-01-11',NULL,4,NULL,-1,0,'new',1,0,0,0,1,1,1,1,1,1,1,1,1,1,0,
-   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
   (17,1,107,NULL,'2027-01-11',NULL,4,NULL,1,0,'lost',1,0,0,0,1,1,1,1,1,1,1,1,1,1,0,
-   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
   (18,1,108,NULL,'2027-01-11',NULL,4,NULL,1,0,'new',-1,0,0,0,1,1,1,1,1,1,1,1,1,1,0,
-   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
 CREATE TABLE `aqorders_items` (`ordernumber` int, `itemnumber` int, `timestamp` timestamp);
 INSERT INTO `aqorders_items` VALUES (10,500,'2027-01-10 10:00:00'),
   (10,501,'2027-01-10 10:00:00'),(12,502,'2027-01-11 10:00:00');
@@ -105,6 +105,7 @@ fn a_line_comes_with_its_prices_as_koha_stored_them() {
         (first.note.as_str(), first.vendor_note.as_str()),
         ("Para a sala infantil", "Capa dura")
     );
+    assert_eq!(first.vendor_said, "Em estoque");
     assert_eq!(first.delivery_on, Some(date(2027, 2, 1)));
     assert_eq!(first.items, [500, 501]);
     assert_eq!((first.cancelled.clone(), first.moved_from), (None, None));

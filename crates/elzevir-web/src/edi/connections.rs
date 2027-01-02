@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The connections with vendors (docs/specs/acquisitions/edifact.md, items 25 to 27).
+//! The connections with vendors (docs/specs/acquisitions/edifact.md, items 25 to 27, 37 and 38).
 
 use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::edi::{
-    ConnectionDetails, EdiCommand, EdiConnection, EdiConnectionId, EdiError, EdiKind, EdiOutput,
-    EdiRefusal, GivenBy,
+    Alone, ConnectionDetails, CopyPlace, EdiCommand, EdiConnection, EdiConnectionId, EdiError,
+    EdiKind, EdiOutput, EdiRefusal, GivenBy, OrderNumber, OrdersBy, OrdersGo,
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::vendors::VendorId;
+use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_web_templates::{
-    BarBranch, EdiChoice, EdiConnectionPage, EdiConnectionRow, EdiConnectionsPage, EdiKept, Notice,
+    BarBranch, EdiAlone, EdiChoice, EdiConnectionPage, EdiConnectionRow, EdiConnectionsPage,
+    EdiKept, I18n, Notice,
 };
 
 use super::{CONNECTIONS, Port, failed, givers, opened, reads, with, words};
@@ -72,6 +74,9 @@ pub(super) struct Typed {
     given_by: Option<GivenBy>,
     kinds: Vec<EdiKind>,
     on: bool,
+    orders: OrdersBy,
+    delivery_fund: Option<FundId>,
+    alone: Alone,
     act: String,
 }
 
@@ -89,6 +94,16 @@ impl Typed {
                 "dado_por" => typed.given_by = Some(GivenBy::of(&value)?),
                 "vem" => typed.kinds.push(EdiKind::of(&value)?),
                 "ligada" => typed.on = true,
+                "pedidos" => typed.orders.go = OrdersGo::of(&value)?,
+                "numero" => typed.orders.number = OrderNumber::of(&value)?,
+                "sequencia" => typed.orders.sequence = place(&value).ok()?,
+                "sublocal" => typed.orders.sublocation = place(&value).ok()?,
+                "respondem" => typed.orders.marks_answers = true,
+                "frete" if value.is_empty() => typed.delivery_fund = None,
+                "frete" => typed.delivery_fund = Some(FundId(value.parse().ok()?)),
+                "pasta" => typed.alone.folder = Some(value).filter(|name| !name.is_empty()),
+                "aplica" => typed.alone.applies.push(EdiKind::of(&value)?),
+                "encomenda" => typed.alone.orders = true,
                 "acao" => typed.act = value,
                 _ => return None,
             }
@@ -114,6 +129,9 @@ impl Typed {
             given_by: Some(details.given_by),
             kinds: details.kinds,
             on: details.on,
+            orders: details.orders,
+            delivery_fund: details.delivery_fund,
+            alone: details.alone,
             ..Self::default()
         }
     }
@@ -127,8 +145,64 @@ impl Typed {
             given_by: self.given_by.ok_or(EdiRefusal::BadCode)?,
             kinds: self.kinds.clone(),
             on: self.on,
+            orders: self.orders,
+            delivery_fund: self.delivery_fund,
+            alone: self.alone.clone(),
         })
     }
+}
+
+/// The place of a copy that `value` names, or none when it is empty.
+fn place(value: &str) -> Result<Option<CopyPlace>, ()> {
+    if value.is_empty() {
+        return Ok(None);
+    }
+    CopyPlace::of(value).map(Some).ok_or(())
+}
+
+/// The places of a copy to choose from, with nothing first.
+fn places(t: &I18n, chosen: Option<CopyPlace>) -> Vec<EdiChoice> {
+    std::iter::once(None)
+        .chain(CopyPlace::ALL.map(Some))
+        .map(|one| EdiChoice {
+            value: one.map_or("", CopyPlace::stored),
+            name: match one {
+                None => t.get("edi-copy-nothing"),
+                Some(CopyPlace::Sublocation) => t.get("edi-copy-place-sublocation"),
+                Some(CopyPlace::Collection) => t.get("edi-copy-place-collection"),
+            },
+            selected: one == chosen,
+        })
+        .collect()
+}
+
+/// Whether orders go by the connection, to choose.
+fn goings(t: &I18n, chosen: OrdersGo) -> Vec<EdiChoice> {
+    (OrdersGo::ALL.into_iter())
+        .map(|one| EdiChoice {
+            value: one.stored(),
+            name: t.get(match one {
+                OrdersGo::No => "edi-orders-go-no",
+                OrdersGo::AsTest => "edi-orders-go-test",
+                OrdersGo::ForReal => "edi-orders-go-real",
+            }),
+            selected: one == chosen,
+        })
+        .collect()
+}
+
+/// What the number of an order is, to choose.
+fn numbers(t: &I18n, chosen: OrderNumber) -> Vec<EdiChoice> {
+    (OrderNumber::ALL.into_iter())
+        .map(|one| EdiChoice {
+            value: one.stored(),
+            name: t.get(match one {
+                OrderNumber::Basket => "edi-order-number-basket",
+                OrderNumber::Name => "edi-order-number-name",
+            }),
+            selected: one == chosen,
+        })
+        .collect()
 }
 
 /// The page over `kept`, or to add one, with what was typed and refused.
@@ -141,6 +215,10 @@ async fn page(
     let t = &state.inner.i18n;
     let warns = typed.is_some();
     let typed = typed.unwrap_or_else(|| Typed::of(kept));
+    let funds = match super::apply::funds(state, session, typed.delivery_fund).await {
+        Ok(funds) => funds,
+        Err(response) => return *response,
+    };
     let page = EdiConnectionPage {
         t,
         csrf: &session.csrf,
@@ -156,6 +234,7 @@ async fn page(
             removable: kept.messages == 0,
         }),
         vendors: vendors(state, typed.vendor).await,
+        alone: alone(state, kept, &typed.alone),
         description: typed.description,
         code: typed.code,
         given_by: givers(t, typed.given_by),
@@ -167,9 +246,40 @@ async fn page(
             })
             .collect(),
         on: typed.on,
+        orders: goings(t, typed.orders.go),
+        numbers: numbers(t, typed.orders.number),
+        sequences: places(t, typed.orders.sequence),
+        sublocations: places(t, typed.orders.sublocation),
+        marks_answers: typed.orders.marks_answers,
+        funds,
         warns,
     };
     answered(&page, warns)
+}
+
+/// What the page says of what is done with nobody at it.
+fn alone(state: &AppState, kept: Option<&EdiConnection>, typed: &Alone) -> EdiAlone {
+    let t = &state.inner.i18n;
+    let name = kept.and_then(|kept| kept.in_name_of.as_deref());
+    EdiAlone {
+        folder: typed.folder.clone().unwrap_or_default(),
+        nowhere: !state.inner.config.edi_folder,
+        applies: (EdiKind::ALL.into_iter())
+            .map(|kind| EdiChoice {
+                value: kind.stored(),
+                name: words::kind(t, kind),
+                selected: typed.applies.contains(&kind),
+            })
+            .collect(),
+        orders: typed.orders,
+        in_name_of: name.map_or_else(String::new, |name| {
+            t.get_with("edi-applies-for", "name", name)
+        }),
+        faults: (kept.into_iter())
+            .flat_map(|kept| &kept.faults)
+            .map(|fault| words::fault(t, fault))
+            .collect(),
+    }
 }
 
 /// The vendors in use, and the chosen one even when it is not.

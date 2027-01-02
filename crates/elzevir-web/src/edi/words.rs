@@ -2,9 +2,13 @@
 //! What is said of the connections, of the messages, and of what was refused.
 
 use elzevir_app::edi::{
-    Answer, EdiCommand, EdiKind, EdiRefusal, EdifactError, GivenBy, LeftOut, MAX_CODE,
-    MAX_CONNECTIONS, MAX_DESCRIPTION, MAX_MESSAGES, MAX_REASON, Standing, Trouble, WhyLeftOut,
+    Answer, EdiCommand, EdiKind, EdiRefusal, EdifactError, Fault, GivenBy, LeftOut, LineFate,
+    LineSeen, LineTrouble, MAX_CODE, MAX_CONNECTIONS, MAX_DESCRIPTION, MAX_MESSAGES,
+    MAX_ORDER_NUMBER, MAX_REASON, MessageSeen, Standing, Trouble, VendorSaid, WhyLeftOut,
+    WhyNothing,
 };
+use elzevir_app::invoices::InvoiceChangeRefusal;
+use elzevir_domain::acquisitions::receipt::ReceiptRefusal;
 use elzevir_web_templates::I18n;
 
 use crate::cash::counted;
@@ -57,6 +61,10 @@ pub(super) fn said(t: &I18n, refusal: &EdiRefusal) -> String {
         EdiRefusal::NoKind => t.get("edi-refused-no-kind"),
         EdiRefusal::TooManyConnections => most("edi-refused-too-many-connections", MAX_CONNECTIONS),
         EdiRefusal::CodeTaken(other) => t.get_with("edi-refused-code-taken", "connection", other),
+        EdiRefusal::BadFolder => t.get("edi-refused-folder"),
+        EdiRefusal::FolderTaken(other) => {
+            t.get_with("edi-refused-folder-taken", "connection", other)
+        }
         EdiRefusal::CodeTwice(code) => t.get_with("edi-refused-code-twice", "code", code),
         EdiRefusal::UnknownVendor => t.get("edi-refused-unknown-vendor"),
         EdiRefusal::UnknownBranch => t.get("edi-refused-unknown-branch"),
@@ -71,6 +79,94 @@ pub(super) fn said(t: &I18n, refusal: &EdiRefusal) -> String {
         EdiRefusal::UnknownMessage => t.get("edi-refused-unknown-message"),
         EdiRefusal::BadReason => most("edi-refused-bad-reason", MAX_REASON),
         EdiRefusal::StandsSo => t.get("edi-refused-stands-so"),
+        EdiRefusal::NotAResponse => t.get("edi-refused-not-a-response"),
+        EdiRefusal::IsTest => t.get("edi-refused-is-test"),
+        EdiRefusal::Applied => t.get("edi-refused-applied"),
+        EdiRefusal::NotWaiting => t.get("edi-refused-not-waiting"),
+        EdiRefusal::NothingToApply => t.get("edi-refused-nothing-to-apply"),
+        EdiRefusal::BasketNotYours(basket) => t.get_with(
+            "edi-refused-basket-not-yours",
+            "basket",
+            &basket.0.to_string(),
+        ),
+        EdiRefusal::NotAQuote => t.get("edi-refused-not-a-quote"),
+        EdiRefusal::NotAnInvoice => t.get("edi-refused-not-an-invoice"),
+        EdiRefusal::UnknownFund => t.get("edi-refused-unknown-fund"),
+        EdiRefusal::CurrencyNotOffered(code) => {
+            t.get_with("edi-refused-currency", "currency", code)
+        }
+        EdiRefusal::LineInTrouble(at, trouble) => of_a_line(t, *at, &line_trouble(t, trouble)),
+        EdiRefusal::Basket(why) => {
+            t.get_with("edi-refused-basket", "why", &t.get(why.message_key()))
+        }
+        EdiRefusal::OrderLine(at, why) => of_a_line(t, *at, &t.get(why.message_key())),
+        EdiRefusal::Invoice(why) => {
+            t.get_with("edi-refused-invoice", "why", &t.get(why.message_key()))
+        }
+        EdiRefusal::Receipt(
+            at,
+            InvoiceChangeRefusal::Receipt(ReceiptRefusal::BeforeOrder { entered }),
+        ) => {
+            let why = t.get_with("edi-refused-before-order", "day", &shown(t, *entered));
+            of_a_line(t, *at, &why)
+        }
+        EdiRefusal::Receipt(at, why) => of_a_line(t, *at, &t.get(why.message_key())),
+        EdiRefusal::OrdersTaken(other) => {
+            t.get_with("edi-refused-orders-taken", "connection", other)
+        }
+        EdiRefusal::NoOrdersConnection => t.get("edi-refused-no-orders-connection"),
+        EdiRefusal::UnknownBasket => t.get("edi-refused-unknown-basket"),
+        EdiRefusal::NotYours => t.get("edi-refused-not-yours"),
+        EdiRefusal::BasketOpen => t.get("edi-refused-basket-open"),
+        EdiRefusal::NothingOrdered => t.get("edi-refused-nothing-ordered"),
+        EdiRefusal::NoOwnCode => t.get("edi-refused-no-own-code"),
+        EdiRefusal::MixedCurrencies => t.get("edi-refused-mixed-currencies"),
+        EdiRefusal::NameTooLong => most("edi-refused-name-too-long", MAX_ORDER_NUMBER),
+        EdiRefusal::NameTaken(other) => {
+            t.get_with("edi-refused-name-taken", "basket", &other.0.to_string())
+        }
+        EdiRefusal::OrderChanged => t.get("edi-refused-order-changed"),
+    }
+}
+
+/// Why nothing was done, for what is wrong with the line `at` of the message.
+fn of_a_line(t: &I18n, at: usize, why: &str) -> String {
+    t.get_texts(
+        "edi-refused-line",
+        &[("line", &at.to_string()), ("why", why)],
+    )
+}
+
+/// Why a line of a quote or of an invoice cannot be applied (items 60 to 62, 71 and 72).
+pub(super) fn line_trouble(t: &I18n, trouble: &LineTrouble) -> String {
+    let two = |key: &str, one: (&str, String), other: (&str, String)| {
+        t.get_texts(key, &[(one.0, &one.1), (other.0, &other.1)])
+    };
+    match trouble {
+        LineTrouble::NoTitle => t.get("edi-line-no-title"),
+        LineTrouble::BadRecord => t.get("edi-line-bad-record"),
+        LineTrouble::BadQuantity(copies) => {
+            t.get_with("edi-line-bad-quantity", "copies", &copies.to_string())
+        }
+        LineTrouble::CopiesDiffer { said, described } => two(
+            "edi-line-copies-differ",
+            ("said", said.to_string()),
+            ("described", described.to_string()),
+        ),
+        LineTrouble::NoFund(_) => t.get("edi-line-no-fund"),
+        LineTrouble::NoBranch(_) => t.get("edi-line-no-branch"),
+        LineTrouble::NoPolicy(_) => t.get("edi-line-no-policy"),
+        LineTrouble::NoOrderLine => t.get("edi-line-no-order-line"),
+        LineTrouble::OtherVendor => t.get("edi-line-other-vendor"),
+        LineTrouble::Cancelled => t.get("edi-line-cancelled"),
+        LineTrouble::Received => t.get("edi-line-received"),
+        LineTrouble::NotOrdered => t.get("edi-line-not-ordered"),
+        LineTrouble::TooMany { invoiced, waiting } => two(
+            "edi-line-too-many",
+            ("invoiced", invoiced.to_string()),
+            ("waiting", waiting.to_string()),
+        ),
+        LineTrouble::NoPrice => t.get("edi-line-no-price"),
     }
 }
 
@@ -172,6 +268,37 @@ pub(super) fn answer(t: &I18n, answer: &Answer) -> String {
     }
 }
 
+/// What a vendor says of a line in words: the codes of the trade spelled out, and what it
+/// wrote.
+pub(super) fn of_line(t: &I18n, line: &LineSeen) -> Vec<String> {
+    (line.answers.iter().map(|one| answer(t, one)))
+        .chain(line.notes.iter().cloned())
+        .collect()
+}
+
+/// What applying a response does to a line (item 50).
+pub(super) fn fate(t: &I18n, fate: LineFate) -> String {
+    t.get(match fate {
+        LineFate::Cancels(_) => "edi-fate-cancels",
+        LineFate::Says(_) => "edi-fate-says",
+        LineFate::Nothing(WhyNothing::NoSuchLine) => "edi-fate-no-such-line",
+        LineFate::Nothing(WhyNothing::OtherVendor) => "edi-fate-other-vendor",
+        LineFate::Nothing(WhyNothing::CancelledBefore) => "edi-fate-cancelled-before",
+        LineFate::Nothing(WhyNothing::Received) => "edi-fate-received",
+    })
+}
+
+/// What the vendor last said of an order line, on the page of its basket (item 53).
+pub(crate) fn vendor_said(t: &I18n, said: &VendorSaid) -> String {
+    let day = said.available_on.map(|day| shown(t, day));
+    let parts: Vec<String> = action(t, &said.action)
+        .into_iter()
+        .chain((!said.text.is_empty()).then(|| said.text.clone()))
+        .chain(day.map(|day| t.get_with("edi-available-on", "day", &day)))
+        .collect();
+    parts.join(" · ")
+}
+
 /// How many copies, with what the number is.
 pub(super) fn copies(t: &I18n, (code, count): &(String, u32)) -> String {
     let key = match code.as_str() {
@@ -215,6 +342,12 @@ pub(crate) fn logged(t: &I18n, command: &EdiCommand) -> String {
         EdiCommand::Remove { .. } => t.get("trail-edi-removed"),
         EdiCommand::SetOwnCodes { codes, .. } => counted(t, "trail-edi-own-codes", codes.len()),
         EdiCommand::Receive(file) => t.get_with("trail-edi-received", "file", &file.name),
+        EdiCommand::Respond { .. } => t.get("trail-edi-responded"),
+        EdiCommand::MakeBasket { .. } => t.get("trail-edi-basket-made"),
+        EdiCommand::ReceiveInvoice { .. } => t.get("trail-edi-invoice-received"),
+        EdiCommand::Order { .. } => t.get("trail-edi-ordered"),
+        EdiCommand::Alone(command) => t.get_with("trail-edi-alone", "what", &logged(t, command)),
+        EdiCommand::Exchanged { sent, .. } => counted(t, "trail-edi-exchanged", sent.len()),
         EdiCommand::Stand { standing, .. } => match standing {
             Standing::Waiting => t.get("trail-edi-waits-again"),
             Standing::Done => t.get("trail-edi-done"),
@@ -223,4 +356,17 @@ pub(crate) fn logged(t: &I18n, command: &EdiCommand) -> String {
             }
         },
     }
+}
+
+/// What could not be done at a round, and what to do about it (item 85).
+pub(super) fn fault(t: &I18n, fault: &Fault) -> String {
+    let key = format!("edi-fault-{}", fault.kind.stored());
+    t.get_with(&key, "file", &fault.file)
+}
+
+/// What the vendor says of each line of a response, as it is kept (item 53).
+pub(super) fn said_of_lines(t: &I18n, seen: &MessageSeen) -> Vec<String> {
+    (seen.lines.iter())
+        .map(|line| of_line(t, line).join("; "))
+        .collect()
 }

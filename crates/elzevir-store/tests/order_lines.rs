@@ -65,6 +65,19 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 use rusqlite::Connection;
 
+#[path = "order_lines/edi_files.rs"]
+mod edi_files;
+#[path = "order_lines/edi_invoices.rs"]
+mod edi_invoices;
+#[path = "order_lines/edi_orders.rs"]
+mod edi_orders;
+#[path = "order_lines/edi_purchases_oracle.rs"]
+mod edi_purchases_oracle;
+#[path = "order_lines/edi_quotes.rs"]
+mod edi_quotes;
+#[path = "order_lines/edi_responses.rs"]
+mod edi_responses;
+
 const TODAY: Date = date(2027, 3, 10);
 const NOVEL: InstanceId = InstanceId(10);
 

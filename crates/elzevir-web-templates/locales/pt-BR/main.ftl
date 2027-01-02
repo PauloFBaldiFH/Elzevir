@@ -4733,6 +4733,7 @@ task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado
 task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
 task-off-covers = Desligada nesta biblioteca: nenhuma fonte externa de capas é consultada. Quem cuida do servidor escolhe as fontes na seção [covers] do elzevir.toml.
 task-off-harvests = Nenhum repositório está marcado para coletar todo dia. Quem cuida da lista de repositórios marca, em Acervo, Importar registros.
+task-off-edi-files = O módulo está desligado, ou nenhuma conexão tem pasta nem aplica nada sozinha. Quem cuida das conexões escolhe, em Aquisição, EDIFACT, Conexões com fornecedores.
 task-off-backup = Sem dias escolhidos: a cópia só é feita quando alguém pede. Quem cuida do servidor escolhe os dias no painel do servidor, em Backup.
 task-off-remote-copy = Desligada: nenhuma cópia sai deste computador sozinha. Se o computador quebrar, as cópias que estão nele se perdem junto. Quem cuida do servidor escolhe o lugar no painel do servidor, em Backup.
 task-off-restore-rehearsal = Espera a primeira cópia de segurança feita neste servidor.
@@ -5133,6 +5134,8 @@ task-name-online-access = Acesso aos recursos eletrônicos
 task-about-online-access = Avisa a busca dos títulos assinados que passaram a abrir ou deixaram de abrir.
 task-name-embargoes = Fim dos embargos
 task-about-embargoes = Publica os depósitos cujo embargo terminou.
+task-name-edi-files = Arquivos de fornecedores por EDIFACT
+task-about-edi-files = Recebe o que está nas pastas dos fornecedores, aplica o que a biblioteca escolheu aplicar sozinho e põe os pedidos lá.
 task-name-bin-purge = Lixeira
 task-about-bin-purge = Apaga para sempre o que passou do prazo da lixeira.
 task-name-import-batches = Lotes de importação
@@ -8401,6 +8404,16 @@ trail-edi-received = Recebida no arquivo { $file }
 trail-edi-waits-again = Voltou a esperar
 trail-edi-done = Resolvida
 trail-edi-set-aside = Deixada de lado: { $reason }
+trail-edi-responded = Resposta aplicada aos pedidos
+trail-edi-ordered = Pedido por EDIFACT feito
+trail-edi-alone = { $what }, pelo próprio Elzevir
+trail-edi-exchanged = { $count ->
+    [0] Arquivos da pasta olhados
+    [one] { $count } pedido posto na pasta do fornecedor
+   *[other] { $count } pedidos postos na pasta do fornecedor
+}
+trail-edi-basket-made = Cesta feita a partir da cotação
+trail-edi-invoice-received = Recebimento feito pela nota fiscal
 trail-rotation-about = Rodízio { $name }
 trail-rotation-gone = Rodízio de número { $number }, que não existe mais
 trail-rotation-back = Voltar ao rodízio
@@ -9331,7 +9344,7 @@ edi-connection-new = Nova conexão
 edi-connection-saved = Conexão salva.
 edi-connection-removed = Conexão retirada.
 edi-connection-remove = Retirar a conexão
-edi-connection-removing = Nenhuma mensagem veio dela. O fornecedor continua cadastrado.
+edi-connection-removing = Nenhuma mensagem veio dela nem foi por ela. O fornecedor continua cadastrado.
 edi-connection-remove-confirm = Retirar
 list-order-edi-codes = a biblioteca inteira, depois cada unidade de A a Z
 list-order-edi-connections = por fornecedor, de A a Z
@@ -9339,6 +9352,120 @@ list-order-edi-lines = na ordem da mensagem
 edi-download = O arquivo como veio
 edi-troubles = Veja isto primeiro
 edi-not-applied = Nada aqui muda um pedido, um fundo ou um exemplar. Faça na cesta ou na nota fiscal o que a mensagem pede, e depois diga que ela foi resolvida.
+edi-to-apply = Embaixo de cada linha está o que aplicar a resposta faz no pedido. Confira, e aplique tudo de uma vez. O que uma linha não muda fica para fazer à mão.
+edi-was-applied = A resposta foi aplicada aos pedidos, e não se aplica de novo.
+edi-apply = Aplicar aos pedidos
+edi-see-basket = Ver a cesta
+edi-see-record = Ver o registro
+edi-see-invoice = Ver a nota fiscal
+edi-pick = Usar
+edi-pick-line = Usar a linha { $line }
+edi-asks = O que falta na mensagem
+edi-asks-hint = Vale para os exemplares em que a mensagem não diz isso, ou diz um código que a biblioteca não tem.
+edi-quote-to-apply = Embaixo de cada linha está o que ela vira. Desmarque as que a biblioteca não vai comprar e faça a cesta. Ela fica aberta para você conferir, e nada vai ainda para o fornecedor.
+edi-quote-was-applied = A cesta desta cotação foi feita, e não se faz de novo.
+edi-quote-who = Nada daqui foi pedido ainda. Quem faz pedidos faz a cesta desta cotação.
+edi-quote-make = Fazer a cesta
+edi-quote-record-found = No acervo: { $title }
+edi-quote-record-others = Mais de um registro tem este número. É usado o mais antigo.
+edi-quote-record-made = Não está no acervo: é criado um registro com o que a cotação diz do título.
+edi-quote-orders = Exemplares: { $copies }, pelo fundo { $fund }.
+edi-quote-namesake = O fornecedor já tem uma cesta chamada { $name }, de número { $basket }. Veja se esta cotação já foi pedida à mão.
+edi-quote-done = { $count ->
+    [one] A cesta foi feita, com uma linha.
+   *[other] A cesta foi feita, com { $count } linhas.
+}
+edi-quote-records-made = { $count ->
+    [0] Nenhum registro precisou ser criado.
+    [one] Um registro foi criado.
+   *[other] { $count } registros foram criados.
+}
+edi-invoice-to-apply = Embaixo de cada linha está a linha do pedido de que ela trata. Desmarque o que não chegou e receba. A nota fiscal é criada com estas linhas, e os exemplares delas são recebidos.
+edi-invoice-was-applied = Esta nota fiscal foi recebida, e não se recebe de novo. Para desfazer um recebimento, abra a nota fiscal.
+edi-invoice-who = Nada daqui foi recebido ainda. Quem recebe pedidos faz isso com esta nota fiscal.
+edi-invoice-receive = Receber
+edi-invoice-received-on = Dia em que os exemplares chegaram
+edi-invoice-order = Linha do pedido de { $title }. Exemplares que faltam chegar: { $waiting }.
+edi-invoice-namesake = O fornecedor já tem uma nota fiscal com este número. Veja se ela já foi recebida à mão.
+edi-invoice-barcode-taken = Outro exemplar tem o código de barras { $barcode }. Este é recebido sem ele.
+edi-invoice-done = { $count ->
+    [one] A nota fiscal foi criada, e um exemplar foi recebido.
+   *[other] A nota fiscal foi criada, e { $count } exemplares foram recebidos.
+}
+edi-invoice-holds = { $count ->
+    [one] Foi feita uma reserva para quem sugeriu a compra.
+   *[other] Foram feitas { $count } reservas para quem sugeriu as compras.
+}
+edi-unknown-codes = Códigos que a biblioteca não tem: { $codes }
+edi-line-no-title = Não pode ser pedida: não tem um número que esteja no acervo nem um título.
+edi-line-bad-record = Não pode ser pedida: o que ela diz do título não dá um registro. Faça o pedido à mão.
+edi-line-bad-quantity = Não pode ser usada: ela diz { $copies } exemplares.
+edi-line-copies-differ = Não pode ser usada: ela diz { $said } exemplares e descreve { $described }. Pergunte ao fornecedor qual é o certo.
+edi-line-no-fund = Falta o fundo. Escolha um acima.
+edi-line-no-branch = Falta a biblioteca de um exemplar. Escolha uma acima.
+edi-line-no-policy = Falta a política de circulação de um exemplar. Escolha uma acima.
+edi-line-no-order-line = Não pode ser recebida: não indica nenhuma linha de pedido da biblioteca.
+edi-line-other-vendor = Não pode ser recebida: a linha do pedido é de outro fornecedor.
+edi-line-cancelled = Não pode ser recebida: a linha do pedido foi cancelada.
+edi-line-received = Não pode ser recebida: a linha do pedido já foi recebida inteira.
+edi-line-not-ordered = Não pode ser recebida: a cesta da linha do pedido ainda está aberta.
+edi-line-too-many = Não pode ser recebida: ela diz { $invoiced } exemplares, e faltam chegar { $waiting }.
+edi-line-no-price = Não pode ser recebida: ela não diz o preço. Receba-a à mão.
+edi-refused-not-a-quote = Nada foi feito. Esta mensagem não é uma cotação.
+edi-refused-not-an-invoice = Nada pode ser recebido por esta mensagem: ela é uma nota de crédito, cancela uma nota fiscal, ou não é uma nota fiscal. Faça à mão o que ela pede.
+edi-refused-unknown-fund = Nada foi salvo. O fundo não existe mais. Escolha outro.
+edi-refused-currency = A moeda da mensagem, { $currency }, não está entre as da biblioteca. Acrescente-a às moedas e depois volte aqui.
+edi-refused-line = Nada foi feito. Linha { $line }: { $why }
+edi-refused-basket = Nada foi feito. A cesta não pôde ser feita: { $why }
+edi-refused-invoice = Nada foi feito. A nota fiscal não pôde ser criada: { $why }
+edi-refused-before-order = o dia é anterior a { $day }, quando ela foi pedida. Diga o dia em que os exemplares chegaram.
+edi-orders-answer = Marcar os pedidos que respondem a uma cotação
+edi-orders-answer-hint = Alguns fornecedores pedem isso. O pedido passa a dizer que responde à cotação deles.
+edi-delivery-fund = Fundo que paga o frete
+edi-delivery-fund-none = Nenhum
+edi-delivery-hint = É debitado dele o frete que as notas fiscais desta conexão trazem.
+edi-alone = O que acontece sozinho
+edi-folder = Pasta dos arquivos desta conexão
+edi-folder-hint = Um nome com letras sem acento, números, "-" e "_". Dentro dela, no servidor, o que o fornecedor põe em "in" é recebido a cada hora, e os pedidos vão para "out". Deixe vazio para enviar e baixar os arquivos à mão.
+edi-folder-nowhere = Este servidor ainda não tem lugar para pastas: quem cuida dele diz onde ficam, em "edi_folder" do "elzevir.toml".
+edi-applies = Aplicar sozinho
+edi-applies-hint = Só o que não tem nada a conferir: tudo foi encontrado, nada falta e nada avisa. O resto espera uma pessoa, como sempre.
+edi-applies-for = É feito em nome de { $name }, com as permissões que essa pessoa tem. Quem salvar este formulário toma o lugar dela.
+edi-orders-quotes = Também fechar a cesta da cotação e fazer o pedido
+edi-orders-quotes-hint = Ninguém confere a cesta antes de o pedido ser feito.
+edi-faults = O que não deu para fazer na última rodada
+edi-fault-no-folder = A pasta não pôde ser aberta. Quem cuida do servidor confere se ela existe e se o Elzevir pode gravar nela.
+edi-fault-not-opened = { $file }: o arquivo não pôde ser aberto. Quem cuida do servidor confere as permissões do arquivo.
+edi-fault-too-large = { $file }: o arquivo é grande demais. Peça ao fornecedor que mande em partes.
+edi-fault-unreadable = { $file }: o arquivo não está inteiro ou não é EDIFACT. Ele é tentado de novo a cada hora. Se continuar aqui, peça outro ao fornecedor.
+edi-fault-not-kept = { $file }: uma mensagem do arquivo não foi guardada. Envie o arquivo na página das mensagens para ver por quê.
+edi-fault-not-moved = { $file }: as mensagens foram guardadas, mas o arquivo não pôde sair de "in". Quem cuida do servidor confere as permissões da pasta.
+edi-fault-not-written = { $file }: o pedido não pôde ser posto em "out". Ele é tentado de novo a cada hora.
+edi-fault-may-not = Há mensagens para aplicar, e a pessoa em nome de quem isso é feito já não pode fazê-lo. Alguém que possa receber, pedir e cuidar das mensagens salva este formulário.
+edi-fate-cancels = Cancela a linha do pedido.
+edi-fate-says = O que o fornecedor diz fica guardado na linha do pedido.
+edi-fate-no-such-line = Não muda nada: não indica nenhuma linha de pedido da biblioteca.
+edi-fate-other-vendor = Não muda nada: a linha do pedido é de outro fornecedor.
+edi-fate-cancelled-before = Não muda nada: a linha do pedido já está cancelada.
+edi-fate-received = Não muda nada: a linha do pedido já foi recebida.
+edi-applied = Resposta aplicada aos pedidos.
+edi-applied-cancelled = { $count ->
+    [one] { $count } linha de pedido cancelada.
+   *[other] { $count } linhas de pedido canceladas.
+}
+edi-applied-noted = { $count ->
+    [one] { $count } guarda o que o fornecedor disse dela.
+   *[other] { $count } guardam o que o fornecedor disse delas.
+}
+edi-applied-nothing = { $count ->
+    [one] { $count } linha da resposta não mudou nada.
+   *[other] { $count } linhas da resposta não mudaram nada.
+}
+edi-applied-copies-kept = { $count ->
+    [one] { $count } exemplar de linha cancelada está em uso e não foi apagado.
+   *[other] { $count } exemplares de linhas canceladas estão em uso e não foram apagados.
+}
+edi-vendor-said = O fornecedor disse: { $said }
 edi-deal-with = Foi resolvida
 edi-dealt-with = A mensagem foi resolvida.
 edi-take-back = Voltar a esperar
@@ -9478,14 +9605,16 @@ edi-refused-bad-code = Nada foi salvo. Um código tem de 1 a { $most } letras, n
 edi-refused-no-kind = Nada foi salvo. Marque pelo menos um tipo de mensagem que vem do fornecedor.
 edi-refused-too-many-connections = Nada foi salvo. A biblioteca tem { $most } conexões, o máximo que pode haver. Retire uma que não é usada.
 edi-refused-code-taken = Nada foi salvo. A conexão { $connection } tem este código, e é por ele que uma mensagem encontra o fornecedor. Confira o código com o fornecedor.
+edi-refused-folder = Nada foi salvo. O nome da pasta tem até 50 letras sem acento, números, "-" ou "_". Tire os outros caracteres.
+edi-refused-folder-taken = Nada foi salvo. A conexão { $connection } tem esta pasta, e cada uma tem a sua. Escolha outro nome.
 edi-refused-code-twice = Nada foi salvo. O código { $code } aparece duas vezes. Deixe-o em uma linha só.
 edi-refused-unknown-vendor = Nada foi salvo. Escolha o fornecedor. Se ele não está na lista, cadastre-o antes nos fornecedores.
 edi-refused-unknown-branch = Nada foi salvo. Uma das unidades não existe mais. Carregue a página de novo.
 edi-refused-unknown-connection = Nada foi salvo. A conexão não existe mais.
 edi-refused-stale = Nada foi salvo. Alguém mudou isto depois que você abriu a página. Carregue de novo e repita o que for preciso.
 edi-refused-has-messages = { $messages ->
-    [one] { $messages } mensagem veio desta conexão, por isso ela não é retirada. Desligue a conexão.
-   *[other] { $messages } mensagens vieram desta conexão, por isso ela não é retirada. Desligue a conexão.
+    [one] { $messages } mensagem veio por esta conexão ou foi por ela, por isso ela não é retirada. Desligue a conexão.
+   *[other] { $messages } mensagens vieram por esta conexão ou foram por ela, por isso ela não é retirada. Desligue a conexão.
 }
 edi-refused-file-too-large = Nada foi guardado. O arquivo tem mais de 8 MB. Peça ao fornecedor para mandar em partes.
 edi-refused-file-too-many-segments = Nada foi guardado. O arquivo é mais longo do que o que se lê de uma vez. Peça ao fornecedor para mandar em partes.
@@ -9499,6 +9628,54 @@ edi-refused-nothing-to-keep = Nada foi guardado. Cada mensagem ficou de fora:
 edi-refused-unknown-message = Nada foi salvo. A mensagem não existe mais.
 edi-refused-bad-reason = Nada foi salvo. Diga por quê, em 1 a { $most } caracteres.
 edi-refused-stands-so = Nada foi salvo. A mensagem já está nessa situação.
+edi-orders-by = Pedidos da biblioteca
+edi-orders-by-hint = O pedido é feito na página de uma cesta fechada. Comece com um teste e combine com o fornecedor quando os pedidos passam a valer.
+edi-orders-go = Pedidos por esta conexão
+edi-orders-go-no = Nenhum
+edi-orders-go-test = Como teste
+edi-orders-go-real = Para valer
+edi-order-number-is = Número do pedido
+edi-order-number-basket = O número da cesta
+edi-order-number-name = O nome da cesta
+edi-copy-sequence = Vai como sequência de cada exemplar (LSQ)
+edi-copy-sublocation = Vai como sublocalização de cada exemplar (LSL)
+edi-copy-hint = Preencha só se o fornecedor pedir, como pede quem entrega os livros prontos para a estante.
+edi-copy-nothing = Nada
+edi-copy-place-sublocation = A localização
+edi-copy-place-collection = A coleção
+edi-orders = Pedido por EDIFACT
+edi-orders-as-test = A conexão está em teste: o fornecedor não atende os pedidos.
+edi-orders-open = Para fazer o pedido, feche a cesta antes.
+edi-orders-changed = A cesta ou a conexão mudou depois do último pedido. Se você fizer outro, o fornecedor vai entender como um pedido novo: peça a ele para desconsiderar o anterior.
+edi-orders-another = Fazer outro pedido mesmo assim
+edi-orders-make = Fazer o pedido
+edi-orders-download = Baixe o arquivo e mande ao fornecedor do jeito combinado com ele. Nada é enviado daqui.
+edi-orders-made-on = Pedido { $number }, feito em { $moment }
+edi-order-waits = Espera ir para a pasta do fornecedor, na próxima rodada.
+edi-order-went = Foi para a pasta do fornecedor em { $moment }.
+edi-ordered = Pedido feito. Ele está nesta página, com o jeito de chegar ao fornecedor.
+edi-ordered-again = O pedido já tinha sido feito e nada mudou depois: é o que está na página.
+edi-ordered-unnumbered = { $count ->
+    [one] { $count } título não tem ISBN e vai pelo título e autor. Veja com o fornecedor se ele encontra.
+   *[other] { $count } títulos não têm ISBN e vão pelo título e autor. Veja com o fornecedor se ele encontra.
+}
+edi-refused-not-a-response = Nada foi aplicado. Esta mensagem não é a resposta a um pedido.
+edi-refused-is-test = Nada foi aplicado. O fornecedor marcou a mensagem como teste.
+edi-refused-applied = Nada foi salvo. A resposta já foi aplicada aos pedidos. O que for para desfazer se desfaz na cesta.
+edi-refused-not-waiting = Nada foi aplicado. A mensagem não espera mais. Faça com que volte a esperar antes.
+edi-refused-nothing-to-apply = Nada foi aplicado. Nenhuma linha da mensagem foi marcada, ou nenhuma muda um pedido. Marque pelo menos uma, ou diga que ela foi resolvida.
+edi-refused-basket-not-yours = Nada foi aplicado. Outra pessoa cuida da cesta número { $basket }. Peça a ela, ou a quem cuida de todas as cestas.
+edi-refused-orders-taken = Nada foi salvo. Os pedidos deste fornecedor já vão pela conexão { $connection }. Tire dela primeiro.
+edi-refused-no-orders-connection = Nenhum pedido foi feito. Nenhuma conexão ligada leva os pedidos deste fornecedor. Veja as conexões com fornecedores.
+edi-refused-unknown-basket = Nenhum pedido foi feito. A cesta não existe mais.
+edi-refused-not-yours = Nenhum pedido foi feito. Outra pessoa cuida desta cesta. Peça a ela, ou a quem cuida de todas as cestas.
+edi-refused-basket-open = Nenhum pedido foi feito. A cesta está aberta. Feche a cesta antes.
+edi-refused-nothing-ordered = Nenhum pedido foi feito. Nenhum título da cesta está à espera de chegar.
+edi-refused-no-own-code = Nenhum pedido foi feito. Nem a unidade que paga a cesta nem a biblioteca inteira tem código. Preencha em Códigos da biblioteca.
+edi-refused-mixed-currencies = Nenhum pedido foi feito. A cesta tem preços em mais de uma moeda. Deixe cada moeda em uma cesta.
+edi-refused-name-too-long = Nenhum pedido foi feito. O número do pedido é o nome da cesta, e ele tem mais de { $most } caracteres. Encurte o nome.
+edi-refused-name-taken = Nenhum pedido foi feito. O número do pedido é o nome da cesta, e a cesta número { $basket }, do mesmo fornecedor, tem o mesmo nome. Mude um deles.
+edi-refused-order-changed = Nenhum pedido foi feito. A cesta ou a conexão mudou depois do último pedido. Confirme que você quer outro.
 
 # The rotations of items among branches (docs/specs/circulation/rotation.md).
 rotation-title = Rodízio do acervo
@@ -13108,6 +13285,7 @@ studio-field-line-tax = Imposto
 studio-field-received-on = Recebido em
 studio-field-cancelled-on = Cancelado em
 studio-field-cancel-reason = Motivo do cancelamento
+studio-field-vendor-said = O que o fornecedor disse
 studio-field-line-claimed-on = Última reclamação em
 studio-entity-invoice = Nota fiscal
 studio-field-invoice-id = Número do registro da nota fiscal

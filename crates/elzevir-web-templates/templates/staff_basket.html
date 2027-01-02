@@ -32,6 +32,7 @@
   <div class="currency-buttons"><button type="submit">{{ t.get("basket-send-order") }}</button></div>
 </form>
 {% endif %}
+{% if let Some(edi) = edi %}{% include "staff_edi_orders.html" %}{% endif %}
 {% if let Some(lines) = lines %}
 <section class="basket-lines" aria-labelledby="basket-lines-title">
   <h2 id="basket-lines-title">{{ t.get("basket-lines") }}</h2>
@@ -40,7 +41,7 @@
   <table class="currency-table basket-line-table">
     <thead><tr><th scope="col">{{ t.get("order-line-record") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-quantity") }}</th><th scope="col">{{ t.get("order-line-fund") }}</th><th scope="col" class="currency-rate">{{ t.get("order-line-estimated") }}</th><th scope="col" class="currency-rate">{{ t.get("basket-line-total") }}</th><th scope="col">{{ t.get("order-line-status") }}</th></tr></thead>
     <tbody>
-    {% for line in lines %}<tr><th scope="row"><a href="{{ line.href }}">{{ line.title }}</a></th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ line.quantity }}</td><td data-label="{{ t.get("order-line-fund") }}">{{ line.fund }}</td><td class="currency-rate" data-label="{{ t.get("order-line-estimated") }}">{{ line.estimated }}</td><td class="currency-rate" data-label="{{ t.get("basket-line-total") }}">{{ line.total }}</td><td data-label="{{ t.get("order-line-status") }}">{{ line.status }}</td></tr>{% endfor %}
+    {% for line in lines %}<tr><th scope="row"><a href="{{ line.href }}">{{ line.title }}</a></th><td class="currency-rate" data-label="{{ t.get("order-line-quantity") }}">{{ line.quantity }}</td><td data-label="{{ t.get("order-line-fund") }}">{{ line.fund }}</td><td class="currency-rate" data-label="{{ t.get("order-line-estimated") }}">{{ line.estimated }}</td><td class="currency-rate" data-label="{{ t.get("basket-line-total") }}">{{ line.total }}</td><td data-label="{{ t.get("order-line-status") }}">{{ line.status }}{% if let Some(said) = line.vendor_said %}<div class="muted">{{ t.get_with("edi-vendor-said", "said", said) }}</div>{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>{% endif %}
   {% if let Some(totals) = totals %}

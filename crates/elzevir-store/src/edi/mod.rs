@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! EDIFACT with vendors on SQLite: the connections, the codes of the library, and the
-//! messages that were received (docs/specs/acquisitions/edifact.md, items 25 to 34).
+//! messages that were received (docs/specs/acquisitions/edifact.md, items 25 to 56).
 
+mod codes;
+pub(crate) mod exchange;
+mod invoices;
+pub(crate) mod orders;
+pub(crate) mod quotes;
 mod read;
+pub(crate) mod response;
 
+use elzevir_app::baskets::BasketId;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::edi::{
-    ConnectionDetails, Edi, EdiCommand, EdiConnection, EdiConnectionId, EdiError, EdiKind,
-    EdiMessage, EdiMessageId, EdiMessagePage, EdiOutput, EdiRefusal, FoundMessage, LeftOut,
-    MAX_CONNECTIONS, MessageSeen, OwnCode, ReceivedFile, Standing, WhyLeftOut, own_codes_mark,
+    BasketOrders, ConnectionDetails, CopyPlace, Edi, EdiCommand, EdiConnection, EdiConnectionId,
+    EdiError, EdiKind, EdiMessage, EdiMessageId, EdiMessagePage, EdiOrderId, EdiOutput, EdiRefusal,
+    Exchange, FoundMessage, InvoiceSeen, LeftOut, LibraryTerms, LineFate, MAX_CONNECTIONS,
+    MessageSeen, OrdersGo, OwnCode, Picked, QuoteSeen, ReceivedFile, Standing, ToApply, WhyLeftOut,
+    own_codes_mark,
 };
+use elzevir_app::modules::Module;
 use elzevir_app::read_mark::ReadMark;
 use elzevir_app::staff::StaffId;
 use jiff::Zoned;
@@ -36,8 +46,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EdiCommand) -> Result<WriteOutpu
     if let EdiCommand::Receive(file) = command {
         return receive(db, file, &tx.at()?).map(WriteOutput::Edi);
     }
+    // In whose name it is done is who the command comes from (item 88).
+    if let EdiCommand::Alone(command) = command {
+        return apply(tx, command);
+    }
     let output = match command.checked().map_err(refused)? {
-        EdiCommand::Connect(details) => EdiOutput::Connection(connect(db, &details)?),
+        EdiCommand::Connect(details) => {
+            let connection = connect(db, &details)?;
+            exchange::save(tx, connection, &details.alone)?;
+            EdiOutput::Connection(connection)
+        }
         EdiCommand::Change {
             connection,
             row_version,
@@ -45,6 +63,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EdiCommand) -> Result<WriteOutpu
         } => {
             connection_version(db, connection, row_version)?;
             change(db, connection, &details)?;
+            exchange::save(tx, connection, &details.alone)?;
             EdiOutput::Connection(connection)
         }
         EdiCommand::Remove {
@@ -65,6 +84,34 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EdiCommand) -> Result<WriteOutpu
             row_version,
             standing,
         } => stand(db, (message, row_version), &standing)?,
+        EdiCommand::Respond {
+            message,
+            row_version,
+            said,
+        } => response::respond(tx, (message, row_version), &said, &tx.at()?)?,
+        EdiCommand::MakeBasket {
+            message,
+            row_version,
+            picked,
+            terms,
+        } => quotes::make_basket(tx, (message, row_version), &picked, &terms)?,
+        EdiCommand::ReceiveInvoice {
+            message,
+            row_version,
+            picked,
+            received_on,
+            terms,
+        } => invoices::receive(tx, (message, row_version), (&picked, received_on), &terms)?,
+        EdiCommand::Order { basket, another } => orders::order(tx, basket, another, &tx.at()?)?,
+        EdiCommand::Alone(command) => return apply(tx, &command),
+        EdiCommand::Exchanged {
+            connection,
+            sent,
+            faults,
+        } => {
+            exchange::exchanged(db, connection, (&sent, &faults), &tx.at()?)?;
+            EdiOutput::Connection(connection)
+        }
     };
     Ok(WriteOutput::Edi(output))
 }
@@ -102,8 +149,31 @@ fn fits(
             query.query_row(others, |row| row.get(0)).optional()
         })
         .map_err(storage)?;
+    if let Some(other) = taken {
+        return Err(refused(EdiRefusal::CodeTaken(other)));
+    }
+    exchange::fits(db, &details.alone, but)?;
+    if let Some(fund) = details.delivery_fund
+        && codes::code_of_fund(db, fund).map_err(storage)?.is_none()
+    {
+        return Err(refused(EdiRefusal::UnknownFund));
+    }
+    if details.orders.go == OrdersGo::No {
+        return Ok(());
+    }
+    // One connection takes the orders of a vendor (item 37).
+    let taken: Option<String> = db
+        .prepare_cached(
+            "SELECT description FROM edi_connections
+             WHERE vendor_id = ?1 AND orders <> 'no' AND id IS NOT ?2",
+        )
+        .and_then(|mut query| {
+            let others = params![details.vendor.0, but.map(|one| one.0)];
+            query.query_row(others, |row| row.get(0)).optional()
+        })
+        .map_err(storage)?;
     match taken {
-        Some(other) => Err(refused(EdiRefusal::CodeTaken(other))),
+        Some(other) => Err(refused(EdiRefusal::OrdersTaken(other))),
         None => Ok(()),
     }
 }
@@ -119,8 +189,10 @@ fn connect(db: &Connection, details: &ConnectionDetails) -> Result<EdiConnection
     let comes = |kind| details.kinds.contains(&kind);
     db.execute_cached(
         "INSERT INTO edi_connections
-             (description, vendor_id, code, given_by, quotes, responses, invoices, is_on)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+             (description, vendor_id, code, given_by, quotes, responses, invoices, is_on,
+              orders, order_number, copy_sequence, copy_sublocation, marks_answers,
+              delivery_fund_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         params![
             details.description,
             details.vendor.0,
@@ -130,6 +202,12 @@ fn connect(db: &Connection, details: &ConnectionDetails) -> Result<EdiConnection
             comes(EdiKind::Response),
             comes(EdiKind::Invoice),
             details.on,
+            details.orders.go.stored(),
+            details.orders.number.stored(),
+            details.orders.sequence.map(CopyPlace::stored),
+            details.orders.sublocation.map(CopyPlace::stored),
+            details.orders.marks_answers,
+            details.delivery_fund.map(|fund| fund.0),
         ],
     )
     .map_err(storage)?;
@@ -142,7 +220,9 @@ fn change(db: &Connection, id: EdiConnectionId, details: &ConnectionDetails) -> 
     db.execute_cached(
         "UPDATE edi_connections
          SET description = ?2, vendor_id = ?3, code = ?4, given_by = ?5, quotes = ?6,
-             responses = ?7, invoices = ?8, is_on = ?9, row_version = row_version + 1
+             responses = ?7, invoices = ?8, is_on = ?9, orders = ?10, order_number = ?11,
+             copy_sequence = ?12, copy_sublocation = ?13, marks_answers = ?14,
+             delivery_fund_id = ?15, row_version = row_version + 1
          WHERE id = ?1",
         params![
             id.0,
@@ -154,16 +234,25 @@ fn change(db: &Connection, id: EdiConnectionId, details: &ConnectionDetails) -> 
             comes(EdiKind::Response),
             comes(EdiKind::Invoice),
             details.on,
+            details.orders.go.stored(),
+            details.orders.number.stored(),
+            details.orders.sequence.map(CopyPlace::stored),
+            details.orders.sublocation.map(CopyPlace::stored),
+            details.orders.marks_answers,
+            details.delivery_fund.map(|fund| fund.0),
         ],
     )
     .map_err(storage)?;
     Ok(())
 }
 
-/// Item 27.
+/// Items 27 and 48.
 fn remove(db: &Connection, id: EdiConnectionId) -> Result<(), Failed> {
     let messages: i64 = db
-        .prepare_cached("SELECT count(*) FROM edi_messages WHERE connection_id = ?1")
+        .prepare_cached(
+            "SELECT (SELECT count(*) FROM edi_messages WHERE connection_id = ?1)
+                  + (SELECT count(*) FROM edi_orders WHERE connection_id = ?1)",
+        )
         .and_then(|mut query| query.query_row([id.0], |row| row.get(0)))
         .map_err(storage)?;
     if messages > 0 {
@@ -332,18 +421,20 @@ fn stand(
     (id, read): (EdiMessageId, i64),
     standing: &Standing,
 ) -> Result<EdiOutput, Failed> {
-    let kept: Option<(i64, String)> = db
-        .prepare_cached("SELECT row_version, standing FROM edi_messages WHERE id = ?1")
+    let kept: Option<(i64, String, bool)> = db
+        .prepare_cached("SELECT row_version, standing, applied FROM edi_messages WHERE id = ?1")
         .and_then(|mut query| {
             query
-                .query_row([id.0], |row| Ok((row.get(0)?, row.get(1)?)))
+                .query_row([id.0], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
                 .optional()
         })
         .map_err(storage)?;
     match kept {
         None => return Err(refused(EdiRefusal::UnknownMessage)),
-        Some((version, _)) if version != read => return Err(refused(EdiRefusal::Stale)),
-        Some((_, kept)) if kept == standing.stored() => {
+        Some((version, ..)) if version != read => return Err(refused(EdiRefusal::Stale)),
+        // What was applied is not applied again (item 52).
+        Some((.., true)) => return Err(refused(EdiRefusal::Applied)),
+        Some((_, kept, _)) if kept == standing.stored() => {
             return Err(refused(EdiRefusal::StandsSo));
         }
         Some(_) => {}
@@ -359,6 +450,23 @@ fn stand(
 
 fn unavailable(error: impl std::fmt::Display) -> EdiError {
     EdiError::Unavailable(error.to_string())
+}
+
+/// What came of a command of this module.
+fn answer(
+    submitted: Result<crate::Pending<crate::ElzevirHandler>, SubmitError>,
+) -> Result<EdiOutput, EdiError> {
+    let pending = submitted.map_err(|error| match error {
+        SubmitError::Busy => EdiError::Busy,
+        SubmitError::Closed => unavailable(error),
+    })?;
+    match pending.wait() {
+        Ok(WriteOutput::Edi(output)) => Ok(output),
+        Ok(_) => Err(unavailable("another command's answer")),
+        Err(CommandFailed::Rejected(WriteRefusal::Edi(refusal))) => Err(refusal.into()),
+        Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => Err(EdiError::Denied),
+        Err(failure) => Err(unavailable(failure)),
+    }
 }
 
 impl Edi for ElzevirStore {
@@ -397,25 +505,78 @@ impl Edi for ElzevirStore {
         Ok(Some((message, seen)))
     }
 
+    fn fates(&self, id: EdiMessageId) -> Result<Vec<LineFate>, EdiError> {
+        self.readers()
+            .read(|connection| response::fates(connection, id))
+            .map_err(unavailable)
+    }
+
+    fn quote(
+        &self,
+        id: EdiMessageId,
+        actor: StaffId,
+        picked: &Picked,
+        terms: &LibraryTerms,
+    ) -> Result<Option<QuoteSeen>, EdiError> {
+        self.readers()
+            .read(|connection| quotes::seen(connection, id, actor, (picked, terms)))
+            .map_err(unavailable)
+    }
+
+    fn invoice(
+        &self,
+        id: EdiMessageId,
+        picked: &Picked,
+        terms: &LibraryTerms,
+    ) -> Result<Option<InvoiceSeen>, EdiError> {
+        self.readers()
+            .read(|connection| invoices::seen(connection, id, (picked, terms)))
+            .map_err(unavailable)
+    }
+
     fn file_of(&self, id: EdiMessageId) -> Result<Option<(String, Vec<u8>)>, EdiError> {
         let file = self.readers().read(|connection| read::file(connection, id));
         let file = file.map_err(unavailable)?;
         Ok(file.map(|file| (file.name, file.bytes)))
     }
 
-    fn change_edi(&self, actor: StaffId, command: EdiCommand) -> Result<EdiOutput, EdiError> {
-        let pending = self
-            .submit_as(actor.0, WriteCommand::Edi(command))
-            .map_err(|error| match error {
-                SubmitError::Busy => EdiError::Busy,
-                SubmitError::Closed => unavailable(error),
-            })?;
-        match pending.wait() {
-            Ok(WriteOutput::Edi(output)) => Ok(output),
-            Ok(_) => Err(unavailable("another command's answer")),
-            Err(CommandFailed::Rejected(WriteRefusal::Edi(refusal))) => Err(refusal.into()),
-            Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => Err(EdiError::Denied),
-            Err(failure) => Err(unavailable(failure)),
+    fn basket_orders(&self, basket: BasketId) -> Result<BasketOrders, EdiError> {
+        self.readers()
+            .read(|connection| orders::of_basket(connection, basket))
+            .map_err(unavailable)
+    }
+
+    fn order_file(
+        &self,
+        basket: BasketId,
+        order: EdiOrderId,
+    ) -> Result<Option<(String, Vec<u8>)>, EdiError> {
+        self.readers()
+            .read(|connection| orders::file(connection, basket, order))
+            .map_err(unavailable)
+    }
+
+    fn exchanges(&self) -> Result<Vec<Exchange>, EdiError> {
+        if !self.module_switches().is_on(Module::Edi) {
+            return Ok(Vec::new());
         }
+        self.readers()
+            .read(exchange::exchanges)
+            .map_err(unavailable)
+    }
+
+    fn to_apply(&self) -> Result<Vec<ToApply>, EdiError> {
+        if !self.module_switches().is_on(Module::Edi) {
+            return Ok(Vec::new());
+        }
+        self.readers().read(exchange::to_apply).map_err(unavailable)
+    }
+
+    fn change_edi_by_itself(&self, command: EdiCommand) -> Result<EdiOutput, EdiError> {
+        answer(self.submit(WriteCommand::Edi(command)))
+    }
+
+    fn change_edi(&self, actor: StaffId, command: EdiCommand) -> Result<EdiOutput, EdiError> {
+        answer(self.submit_as(actor.0, WriteCommand::Edi(command)))
     }
 }

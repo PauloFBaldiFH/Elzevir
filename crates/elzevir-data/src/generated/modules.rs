@@ -302,6 +302,8 @@ impl Module {
                     "/equipe/aquisicao/edi/conexoes/{connection}/historico",
                     "/equipe/aquisicao/edi/codigos",
                     "/equipe/aquisicao/edi/codigos/historico",
+                    "/equipe/aquisicao/cestas/{id}/edifact",
+                    "/equipe/aquisicao/cestas/{id}/edifact/{order}",
                 ],
                 commands: &["edi."],
                 choices: &[],

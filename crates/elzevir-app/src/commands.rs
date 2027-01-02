@@ -2073,7 +2073,15 @@ impl WriteCommand {
             // Koha: `order_manage_all` passes where `order_manage` is missing, as
             // `CanUserManageBasket` lets it; the writer then checks the basket itself
             // (orders.md, item 4).
-            Self::Baskets(_) | Self::OrderLines(_) => takes_orders(granted),
+            Self::Baskets(_)
+            | Self::OrderLines(_)
+            | Self::Edi(crate::edi::EdiCommand::Order { .. }) => takes_orders(granted),
+            // Only the server says how a round went (edifact.md, item 83), and what it does in
+            // the name of somebody takes what that person needs (item 88).
+            Self::Edi(crate::edi::EdiCommand::Exchanged { .. }) => false,
+            Self::Edi(crate::edi::EdiCommand::Alone(command)) => {
+                Self::Edi((**command).clone()).allowed(granted)
+            }
             // The same for an expected date changed from the late list (late-orders.md,
             // item 6).
             Self::LateOrders(command) if command.changes_a_delivery_date() => takes_orders(granted),
