@@ -33,7 +33,9 @@ const STAFF_EXPORT: &[u8] =
 // of each title do not count, in the audited command too, and the keys that leave them out.
 // Since the cancelled numbers (cancelled-numbers.md), the one record with `020 $z`, `022 $y` or
 // `022 $z` keeps it as a statement of the Instance, in the audited command too.
-const STAFF_EXPORT_DIGEST: &str = "44d302720691af2f";
+// Since where an Item came from (items.md, items 49 to 55), the Items keep who they came from and
+// the day of their replacement price, in the audited command too.
+const STAFF_EXPORT_DIGEST: &str = "cad3167cd83b48a2";
 
 /// Keep the commands and their order identical to `import.rs`'s
 /// `the_staff_export_imports_whole`, including one `NameCodes` command per code.
