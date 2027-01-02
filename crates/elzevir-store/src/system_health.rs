@@ -181,6 +181,17 @@ impl StoredHealth for ElzevirStore {
             .map_err(|_: rusqlite::Error| HealthUnread)
     }
 
+    fn lines_lost(&self) -> Result<u64, HealthUnread> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .prepare_cached("SELECT coalesce(max(seq), 0) - count(*) FROM audit_log")?
+                    .query_row([], |row| row.get::<_, i64>(0))
+            })
+            .map(|lost| u64::try_from(lost).unwrap_or(0))
+            .map_err(|_: rusqlite::Error| HealthUnread)
+    }
+
     fn last_change(&self) -> Result<Option<Timestamp>, HealthUnread> {
         self.readers()
             .read(|connection| {

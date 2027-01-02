@@ -3,11 +3,12 @@
 //! `[sip2]` in `elzevir.toml`, one thread per terminal connection, at most
 //! [`MAX_CONNECTIONS`] at a time.
 
+use std::collections::VecDeque;
 use std::io::{self, ErrorKind, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -18,7 +19,7 @@ use elzevir_app::sip_terminals::{
     TerminalWays, Terminator, is_payment_type,
 };
 use elzevir_app::terminal_board::TerminalBoard;
-use elzevir_sip2::{Desk, SipEvent, serve};
+use elzevir_sip2::{Desk, SipEvent, serve_telling};
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
 use rustls::{ServerConnection, StreamOwned};
@@ -29,6 +30,8 @@ use crate::sip2_tls::{Certificate, Files};
 
 /// Most terminal connections at a time; the next one is closed (spec, item 17).
 pub(crate) const MAX_CONNECTIONS: usize = 64;
+/// How many more there may be while those shown out end (item 17).
+const LEAVING: usize = 16;
 /// Inactivity that closes a connection when the configuration sets none (Koha:
 /// `client_timeout`).
 const DEFAULT_TIMEOUT: Duration = Duration::from_mins(5);
@@ -311,6 +314,32 @@ struct Doors {
     timeout: Duration,
 }
 
+/// The connections whose machine has not signed in yet, the oldest first.
+#[derive(Clone, Default)]
+struct Waiting(Arc<Mutex<VecDeque<(u64, TcpStream)>>>);
+
+impl Waiting {
+    /// Keeps the connection `number`, until its machine signs in or it ends.
+    fn enter(&self, number: u64, stream: &TcpStream) {
+        // One that cannot be kept is served all the same, and not shown out.
+        if let (Ok(mut waiting), Ok(stream)) = (self.0.lock(), stream.try_clone()) {
+            waiting.push_back((number, stream));
+        }
+    }
+
+    fn leave(&self, number: u64) {
+        if let Ok(mut waiting) = self.0.lock() {
+            waiting.retain(|(kept, _)| *kept != number);
+        }
+    }
+
+    /// Closes the oldest, so that a machine that arrives has its place; whether there was one.
+    fn show_out(&self) -> bool {
+        let oldest = self.0.lock().ok().and_then(|mut all| all.pop_front());
+        oldest.is_some_and(|(_, stream)| stream.shutdown(Shutdown::Both).is_ok())
+    }
+}
+
 fn accept(
     listener: &TcpListener,
     desk: &Desk,
@@ -318,6 +347,8 @@ fn accept(
     active: &Arc<AtomicUsize>,
     doors: &Doors,
 ) {
+    let waiting = Waiting::default();
+    let mut number = 0;
     while !stop.load(Ordering::SeqCst) {
         let (stream, peer) = match listener.accept() {
             Ok(accepted) => accepted,
@@ -330,7 +361,8 @@ fn accept(
                 continue;
             }
         };
-        if active.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
+        let now = active.load(Ordering::SeqCst);
+        if now >= MAX_CONNECTIONS + LEAVING || (now >= MAX_CONNECTIONS && !waiting.show_out()) {
             // Dropping the stream closes it without a response (spec, item 17).
             drop(stream);
             continue;
@@ -338,6 +370,9 @@ fn accept(
         active.fetch_add(1, Ordering::SeqCst);
         let (desk, stop, active) = (desk.clone(), Arc::clone(stop), Arc::clone(active));
         let doors = doors.clone();
+        number += 1;
+        waiting.enter(number, &stream);
+        let waiting_here = waiting.clone();
         let spawned = std::thread::Builder::new()
             .name("sip2-terminal".to_owned())
             .spawn({
@@ -346,12 +381,16 @@ fn accept(
                     if let Ok(mut connection) = Connection::new(stream, stop, doors, &desk.board) {
                         // A write that fails means the terminal is gone.
                         let from = Some(peer.ip().to_canonical());
-                        let _closed = serve(&mut connection, from, &desk).is_ok();
+                        let signed_in = || waiting_here.leave(number);
+                        let _closed =
+                            serve_telling(&mut connection, from, &desk, signed_in).is_ok();
                     }
+                    waiting_here.leave(number);
                     active.fetch_sub(1, Ordering::SeqCst);
                 }
             });
         if spawned.is_err() {
+            waiting.leave(number);
             active.fetch_sub(1, Ordering::SeqCst);
         }
     }

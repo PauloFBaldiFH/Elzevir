@@ -91,8 +91,9 @@ const LISTS: &[(&str, &str)] = &[
     ),
     (
         "account_lines",
-        "SELECT t.*, i.barcode AS item_barcode FROM account_lines t
+        "SELECT t.*, coalesce(i.barcode, gone.barcode) AS item_barcode FROM account_lines t
          LEFT JOIN items i ON i.id = t.item_id
+         LEFT JOIN deleted_items gone ON gone.id = t.item_id
          WHERE t.patron_id = ?1 ORDER BY t.id",
     ),
     (

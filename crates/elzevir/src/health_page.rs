@@ -4,7 +4,8 @@
 //! database, the indexes, the probe of the local health, and the disk.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use elzevir_app::oai::{self, OaiCatalog as _};
 use elzevir_app::system_health::{
@@ -69,6 +70,9 @@ impl SetUp {
     }
 }
 
+/// How often the lines of the log are counted.
+const LOG_COUNTED_EVERY: Duration = Duration::from_hours(1);
+
 /// The server, as it reads itself.
 pub(crate) struct Reader {
     /// The database.
@@ -87,6 +91,8 @@ pub(crate) struct Reader {
     pub filed: Vec<FiledName>,
     /// Whether the data directory had `elzevir.toml` when the server started.
     pub has_file: bool,
+    /// When the lines the History lost were counted, and how many.
+    pub lines_lost: Mutex<Option<(Instant, u64)>>,
 }
 
 impl Reader {
@@ -128,6 +134,20 @@ impl Reader {
             Ok(_) => false,
             Err(_) => true,
         }
+    }
+
+    /// The lines the History lost, counted once an hour: the page of Administration reads the
+    /// health each time it opens, and the log of a busy library is long.
+    fn lines_lost(&self) -> Option<u64> {
+        let mut kept = self.lines_lost.lock().ok()?;
+        if let Some((read, lost)) = *kept
+            && read.elapsed() < LOG_COUNTED_EVERY
+        {
+            return Some(lost);
+        }
+        let lost = self.store.lines_lost().ok()?;
+        *kept = Some((Instant::now(), lost));
+        Some(lost)
     }
 
     fn disk(&self) -> Option<DiskSpace> {
@@ -177,6 +197,7 @@ impl HealthReader for Reader {
                 .write_queue(today.saturating_sub((REFUSAL_DAYS - 1).days()))
                 .ok(),
             disk: self.disk(),
+            lines_lost: self.lines_lost(),
             last_change: self.store.last_change().ok().flatten(),
             zone: ServerZone {
                 name: self.time_zone.iana_name().map(str::to_owned),

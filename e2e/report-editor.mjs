@@ -36,13 +36,13 @@ db.exec("INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Sul')");
 for (const permission of [
   "see_patrons", "operate_desk", "circulation_back_office", "holds", "receive_issues",
   "all_funds", "all_orders", "invoices", "purchase_suggestions", "course_reserves",
-  "interlibrary_view", "sensitive_patron_data",
+  "interlibrary_view", "article_copies", "sensitive_patron_data",
 ]) {
   db.prepare("INSERT OR IGNORE INTO staff_permissions (staff_id, permission) SELECT id, ? FROM staff_accounts").run(permission);
 }
 db.exec("INSERT INTO circulation_policies (id, name) VALUES (31, 'Reference'), (32, 'Regular')");
 // And what belongs to a module is offered while it is on.
-db.exec("INSERT OR REPLACE INTO module_settings (module, is_on, row_version) VALUES ('course_reserves', 1, 1), ('interlibrary_loan', 1, 1)");
+db.exec("INSERT OR REPLACE INTO module_settings (module, is_on, row_version) VALUES ('course_reserves', 1, 1), ('interlibrary_loan', 1, 1), ('article_copies', 1, 1)");
 db.close();
 const servers = [];
 /** A server of that institution in one language. */

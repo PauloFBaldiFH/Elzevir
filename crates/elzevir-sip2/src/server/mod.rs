@@ -157,6 +157,20 @@ pub(crate) struct Unavailable;
 ///
 /// When writing to the connection fails.
 pub fn serve<S: Read + Write>(stream: &mut S, from: Origin, desk: &Desk) -> io::Result<()> {
+    serve_telling(stream, from, desk, || {})
+}
+
+/// [`serve`], which says when the terminal signs in.
+///
+/// # Errors
+///
+/// When writing to the connection fails.
+pub fn serve_telling<S: Read + Write>(
+    stream: &mut S,
+    from: Origin,
+    desk: &Desk,
+    mut signed_in: impl FnMut(),
+) -> io::Result<()> {
     let mut framer = Framer::default();
     let mut channel = Channel::new(Terminator::CrLf);
     let mut session: Option<Session<'_>> = None;
@@ -181,6 +195,9 @@ pub fn serve<S: Read + Write>(stream: &mut S, from: Origin, desk: &Desk) -> io::
             let terminal = session.as_ref().map(|session| session.terminal.id);
             if seat.as_ref().map(Connected::terminal) != terminal {
                 seat = terminal.map(|terminal| desk.board.connected(terminal));
+                if seat.is_some() {
+                    signed_in();
+                }
             }
             stream.write_all(&bytes)?;
             stream.flush()?;

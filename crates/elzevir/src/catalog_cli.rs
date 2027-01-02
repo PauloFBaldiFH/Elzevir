@@ -596,5 +596,13 @@ pub(crate) fn export(args: &ExportArgs) -> Result<ExitCode, String> {
             report.poorer
         );
     }
+    if report.unnumbered > 0 {
+        eprintln!(
+            "elzevir: {} of them went with no number of their own (001 and 003): say the MARC \
+             organization code of the library under Administration, Policy choices, so that \
+             whoever receives them twice knows them again",
+            report.unnumbered
+        );
+    }
     Ok(ending(report.failures.len()))
 }

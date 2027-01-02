@@ -20,7 +20,7 @@ use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_payment_methods::PaymentMethodId;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::policy_choice::ChoiceKey;
-use elzevir_domain::account::{CreditType, DebitType, PaymentKind};
+use elzevir_domain::account::{CreditType, PaymentKind};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
@@ -68,15 +68,13 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
                 amount: money(t, line.amount),
                 outstanding: money(t, line.outstanding),
                 payable: matches!(line.kind, LineKind::Debit(_)) && line.outstanding.0 > 0,
-                discountable: matches!(
-                    line.kind,
-                    LineKind::Debit(kind) if !matches!(kind, DebitType::Payout | DebitType::Void)
-                ) && line.outstanding.0 > 0,
+                discountable: line.discountable.0 > 0,
                 refundable: line.refundable.0 > 0,
                 // A sale is given back, not voided (sales.md, item 19).
                 voidable: matches!(line.kind, LineKind::Credit(kind) if kind != CreditType::Purchase)
                     && !line.void,
                 asks_if_handed: line.handed,
+                given_back: (line.given_back.0 > 0).then(|| money(t, line.given_back)),
                 receipt: matches!(line.kind, LineKind::Credit(_)),
                 receipt_number: line.receipt_number.clone(),
             }
@@ -196,8 +194,12 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
             "note" => form.note = value,
             "desk" => form.desk = value.parse().ok(),
             "send" => form.send = Some(SendId::parse(&value)?),
-            "line" if form.lines.len() < MAX_LINES_PER_PAYMENT => {
-                form.lines.push(AccountLineId(value.parse().ok()?));
+            "line" => {
+                let line = AccountLineId(value.parse().ok()?);
+                // One beyond the most is enough for the writer to refuse them.
+                if form.lines.len() <= MAX_LINES_PER_PAYMENT {
+                    form.lines.push(line);
+                }
             }
             _ => return None,
         }
@@ -480,6 +482,8 @@ async fn recorded(
 
 #[cfg(test)]
 mod tests {
+    use elzevir_domain::account::DebitType;
+
     use super::*;
 
     #[test]
