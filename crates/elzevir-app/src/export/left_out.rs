@@ -16,6 +16,7 @@ use super::{
     written_record,
 };
 use crate::catalog::{CatalogReadError, NewContribution, NewRecord, NewSubject};
+use crate::hosts::own_control_number;
 use crate::marc_mapping::marc_to_bibframe;
 
 /// What one export of a record leaves out. The BIBFRAME export has all of it.
@@ -34,6 +35,9 @@ pub struct LeftOut {
     pub edition_places: Vec<NewSubject>,
     /// Links to other Works of this catalog, which are numbers of this catalog alone.
     pub relations: usize,
+    /// Whether it goes with no number of its own (item 13a). It is no loss of what the record
+    /// says, so [`LeftOut::is_empty`] does not look at it.
+    pub unnumbered: bool,
 }
 
 impl LeftOut {
@@ -100,6 +104,8 @@ pub struct SelectionLeftOut {
     pub poorer: Vec<(InstanceId, LeftOut)>,
     /// The records that cannot be written at all.
     pub failed: Vec<InstanceId>,
+    /// How many go with no number of their own.
+    pub unnumbered: usize,
 }
 
 /// What each of `instances` loses in `format`.
@@ -116,8 +122,13 @@ pub fn left_out_of_each<S: RecordSource + ?Sized>(
     let mut of_each = SelectionLeftOut::default();
     for &instance in instances {
         match left_out_of(source, instance, format, limits) {
-            Ok(Some(left)) if !left.is_empty() => of_each.poorer.push((instance, left)),
-            Ok(_) => {}
+            Ok(Some(left)) => {
+                of_each.unnumbered += usize::from(left.unnumbered);
+                if !left.is_empty() {
+                    of_each.poorer.push((instance, left));
+                }
+            }
+            Ok(None) => {}
             Err(super::RecordExportError::Read(error)) => return Err(error),
             Err(super::RecordExportError::Failure(_)) => of_each.failed.push(instance),
         }
@@ -135,10 +146,14 @@ pub fn left_out(
     format: RecordFormat,
     limits: &Limits,
 ) -> Result<LeftOut, ExportFailure> {
+    let unnumbered = own_control_number(&record.instance.description.statements).is_none();
     if matches!(format, RecordFormat::Marc21 | RecordFormat::MarcXml)
         && goes_as_it_came(record, limits)
     {
-        return Ok(LeftOut::default());
+        return Ok(LeftOut {
+            unnumbered,
+            ..LeftOut::default()
+        });
     }
     let (written, as_marc21) = match format {
         RecordFormat::Marc21 | RecordFormat::MarcXml => {
@@ -168,6 +183,7 @@ pub fn left_out(
         edition_contributions: Vec::new(),
         edition_places: Vec::new(),
         relations: record.relations.len(),
+        unnumbered,
     })
 }
 
@@ -198,6 +214,9 @@ struct Sent {
     texts: Vec<String>,
     /// Every coded value and class that reading the file back gives.
     codes: Vec<(String, String)>,
+    /// The days of the record itself that reading the file back gives. They go in control
+    /// fields (`005` and `008`), which have no subfields.
+    days: Vec<String>,
 }
 
 impl Sent {
@@ -219,7 +238,23 @@ impl Sent {
                 .iter()
                 .for_each(|statement| codes_of(statement, &mut codes));
         }
-        Self { texts, codes }
+        let days = back
+            .instance
+            .description
+            .statements
+            .iter()
+            .filter_map(|statement| match &statement.value {
+                Value::Resource(admin) if statement.property == "adminMetadata" => Some(admin),
+                _ => None,
+            })
+            .flat_map(|admin| &admin.statements)
+            .filter(|inner| matches!(inner.property.as_str(), "creationDate" | "changeDate"))
+            .filter_map(|inner| match &inner.value {
+                Value::Literal { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        Self { texts, codes, days }
     }
 
     /// The classes and statements of `wanted` that did not go.
@@ -252,7 +287,9 @@ impl Sent {
     /// record of this catalog says nothing outside it.
     fn has(&self, value: &Value) -> bool {
         match value {
-            Value::Literal { text, .. } | Value::Iri(text) => self.says(text),
+            Value::Literal { text, .. } | Value::Iri(text) => {
+                self.days.contains(text) || self.says(text)
+            }
             Value::Concept { scheme, code } => self
                 .codes
                 .iter()

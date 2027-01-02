@@ -13,6 +13,7 @@
 use elzevir_data::vocabulary;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{Description, Resource, Statement, Value};
+use jiff::civil::Date;
 
 use super::{Marc, text};
 use crate::host_editing::numbered;
@@ -108,6 +109,32 @@ pub fn sign(description: &mut Description, code: &str) {
     }
     if !signed(&admin.statements) {
         admin.statements.push(maker());
+    }
+}
+
+/// Says in the administrative metadata of a record made here the day it was made, which goes
+/// in `008/00-05` (docs/specs/catalog/authority-export.md, item 4c). A day the record already
+/// says stays.
+pub fn entered(description: &mut Description, day: Date) {
+    let made = || literal("creationDate", day.to_string());
+    let own = description
+        .statements
+        .iter_mut()
+        .find_map(|statement| match &mut statement.value {
+            Value::Resource(admin) if statement.property == "adminMetadata" => Some(admin),
+            _ => None,
+        });
+    match own {
+        None => {
+            let admin = resource("adminMetadata", "AdminMetadata", None, vec![made()]);
+            description.statements.push(admin);
+        }
+        Some(admin)
+            if admin
+                .statements
+                .iter()
+                .any(|s| s.property == "creationDate") => {}
+        Some(admin) => admin.statements.push(made()),
     }
 }
 

@@ -55,12 +55,15 @@ async fn note(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<
     })
     .await;
     let t = &state.inner.i18n;
+    let mut unnumbered = false;
     let lines = read.ok().and_then(|each| {
         let lines: Option<Vec<_>> = each
             .into_iter()
             .zip(FORMATS)
             .map(|(left, (_, name, label))| {
-                let rows = rows(t, &left.ok().flatten()?);
+                let left = left.ok().flatten()?;
+                unnumbered |= left.unnumbered;
+                let rows = rows(t, &left);
                 Some((
                     count_line(t, label, &rows),
                     format!("{PAGE}?instancia={id}&format={name}"),
@@ -71,7 +74,11 @@ async fn note(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<
         lines
     });
     match lines {
-        Some(lines) => render(&MarcLeftOutNote { t, lines }),
+        Some(lines) => render(&MarcLeftOutNote {
+            t,
+            lines,
+            unnumbered,
+        }),
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -139,6 +146,7 @@ struct Read {
     checked: usize,
     poorer: Vec<Named>,
     failed: Vec<InstanceId>,
+    unnumbered: usize,
 }
 
 fn read(state: &AppState, asked: &Asked) -> Result<Read, CatalogReadError> {
@@ -166,6 +174,7 @@ fn read(state: &AppState, asked: &Asked) -> Result<Read, CatalogReadError> {
         checked: instances.len(),
         poorer,
         failed: left.failed,
+        unnumbered: left.unnumbered,
     })
 }
 
@@ -229,6 +238,10 @@ async fn page(
         failed: (!read.failed.is_empty()).then(|| {
             let numbers: Vec<String> = read.failed.iter().map(|id| id.0.to_string()).collect();
             t.get_with("marc-left-out-failed", "records", &numbers.join(", "))
+        }),
+        unnumbered: (read.unnumbered > 0).then(|| {
+            let records = [("records", count(read.unnumbered))];
+            t.get_numbers("marc-left-out-unnumbered", &records)
         }),
         records: read
             .poorer

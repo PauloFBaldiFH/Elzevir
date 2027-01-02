@@ -83,6 +83,7 @@ fn well() -> ServerHealth {
             database: 2_000_000,
             uncleaned: false,
         }),
+        lines_lost: Some(0),
         last_change: Some(at("2026-12-24T11:59:00Z")),
         zone: ServerZone {
             name: Some("America/Sao_Paulo".to_owned()),
@@ -131,6 +132,22 @@ fn a_database_that_waits_to_be_cleaned_is_told_and_is_no_failure() {
     };
     assert!(waits(true));
     assert!(!waits(false));
+}
+
+/// The row of the History is there only when lines are missing (item 12d).
+#[test]
+fn a_history_that_lost_lines_is_told_and_a_whole_one_takes_no_room() {
+    let t = I18n::english().unwrap();
+    let shown = |lost| {
+        let server = ServerHealth {
+            lines_lost: lost,
+            ..well()
+        };
+        trail(&t, &server).map(|part| part.troubles.join(" "))
+    };
+    assert_eq!(shown(Some(0)), None);
+    assert!(shown(Some(2)).unwrap().starts_with("2 lines are missing."));
+    assert!(shown(None).is_some());
 }
 
 #[test]

@@ -198,6 +198,13 @@ pub trait StoredHealth: Send + Sync {
     /// When storage cannot be read.
     fn channel_notices(&self, since: Date) -> Result<Vec<ChannelNotices>, HealthUnread>;
 
+    /// How many lines the History lost: numbers below its last one that no line has.
+    ///
+    /// # Errors
+    ///
+    /// When storage cannot be read.
+    fn lines_lost(&self) -> Result<u64, HealthUnread>;
+
     /// When the last change was recorded.
     ///
     /// # Errors
@@ -326,6 +333,8 @@ pub struct ServerHealth {
     pub queue: Option<WriteQueue>,
     /// The disk.
     pub disk: Option<DiskSpace>,
+    /// How many lines the History lost (item 12d).
+    pub lines_lost: Option<u64>,
     /// When the last change was recorded.
     pub last_change: Option<Timestamp>,
     /// The time zone the library's days follow.
@@ -635,6 +644,7 @@ mod tests {
     fn a_record_from_the_future_says_the_clock_is_behind() {
         let health = |last: Option<&str>| ServerHealth {
             names_gone: None,
+            lines_lost: None,
             has_file: true,
             has_certificates: true,
             search: None,

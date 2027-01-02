@@ -269,3 +269,19 @@ fn what_a_full_queue_refused_is_exactly_what_was_not_recorded() {
         Refusals::default()
     );
 }
+
+/// Nothing in Elzevir deletes a line of the log, so a number that is missing was deleted from
+/// outside (system-health.md, item 12d).
+#[test]
+fn a_line_deleted_from_the_log_by_hand_is_counted() {
+    let library = Library::new();
+    library.write(
+        "INSERT INTO audit_log (kind, command) VALUES ('a', '{}'), ('b', '{}'), ('c', '{}');",
+    );
+    assert_eq!(library.store.lines_lost().unwrap(), 0);
+    library.write(
+        "PRAGMA foreign_keys = OFF;
+         DELETE FROM audit_log WHERE kind = 'b';",
+    );
+    assert_eq!(library.store.lines_lost().unwrap(), 1);
+}
