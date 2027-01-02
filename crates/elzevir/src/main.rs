@@ -11,6 +11,7 @@ mod addresses;
 mod admin;
 mod age_run;
 mod as_owner;
+mod authority_accents_cli;
 mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
@@ -309,6 +310,9 @@ enum Command {
     Export(catalog_cli::ExportArgs),
     /// Exports the authority file as MARC21 authority records (ISO 2709 or MARCXML).
     ExportAuthorities(authority_export_cli::ExportAuthoritiesArgs),
+    /// Joins the names and subjects written twice because of the form of their accents, after
+    /// showing the list and making a backup
+    JoinAuthorities(authority_accents_cli::JoinAuthoritiesArgs),
     /// Names branches, item types, locations and collections as a Koha names them.
     KohaCodes(koha_codes::KohaCodesArgs),
     /// Asks the library's servers of records (SRU and Z39.50), to check them before cataloguing.
@@ -479,6 +483,7 @@ fn main() -> ExitCode {
         Command::ImportModel { tsv } => import_batch_cli::model(tsv),
         Command::StartingServers(args) => starting_servers_cli::run(args),
         Command::Export(args) => catalog_cli::export(&args).map(|code| ending = code),
+        Command::JoinAuthorities(args) => authority_accents_cli::run(args),
         Command::ExportAuthorities(args) => {
             authority_export_cli::run(&args).map(|code| ending = code)
         }
