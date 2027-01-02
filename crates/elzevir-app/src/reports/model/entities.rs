@@ -214,6 +214,13 @@ pub(super) static ITEM: Entity = Entity {
         .column("not_for_loan")
         .optional(),
         Field::new("restricted", "item-batches-field-restricted", Kind::YesNo),
+        Field::new(
+            "restricted_status",
+            "studio-field-restricted-status",
+            status("restricted"),
+        )
+        .column("restricted")
+        .optional(),
         Field::new("public_note", "item-batches-field-public_note", Kind::Text)
             .from(Source::Note(NoteOf::Public)),
         // Staff read it in the form of the Item, which only catalogers open.

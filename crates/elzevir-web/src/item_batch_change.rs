@@ -159,13 +159,14 @@ fn asks_the_desk(pairs: &Pairs) -> bool {
         })
 }
 
-/// The kind of status a column changes; restricted has no names in Elzevir yet.
+/// The kind of status a column changes.
 const fn status_kind(column: ListColumn) -> Option<StatusKind> {
     match column {
         ListColumn::Lost => Some(StatusKind::Lost),
         ListColumn::Damaged => Some(StatusKind::Damaged),
         ListColumn::Withdrawn => Some(StatusKind::Withdrawn),
         ListColumn::NotForLoan => Some(StatusKind::NotForLoan),
+        ListColumn::Restricted => Some(StatusKind::Restricted),
         _ => None,
     }
 }
@@ -437,13 +438,10 @@ pub(crate) fn form_of(
 }
 
 /// The numbers a status offers (item 15): None (0), each number the library named, and
-/// the generic first number; restricted offers 0 and 1 with its generic name.
+/// the generic first number.
 fn status_options(t: &I18n, names: &[StatusName], column: ListColumn) -> Vec<(i64, String)> {
     let Some(kind) = status_kind(column) else {
-        return vec![
-            (0, t.get("item-status-none")),
-            (1, format!("{} (1)", t.get("item-status-restricted"))),
-        ];
+        return Vec::new();
     };
     let mut numbers: Vec<i64> = std::iter::once(0)
         .chain(

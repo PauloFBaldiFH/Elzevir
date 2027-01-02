@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The names of Koha's status numbers (the authorised values `LOST`, `DAMAGED`,
-//! `WITHDRAWN` and `NOT_LOAN`) and the moment each Item took its status, read for the
+//! `WITHDRAWN`, `NOT_LOAN` and `RESTRICTED`) and the moment each Item took its status, read for the
 //! migration (docs/specs/circulation/lost-items.md, items 17 and 18). Koha's category
 //! codes stay at this edge.
 
@@ -19,13 +19,14 @@ pub const STATUS_DATES_PER_COMMAND: usize = 5_000;
 
 /// The kind of status each authorised value category names.
 ///
-/// Koha: `items.itemlost`, `damaged`, `withdrawn` and `notforloan` take their names from
-/// these categories (`Koha::Item::_status`, `C4::Items`).
-const CATEGORIES: [(&str, StatusKind); 4] = [
+/// Koha: `items.itemlost`, `damaged`, `withdrawn`, `notforloan` and `restricted` take
+/// their names from these categories (`Koha::Item::_status`, `C4::Items`).
+const CATEGORIES: [(&str, StatusKind); 5] = [
     ("LOST", StatusKind::Lost),
     ("DAMAGED", StatusKind::Damaged),
     ("WITHDRAWN", StatusKind::Withdrawn),
     ("NOT_LOAN", StatusKind::NotForLoan),
+    ("RESTRICTED", StatusKind::Restricted),
 ];
 
 /// The name of a status number.

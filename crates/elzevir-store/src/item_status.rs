@@ -48,6 +48,7 @@ const fn columns(kind: StatusKind) -> (&'static str, &'static str) {
         StatusKind::Damaged => ("damaged", "damaged_on"),
         StatusKind::Withdrawn => ("withdrawn", "withdrawn_on"),
         StatusKind::NotForLoan => ("not_for_loan", "not_for_loan"),
+        StatusKind::Restricted => ("restricted", "restricted"),
     }
 }
 

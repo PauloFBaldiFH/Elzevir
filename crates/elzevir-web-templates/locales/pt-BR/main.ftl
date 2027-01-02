@@ -13179,6 +13179,7 @@ studio-field-damaged-on = Danificado desde
 studio-field-withdrawn-status = Situação de baixa
 studio-field-withdrawn-on = Baixado desde
 studio-field-not-for-loan-status = Motivo de não circular
+studio-field-restricted-status = Motivo da restrição
 studio-field-classification-scheme = Esquema de classificação
 studio-entity-hub = Hub
 studio-entity-agent = Agente

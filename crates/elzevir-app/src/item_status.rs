@@ -24,11 +24,22 @@ pub enum StatusKind {
     Withdrawn,
     /// Not for loan (Koha: `notforloan`, `NOT_LOAN`); named here, changed in the catalog.
     NotForLoan,
+    /// Restricted (Koha: `restricted`, `RESTRICTED`); named here, changed in the catalog.
+    Restricted,
 }
 
 impl StatusKind {
     /// Every kind, in the order the pages list them.
-    pub const ALL: [Self; 4] = [Self::Lost, Self::Damaged, Self::Withdrawn, Self::NotForLoan];
+    pub const ALL: [Self; 5] = [
+        Self::Lost,
+        Self::Damaged,
+        Self::Withdrawn,
+        Self::NotForLoan,
+        Self::Restricted,
+    ];
+
+    /// The kinds that an inventory counts by and that a rule of renewal names, as in Koha.
+    pub const IN_RULES: [Self; 4] = [Self::Lost, Self::Damaged, Self::Withdrawn, Self::NotForLoan];
 
     /// The kinds the desk changes (item 3).
     pub const AT_THE_DESK: [Self; 3] = [Self::Lost, Self::Damaged, Self::Withdrawn];
@@ -41,6 +52,7 @@ impl StatusKind {
             Self::Damaged => "damaged",
             Self::Withdrawn => "withdrawn",
             Self::NotForLoan => "not_for_loan",
+            Self::Restricted => "restricted",
         }
     }
 
@@ -81,7 +93,7 @@ pub enum StatusNameChange {
 pub struct ItemStatusChange {
     /// The Item.
     pub item: ItemId,
-    /// Which status; never [`StatusKind::NotForLoan`].
+    /// Which status; one of [`StatusKind::AT_THE_DESK`].
     pub kind: StatusKind,
     /// The number the page showed, so that a change made meanwhile is not lost.
     pub from: i64,
@@ -283,7 +295,8 @@ pub fn checked_name(change: &StatusNameChange) -> Result<StatusNameChange, ItemS
 ///
 /// [`ItemStatusRefusal::BadNumber`].
 pub fn checked_change(change: &ItemStatusChange) -> Result<(), ItemStatusRefusal> {
-    if change.kind == StatusKind::NotForLoan || !(0..=MAX_STATUS_NUMBER).contains(&change.to) {
+    let at_the_desk = StatusKind::AT_THE_DESK.contains(&change.kind);
+    if !at_the_desk || !(0..=MAX_STATUS_NUMBER).contains(&change.to) {
         return Err(ItemStatusRefusal::BadNumber);
     }
     if change.price.is_some_and(|price| price.0 <= 0) {
@@ -474,10 +487,12 @@ mod tests {
                 Err(ItemStatusRefusal::BadNumber)
             );
         }
-        assert_eq!(
-            checked_change(&change(StatusKind::NotForLoan, 1)),
-            Err(ItemStatusRefusal::BadNumber)
-        );
+        for named_only in [StatusKind::NotForLoan, StatusKind::Restricted] {
+            assert_eq!(
+                checked_change(&change(named_only, 1)),
+                Err(ItemStatusRefusal::BadNumber)
+            );
+        }
     }
 
     #[test]

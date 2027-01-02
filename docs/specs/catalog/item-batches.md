@@ -48,7 +48,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 
 ### Statuses (part a2)
 
-15. The form offers the five statuses of an Item (not for loan, damaged, lost, withdrawn and restricted), each with "No change", 0 or the named numbers ([lost items](../circulation/lost-items.md), item 2). Restricted has no names in Elzevir yet, so it offers 0 and 1 with its generic name. The command takes numbers from 0 to 99, as the desk does.
+15. The form offers the five statuses of an Item (not for loan, damaged, lost, withdrawn and restricted), each with "No change", 0 or the named numbers ([lost items](../circulation/lost-items.md), item 2). A kind that the library named nothing of offers 0 and 1 with its generic name. The command takes numbers from 0 to 99, as the desk does.
 16. Statuses change by the rules of [lost items](../circulation/lost-items.md), items 4 to 8, run once per Item, as the desk does. Koha's batch modification calls `LostItem` with `batchmod`, which is in `MarkLostItemsAsReturned` by default:
     - marking lost an Item on loan charges the patron and ends the loan;
     - an open transfer is cancelled;

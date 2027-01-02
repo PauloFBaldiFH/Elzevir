@@ -55,6 +55,7 @@ pub(crate) const fn generic_key(kind: StatusKind) -> &'static str {
         StatusKind::Damaged => "item-status-damaged",
         StatusKind::Withdrawn => "item-status-withdrawn",
         StatusKind::NotForLoan => "item-status-not-for-loan",
+        StatusKind::Restricted => "item-status-restricted",
     }
 }
 

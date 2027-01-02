@@ -1,3 +1,15 @@
+-- Undo migration 547 (names for the numbers of "restricted").
+CREATE TABLE item_status_names_before (
+    kind   TEXT NOT NULL CHECK (kind IN ('lost', 'damaged', 'withdrawn', 'not_for_loan')),
+    number INTEGER NOT NULL CHECK (number BETWEEN 1 AND 99),
+    label  TEXT NOT NULL,
+    PRIMARY KEY (kind, number),
+    UNIQUE (kind, label)
+) STRICT;
+INSERT INTO item_status_names_before
+    SELECT kind, number, label FROM item_status_names WHERE kind <> 'restricted';
+DROP TABLE item_status_names;
+ALTER TABLE item_status_names_before RENAME TO item_status_names;
 -- Undo migration 546 (where the staff took Items for some days).
 DROP TABLE item_temporary_places;
 -- Undo migration 545 (the rules for MARC files of orders).
