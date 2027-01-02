@@ -100,13 +100,20 @@ class Destination(BaseHTTPRequestHandler):
         if self.server.deny_method == self.command:
             self.send_error(403)
             return
+        if self.path == "/":
+            # The folder itself, which `storage configure` asks for before it saves.
+            self.multistatus("<resourcetype><collection/></resourcetype>")
+            return
         obj, label = self.server.objects.get(self.path), self.server.labels.get(self.path)
         if not label and (not obj or not obj.exists()):
             self.send_error(404)
             return
         length = len(label) if label else obj.stat().st_size
+        self.multistatus(f"<resourcetype/><getcontentlength>{length}</getcontentlength>")
+
+    def multistatus(self, properties):
         body = (f'<multistatus xmlns="DAV:"><response><href>{self.path}</href>'
-                f'<propstat><prop><getlastmodified>Sun, 01 May 2022 06:39:47 GMT</getlastmodified><resourcetype/><getcontentlength>{length}</getcontentlength></prop>'
+                f'<propstat><prop><getlastmodified>Sun, 01 May 2022 06:39:47 GMT</getlastmodified>{properties}</prop>'
                 '<status>HTTP/1.1 200 OK</status></propstat></response></multistatus>')
         self.send_response(207)
         self.send_header("Content-Length", str(len(body.encode())))
@@ -156,7 +163,8 @@ def configure(binary, data, url, env):
                            "--endpoint", url, "--username", "library"], env)
     try:
         assert select.select([fd], [], [], 10)[0]
-        assert b"password" in os.read(fd, 1024).lower()
+        asked = os.read(fd, 1024).lower()
+        assert b"password" in asked, asked
         os.write(fd, b"fixture-password\n")
         # Keep the controlling terminal open until the password has been read.
         for _ in range(100):
