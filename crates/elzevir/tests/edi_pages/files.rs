@@ -7,10 +7,10 @@ use std::time::{Duration, SystemTime};
 
 use super::*;
 
-const TASKS: &str = "/equipe/admin/tarefas";
+pub(super) const TASKS: &str = "/equipe/admin/tarefas";
 
 /// Puts a file in the folder of the vendor, as one that came a while ago.
-fn puts(folder: &Path, name: &str, text: &str) {
+pub(super) fn puts(folder: &Path, name: &str, text: &str) {
     let path = folder.join("in").join(name);
     std::fs::write(&path, text).unwrap();
     let ago = SystemTime::now() - Duration::from_mins(5);
@@ -22,7 +22,7 @@ fn puts(folder: &Path, name: &str, text: &str) {
         .unwrap();
 }
 
-fn names(folder: &Path) -> Vec<String> {
+pub(super) fn names(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(folder)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())

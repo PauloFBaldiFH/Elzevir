@@ -11,6 +11,8 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>{{ t.get("edi-file") }} <input type="file" name="arquivo" required autofocus aria-describedby="edi-file-hint"></label>
   <p class="form-hint" id="edi-file-hint">{{ t.get("edi-file-hint") }}</p>
+  {% if !senders.is_empty() %}<label>{{ t.get("edi-file-of") }} <select name="conexao" aria-describedby="edi-file-of-hint"><option value="">{{ t.get("edi-file-says") }}</option>{% for one in senders %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <p class="form-hint" id="edi-file-of-hint">{{ t.get("edi-file-of-hint") }}</p>{% endif %}
   <div class="form-actions"><button type="submit">{{ t.get("edi-receive") }}</button></div>
 </form>{% endif %}
 <nav class="duplicate-pages" aria-label="{{ t.get("edi-standing") }}">{% for tab in tabs %}<a href="{{ tab.href }}"{% if tab.here %} aria-current="page"{% endif %}>{{ tab.name }}</a>{% endfor %}</nav>

@@ -7,8 +7,8 @@ use std::sync::Arc;
 use axum::response::Response;
 use elzevir_app::edi::{
     Asks, Edi, EdiCommand, EdiError, EdiKind, EdiMessage, EdiMessageId, EdiOutput, InvoiceSeen,
-    InvoicedLine, LibraryTerms, LineFate, LineTrouble, Made, Picked, QuoteSeen, QuotedLine,
-    QuotedTitle, Standing,
+    InvoicedLine, LibraryTerms, LineFate, LineTrouble, Made, MarcTerms, Picked, QuoteSeen,
+    QuotedLine, QuotedTitle, SharedMarcTerms, Standing,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -87,6 +87,10 @@ pub(super) async fn terms(state: &AppState) -> Result<LibraryTerms, Box<Response
         rounding: state.technical().price_rounding().value,
         item_status: state.inner.config.receipt_item_statuses.received,
         today: crate::patrons::today(state),
+        marc: SharedMarcTerms::new(MarcTerms {
+            mapping: state.inner.config.marc_order.clone(),
+            mark: crate::budgets::decimal_mark(&state.inner.i18n),
+        }),
     })
 }
 
@@ -205,14 +209,19 @@ fn quoted(t: &I18n, line: &QuotedLine) -> (Vec<String>, Option<InstanceId>) {
             if record.is_none() {
                 said.push(t.get("edi-quote-record-made"));
             }
-            said.extend(orders.iter().map(|order| {
-                t.get_texts(
+            said.extend(orders.iter().flat_map(|order| {
+                let price = (order.price).map(|price| {
+                    let price = crate::budgets::amount_text(t, price);
+                    t.get_with("edi-quote-price", "price", &price)
+                });
+                let copies = t.get_texts(
                     "edi-quote-orders",
                     &[
                         ("copies", &order.copies.to_string()),
                         ("fund", &order.fund_code),
                     ],
-                )
+                );
+                [Some(copies), price].into_iter().flatten()
             }));
         }
         Err(trouble) => said.push(words::line_trouble(t, trouble)),
@@ -260,12 +269,21 @@ pub(super) fn troubles(t: &I18n, plan: &Plan) -> Vec<String> {
                     &[("name", &quote.name), ("basket", &other.0.to_string())],
                 )
             }))
+            .chain(quote.no_rule.then(|| t.get("edi-quote-no-rule")))
             .collect(),
         Plan::Invoice(invoice) => (invoice.bad_currency.as_deref().map(bad))
             .into_iter()
             .chain((!invoice.counts).then(|| t.get("edi-refused-not-an-invoice")))
             .chain((invoice.namesake.is_some()).then(|| t.get("edi-invoice-namesake")))
             .collect(),
+    }
+}
+
+/// The rule that takes a MARC file, for the facts of its page.
+pub(super) fn rule(plan: &Plan) -> Option<&str> {
+    match plan {
+        Plan::Quote(quote) => quote.rule.as_deref(),
+        Plan::Nothing | Plan::Response(_) | Plan::Invoice(_) => None,
     }
 }
 

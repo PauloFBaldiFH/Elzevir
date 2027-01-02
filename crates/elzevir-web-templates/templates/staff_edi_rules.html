@@ -1,0 +1,44 @@
+{# The rules for the MARC files of a connection (docs/specs/acquisitions/order-files.md, items 7 to 9). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("edi-rules") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="{{ connection }}">{{ description }}</a></p>
+<h1 tabindex="-1">{{ t.get("edi-rules") }}</h1>
+<p class="form-hint">{{ t.get("edi-rules-hint") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if no_quotes %}<p class="codes-alert">{{ t.get("edi-rules-no-quotes") }}</p>{% endif %}
+<p class="muted"><span>{{ total }}</span>{% if !rows.is_empty() %} · <span data-order>{{ t.get("list-order-edi-rules") }}</span>{% endif %}</p>
+{% if !rows.is_empty() %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("edi-description") }}</th><th scope="col">{{ t.get("edi-rule-takes") }}</th><th scope="col">{{ t.get("edi-rule-fund") }}</th><th scope="col">{{ t.get("edi-rule-name") }}</th><th scope="col">{{ t.get("edi-rule-finds") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}"{% if row.here %} aria-current="true"{% endif %}>{{ row.description }}</a></th><td>{{ row.takes }}</td><td>{{ row.fund }}</td><td>{{ row.name }}</td><td>{{ row.finds }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+<section aria-labelledby="edi-rule-form"><h2 id="edi-rule-form">{% if rule.is_some() %}{{ t.get("edi-rule-change") }}{% else %}{{ t.get("edi-rule-new") }}{% endif %}</h2>
+<form method="post" action="{{ action }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  {% if let Some(rule) = rule %}<input type="hidden" name="regra" value="{{ rule }}">{% endif %}
+  <label>{{ t.get("edi-description") }} <input type="text" name="descricao" value="{{ name }}" maxlength="100" required autofocus></label>
+  <fieldset><legend>{{ t.get("edi-rule-takes") }}</legend>
+  <p class="form-hint" id="edi-rule-takes-hint">{{ t.get("edi-rule-takes-hint") }}</p>
+  <label>{{ t.get("edi-rule-field") }} <input type="text" name="campo" value="{{ field }}" maxlength="5" spellcheck="false" aria-describedby="edi-rule-takes-hint"></label>
+  <label>{{ t.get("edi-rule-value") }} <input type="text" name="valor" value="{{ value }}" maxlength="200" spellcheck="false" aria-describedby="edi-rule-takes-hint"></label></fieldset>
+  <label>{{ t.get("edi-rule-fund") }} <select name="fundo" aria-describedby="edi-rule-fund-hint"><option value="">{{ t.get("edi-rule-fund-none") }}</option>{% for group in funds %}<optgroup label="{{ group.budget }}">{% for one in group.choices %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+  <p class="form-hint" id="edi-rule-fund-hint">{{ t.get("edi-rule-fund-hint") }}</p>
+  <label>{{ t.get("edi-rule-name-field") }} <input type="text" name="nome" value="{{ name_field }}" maxlength="5" spellcheck="false" aria-describedby="edi-rule-name-hint"></label>
+  <p class="form-hint" id="edi-rule-name-hint">{{ t.get("edi-rule-name-hint") }}</p>
+  <label>{{ t.get("edi-rule-finds") }} <select name="acha" aria-describedby="edi-rule-finds-hint">{% for one in finds %}<option value="{{ one.value }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <p class="form-hint" id="edi-rule-finds-hint">{{ t.get("edi-rule-finds-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("cash-registers-save") }}</button>{% if rule.is_some() %} <a href="{{ action }}">{{ t.get("edi-rule-another") }}</a>{% endif %}</div>
+</form></section>
+{% if let Some(rule) = rule %}<details><summary>{{ t.get("edi-rule-remove") }}</summary>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <input type="hidden" name="regra" value="{{ rule }}">
+  <p>{{ t.get("edi-rule-removing") }}</p>
+  <button type="submit" name="acao" value="remover" class="danger">{{ t.get("edi-connection-remove-confirm") }}</button>
+</form></details>{% endif %}
+</div>
+{% endblock %}

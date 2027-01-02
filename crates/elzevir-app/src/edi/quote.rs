@@ -10,6 +10,7 @@ use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{MAX_LINE_NOTE, MAX_QUANTITY};
+use elzevir_domain::acquisitions::rate::Discount;
 use elzevir_domain::acquisitions::receipt::ItemStatusChange;
 use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::barcode::AutoBarcode;
@@ -18,7 +19,9 @@ use elzevir_edifact::{Copy, CopyFact, Line, NoteSubject, read};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use super::{RecordTrouble, SharedMarcTerms};
 use crate::baskets::BasketId;
+use crate::catalog::NewRecord;
 use crate::order_record::{MAX_SHORT_CHARS, ShortRecord};
 
 /// What is said of a copy, in the codes that the library and the vendor agreed on (item 63).
@@ -40,6 +43,12 @@ pub struct CopyAsked {
     pub barcode: String,
     /// The rotation it goes on.
     pub rotation: String,
+    /// The branch it is at, when it is another. Only a MARC file says it, and what follows.
+    pub holding: String,
+    /// Its number among the copies.
+    pub number: String,
+    /// What it costs.
+    pub price: Option<Amount>,
 }
 
 impl CopyAsked {
@@ -65,6 +74,7 @@ impl CopyAsked {
                 .to_owned(),
             barcode: text(CopyFact::Barcode),
             rotation: text(CopyFact::RotationPlan),
+            ..Self::default()
         }
     }
 }
@@ -116,11 +126,44 @@ fn as_the_one_before(mut copies: Vec<CopyAsked>) -> Vec<CopyAsked> {
     copies
 }
 
+/// What a line says of its title, for a record of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LineRecord {
+    /// In the few fields of EDIFACT.
+    Short(ShortRecord),
+    /// A whole record of a MARC file.
+    Whole(Box<NewRecord>),
+    /// A record that cannot be read.
+    Unread,
+}
+
+impl LineRecord {
+    /// The title; empty when it says none.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        match self {
+            Self::Short(short) => &short.title,
+            Self::Whole(record) => &record.work_title,
+            Self::Unread => "",
+        }
+    }
+
+    /// The record to make; `None` when it makes none.
+    #[must_use]
+    pub fn record(&self) -> Option<Box<NewRecord>> {
+        match self {
+            Self::Short(short) => short.record().ok().map(Box::new),
+            Self::Whole(record) => Some(record.clone()),
+            Self::Unread => None,
+        }
+    }
+}
+
 /// A line of a quote, as it was read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuoteLine {
     /// What it says of the title, for a record of it.
-    pub record: ShortRecord,
+    pub record: LineRecord,
     /// The numbers to look for the title by: the ISBNs in thirteen digits, then the others.
     pub numbers: Vec<String>,
     /// How many copies.
@@ -137,6 +180,15 @@ pub struct QuoteLine {
     pub vendor_note: String,
     /// What the vendor calls the line (item 66).
     pub vendor_ref: VendorRef,
+    /// The replacement price, which only a MARC file says.
+    pub replacement: Option<Amount>,
+    /// The discount, likewise; that of the vendor when it does not.
+    pub discount: Option<Discount>,
+    /// It is a record of a MARC file, whose unit price is its price less the discount and
+    /// whose copies have the barcodes they say (orders.md, item 15).
+    pub of_file: bool,
+    /// Why it cannot be ordered, whatever is picked.
+    pub trouble: Option<LineTrouble>,
 }
 
 /// What a vendor calls a line of a quote, which goes back to it in the order (item 66).
@@ -238,7 +290,7 @@ impl QuoteLine {
         });
         let (qualifier, number) = called.unwrap_or_default();
         Self {
-            record: ShortRecord {
+            record: LineRecord::Short(ShortRecord {
                 title: short("050"),
                 author,
                 isbn: isbn.map(|isbn| (*isbn).to_owned()).unwrap_or_default(),
@@ -248,7 +300,7 @@ impl QuoteLine {
                 edition: short("100"),
                 series: short("190"),
                 content: None,
-            },
+            }),
             numbers,
             quantity,
             copies: copies_asked(line, quantity.min(MAX_QUANTITY)).map(as_the_one_before),
@@ -264,12 +316,16 @@ impl QuoteLine {
                     .map(|one| (*one).to_owned())
                     .unwrap_or_default(),
             },
+            replacement: None,
+            discount: None,
+            of_file: false,
+            trouble: None,
         }
     }
 }
 
 /// What the library settled of what is bought, for whoever applies a message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LibraryTerms {
     /// When a basket makes its Items, unless it says.
     pub items_made: ItemsMade,
@@ -281,6 +337,9 @@ pub struct LibraryTerms {
     pub item_status: ItemStatusChange,
     /// The library's today.
     pub today: Date,
+    /// How its MARC files of orders are written. The audit log does not keep it.
+    #[serde(skip)]
+    pub marc: SharedMarcTerms,
 }
 
 /// What a person says to apply a quote or an invoice (items 62, 63 and 67).
@@ -351,6 +410,12 @@ pub enum LineTrouble {
     /// It says no price.
     #[error("the line has no price")]
     NoPrice,
+    /// The record of the MARC file cannot be ordered.
+    #[error("the record of the file: {0:?}")]
+    Record(RecordTrouble),
+    /// A copy of the file has a barcode that another has.
+    #[error("the barcode `{0}` is of another copy")]
+    BarcodeTaken(String),
     /// A copy has no kind of Item, or this one that is not known.
     #[error("no kind of Item {0}")]
     NoPolicy(String),
@@ -381,6 +446,8 @@ pub struct QuotedOrder {
     pub fund_code: String,
     /// How many copies.
     pub copies: u16,
+    /// The price of one, for a MARC file, whose page has it from nowhere else.
+    pub price: Option<Amount>,
 }
 
 /// What applying does with a line of a quote, as its page shows it.
@@ -416,6 +483,11 @@ pub struct QuoteSeen {
     pub namesake: Option<BasketId>,
     /// A currency that the registry does not offer.
     pub bad_currency: Option<String>,
+    /// It is a MARC file, the connection has rules for such, and none takes it
+    /// (order-files.md, item 9).
+    pub no_rule: bool,
+    /// The rule that takes it.
+    pub rule: Option<String>,
     /// Its lines, in the order of the message.
     pub lines: Vec<QuotedLine>,
 }
@@ -443,10 +515,13 @@ mod tests {
              IMD+L+170+:::2026'IMD+L+190+:::Mares'QTY+1:1'FTX+LIN+++Capa dura'FTX+LNO+++Ver sala'\
              PRI+AAE:20.5'PRI+AAF:18.45'RFF+QLI:77/1'",
         );
-        assert_eq!(one.record.title, "O livro inventado");
-        assert_eq!(one.record.author, "Inventada, Ana");
-        assert_eq!(one.record.series, "Mares");
-        assert!(one.record.record().is_ok());
+        let LineRecord::Short(record) = &one.record else {
+            panic!("{:?}", one.record);
+        };
+        assert_eq!(record.title, "O livro inventado");
+        assert_eq!(record.author, "Inventada, Ana");
+        assert_eq!(record.series, "Mares");
+        assert!(one.record.record().is_some());
         assert_eq!(
             one.numbers,
             ["9780000000026"],

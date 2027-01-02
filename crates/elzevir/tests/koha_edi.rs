@@ -138,6 +138,52 @@ fn a_library_that_did_not_use_it_has_the_module_off() {
     assert!(report.contains("the module of EDIFACT is off"), "{report}");
 }
 
+/// The accounts of MARC files of orders (order-files.md, items 13 to 15).
+const MARC_ACCOUNTS: &str = "\
+CREATE TABLE `marc_order_accounts` (`id` int, `description` varchar(250), `vendor_id` int,
+  `budget_id` int, `download_directory` mediumtext, `matcher_id` int,
+  `match_field` varchar(10), `match_value` varchar(50), `basket_name_field` varchar(10));
+INSERT INTO `marc_order_accounts` VALUES
+  (1,'Romances',1,88,'/srv/ficticio/um',NULL,'245$a','Romance','947$f'),
+  (2,'Todos',3,NULL,'/srv/ficticio/tres',4,'','',''),
+  (3,'Outros',3,NULL,'/srv/ficticio/tres',NULL,'245$a','Outro',''),
+  (4,'De ninguém',99,NULL,'/srv/ficticio/x',NULL,'','','');
+INSERT INTO `aqbooksellers` VALUES (3,'Editora Fictícia',1);
+";
+
+#[test]
+fn the_accounts_of_marc_files_come_as_rules_of_the_connection_of_their_vendor() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    let dump = DUMP.replace("'EDIFACT','1'", "'EDIFACT','0'") + MARC_ACCOUNTS;
+    let report = switched(&dump, dir);
+    assert_eq!(
+        rows(
+            dir,
+            "SELECT r.description || '|' || v.name || '|' || c.code || '|' || c.given_by || '|' ||
+                    c.is_on || c.quotes || c.responses || c.invoices || c.applies_quotes || '|' ||
+                    coalesce(nullif(r.match_field || ' ' || r.match_value, ' '), '-') || '|' ||
+                    coalesce(nullif(r.name_field, ''), '-') || '|' || coalesce(r.finds_by, '-')
+             FROM edi_order_rules r JOIN edi_connections c ON c.id = r.connection_id
+             JOIN vendors v ON v.id = c.vendor_id ORDER BY r.id"
+        ),
+        [
+            "Romances|Livraria Fictícia|5012340000001|14|11110|245$a Romance|947$f|-",
+            "Todos|Editora Fictícia|KOHA-MARC-2|92|11000|-|-|isbn",
+            "Outros|Editora Fictícia|KOHA-MARC-2|92|11000|245$a Outro|-|-",
+        ]
+    );
+    for line in [
+        "rules for MARC files of orders: 3 brought, 0 already here; 1 connections made for them",
+        "1 accounts left out: their vendor did not come",
+        "1 rules came without their fund",
+        "Romances: its files were in /srv/ficticio/um, in the server of Koha",
+        "the module of EDIFACT is on",
+    ] {
+        assert!(report.contains(line), "{line} not in {report}");
+    }
+}
+
 /// A quote of the first vendor, in the interchange `number`, as a dump writes it.
 fn quote(number: &str) -> String {
     format!(

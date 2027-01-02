@@ -159,8 +159,6 @@ topics! {
         CatalogConcerns,
         /// Problems reported from a page of the OPAC.
         ProblemReports,
-        /// Accounts for orders by EDIFACT or files with vendors.
-        VendorExchange,
         /// Addresses and passwords of vendors' sites.
         VendorSites,
         /// Problems noted about vendors.
@@ -349,6 +347,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "housebound_visit"
         | "vendor_edi_accounts"
         | "edifact_ean"
+        | "marc_order_accounts"
         | "file_transports"
         | "edifact_messages"
         | "stockrotationrotas"
@@ -573,7 +572,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "ratings" => counted(Topic::Ratings),
         "ticket_updates" => counted(Topic::CatalogConcerns),
         "problem_reports" => counted(Topic::ProblemReports),
-        "marc_order_accounts" => counted(Topic::VendorExchange),
         "aqbookseller_interfaces" => counted(Topic::VendorSites),
         "aqbookseller_issues" => counted(Topic::VendorIssues),
         "aqorder_users" => counted(Topic::OrderWatchers),

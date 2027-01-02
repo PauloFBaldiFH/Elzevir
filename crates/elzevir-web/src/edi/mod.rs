@@ -25,6 +25,7 @@ mod codes;
 mod connections;
 mod messages;
 pub(crate) mod orders;
+mod rules;
 mod server;
 mod words;
 
@@ -76,6 +77,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/edi/conexoes/{connection}/servidor",
             get(server::show).post(server::change),
+        )
+        .route(
+            "/equipe/aquisicao/edi/conexoes/{connection}/regras",
+            get(rules::show).post(rules::change),
         )
         .route(
             "/equipe/aquisicao/edi/conexoes/{connection}/historico",

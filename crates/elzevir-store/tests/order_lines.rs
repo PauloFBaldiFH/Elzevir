@@ -69,6 +69,8 @@ use rusqlite::Connection;
 mod edi_files;
 #[path = "order_lines/edi_invoices.rs"]
 mod edi_invoices;
+#[path = "order_lines/edi_marc.rs"]
+mod edi_marc;
 #[path = "order_lines/edi_orders.rs"]
 mod edi_orders;
 #[path = "order_lines/edi_purchases_oracle.rs"]

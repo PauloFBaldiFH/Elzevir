@@ -11,9 +11,10 @@ use super::dump::{Row, Table};
 use super::transfer_limits::preference;
 use super::{KohaPlan, date, number, text};
 use crate::edi::{
-    CopyPlace, EdiKind, GivenBy, MAX_CONNECTIONS, MAX_DESCRIPTION, OrderNumber, OrdersBy, OrdersGo,
-    ReceivedFile, SecretKind, ServerDetails, ServerKind, stored_code,
+    CopyPlace, EdiKind, FindsBy, GivenBy, MAX_CONNECTIONS, MAX_DESCRIPTION, OrderNumber, OrderRule,
+    OrdersBy, OrdersGo, ReceivedFile, SecretKind, ServerDetails, ServerKind, stored_code,
 };
+use crate::order_file::Place;
 
 /// An account with a vendor (`vendor_edi_accounts`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,6 +77,28 @@ pub enum KohaMessageStands {
     Over,
 }
 
+/// An account of MARC files of orders (`marc_order_accounts`; order-files.md, item 13).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaOrderRule {
+    /// `id`.
+    pub account: u32,
+    /// `vendor_id`.
+    pub vendor: u64,
+    /// `budget_id`.
+    pub fund: Option<u64>,
+    /// `description`, `match_field`, `match_value`, `basket_name_field` and `matcher_id`,
+    /// with no fund.
+    pub rule: OrderRule,
+}
+
+impl KohaOrderRule {
+    /// The code of the connection made for it, when its vendor has none.
+    #[must_use]
+    pub fn code(&self) -> String {
+        format!("KOHA-MARC-{}", self.account)
+    }
+}
+
 /// What is written of the accounts and the codes, at once.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaEdiBatch {
@@ -83,13 +106,16 @@ pub struct KohaEdiBatch {
     pub connections: Vec<KohaEdiConnection>,
     /// The codes of the library.
     pub codes: Vec<KohaOwnCode>,
+    /// The accounts of MARC files of orders.
+    #[serde(default)]
+    pub rules: Vec<KohaOrderRule>,
 }
 
 impl KohaEdiBatch {
     /// How many rows it writes.
     #[must_use]
     pub const fn len(&self) -> usize {
-        self.connections.len() + self.codes.len()
+        self.connections.len() + self.codes.len() + self.rules.len()
     }
 
     /// Whether it writes nothing.
@@ -122,6 +148,16 @@ pub struct KohaEdiMigrated {
     pub codes_existing: usize,
     /// Those whose branch did not come, or has another code here.
     pub codes_left: usize,
+    /// Accounts of MARC files that came as rules.
+    pub rules: usize,
+    /// Those here already.
+    pub rules_existing: usize,
+    /// Those whose vendor did not come, or with no room for them.
+    pub rules_left: usize,
+    /// Those whose fund did not come.
+    pub rules_without_fund: usize,
+    /// Connections made for them, of vendors that had none that brings quotes.
+    pub connections_for_files: usize,
 }
 
 /// What the write of the files did.
@@ -203,6 +239,10 @@ pub struct KohaEdi {
     pub order_alone: usize,
     /// Invoices are received by themselves (`EdifactInvoiceImport`).
     pub invoices_alone: bool,
+    /// Accounts of MARC files left out: of no vendor, or that look at what is no field.
+    pub rules_left: usize,
+    /// The folder of each of the others in the server of Koha, by its description.
+    pub folders: Vec<(String, String)>,
     /// The files it received, the oldest first.
     pub files: Vec<KohaEdiFile>,
     /// Files that do not read as EDIFACT, or whose text did not come.
@@ -278,6 +318,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         read.batch.connections.push(account);
     }
     own_codes(tables, &mut read);
+    order_rules(tables, &mut read);
     files(tables, &mut read);
     plan.edi = read;
 }
@@ -394,6 +435,60 @@ fn details(row: &Row) -> Option<ServerDetails> {
     .ok()
 }
 
+/// The accounts of MARC files of orders. Koha looks at the field only when there is a value
+/// for it too, and takes the name of the file where the field of the name is none.
+///
+/// Koha: `misc/cronjobs/marc_ordering_process.pl`, `Koha::MarcOrder::_check_file_for_basket_name`
+fn order_rules(tables: &BTreeMap<Table, Vec<Row>>, read: &mut KohaEdi) {
+    for row in sorted(tables, Table::MarcOrderAccounts) {
+        let Some(rule) = order_rule(row) else {
+            read.rules_left += 1;
+            continue;
+        };
+        let folder = text(row, "download_directory").unwrap_or_default();
+        if !folder.is_empty() {
+            (read.folders).push((rule.rule.description.clone(), folder));
+        }
+        read.batch.rules.push(rule);
+    }
+}
+
+fn order_rule(row: &Row) -> Option<KohaOrderRule> {
+    let account = u32::try_from(numbered(row, "id")?).ok()?;
+    let said = |column| {
+        let said = text(row, column).unwrap_or_default();
+        said.trim().to_owned()
+    };
+    let (mut field, mut value) = (said("match_field"), said("match_value"));
+    if field.is_empty() || value.is_empty() {
+        (field, value) = (String::new(), String::new());
+    }
+    let description: String = (said("description").chars())
+        .map(|one| if one.is_control() { ' ' } else { one })
+        .take(MAX_DESCRIPTION)
+        .collect();
+    let rule = OrderRule {
+        description: if description.trim().is_empty() {
+            format!("MARC {account}")
+        } else {
+            description
+        },
+        fund: None,
+        field,
+        value,
+        name_field: (said("basket_name_field").parse::<Place>())
+            .map_or_else(|_| String::new(), |place| place.to_string()),
+        // A matching rule of Koha is its own: what most of them look at stands for it.
+        finds: numbered(row, "matcher_id").map(|_| FindsBy::Isbn),
+    };
+    Some(KohaOrderRule {
+        account,
+        vendor: numbered(row, "vendor_id")?,
+        fund: numbered(row, "budget_id"),
+        rule: rule.checked().ok()?,
+    })
+}
+
 /// The codes of the library: one for each branch, and no code twice (item 103).
 fn own_codes(tables: &BTreeMap<Table, Vec<Row>>, read: &mut KohaEdi) {
     let (mut codes, mut branches) = (BTreeSet::new(), BTreeSet::new());
@@ -488,8 +583,17 @@ mod tests {
     /// The rows of a kind recorded, each with its case, as the `INSERT`s of a dump. The name of
     /// another row goes as its number.
     fn recorded(kind: &str, table: &str, key: &str) -> (Vec<&'static str>, String) {
+        recorded_in(ORACLE, kind, table, key)
+    }
+
+    fn recorded_in(
+        oracle: &'static str,
+        kind: &str,
+        table: &str,
+        key: &str,
+    ) -> (Vec<&'static str>, String) {
         let (mut cases, mut text) = (Vec::new(), String::new());
-        for line in ORACLE.lines() {
+        for line in oracle.lines() {
             let parts: Vec<&str> = line.split('\t').collect();
             let [of, case, columns] = parts.as_slice() else {
                 continue;
@@ -510,11 +614,13 @@ mod tests {
             let values: Vec<String> = (cells.into_iter())
                 .map(|cell| match cell {
                     (_, "NULL") => "NULL".to_owned(),
-                    ("vendor_id", "um") | ("file_transport_id", "password") => "1".to_owned(),
+                    ("vendor_id", "um" | "the vendor") | ("file_transport_id", "password") => {
+                        "1".to_owned()
+                    }
                     ("vendor_id", "dois") | ("file_transport_id", "key") => "2".to_owned(),
                     ("vendor_id", "tres") | ("file_transport_id", "passive") => "3".to_owned(),
                     ("file_transport_id", "local") => "6".to_owned(),
-                    ("shipment_budget", "FICTFRETE") => "9".to_owned(),
+                    ("shipment_budget", "FICTFRETE") | ("budget_id", "LIV") => "9".to_owned(),
                     (_, value) => format!("'{value}'"),
                 })
                 .collect();
@@ -584,6 +690,52 @@ mod tests {
         assert_eq!((folder.vendor, folder.given_by), (3, GivenBy::Vendor));
         assert_eq!((folder.description.as_str(), &folder.server), ("", &None));
         assert_eq!((read.by_folder, read.without_orders), (1, 1));
+    }
+
+    /// What the test Koha leaves of the accounts of MARC files
+    /// (`tools/koha-parity/orders_marc_cron.pl`), and some it was not asked for.
+    #[test]
+    fn an_account_of_marc_files_becomes_a_rule() {
+        let oracle = include_str!("../../tests/data/koha-marc-cron-oracle.tsv");
+        let (cases, dump) = recorded_in(oracle, "account", "marc_order_accounts", "id");
+        let dump = format!(
+            "CREATE TABLE `borrowers` (`borrowernumber` int);\n{dump}\
+             INSERT INTO `marc_order_accounts` (`id`,`vendor_id`,`budget_id`,`match_field`,\
+             `match_value`,`matcher_id`,`basket_name_field`) VALUES\
+             (51,'2',NULL,'020$a',NULL,'7','nada'),(52,NULL,NULL,NULL,NULL,NULL,NULL),\
+             (53,'2',NULL,'nada','X',NULL,NULL);\n"
+        );
+        let day = jiff::civil::date(2027, 1, 2);
+        let read = (crate::koha_migration::plan(dump.as_bytes(), day, &TimeZone::UTC))
+            .unwrap()
+            .edi;
+        let rules = &read.batch.rules;
+        let seen: Vec<_> = (rules.iter())
+            .map(|one| {
+                let rule = &one.rule;
+                let looks = (rule.field.as_str(), rule.value.as_str());
+                (looks, rule.name_field.as_str(), rule.finds)
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (("", ""), "", None),
+                (("", ""), "", None),
+                (("245$a", "Romance fictício"), "", None),
+                (("245$a", "Guia"), "", None),
+                (("999$z", "X"), "", None),
+                (("", ""), "947$f", None),
+                (("", ""), "999$z", None),
+                (("", ""), "", Some(FindsBy::Isbn)),
+            ]
+        );
+        let first = rules.first().unwrap();
+        assert_eq!((first.vendor, first.fund), (1, Some(9)));
+        assert_eq!(first.rule.description, "Ficticio as the page saves it");
+        assert_eq!(rules.last().unwrap().rule.description, "MARC 51");
+        assert_eq!(rules.last().unwrap().code(), "KOHA-MARC-51");
+        assert_eq!((read.rules_left, read.folders.len()), (2, cases.len()));
     }
 
     #[test]

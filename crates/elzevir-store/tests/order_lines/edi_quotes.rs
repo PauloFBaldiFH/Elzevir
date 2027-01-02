@@ -19,13 +19,14 @@ use super::edi_orders::{for_real, make, taking, text};
 use super::*;
 
 /// What the library settled, with its Items made when `items_made` says.
-pub(super) const fn terms(items_made: ItemsMade) -> LibraryTerms {
+pub(super) fn terms(items_made: ItemsMade) -> LibraryTerms {
     LibraryTerms {
         items_made,
         auto_barcode: AutoBarcode::Off,
         rounding: PriceRounding::Exact,
         item_status: ItemStatusChange::Available,
         today: TODAY,
+        marc: elzevir_app::edi::SharedMarcTerms::default(),
     }
 }
 

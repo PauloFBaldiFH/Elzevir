@@ -52,6 +52,26 @@ impl FromStr for Places {
     }
 }
 
+impl FromStr for Place {
+    type Err = PlacesRefused;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        place(text.trim()).ok_or_else(|| PlacesRefused(text.to_owned()))
+    }
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}${}", self.tag, char::from(self.code))
+    }
+}
+
+/// What the first field of `place` in `record` has in the first subfield of it.
+#[must_use]
+pub fn first_value(record: &Record, place: Place) -> Option<String> {
+    value_at(record, place, 0)
+}
+
 fn place(text: &str) -> Option<Place> {
     let (tag, code) = text.split_once('$')?;
     let tag: [u8; 3] = tag.as_bytes().try_into().ok()?;
@@ -71,7 +91,7 @@ impl fmt::Display for Places {
             if index > 0 {
                 formatter.write_str("|")?;
             }
-            write!(formatter, "{}${}", place.tag, char::from(place.code))?;
+            place.fmt(formatter)?;
         }
         Ok(())
     }

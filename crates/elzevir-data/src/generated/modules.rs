@@ -299,6 +299,7 @@ impl Module {
                     "/equipe/aquisicao/edi/conexoes",
                     "/equipe/aquisicao/edi/conexoes/nova",
                     "/equipe/aquisicao/edi/conexoes/{connection}",
+                    "/equipe/aquisicao/edi/conexoes/{connection}/regras",
                     "/equipe/aquisicao/edi/conexoes/{connection}/servidor",
                     "/equipe/aquisicao/edi/conexoes/{connection}/historico",
                     "/equipe/aquisicao/edi/codigos",

@@ -265,6 +265,7 @@ fn alone(state: &AppState, kept: Option<&EdiConnection>, typed: &Alone) -> EdiAl
         folder: typed.folder.clone().unwrap_or_default(),
         nowhere: !state.inner.config.edi_folder,
         server: kept.and_then(|kept| super::server::of(state, kept.id)),
+        rules: kept.map(|kept| super::rules::page_of(kept.id)),
         by_server: kept.is_some_and(|kept| kept.by_server),
         applies: (EdiKind::ALL.into_iter())
             .map(|kind| EdiChoice {

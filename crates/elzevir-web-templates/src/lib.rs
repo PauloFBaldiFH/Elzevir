@@ -536,7 +536,8 @@ pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_edi::{
     EdiAlone, EdiApply, EdiChoice, EdiCodeRow, EdiCodesPage, EdiConnectionPage, EdiConnectionRow,
     EdiConnectionsPage, EdiGroupOrders, EdiKept, EdiLineRow, EdiLink, EdiMessagePage,
-    EdiMessageRow, EdiMessagesPage, EdiOrderRow, EdiOrdersPart, EdiPick, EdiServerPage, EdiTab,
+    EdiMessageRow, EdiMessagesPage, EdiOrderRow, EdiOrdersPart, EdiPick, EdiRuleRow, EdiRulesPage,
+    EdiServerPage, EdiTab,
 };
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};

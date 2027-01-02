@@ -153,7 +153,7 @@ fn planned(line: FileLine<FileFund>, terms: PlanTerms<'_>) -> Result<PlannedLine
 }
 
 /// `text` as an amount written as the library writes numbers.
-fn amount(text: &str, mark: DecimalMark) -> Result<Amount, PlanProblem> {
+pub(crate) fn amount(text: &str, mark: DecimalMark) -> Result<Amount, PlanProblem> {
     Amount::parse(text.trim(), mark).map_err(|_| PlanProblem::Price(text.to_owned()))
 }
 

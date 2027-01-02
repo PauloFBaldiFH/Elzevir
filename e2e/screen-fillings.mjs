@@ -57,6 +57,7 @@ export const FILLINGS = {
   "/equipe/aquisicao/edi": { arquivo: file("quote.edi", "UNB+UNOC:3+LIV2:91+BIB:92+270105:1849+Q1'UNH+M1+QUOTES:D:96A:UN:EAN002'BGM+31C+QUOTE1+9'LIN+1'QTY+1:1'UNS+S'CNT+2:1'UNT+7+M1'UNZ+1+Q1'") },
   "/equipe/aquisicao/edi/conexoes/nova": { descricao: "Fictional new connection", fornecedor: "3", codigo: "NEW1", "vem=response": true, press: "acao=salvar" },
   "/equipe/aquisicao/edi/conexoes/{connection}": { descricao: "Fictional connection again", press: "acao=salvar" },
+  "/equipe/aquisicao/edi/conexoes/{connection}/regras": { descricao: "Fictional", campo: "245$a", valor: "Fictional", press: "acao=salvar" },
   "/equipe/aquisicao/edi/conexoes/{connection}/servidor": { tipo: "sftp", endereco: "files.invalid", porta: "22", usuario: "fictional", senha: "fictional-password", press: "acao=salvar" },
   "/equipe/aquisicao/edi/codigos": { codigo: "FICT1" },
   "/equipe/aquisicao/edi/mensagens/{message}": { press: "acao=feito" },

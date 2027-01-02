@@ -8,13 +8,14 @@ use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::edi::{
-    EdiCommand, EdiError, EdiMessage, EdiMessageId, EdiOutput, EdiRefusal, LineSeen, MAX_FILE,
-    MESSAGE_PAGE_SIZE, MessageSeen, ReceivedFile, Standing,
+    EdiCommand, EdiConnectionId, EdiError, EdiKind, EdiMessage, EdiMessageId, EdiOutput,
+    EdiRefusal, LineSeen, MAX_FILE, MESSAGE_PAGE_SIZE, MessageSeen, ReceivedFile, Standing,
+    is_marc, marc_extension,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_web_templates::{
-    EdiLineRow, EdiMessagePage, EdiMessageRow, EdiMessagesPage, EdiTab, I18n, Notice,
+    BarBranch, EdiLineRow, EdiMessagePage, EdiMessageRow, EdiMessagesPage, EdiTab, I18n, Notice,
 };
 use serde::Deserialize;
 
@@ -83,7 +84,10 @@ async fn page(
         .unwrap_or(waiting);
     let at = asked.pagina.unwrap_or(1).max(1);
     let offset = (at - 1).saturating_mul(MESSAGE_PAGE_SIZE);
-    let read = match with(port, move |port| port.messages(stored, offset)).await {
+    let read = with(port, move |port| {
+        Ok((port.messages(stored, offset)?, port.connections()?))
+    });
+    let (read, connections) = match read.await {
         Ok(read) => read,
         Err(error) => return failed(&error, NEEDED),
     };
@@ -97,6 +101,14 @@ async fn page(
         notice,
         left: said.map(|notice| notice.text).collect(),
         receives: true,
+        senders: (connections.into_iter())
+            .filter(|one| one.details.on && one.details.kinds.contains(&EdiKind::Quote))
+            .map(|one| BarBranch {
+                id: one.id.0,
+                selected: false,
+                name: one.details.description,
+            })
+            .collect(),
         connects: connects(state, session),
         tabs: (STANDINGS.into_iter())
             .map(|(address, _, name)| EdiTab {
@@ -126,7 +138,7 @@ fn row(t: &I18n, message: &EdiMessage) -> EdiMessageRow {
     }
     EdiMessageRow {
         href: address(message.id),
-        name: words::heading(t, message.kind, &message.number),
+        name: words::document(t, message),
         marks,
         vendor: message.vendor_name.clone(),
         lines: message.lines,
@@ -134,9 +146,20 @@ fn row(t: &I18n, message: &EdiMessage) -> EdiMessageRow {
     }
 }
 
+/// What the form that sends a file brings.
+struct Upload {
+    csrf: String,
+    name: String,
+    /// The file; `None` when it is too large.
+    file: Option<Vec<u8>>,
+    /// The connection said, which only a MARC file needs.
+    of: Option<EdiConnectionId>,
+}
+
 /// A file that was sent, or the answer to a form that cannot be read.
-async fn sent(form: &mut Multipart) -> Result<(String, String, Option<Vec<u8>>), StatusCode> {
+async fn sent(form: &mut Multipart) -> Result<Upload, StatusCode> {
     let (mut csrf, mut name, mut file) = (None, String::new(), None);
+    let mut of = None;
     while let Some(field) = (form.next_field().await).map_err(|_| StatusCode::PAYLOAD_TOO_LARGE)? {
         match field.name() {
             Some("csrf") => {
@@ -148,11 +171,21 @@ async fn sent(form: &mut Multipart) -> Result<(String, String, Option<Vec<u8>>),
                 // One byte past the limit is refused by its own words.
                 file = Some(bytes(field, MAX_FILE).await);
             }
+            Some("conexao") => {
+                let text = bytes(field, MAX_TOKEN_FIELD).await;
+                let text = text.and_then(|text| String::from_utf8(text).ok());
+                of = text.and_then(|text| text.parse().ok().map(EdiConnectionId));
+            }
             _ => {}
         }
     }
     match (csrf, file) {
-        (Some(csrf), Some(file)) => Ok((csrf, name, file)),
+        (Some(csrf), Some(file)) => Ok(Upload {
+            csrf,
+            name,
+            file,
+            of,
+        }),
         _ => Err(StatusCode::BAD_REQUEST),
     }
 }
@@ -170,7 +203,12 @@ pub(super) async fn receive(
     let Ok(mut form) = form else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let (csrf, name, file) = match sent(&mut form).await {
+    let Upload {
+        csrf,
+        name,
+        file,
+        of,
+    } = match sent(&mut form).await {
         Ok(sent) => sent,
         Err(status) => return status.into_response(),
     };
@@ -184,7 +222,11 @@ pub(super) async fn receive(
     };
     let actor = session.identity.id;
     let received = with(&port, move |port| {
-        let file = ReceivedFile::read(&name, file)?;
+        let file = if is_marc(&file) {
+            ReceivedFile::of_marc(&name, file, of.ok_or(EdiRefusal::MarcOfWhom)?)?
+        } else {
+            ReceivedFile::read(&name, file)?
+        };
         port.change_edi(actor, EdiCommand::Receive(file))
     });
     let (mut notices, left) = match received.await {
@@ -301,11 +343,11 @@ async fn one(
     let page = EdiMessagePage {
         t,
         csrf: &session.csrf,
-        heading: words::heading(t, message.kind, &message.number),
+        heading: words::document(t, message),
         action: address(message.id),
         notice,
         troubles,
-        facts: facts(t, message, seen),
+        facts: facts(t, message, (seen, apply::rule(plan))),
         row_version: message.row_version,
         acts: !message.applied,
         hint: apply::hint(t, message, (may, form.is_some())),
@@ -325,12 +367,17 @@ async fn one(
     answered(&page, wrong)
 }
 
-fn facts(t: &I18n, message: &EdiMessage, seen: &MessageSeen) -> Vec<(String, String)> {
+fn facts(
+    t: &I18n,
+    message: &EdiMessage,
+    (seen, rule): (&MessageSeen, Option<&str>),
+) -> Vec<(String, String)> {
     let mut facts = vec![
         ("edi-standing", words::standing(t, &message.standing)),
         ("edi-vendor", message.vendor_name.clone()),
         ("edi-kind", words::kind(t, message.kind)),
     ];
+    facts.extend(rule.map(|rule| ("edi-rule", rule.to_owned())));
     facts.extend(
         words::function(t, message.kind, &seen.function).map(|said| ("edi-function", said)),
     );
@@ -344,7 +391,11 @@ fn facts(t: &I18n, message: &EdiMessage, seen: &MessageSeen) -> Vec<(String, Str
         ("edi-recipient", seen.recipient.clone()),
         (
             "edi-reference",
-            format!("{} / {}", seen.interchange, seen.reference),
+            if seen.marc {
+                String::new()
+            } else {
+                format!("{} / {}", seen.interchange, seen.reference)
+            },
         ),
     ]);
     (facts.into_iter())
@@ -612,7 +663,10 @@ pub(super) async fn file(
         // The name it came with is on the page; a name of a vendor's choosing is no header.
         Ok(Some((_, bytes))) => crate::report_download::attachment(
             "application/octet-stream",
-            &format!("edifact-{number}.edi"),
+            &marc_extension(&bytes).map_or_else(
+                || format!("edifact-{number}.edi"),
+                |extension| format!("marc-{number}.{extension}"),
+            ),
             bytes,
         ),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),

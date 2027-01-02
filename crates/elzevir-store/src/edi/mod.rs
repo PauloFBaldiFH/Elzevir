@@ -10,6 +10,7 @@ pub(crate) mod orders;
 pub(crate) mod quotes;
 mod read;
 pub(crate) mod response;
+mod rules;
 mod server;
 
 use elzevir_app::baskets::BasketId;
@@ -19,7 +20,7 @@ use elzevir_app::edi::{
     EdiError, EdiKind, EdiMessage, EdiMessageId, EdiMessagePage, EdiOrderId, EdiOutput, EdiRefusal,
     EdiServer, Exchange, FoundMessage, InvoiceSeen, LeftOut, LibraryTerms, LineFate,
     MAX_CONNECTIONS, MessageSeen, OrdersGo, OwnCode, Picked, QuoteSeen, ReceivedFile, Standing,
-    ToApply, WhyLeftOut, own_codes_mark,
+    StoredRule, ToApply, WhyLeftOut, own_codes_mark,
 };
 use elzevir_app::modules::Module;
 use elzevir_app::read_mark::ReadMark;
@@ -82,25 +83,27 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EdiCommand) -> Result<WriteOutpu
             row_version,
             details,
             secret,
-        } => {
-            server::set(db, (connection, row_version), &details, secret)?;
-            EdiOutput::Connection(connection)
-        }
+        } => server::set(db, (connection, row_version), &details, secret)?,
         EdiCommand::ConfirmKey {
             connection,
             row_version,
             key,
-        } => {
-            server::confirm(db, (connection, row_version), &key)?;
-            EdiOutput::Connection(connection)
-        }
+        } => server::confirm(db, (connection, row_version), &key)?,
         EdiCommand::RemoveServer {
             connection,
             row_version,
-        } => {
-            server::remove(db, (connection, row_version))?;
-            EdiOutput::Connection(connection)
-        }
+        } => server::remove(db, (connection, row_version))?,
+        EdiCommand::SetRule {
+            connection,
+            row_version,
+            rule,
+            says,
+        } => rules::set(db, (connection, row_version), rule, &says)?,
+        EdiCommand::RemoveRule {
+            connection,
+            row_version,
+            rule,
+        } => rules::remove(db, (connection, row_version), rule)?,
         EdiCommand::OrderGroup { group, another } => {
             orders::order_group(tx, group, another, &tx.at()?)?
         }
@@ -324,7 +327,19 @@ fn set_own_codes(db: &Connection, codes: &[OwnCode], read: &ReadMark) -> Result<
 fn receive(db: &Connection, file: &ReceivedFile, at: &Zoned) -> Result<EdiOutput, Failed> {
     let (mut kept, mut left) = (Vec::new(), Vec::new());
     let mut stored_file = None;
+    let sender = match file.of {
+        Some(connection) => Some(code_of(db, connection)?),
+        None => None,
+    };
     for message in &file.messages {
+        // A file of MARC does not say whose it is: who sent it does.
+        let message = &match &sender {
+            Some(sender) => FoundMessage {
+                sender: sender.clone(),
+                ..message.clone()
+            },
+            None => message.clone(),
+        };
         match place(db, message).map_err(storage)? {
             Ok((connection, kind)) => {
                 let file_id = match stored_file {
@@ -348,6 +363,14 @@ fn receive(db: &Connection, file: &ReceivedFile, at: &Zoned) -> Result<EdiOutput
         return Err(refused(EdiRefusal::NothingToKeep(left)));
     }
     Ok(EdiOutput::Received { kept, left })
+}
+
+/// The code of a connection.
+fn code_of(db: &Connection, connection: EdiConnectionId) -> Result<String, Failed> {
+    db.prepare_cached("SELECT code FROM edi_connections WHERE id = ?1")
+        .and_then(|mut query| query.query_row([connection.0], |row| row.get(0)).optional())
+        .map_err(storage)?
+        .ok_or_else(|| refused(EdiRefusal::UnknownConnection))
 }
 
 /// The connection a message comes from, or why it is left out (item 30).
@@ -537,6 +560,12 @@ impl Edi for ElzevirStore {
 
     fn own_codes(&self) -> Result<Vec<OwnCode>, EdiError> {
         self.readers().read(read::own_codes).map_err(unavailable)
+    }
+
+    fn order_rules(&self, connection: EdiConnectionId) -> Result<Vec<StoredRule>, EdiError> {
+        self.readers()
+            .read(|db| rules::of(db, connection))
+            .map_err(unavailable)
     }
 
     fn messages(&self, standing: &'static str, offset: usize) -> Result<EdiMessagePage, EdiError> {

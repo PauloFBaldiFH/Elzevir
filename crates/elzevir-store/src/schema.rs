@@ -1979,6 +1979,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("edi_servers.sql"),
     // 544: the authority records that a merge set aside (authority-merge.md, items 70 to 76).
     include_str!("authority_records_aside.sql"),
+    // 545: the rules for the MARC files of orders (order-files.md, items 7 to 9).
+    include_str!("edi_order_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.

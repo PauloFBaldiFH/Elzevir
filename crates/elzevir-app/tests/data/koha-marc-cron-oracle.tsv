@@ -1,0 +1,67 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/orders_marc_cron.pl
+# account	case	the columns of marc_order_accounts, but the id
+account	as the page saves it	basket_name_field='' budget_id='LIV' description='Ficticio as the page saves it' download_directory='/tmp/ficticio' encoding='UTF-8' item_action='always_add' match_field='' match_value='' matcher_id=NULL nomatch_action='create_new' overlay_action='replace' parse_items='1' record_type='biblio' vendor_id='the vendor'
+account	all files	basket_name_field='' budget_id='LIV' description='Ficticio all files' download_directory='/tmp/ficticio' encoding='UTF-8' item_action='always_add' match_field='' match_value='' matcher_id=NULL nomatch_action='create_new' overlay_action='replace' parse_items='1' record_type='biblio' vendor_id='the vendor'
+account	of a value	basket_name_field='' budget_id='LIV' description='Ficticio of a value' download_directory='/tmp/ficticio' encoding='UTF-8' item_action='always_add' match_field='245$a' match_value='Romance fictício' matcher_id=NULL nomatch_action='create_new' overlay_action='replace' parse_items='1' record_type='biblio' vendor_id='the vendor'
+account	of another	basket_name_field='' budget_id='LIV' description='Ficticio of another' download_directory='/tmp/ficticio' encoding='UTF-8' item_action='always_add' match_field='245$a' match_value='Guia' matcher_id=NULL nomatch_action='create_new' overlay_action='replace' parse_items='1' record_type='biblio' vendor_id='the vendor'
+account	of a field with no value	basket_name_field='' budget_id='LIV' description='Ficticio of a field with no value' download_directory='/tmp/ficticio' encoding='UTF-8' item_action='always_add' match_field='999$z' match_value='X' matcher_id=NULL nomatch_action='create_new' overlay_action='replace' parse_items='1' record_type='biblio' vendor_id='the vendor'
+account	with a name	basket_name_field='947$f' budget_id='LIV' description='Ficticio with a name' download_directory='/tmp/ficticio' encoding='UTF-8' item_action='always_add' match_field='' match_value='' matcher_id=NULL nomatch_action='create_new' overlay_action='replace' parse_items='1' record_type='biblio' vendor_id='the vendor'
+account	with no name there	basket_name_field='999$z' budget_id='LIV' description='Ficticio with no name there' download_directory='/tmp/ficticio' encoding='UTF-8' item_action='always_add' match_field='' match_value='' matcher_id=NULL nomatch_action='create_new' overlay_action='replace' parse_items='1' record_type='biblio' vendor_id='the vendor'
+# takes	case	whether the account takes the file
+takes	of a value	1
+takes	of another	0
+takes	of a field with no value	0
+# run	case	how it went; then the basket, its lines and their Items
+run	four records	failed: Cannot insert order: Mandatory parameter budget_id is missing
+basket	four records	basketname='ficticio.marcxml' closedate=NULL authorisedby='0' branch=NULL create_items=NULL is_standing='0' note='' booksellernote=''
+line	four records	Romance fictício	LIV	quantity='2' listprice='33.330000' discount='10' uncertainprice='0' replacementprice='40.000000' rrp_tax_included='34.996500' ecost_tax_included='31.496850' unitprice_tax_excluded='29.997000' currency=NULL orderstatus='new'
+item	four records	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+item	four records	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+line	four records	Guia fictício	INF	quantity='1' listprice='0.000000' discount=NULL uncertainprice='1' replacementprice=NULL rrp_tax_included='0.000000' ecost_tax_included='0.000000' unitprice_tax_excluded='0.000000' currency=NULL orderstatus='new'
+item	four records	Guia fictício	INF	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+line	four records	Atlas fictício	LIV	quantity='1' listprice='45.000000' discount='10' uncertainprice='0' replacementprice='0.000000' rrp_tax_included='47.250000' ecost_tax_included='42.525000' unitprice_tax_excluded='40.500000' currency='REAL' orderstatus='new'
+item	four records	Atlas fictício	LIV	homebranch='BIBA' holdingbranch='BIBA' itype='LIVRO' location='ACERVO' ccode=NULL itemcallnumber=NULL copynumber='3' barcode='FICT0002' price='45.00'
+line	four records	Atlas fictício	INF	quantity='2' listprice='48.000000' discount='10' uncertainprice='0' replacementprice='0.000000' rrp_tax_included='50.400000' ecost_tax_included='45.360000' unitprice_tax_excluded='43.200000' currency='REAL' orderstatus='new'
+item	four records	Atlas fictício	INF	homebranch='BIBA' holdingbranch='BIBB' itype='LIVRO' location='ACERVO' ccode='FICT' itemcallnumber='910 A881' copynumber='1' barcode=NULL price='48.00'
+item	four records	Atlas fictício	INF	homebranch='BIBA' holdingbranch='BIBB' itype='LIVRO' location='ACERVO' ccode='FICT' itemcallnumber='910 A881' copynumber='1' barcode=NULL price='48.00'
+run	three records	well
+basket	three records	basketname='ficticio-3.marcxml' closedate=NULL authorisedby='0' branch=NULL create_items=NULL is_standing='0' note='' booksellernote=''
+line	three records	Romance fictício	LIV	quantity='2' listprice='33.330000' discount='10' uncertainprice='0' replacementprice='40.000000' rrp_tax_included='34.996500' ecost_tax_included='31.496850' unitprice_tax_excluded='29.997000' currency=NULL orderstatus='new'
+item	three records	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+item	three records	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+line	three records	Guia fictício	INF	quantity='1' listprice='0.000000' discount=NULL uncertainprice='1' replacementprice=NULL rrp_tax_included='0.000000' ecost_tax_included='0.000000' unitprice_tax_excluded='0.000000' currency=NULL orderstatus='new'
+item	three records	Guia fictício	INF	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+line	three records	Atlas fictício	LIV	quantity='1' listprice='45.000000' discount='10' uncertainprice='0' replacementprice='0.000000' rrp_tax_included='47.250000' ecost_tax_included='42.525000' unitprice_tax_excluded='40.500000' currency='REAL' orderstatus='new'
+item	three records	Atlas fictício	LIV	homebranch='BIBA' holdingbranch='BIBA' itype='LIVRO' location='ACERVO' ccode=NULL itemcallnumber=NULL copynumber='3' barcode='FICT0003' price='45.00'
+line	three records	Atlas fictício	INF	quantity='2' listprice='48.000000' discount='10' uncertainprice='0' replacementprice='0.000000' rrp_tax_included='50.400000' ecost_tax_included='45.360000' unitprice_tax_excluded='43.200000' currency='REAL' orderstatus='new'
+item	three records	Atlas fictício	INF	homebranch='BIBA' holdingbranch='BIBB' itype='LIVRO' location='ACERVO' ccode='FICT' itemcallnumber='910 A881' copynumber='1' barcode=NULL price='48.00'
+item	three records	Atlas fictício	INF	homebranch='BIBA' holdingbranch='BIBB' itype='LIVRO' location='ACERVO' ccode='FICT' itemcallnumber='910 A881' copynumber='1' barcode=NULL price='48.00'
+run	a name	well
+basket	a name	basketname='LIV' closedate=NULL authorisedby='0' branch=NULL create_items=NULL is_standing='0' note='' booksellernote=''
+line	a name	Romance fictício	LIV	quantity='2' listprice='33.330000' discount='10' uncertainprice='0' replacementprice='40.000000' rrp_tax_included='34.996500' ecost_tax_included='31.496850' unitprice_tax_excluded='29.997000' currency=NULL orderstatus='new'
+item	a name	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+item	a name	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+line	a name	Guia fictício	INF	quantity='1' listprice='0.000000' discount=NULL uncertainprice='1' replacementprice=NULL rrp_tax_included='0.000000' ecost_tax_included='0.000000' unitprice_tax_excluded='0.000000' currency=NULL orderstatus='new'
+item	a name	Guia fictício	INF	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+line	a name	Atlas fictício	LIV	quantity='1' listprice='45.000000' discount='10' uncertainprice='0' replacementprice='0.000000' rrp_tax_included='47.250000' ecost_tax_included='42.525000' unitprice_tax_excluded='40.500000' currency='REAL' orderstatus='new'
+item	a name	Atlas fictício	LIV	homebranch='BIBA' holdingbranch='BIBA' itype='LIVRO' location='ACERVO' ccode=NULL itemcallnumber=NULL copynumber='3' barcode='FICT0004' price='45.00'
+line	a name	Atlas fictício	INF	quantity='2' listprice='48.000000' discount='10' uncertainprice='0' replacementprice='0.000000' rrp_tax_included='50.400000' ecost_tax_included='45.360000' unitprice_tax_excluded='43.200000' currency='REAL' orderstatus='new'
+item	a name	Atlas fictício	INF	homebranch='BIBA' holdingbranch='BIBB' itype='LIVRO' location='ACERVO' ccode='FICT' itemcallnumber='910 A881' copynumber='1' barcode=NULL price='48.00'
+item	a name	Atlas fictício	INF	homebranch='BIBA' holdingbranch='BIBB' itype='LIVRO' location='ACERVO' ccode='FICT' itemcallnumber='910 A881' copynumber='1' barcode=NULL price='48.00'
+run	no name	well
+basket	no name	basketname='ficticio-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' closedate=NULL authorisedby='0' branch=NULL create_items=NULL is_standing='0' note='' booksellernote=''
+line	no name	Romance fictício	LIV	quantity='2' listprice='33.330000' discount='10' uncertainprice='0' replacementprice='40.000000' rrp_tax_included='34.996500' ecost_tax_included='31.496850' unitprice_tax_excluded='29.997000' currency=NULL orderstatus='new'
+item	no name	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+item	no name	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+line	no name	Guia fictício	INF	quantity='1' listprice='0.000000' discount=NULL uncertainprice='1' replacementprice=NULL rrp_tax_included='0.000000' ecost_tax_included='0.000000' unitprice_tax_excluded='0.000000' currency=NULL orderstatus='new'
+item	no name	Guia fictício	INF	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+line	no name	Atlas fictício	LIV	quantity='1' listprice='45.000000' discount='10' uncertainprice='0' replacementprice='0.000000' rrp_tax_included='47.250000' ecost_tax_included='42.525000' unitprice_tax_excluded='40.500000' currency='REAL' orderstatus='new'
+item	no name	Atlas fictício	LIV	homebranch='BIBA' holdingbranch='BIBA' itype='LIVRO' location='ACERVO' ccode=NULL itemcallnumber=NULL copynumber='3' barcode='FICT0005' price='45.00'
+line	no name	Atlas fictício	INF	quantity='2' listprice='48.000000' discount='10' uncertainprice='0' replacementprice='0.000000' rrp_tax_included='50.400000' ecost_tax_included='45.360000' unitprice_tax_excluded='43.200000' currency='REAL' orderstatus='new'
+item	no name	Atlas fictício	INF	homebranch='BIBA' holdingbranch='BIBB' itype='LIVRO' location='ACERVO' ccode='FICT' itemcallnumber='910 A881' copynumber='1' barcode=NULL price='48.00'
+item	no name	Atlas fictício	INF	homebranch='BIBA' holdingbranch='BIBB' itype='LIVRO' location='ACERVO' ccode='FICT' itemcallnumber='910 A881' copynumber='1' barcode=NULL price='48.00'
+run	uneven	failed: Invalid number of fields detected
+basket	uneven	basketname='ficticio-5.marcxml' closedate=NULL authorisedby='0' branch=NULL create_items=NULL is_standing='0' note='' booksellernote=''
+line	uneven	Romance fictício	LIV	quantity='2' listprice='33.330000' discount='10' uncertainprice='0' replacementprice='40.000000' rrp_tax_included='34.996500' ecost_tax_included='31.496850' unitprice_tax_excluded='29.997000' currency=NULL orderstatus='new'
+item	uneven	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL
+item	uneven	Romance fictício	LIV	homebranch=NULL holdingbranch=NULL itype=NULL location=NULL ccode=NULL itemcallnumber=NULL copynumber=NULL barcode=NULL price=NULL

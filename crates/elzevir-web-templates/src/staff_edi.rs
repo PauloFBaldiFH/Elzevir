@@ -48,6 +48,8 @@ pub struct EdiMessagesPage<'a> {
     pub left: Vec<String>,
     /// Whether the account receives files.
     pub receives: bool,
+    /// The connections a MARC file may be of; empty when none brings quotes.
+    pub senders: Vec<BarBranch>,
     /// Whether it keeps the connections.
     pub connects: bool,
     /// The ways a message stands.
@@ -244,6 +246,8 @@ pub struct EdiAlone {
     pub server: Option<String>,
     /// The files go by that server.
     pub by_server: bool,
+    /// The page of the rules for its MARC files; none for a connection not kept yet.
+    pub rules: Option<String>,
     /// The server has nowhere for folders.
     pub nowhere: bool,
     /// The kinds of message it applies.
@@ -388,6 +392,67 @@ pub struct EdiServerPage<'a> {
     pub host_key: String,
     /// The key that answered and nobody confirmed.
     pub new_key: Option<String>,
+    /// What was typed comes back.
+    pub warns: bool,
+}
+
+/// A rule for MARC files of orders, on the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EdiRuleRow {
+    /// The page with it in the form.
+    pub href: String,
+    /// It is the one in the form.
+    pub here: bool,
+    /// What the staff call it.
+    pub description: String,
+    /// The files it takes.
+    pub takes: String,
+    /// Its fund.
+    pub fund: String,
+    /// Where the name of the basket is.
+    pub name: String,
+    /// How titles are found.
+    pub finds: String,
+}
+
+/// The rules for the MARC files of a connection (order-files.md, items 7 to 9).
+#[derive(Template)]
+#[template(path = "staff_edi_rules.html")]
+pub struct EdiRulesPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Form token.
+    pub csrf: &'a str,
+    /// The page of the connection.
+    pub connection: String,
+    /// What the staff call it.
+    pub description: String,
+    /// Its address.
+    pub action: String,
+    /// What was done, or why it was not.
+    pub notice: Option<Notice>,
+    /// The connection brings no quotes, and so no such file.
+    pub no_quotes: bool,
+    /// The version of the connection.
+    pub row_version: i64,
+    /// How many there are.
+    pub total: String,
+    /// The rules, in the order they take a file.
+    pub rows: Vec<EdiRuleRow>,
+    /// The one in the form; none to add one.
+    pub rule: Option<i64>,
+    /// Its description, as typed.
+    pub name: String,
+    /// The field it looks at, as typed.
+    pub field: String,
+    /// The value, as typed.
+    pub value: String,
+    /// The funds to choose from.
+    pub funds: Vec<FundGroup>,
+    /// Where the name of the basket is, as typed.
+    pub name_field: String,
+    /// How titles are found.
+    pub finds: Vec<EdiChoice>,
     /// What was typed comes back.
     pub warns: bool,
 }

@@ -30,8 +30,10 @@ const WHAT_WAS_DONE: [&str; 40] = [
 ];
 
 /// What a message says.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MessageSeen {
+    /// It is a file of MARC records, which says nothing but its lines.
+    pub marc: bool,
     /// What it does: `9` the original, `7` the same again, `1` a cancellation, `4` a change,
     /// `27` a refusal, `29` an acceptance.
     pub function: String,
@@ -56,7 +58,7 @@ pub struct MessageSeen {
 }
 
 /// What a line says.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LineSeen {
     /// Its number in the message.
     pub number: String,
@@ -116,6 +118,9 @@ pub fn seen(
     (interchange_at, message_at): (usize, usize),
     own: &[OwnCode],
 ) -> Option<MessageSeen> {
+    if super::is_marc(bytes) {
+        return super::marc::seen(bytes);
+    }
     let interchange = read(bytes).ok()?.into_iter().nth(interchange_at)?;
     let mut troubles = interchange.warnings;
     let message = interchange.messages.into_iter().nth(message_at)?;
@@ -124,6 +129,7 @@ pub fn seen(
     let recipient = interchange.recipient.code;
     let ours = |own: &OwnCode| own.code.eq_ignore_ascii_case(&recipient);
     Some(MessageSeen {
+        marc: false,
         function: message.function,
         day,
         sender: interchange.sender.code,

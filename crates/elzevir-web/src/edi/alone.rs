@@ -120,7 +120,7 @@ fn command(
                 message,
                 row_version,
                 picked: whole(seen.lines.len()),
-                terms: *terms,
+                terms: terms.clone(),
             }),
         EdiKind::Invoice => (port.invoice(message, &nothing, terms)?)
             .filter(elzevir_app::edi::InvoiceSeen::is_clear)
@@ -129,7 +129,7 @@ fn command(
                 row_version,
                 picked: whole(seen.lines.len()),
                 received_on: seen.day.map_or(terms.today, |day| day.min(terms.today)),
-                terms: *terms,
+                terms: terms.clone(),
             }),
     })
 }

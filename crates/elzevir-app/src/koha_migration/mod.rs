@@ -152,7 +152,7 @@ pub use circulation::{
 };
 pub use edi::{
     EdiAccountLeft, KohaEdi, KohaEdiBatch, KohaEdiConnection, KohaEdiFile, KohaEdiFilesMigrated,
-    KohaEdiMigrated, KohaMessageStands, KohaOwnCode, MESSAGES_PER_COMMAND,
+    KohaEdiMigrated, KohaMessageStands, KohaOrderRule, KohaOwnCode, MESSAGES_PER_COMMAND,
 };
 pub use home_delivery::{
     AT_HOME_PER_COMMAND, KohaHomeBatch, KohaHomeDelivery, KohaHomeHelper, KohaHomeMigrated,

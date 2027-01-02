@@ -2261,6 +2261,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::edi::connects,
     },
     Screen {
+        route: "/equipe/aquisicao/edi/conexoes/{connection}/regras",
+        name_key: "edi-rules",
+        hub: "acquisitions",
+        kind: "record",
+        from: Some("/equipe/aquisicao/edi/conexoes"),
+        words: &[],
+        allowed: crate::edi::connects,
+    },
+    Screen {
         route: "/equipe/aquisicao/edi/conexoes/{connection}/historico",
         name_key: "trail-patron-title",
         hub: "acquisitions",

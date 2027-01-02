@@ -352,23 +352,29 @@ fn planned(
     record: &OrderRecord,
 ) -> Result<Vec<PlannedLine>, String> {
     let t = &state.inner.i18n;
-    let order =
-        read(&record.marc, &state.inner.config.marc_order).map_err(|problem| match problem {
-            FileOrderProblem::Uneven { tag } => {
-                t.get_texts("order-file-problem-uneven", &[("tag", &tag.to_string())])
-            }
-            FileOrderProblem::ItemQuantity { value } => {
-                t.get_texts("order-file-problem-item-quantity", &[("value", &value)])
-            }
-            FileOrderProblem::TooManyCopies { copies } => t.get_texts(
-                "order-file-problem-too-many",
-                &[("copies", &copies.to_string())],
-            ),
-        })?;
+    let order = read(&record.marc, &state.inner.config.marc_order)
+        .map_err(|problem| file_problem_text(t, &problem))?;
     plan(&order, &context.funds, context.terms(state)).map_err(|problem| problem_text(t, &problem))
 }
 
-fn problem_text(t: &I18n, problem: &PlanProblem) -> String {
+/// Why the fields of a record of a file are not an order.
+pub(crate) fn file_problem_text(t: &I18n, problem: &FileOrderProblem) -> String {
+    match problem {
+        FileOrderProblem::Uneven { tag } => {
+            t.get_texts("order-file-problem-uneven", &[("tag", &tag.to_string())])
+        }
+        FileOrderProblem::ItemQuantity { value } => {
+            t.get_texts("order-file-problem-item-quantity", &[("value", value)])
+        }
+        FileOrderProblem::TooManyCopies { copies } => t.get_texts(
+            "order-file-problem-too-many",
+            &[("copies", &copies.to_string())],
+        ),
+    }
+}
+
+/// Why a value of a record of a file is not what it should be.
+pub(crate) fn problem_text(t: &I18n, problem: &PlanProblem) -> String {
     match problem {
         PlanProblem::FundNotOffered(code) => {
             t.get_texts("order-file-problem-fund", &[("code", code)])
