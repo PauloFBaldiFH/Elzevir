@@ -146,6 +146,8 @@ mod tests {
              INSERT INTO opac_hidden_items VALUES (9);",
         )
         .unwrap();
+        db.execute_batch(include_str!("temporary_places.sql"))
+            .unwrap();
         let walk = |parts: &[ShelfPart]| {
             let extent = NextShelf::of(parts.iter().copied());
             let found = read(

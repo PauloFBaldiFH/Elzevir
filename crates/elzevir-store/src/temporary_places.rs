@@ -518,9 +518,9 @@ pub(crate) fn page(
     let which = which(asked.asked);
     let order = match asked.asked {
         PlacesAsked::Away => {
-            "p.last_day IS NULL, p.last_day, p.first_day, s.name, i.call_number, p.id"
+            "p.last_day IS NULL, p.last_day, p.first_day, s.name COLLATE NAMES, i.call_number, p.id"
         }
-        PlacesAsked::ToPutBack => "s.name, i.call_number, p.id",
+        PlacesAsked::ToPutBack => "s.name COLLATE NAMES, i.call_number, p.id",
     };
     let total: i64 = connection
         .prepare_cached(&format!("SELECT count(*) FROM {LISTED} AND {which}"))?
@@ -558,7 +558,7 @@ pub(crate) fn page(
     let groups = connection
         .prepare_cached(&format!(
             "SELECT p.sublocation_id, s.name, p.reason, count(*) FROM {LISTED} AND {which}
-             GROUP BY p.sublocation_id, p.reason ORDER BY s.name, p.reason"
+             GROUP BY p.sublocation_id, p.reason ORDER BY s.name COLLATE NAMES, p.reason"
         ))?
         .query_map(params![day, branch, none.0, none.1], |row| {
             Ok(PlaceGroup {
