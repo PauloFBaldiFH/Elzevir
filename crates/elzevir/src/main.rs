@@ -1460,7 +1460,7 @@ fn web_app(
     .with_switch_reports(Arc::clone(store) as _, Arc::clone(store) as _)
     .with_calendar(Arc::clone(store) as _)
     .with_notices(Arc::clone(store) as _)
-    .with_tasks(Arc::new(history), Arc::new(tasks))
+    .with_tasks(Arc::new(history), Arc::new(tasks), Arc::clone(store) as _)
     .with_health(Arc::new(health))
     .with_clock(clock)
     .with_versions(Arc::clone(store) as _)

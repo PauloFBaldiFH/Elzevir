@@ -390,6 +390,7 @@ impl<'a> Words<'a> {
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
             | What::HoldPickup { .. }
+            | What::DueDateGiven { .. }
             | What::Reach { .. }
             | What::MovedInQueue { .. }
             | What::Recalled { .. }) => (self.of_place(&what), Vec::new()),
@@ -528,6 +529,11 @@ impl<'a> Words<'a> {
             What::ActiveBranch { branch } => {
                 t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
             }
+            What::DueDateGiven { day } => t.get_with(
+                "trail-circ-give-due-date",
+                "date",
+                &crate::patrons::shown(t, *day),
+            ),
             What::HoldPickup { branch } => t.get_with(
                 "trail-circ-change-hold-pickup",
                 "branch",

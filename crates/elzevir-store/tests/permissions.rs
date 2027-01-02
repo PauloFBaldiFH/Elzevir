@@ -9,6 +9,7 @@
 
 use elzevir_app::discharges::{DischargeCommand, DischargeId, IssueDischarge, ReverseDischarge};
 use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
+use elzevir_app::unread_loans::GiveDueDate;
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{
@@ -115,6 +116,14 @@ fn report_command(author: StaffId) -> WriteCommand {
 /// A command of the circulation and fines permissions (staff-profiles.md, item 41).
 fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand {
     match permission {
+        Permission::ChooseDueDate => {
+            WriteCommand::Circulation(CirculationCommand::GiveDueDate(GiveDueDate {
+                item: ItemId(1),
+                day: at.date(),
+                sure: false,
+                at,
+            }))
+        }
         Permission::OperateDesk => {
             WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
                 barcode: "0001".to_owned(),
@@ -433,6 +442,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::PublicLists => list_command(at.timestamp()),
         Permission::LabelsAndCards => labels_command(),
         Permission::OperateDesk
+        | Permission::ChooseDueDate
         | Permission::CirculationBackOffice
         | Permission::ManageRestrictions
         | Permission::Holds
@@ -524,8 +534,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::RepositoryReview
         | Permission::OnlineCollectionView
         | Permission::OnlineAgreements
-        | Permission::OnlinePackages
-        | Permission::ChooseDueDate => {
+        | Permission::OnlinePackages => {
             panic!("{permission:?} guards no command")
         }
     }
@@ -776,6 +785,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::StaffAccounts,
         Permission::Cataloguing,
         Permission::OperateDesk,
+        Permission::ChooseDueDate,
         Permission::Holds,
         Permission::ReceivePayments,
         Permission::EditPatrons,

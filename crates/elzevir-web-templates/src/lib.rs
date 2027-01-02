@@ -778,7 +778,9 @@ pub use staff_system_accounts::{
     SystemAccountsPage, SystemAddress, SystemCallRow, SystemCallsView, SystemKeyMade, SystemKeyRow,
     SystemReach,
 };
-pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow};
+pub use staff_tasks::{
+    RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow, UnreadLoanList, UnreadLoanRow,
+};
 pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};

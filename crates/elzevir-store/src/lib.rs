@@ -446,6 +446,7 @@ mod titles_to_catalog;
 mod trail;
 mod transfers;
 mod undo_checkout;
+mod unread_loans;
 mod value_lists;
 mod vendor_contracts;
 mod vendor_index;
