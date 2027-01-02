@@ -27,6 +27,8 @@ struct Class {
     in_use: &'static str,
     /// `?1` the authority: 1 when an authority record keeps it.
     recorded: &'static str,
+    /// `?1` the authority: 1 when the library related it to another.
+    related: &'static str,
     /// `?1` the authority; its variant forms go by `ON DELETE CASCADE`.
     delete: &'static str,
 }
@@ -37,13 +39,17 @@ const AGENT: Class = Class {
                     (SELECT count(*) FROM agent_variants v WHERE v.agent_id = a.id)
              FROM agents a
              WHERE NOT EXISTS (SELECT 1 FROM authority_uses u WHERE u.agent_id = a.id)
-               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)",
+               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)
+               AND NOT EXISTS (SELECT 1 FROM authority_own_relations r
+                               WHERE r.source_agent = a.id OR r.target_agent = a.id)",
     with_records: "SELECT count(*) FROM agents a
                    WHERE NOT EXISTS (SELECT 1 FROM authority_uses u WHERE u.agent_id = a.id)
                      AND EXISTS (SELECT 1 FROM authority_nodes n WHERE n.agent_id = a.id)",
     row: "SELECT row_version, heading FROM agents WHERE id = ?1",
     in_use: "SELECT 1 FROM authority_uses WHERE agent_id = ?1 LIMIT 1",
     recorded: "SELECT 1 FROM authority_nodes WHERE agent_id = ?1",
+    related: "SELECT 1 FROM authority_own_relations
+              WHERE source_agent = ?1 OR target_agent = ?1 LIMIT 1",
     delete: "DELETE FROM agents WHERE id = ?1",
 };
 
@@ -53,13 +59,17 @@ const SUBJECT: Class = Class {
                     (SELECT count(*) FROM subject_variants v WHERE v.subject_id = s.id)
              FROM subjects s LEFT JOIN terms t ON t.id = s.thesaurus
              WHERE NOT EXISTS (SELECT 1 FROM subject_uses w WHERE w.subject_id = s.id)
-               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)",
+               AND NOT EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)
+               AND NOT EXISTS (SELECT 1 FROM authority_own_relations r
+                               WHERE r.source_subject = s.id OR r.target_subject = s.id)",
     with_records: "SELECT count(*) FROM subjects s
                    WHERE NOT EXISTS (SELECT 1 FROM subject_uses w WHERE w.subject_id = s.id)
                      AND EXISTS (SELECT 1 FROM authority_nodes n WHERE n.subject_id = s.id)",
     row: "SELECT row_version, heading FROM subjects WHERE id = ?1",
     in_use: "SELECT 1 FROM subject_uses WHERE subject_id = ?1 LIMIT 1",
     recorded: "SELECT 1 FROM authority_nodes WHERE subject_id = ?1",
+    related: "SELECT 1 FROM authority_own_relations
+              WHERE source_subject = ?1 OR target_subject = ?1 LIMIT 1",
     delete: "DELETE FROM subjects WHERE id = ?1",
 };
 
@@ -138,6 +148,9 @@ pub(crate) fn delete_authorities(
         }
         if exists(connection, class.recorded, id)? {
             return Err(refused(CatalogRefusal::AuthorityHasRecord(heading)));
+        }
+        if exists(connection, class.related, id)? {
+            return Err(refused(CatalogRefusal::AuthorityHasRelations(heading)));
         }
     }
     for deleted in &deletion.authorities {

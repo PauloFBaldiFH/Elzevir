@@ -101,6 +101,11 @@ pub(super) fn authority(command: &CatalogCommand, earlier: Option<&TrailEntry>) 
         CatalogCommand::DescribeAuthority(described) => {
             Some(written(described.heading.as_deref(), &described.text))
         }
+        CatalogCommand::RelateAuthorities(relating) => Some(What::AuthorityRelated {
+            one: relating.one.heading.clone(),
+            relation: relating.relation,
+            other: relating.other.heading.clone(),
+        }),
         _ => None,
     }
 }

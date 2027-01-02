@@ -61,7 +61,7 @@ pub enum Original {
 /// A link from one authority to another: a "see also", or a broader or narrower term.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorityLinkOut {
-    /// The one-based position of its `5XX` in the original.
+    /// The one-based position of its `5XX` in the original; 0 when the library wrote it.
     pub field: usize,
     /// The agent the target names, or its subject.
     pub entity: LinkedAuthority,

@@ -3,9 +3,12 @@
 //! (docs/specs/catalog/authorities.md, items 105 to 111).
 
 use elzevir_app::author_facts::FactKind;
+use elzevir_app::authority_own_relations::AuthorityRelating;
 use elzevir_app::authority_page::{AuthorityNote, AuthorityText};
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_domain::authority_note::AuthorityNoteKind;
-use elzevir_domain::catalog::SubjectKind;
+use elzevir_domain::authority_relation::AuthorityRelation;
+use elzevir_domain::catalog::{AgentId, SubjectId, SubjectKind};
 
 use super::*;
 
@@ -58,7 +61,7 @@ async fn a_page_shows_what_the_library_wrote_and_apart_what_the_record_says() {
 
     let topic = shown(&app, TOPIC, &ana).await;
     assert!(topic.contains("2 Works"));
-    assert!(!topic.contains(r#"name="nome""#));
+    assert!(!topic.contains(r#"id="authority-heading""#));
     assert!(!topic.contains(r#"name="occupation""#));
     assert!(!topic.contains("From the imported record"));
 }
@@ -188,4 +191,116 @@ async fn the_unused_ones_lead_to_their_page() {
     let unused = shown(&app, "/equipe/acervo/autoridades/sem-uso", &ana).await;
     assert!(unused.contains(&format!(r#"href="{PERSON}""#)));
     assert!(unused.contains(&format!(r#"href="{TOPIC}""#)));
+}
+
+const RELATIONS: &str = "/equipe/acervo/autoridade/5/relacoes";
+
+fn last_relating(editor: &common::Editor) -> AuthorityRelating {
+    let (_, edit) = editor.0.lock().unwrap().last().cloned().unwrap();
+    let Edit::RelateAuthorities(relating) = edit else {
+        panic!("{edit:?}")
+    };
+    *relating
+}
+
+#[tokio::test]
+async fn the_relations_show_which_are_of_the_library_and_only_those_go() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let page = shown(&app, PERSON, &ana).await;
+    assert!(page.contains(r#"href="/equipe/acervo/autoridade/7/ficha">Cardoso, Rui</a>"#));
+    assert!(page.contains(r#"name="retirar" value="a7""#));
+    assert!(page.contains(">Pomares</a> <span class=\"muted\">· from the imported record"));
+    assert!(!page.contains(r#"value="s4""#));
+    let topic = shown(&app, TOPIC, &ana).await;
+    assert!(topic.contains("None yet."));
+
+    let token = page_token(&app, &ana).await;
+    let form = format!("csrf={token}&version=1&relacao=narrower&retirar=a7");
+    let gone = send(&app, post_form(RELATIONS, Some(&ana), &form)).await;
+    assert_eq!(gone.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        gone.headers()[header::LOCATION],
+        format!("{PERSON}?salvo=1#relacoes")
+    );
+    let relating = last_relating(&editor);
+    assert!(relating.remove);
+    assert_eq!(relating.one.heading, "Botelho, Ana");
+    assert_eq!(relating.other.heading, "Cardoso, Rui");
+
+    // What the record says does not go by a form made by hand.
+    let form = format!("csrf={token}&version=1&relacao=related&retirar=s4");
+    let refused = send(&app, post_form(RELATIONS, Some(&ana), &form)).await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(editor.0.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_relation_is_written_by_name_and_several_of_a_name_are_asked_about() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let sent = |rest: &str| {
+        let form = format!("csrf={token}&version=1&{rest}");
+        post_form(RELATIONS, Some(&ana), &form)
+    };
+    let saved = send(&app, sent("relacao=related&nome=+Cardoso,+Rui+")).await;
+    assert_eq!(saved.status(), StatusCode::SEE_OTHER);
+    let relating = last_relating(&editor);
+    assert!(!relating.remove);
+    assert_eq!(relating.relation, AuthorityRelation::Related);
+    assert_eq!(relating.other.authority, LinkedAuthority::Agent(AgentId(7)));
+
+    let many = send(&app, sent("relacao=related&nome=Merc%C3%BArio")).await;
+    assert_eq!(many.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let page = body(many).await;
+    assert!(page.contains("more than one authority has that name"));
+    assert!(page.contains(r#"name="qual" value="s8""#));
+    assert!(page.contains(r#"name="nome" value="Mercúrio""#), "{page}");
+    assert!(page.contains(r#"<option value="related" selected>"#));
+    let chosen = send(&app, sent("relacao=related&nome=Merc%C3%BArio&qual=s9")).await;
+    assert_eq!(chosen.status(), StatusCode::SEE_OTHER);
+    let other = last_relating(&editor).other.authority;
+    assert_eq!(other, LinkedAuthority::Subject(SubjectId(9)));
+
+    let none = send(&app, sent("relacao=broader&nome=Ningu%C3%A9m+%26+Cia")).await;
+    assert_eq!(none.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let page = body(none).await;
+    assert!(page.contains("no authority has that name"));
+    assert!(
+        page.contains(&format!(r#"href="{NEW}?nome=Ningu%C3%A9m%20%26%20Cia""#)),
+        "{page}"
+    );
+
+    let circle = send(&app, sent("relacao=broader&nome=Cardoso,+Rui")).await;
+    assert_eq!(circle.status(), StatusCode::CONFLICT);
+    assert!(body(circle).await.contains("Cardoso, Rui › Botelho, Ana"));
+}
+
+#[tokio::test]
+async fn the_relations_need_the_cataloguing_permission_and_a_whole_form() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let form = format!("csrf={token}&version=1&relacao=related&nome=Cardoso,+Rui");
+    let bia = signed_in_as(&app, "bia").await;
+    let theirs = form.replace(&token, &page_token(&app, &bia).await);
+    for (who, form, status) in [
+        (
+            Some(&ana),
+            form.replace("related", "above"),
+            StatusCode::BAD_REQUEST,
+        ),
+        (Some(&ana), form.replace(&token, "x"), StatusCode::FORBIDDEN),
+        (Some(&bia), theirs, StatusCode::FORBIDDEN),
+        (None, form.clone(), StatusCode::SEE_OTHER),
+    ] {
+        let who = who.map(String::as_str);
+        let response = send(&app, post_form(RELATIONS, who, &form)).await;
+        assert_eq!(response.status(), status, "{form}");
+    }
+    let missing = post_form("/equipe/acervo/assunto/99/relacoes", Some(&ana), &form);
+    assert_eq!(send(&app, missing).await.status(), StatusCode::NOT_FOUND);
 }

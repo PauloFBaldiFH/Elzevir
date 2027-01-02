@@ -1663,6 +1663,11 @@ a.card-works { text-decoration: none; }
 .authority-field { display: grid; gap: 4px; margin: 0; min-width: 0; }
 .authority-field textarea, .authority-field input { width: 100%; box-sizing: border-box; }
 .authority-page dd { overflow-wrap: anywhere; }
+.authority-relation-list { list-style: none; margin: 4px 0 12px; padding: 0; }
+.authority-relation-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 0; overflow-wrap: anywhere; }
+.authority-relation-list form { margin: 0; }
+.authority-relation-form { display: grid; gap: 12px; max-width: 30rem; }
+.authority-choice { display: block; padding: 4px 0; }
 /* The list of authorities of the top bar's Authorities scope (authorities.md, items 36
    to 39): a tab per class, then the rows as the unused authorities list draws them. */
 .authority-tabs { display: flex; gap: 16px; margin: 8px 0; }

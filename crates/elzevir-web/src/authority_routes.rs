@@ -6,8 +6,8 @@ use axum::routing::{get, post};
 
 use crate::{
     AppState, authorities, authority_duplicates, authority_exporting, authority_in_work,
-    authority_linking, authority_list, authority_merge, authority_page, authority_station,
-    authority_unlink, authority_unrecorded, authority_unused, authority_works,
+    authority_linking, authority_list, authority_merge, authority_page, authority_relations,
+    authority_station, authority_unlink, authority_unrecorded, authority_unused, authority_works,
 };
 
 /// The authorities column: agents and subjects edited once for every record, and linked
@@ -105,7 +105,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
 }
 
-/// Making an authority, and its page (items 105 to 111).
+/// Making an authority, and its page with its relations (items 105 to 121).
 fn pages() -> Router<AppState> {
     Router::new()
         .route(
@@ -119,5 +119,13 @@ fn pages() -> Router<AppState> {
         .route(
             "/equipe/acervo/assunto/{id}/ficha",
             get(authority_page::subject_page).post(authority_page::describe_subject),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/relacoes",
+            post(authority_relations::relate_agent),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/relacoes",
+            post(authority_relations::relate_subject),
         )
 }

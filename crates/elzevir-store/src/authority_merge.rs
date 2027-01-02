@@ -190,6 +190,7 @@ pub(crate) fn merge_in_batch(
     // After the record moved, which is where the identifiers of an authority with one are.
     crate::authority_own_identifiers::write(connection, merge.pair.into(), &identifiers)
         .map_err(StoreError::from)?;
+    crate::authority_own_relations::merge(connection, merge.pair.from(), merge.pair.into())?;
     keeping.finish(connection)?;
     remove_merged(tx, class, from, into)?;
     let mut all = changed.clone();

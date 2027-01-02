@@ -778,6 +778,24 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn authority_relations(
+        &self,
+        authority: LinkedAuthority,
+    ) -> Result<Vec<elzevir_app::authority_own_relations::ShownRelation>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_own_relations::shown(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn authorities_named(
+        &self,
+        name: &str,
+    ) -> Result<Vec<elzevir_app::authority_own_relations::NamedAuthority>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_own_relations::named(c, name))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
         self.until_changed(&self.unused_authorities, crate::authority_unused::unused)
     }

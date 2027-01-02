@@ -6,6 +6,7 @@
 use elzevir_domain::catalog::WorkId;
 use serde::{Deserialize, Serialize};
 
+use crate::authority_own_relations::OwnRelation;
 use crate::authority_page::AuthorityNote;
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::AuthorityLink;
@@ -244,6 +245,9 @@ pub struct AuthorityManifest {
     /// The notes and facts the library wrote of the one kept.
     #[serde(default, skip_serializing_if = "Joined::is_empty")]
     pub notes: Joined<AuthorityNote>,
+    /// The relations the library wrote of the one kept.
+    #[serde(default, skip_serializing_if = "Joined::is_empty")]
+    pub relations: Joined<OwnRelation>,
     /// The identifiers taken from the authority record of either, which its original says.
     pub withdrawn: Vec<AuthorityLink>,
     /// The authority record that moved, by its number.
@@ -276,6 +280,9 @@ pub struct RemovedAuthority {
     /// The notes and facts the library wrote of it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<AuthorityNote>,
+    /// The relations the library wrote of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relations: Vec<OwnRelation>,
     /// What only a subject has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<RemovedSubject>,

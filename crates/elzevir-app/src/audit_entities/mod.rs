@@ -28,6 +28,7 @@ use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 
+use crate::authority_own_relations::AuthorityRelating;
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
@@ -822,6 +823,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
             }),
         CatalogCommand::MakeAuthority(_) => made(records, output),
         CatalogCommand::DescribeAuthority(description) => records.authority(&description.authority),
+        CatalogCommand::RelateAuthorities(relating) => related(records, relating),
         CatalogCommand::LinkToRecords(linking) => linked(records, linking),
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
@@ -833,6 +835,13 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
+}
+
+/// The two authorities of a relation: both say it (authorities.md, item 120).
+fn related(records: Touches, relating: &AuthorityRelating) -> Touches {
+    records
+        .authority(&relating.one.authority)
+        .authority(&relating.other.authority)
 }
 
 /// The authority made, which only the answer names.

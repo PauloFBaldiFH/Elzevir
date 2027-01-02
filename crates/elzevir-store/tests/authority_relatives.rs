@@ -11,6 +11,7 @@
 use std::fmt::Write as _;
 
 use elzevir_app::authorities::AuthorityReader;
+use elzevir_app::authority_own_relations::{AuthorityRelating, HeadedAuthority};
 use elzevir_app::authority_relatives::Relative;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{
@@ -24,6 +25,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::import::authority::koha::{
     KohaAuthorityBatch, KohaAuthorityRow, koha_authorities,
 };
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{InstanceId, SubjectId, SubjectKind};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -291,4 +293,64 @@ fn a_search_finds_by_where_the_subject_leads_only_while_the_library_wants() {
 
     library.search_related(false);
     assert!(library.found_by(book).is_empty());
+}
+
+/// What the library relates goes with what the records do (items 118 to 123).
+#[test]
+fn a_relation_written_here_leads_as_those_of_the_records_do() {
+    let library = Library::new();
+    let book = library.book("Passaros");
+    let (birds, little) = (library.subject("Aves"), library.subject("Passaros"));
+    let relate = |one: SubjectId, relation, other: SubjectId| {
+        let headed = |id: SubjectId| HeadedAuthority {
+            authority: LinkedAuthority::Subject(id),
+            heading: library.store.subject(id).unwrap().unwrap().heading,
+        };
+        let relating = AuthorityRelating {
+            one: headed(one),
+            version: library.store.subject(one).unwrap().unwrap().version,
+            relation,
+            other: headed(other),
+            remove: false,
+        };
+        library
+            .store
+            .submit(WriteCommand::Catalog(CatalogCommand::RelateAuthorities(
+                Box::new(relating),
+            )))
+            .unwrap()
+            .wait()
+    };
+    library.search_related(true);
+    let before = library.queued();
+    relate(little, AuthorityRelation::Broader, birds).unwrap();
+    assert!(library.queued() > before);
+    assert_eq!(library.found_by(book), ["Aves"]);
+
+    let relatives = |id| {
+        let authority = LinkedAuthority::Subject(id);
+        library.store.relatives(authority).unwrap()
+    };
+    let above = relatives(little);
+    assert_eq!(headings(&above.broader), ["Aves"]);
+    let ways: Vec<_> = above.paths.iter().map(|way| headings(way)).collect();
+    assert_eq!(ways, [["Seres vivos", "Animais", "Aves"]]);
+    assert_eq!(
+        headings(&relatives(birds).narrower),
+        ["Papagaios", "Passaros"]
+    );
+    // The page tells the two apart, and the way through the records closes a circle too.
+    let shown = library
+        .store
+        .authority_relations(LinkedAuthority::Subject(birds))
+        .unwrap();
+    let own: Vec<&str> = shown
+        .iter()
+        .filter(|relation| relation.own)
+        .map(|relation| relation.other.heading.as_str())
+        .collect();
+    assert_eq!(own, ["Passaros"]);
+    let living = library.subject("Seres vivos");
+    assert!(relate(living, AuthorityRelation::Broader, little).is_err());
+    assert!(relate(birds, AuthorityRelation::Related, library.subject("Penas")).is_err());
 }

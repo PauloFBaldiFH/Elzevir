@@ -27,6 +27,16 @@ impl AuthorityRelation {
         }
     }
 
+    /// The same relation told from the target: what the source is to it.
+    #[must_use]
+    pub const fn turned(self) -> Self {
+        match self {
+            Self::Related => Self::Related,
+            Self::Broader => Self::Narrower,
+            Self::Narrower => Self::Broader,
+        }
+    }
+
     /// The relation of a stored name.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {

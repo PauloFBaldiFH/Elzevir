@@ -247,6 +247,27 @@ pub trait AuthorityReader: Send + Sync {
         authority: crate::authority_unlink::LinkedAuthority,
     ) -> Result<Option<crate::authority_page::AuthorityPage>, CatalogReadError>;
 
+    /// The relations of an authority: broader, narrower and related, each by heading.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_relations(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Vec<crate::authority_own_relations::ShownRelation>, CatalogReadError>;
+
+    /// The authorities with this whole name or variant form, case and accents ignored, up
+    /// to [`crate::authority_own_relations::MAX_NAMED`].
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authorities_named(
+        &self,
+        name: &str,
+    ) -> Result<Vec<crate::authority_own_relations::NamedAuthority>, CatalogReadError>;
+
     /// How many authority records the library has, and how many headings its Works use
     /// that no record names (authority-merge.md, item 50).
     ///

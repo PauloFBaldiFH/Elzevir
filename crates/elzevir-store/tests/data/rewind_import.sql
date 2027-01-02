@@ -1,3 +1,5 @@
+-- Undo migration 537 (the relations between authorities the library writes).
+DROP TABLE authority_own_relations;
 -- Undo migration 536 (the notes and facts of authorities).
 DROP TABLE authority_notes;
 DROP TABLE subject_notes;
