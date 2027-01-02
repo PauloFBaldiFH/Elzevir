@@ -163,7 +163,7 @@ impl Library {
     fn on_loan_until(&self, id: i64) -> Option<Date> {
         let instance = elzevir_domain::catalog::InstanceId(id);
         let items = self.store.items(instance).unwrap();
-        items.first().unwrap().due
+        items.first().unwrap().due?.day()
     }
 }
 

@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/interlibrary-loan.md, items 25 to 28).
 
 use elzevir_app::authority_duplicates::folded;
+use elzevir_app::catalog::LoanedUntil;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::interlibrary::batches::BatchId;
 use elzevir_app::interlibrary::partner_mail::PartnerMail;
@@ -169,7 +170,8 @@ fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
         asked_on: a_day_at(row, 14)?,
         needed_by: day_at(row, 15)?,
         place: place_at(row, 16)?,
-        due: crate::catalog::due_day(row, 17)?,
+        // A day that cannot be read tells no delay.
+        due: crate::catalog::loaned_until(row, 17)?.and_then(LoanedUntil::day),
         portal: Portal {
             asked: row.get(18)?,
             over_limit: row.get(19)?,

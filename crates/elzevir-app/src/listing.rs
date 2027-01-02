@@ -16,7 +16,7 @@ use elzevir_domain::initial_articles;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
-use crate::catalog::{CatalogReadError, ItemView, ShelfSignal};
+use crate::catalog::{CatalogReadError, ItemView, LoanedUntil, ShelfSignal};
 use crate::editing::is_issn;
 use crate::material::Material;
 use crate::opac::MAX_QUERY_CHARS;
@@ -711,8 +711,8 @@ pub struct ItemPill {
     pub signal: ShelfSignal,
     /// Barcode, to lend it from the pill.
     pub barcode: Option<String>,
-    /// The day it is due, while it is on loan.
-    pub due: Option<jiff::civil::Date>,
+    /// Until when it is on loan, while it is.
+    pub due: Option<LoanedUntil>,
     /// What the courses change about it, each on its days
     /// (docs/specs/circulation/course-reserves.md, item 23).
     pub courses: Vec<CourseRule>,
@@ -1062,7 +1062,7 @@ mod tests {
             withdrawn: 1,
             ..ItemStatus::default()
         };
-        let day = jiff::civil::date(2026, 12, 10);
+        let day = LoanedUntil::Day(jiff::civil::date(2026, 12, 10));
         let cases = [
             (ok, None, Shelved, ShelfSignal::Available),
             (ok, None, OnHoldShelf, ShelfSignal::OnHold),
@@ -1076,6 +1076,7 @@ mod tests {
             // The loan keeps the status it went out with.
             (lost, Some(day), Shelved, ShelfSignal::OnLoan),
             (ok, Some(day), InTransit, ShelfSignal::OnLoan),
+            (ok, Some(LoanedUntil::Unread), Shelved, ShelfSignal::OnLoan),
         ];
         for (status, due, movement, expected) in cases {
             let view = ItemView {
@@ -1103,7 +1104,7 @@ mod tests {
             },
             item(3, "0003", ok),
             ItemView {
-                due: Some(jiff::civil::date(2026, 12, 10)),
+                due: Some(LoanedUntil::Day(jiff::civil::date(2026, 12, 10))),
                 ..item(4, "0004", ok)
             },
             item(5, "0005", ok),

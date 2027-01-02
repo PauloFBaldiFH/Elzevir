@@ -529,6 +529,32 @@ fn a_loan_that_cannot_be_read_is_told_and_does_not_stop_the_fines() {
     assert!(!row(&ana.get(PAGE), FINES).contains("record out"));
 }
 
+/// The book of such a loan is on loan, on a day nobody can read, and its pages open
+/// (docs/specs/catalog/listing.md, item 6a).
+#[test]
+fn the_catalog_opens_with_a_loan_that_cannot_be_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let (_server, address) = start(data);
+    let ana = Person::of(address, "ana");
+    let day = "pill-due\">Due ";
+    says(&ana.get("/equipe/acervo"), &["200 OK", day]);
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE loans SET due = 'soon'", [])
+        .unwrap();
+    let list = ana.get("/equipe/acervo");
+    says(
+        &list,
+        &["200 OK", "pill-due\">Due (unreadable date)", "On loan"],
+    );
+    says(&ana.get("/record/1"), &["200 OK", "On loan"]);
+    let told = ana.get("/api/v1/instances/1");
+    says(&told, &["200 OK", "\"status\":\"on_loan\""]);
+    assert!(!told.contains("\"due\""), "{told}");
+}
+
 /// The page once the row of `task` says that it was done.
 fn until_done(person: &Person, task: i64) -> String {
     let deadline = Instant::now() + Duration::from_mins(1);

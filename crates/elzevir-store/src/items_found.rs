@@ -16,7 +16,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, params_from_iter};
 
 use crate::ElzevirStore;
-use crate::catalog::{DUE, MOVEMENT, due_day, movement_at, status_at};
+use crate::catalog::{DUE, MOVEMENT, loaned_until, movement_at, status_at};
 
 /// An Item with its loan, as every condition below reads it.
 const FROM: &str = "FROM items";
@@ -270,7 +270,7 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
                     location: row.get::<_, Option<i64>>(6)?.map(SublocationId),
                     collection: row.get::<_, Option<i64>>(7)?.map(CollectionId),
                     status: status_at(row, 8)?,
-                    due: due_day(row, 13)?,
+                    due: loaned_until(row, 13)?,
                     movement: movement_at(row, 14)?,
                     acquired_on: row.get(15)?,
                     opac_hidden: row.get(21)?,

@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::search::{RecordLine, cut};
 use super::tools::{Outcome, Refused, Stopped, Toolbox};
 use super::{References, Shown};
-use crate::catalog::{CodeLists, InstanceView, ItemView, ShelfSignal};
+use crate::catalog::{CodeLists, InstanceView, ItemView, LoanedUntil, ShelfSignal};
 use crate::listing::{FamilyHead, FamilyInstance};
 
 pub(super) const DESCRIPTION: &str = "Reads one record in full: subjects, summary, publication, \
@@ -152,7 +152,7 @@ pub(super) fn grouped(items: &[ItemView], codes: &CodeLists) -> Vec<Holding> {
             call_number: item.call_number.clone(),
             signal: item.signal(),
             items: 1,
-            due: item.due,
+            due: item.due.and_then(LoanedUntil::day),
         };
         let same = groups.iter_mut().find(|group| {
             (

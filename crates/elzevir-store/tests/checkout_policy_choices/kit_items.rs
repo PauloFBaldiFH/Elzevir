@@ -2,7 +2,7 @@
 //! The Items kept in a kit (docs/specs/circulation/kits.md, items 14 to 20), beside what Koha
 //! answered on the oracle (`tools/koha-parity/item_bundles.pl`).
 
-use elzevir_app::catalog::{CatalogReader as _, ItemView, Movement};
+use elzevir_app::catalog::{CatalogReader as _, ItemView, LoanedUntil, Movement};
 use elzevir_app::item_deletion::{DeleteRefusal, DeletedResult, ItemDeletion};
 use elzevir_app::kit_pieces::{CountPieces, KitCommand, KitRefusal, KitsAsked};
 use elzevir_domain::hold::HoldRefusal;
@@ -195,7 +195,10 @@ fn an_item_in_a_kit_goes_with_it_only() {
     let lent = library.lend(KIT, DAY, false).unwrap();
     let told = Alert::Parts("Dom Casmurro (0001), Dom Casmurro (0002)".to_owned());
     assert!(lent.alerts.contains(&told), "{:?}", lent.alerts);
-    assert_eq!(seen(&library, "0001").due, Some(lent.due.date()));
+    assert_eq!(
+        seen(&library, "0001").due,
+        Some(LoanedUntil::Day(lent.due.date()))
+    );
 
     // Read by itself, an Item is told to be of its kit, which stays on loan.
     assert!(koha("return", "a piece by itself").contains("InBundle"));
