@@ -117,14 +117,36 @@ pub(crate) fn record(directory: &Path, id: &str) -> Result<(), String> {
     }
     save(directory, &catalog)
 }
-pub(crate) fn retain(directory: &Path, keep: u16) -> Result<(), String> {
+/// Whether the copy `id` is whole, read to its end.
+pub(crate) fn opens(directory: &Path, id: &str) -> bool {
+    let whole = crate::backup_cli::artifact(directory, id)
+        .and_then(|path| crate::backup_archive::verify(&path, &directory.join("backup.key")));
+    if whole.is_err() {
+        tracing::warn!(event = "backup.damaged_copy_kept", id);
+    }
+    whole.is_ok()
+}
+
+/// Keeps the newest `keep` copies, asking `opens` of the oldest of them.
+pub(crate) fn retain(
+    directory: &Path,
+    keep: u16,
+    opens: impl Fn(&Path, &str) -> bool,
+) -> Result<(), String> {
     let mut catalog = load(directory)?;
     let remove = catalog.ids.len().saturating_sub(usize::from(keep.max(1)));
     let pinned = crate::cloud_plans::pinned(directory)?;
+    // The oldest copy that would stay has to open, or the one before it stays too: a damaged
+    // copy does not take the place of a good one.
+    let spare = remove > 0
+        && catalog
+            .ids
+            .get(remove)
+            .is_some_and(|oldest| !opens(directory, oldest));
     let expired = catalog
         .ids
         .iter()
-        .take(remove)
+        .take(remove.saturating_sub(usize::from(spare)))
         .filter(|id| !pinned.contains(*id))
         .cloned()
         .collect::<std::collections::BTreeSet<_>>();
@@ -176,6 +198,32 @@ mod tests {
         std::fs::write(dir.join("backup-artifacts.json"), b"invalid").unwrap();
         assert!(ids(dir).is_err());
     }
+    /// A copy that does not open must not push out the good one before it.
+    #[test]
+    fn a_damaged_copy_does_not_take_the_place_of_a_good_one() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        std::fs::create_dir(root.join("backups")).unwrap();
+        let ids = ["a", "b", "c", "d"].map(|letter| letter.repeat(32));
+        let file = |id: &str| crate::backup_cli::artifact(root, id).unwrap();
+        let publish = |id: &str| {
+            crate::backup_archive::write_new(&file(id), b"fictional").unwrap();
+            record(root, id).unwrap();
+        };
+        let [good, damaged, next, last] = &ids;
+        for id in [good, damaged, next] {
+            publish(id);
+        }
+        retain(root, 2, |_, id| id != damaged).unwrap();
+        assert!(file(good).exists());
+        // Once the oldest that stays opens, both older ones go.
+        publish(last);
+        retain(root, 2, |_, id| id != damaged).unwrap();
+        assert!(!file(good).exists() && !file(damaged).exists());
+        assert!(file(next).exists() && file(last).exists());
+        // What the server asks of each copy.
+        assert!(!opens(root, last));
+    }
     #[test]
     fn retention_beyond_job_history_keeps_the_requested_count_and_preserves_unknown_files() {
         let directory = tempfile::tempdir().unwrap();
@@ -191,7 +239,7 @@ mod tests {
         }
         let unknown = directory.path().join("backups/other.age");
         std::fs::write(&unknown, b"unowned").unwrap();
-        retain(directory.path(), 70).unwrap();
+        retain(directory.path(), 70, |_, _| true).unwrap();
         assert_eq!(
             std::fs::read_dir(directory.path().join("backups"))
                 .unwrap()
