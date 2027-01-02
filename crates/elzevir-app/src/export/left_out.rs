@@ -190,6 +190,9 @@ struct Sent {
     texts: Vec<String>,
     /// Every coded value and class that reading the file back gives.
     codes: Vec<(String, String)>,
+    /// The days of the record itself that reading the file back gives. They go in control
+    /// fields (`005` and `008`), which have no subfields.
+    days: Vec<String>,
 }
 
 impl Sent {
@@ -211,7 +214,23 @@ impl Sent {
                 .iter()
                 .for_each(|statement| codes_of(statement, &mut codes));
         }
-        Self { texts, codes }
+        let days = back
+            .instance
+            .description
+            .statements
+            .iter()
+            .filter_map(|statement| match &statement.value {
+                Value::Resource(admin) if statement.property == "adminMetadata" => Some(admin),
+                _ => None,
+            })
+            .flat_map(|admin| &admin.statements)
+            .filter(|inner| matches!(inner.property.as_str(), "creationDate" | "changeDate"))
+            .filter_map(|inner| match &inner.value {
+                Value::Literal { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        Self { texts, codes, days }
     }
 
     /// The classes and statements of `wanted` that did not go.
@@ -244,7 +263,9 @@ impl Sent {
     /// record of this catalog says nothing outside it.
     fn has(&self, value: &Value) -> bool {
         match value {
-            Value::Literal { text, .. } | Value::Iri(text) => self.says(text),
+            Value::Literal { text, .. } | Value::Iri(text) => {
+                self.days.contains(text) || self.says(text)
+            }
             Value::Concept { scheme, code } => self
                 .codes
                 .iter()
