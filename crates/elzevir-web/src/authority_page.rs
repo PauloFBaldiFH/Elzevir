@@ -8,19 +8,20 @@ use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::authority_own_relations::ShownRelation;
 use elzevir_app::authority_page::{
     AuthorityDescription, AuthorityNote, AuthorityPage, AuthorityText, NewAuthority, checked,
     checked_heading,
 };
 use elzevir_app::authority_unlink::LinkedAuthority;
-use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
+use elzevir_app::catalog::{CatalogOutput, CatalogReadError, CatalogRefusal};
 use elzevir_app::editing::{Edit, EditFailed, FieldError};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::authority_note::AuthorityNoteKind;
 use elzevir_domain::catalog::{AgentId, SubjectId, SubjectKind};
 use elzevir_web_templates::{
-    AuthorityClassOption, AuthorityPageView, AuthorityRefusedView, AuthorityTextField, I18n,
-    RecordLines, StoredAuthorityView,
+    AuthorityClassOption, AuthorityPageView, AuthorityRefusedView, AuthorityRelationsView,
+    AuthorityTextField, I18n, RecordLines, StoredAuthorityView,
 };
 use serde::Deserialize;
 
@@ -40,7 +41,7 @@ pub(crate) fn address(authority: LinkedAuthority) -> String {
     format!("{}/ficha", base(authority))
 }
 
-fn base(authority: LinkedAuthority) -> String {
+pub(crate) fn base(authority: LinkedAuthority) -> String {
     match authority {
         LinkedAuthority::Agent(id) => format!("/equipe/acervo/autoridade/{}", id.0),
         LinkedAuthority::Subject(id) => format!("/equipe/acervo/assunto/{}", id.0),
@@ -54,6 +55,14 @@ pub(crate) struct PageQuery {
     nome: String,
     #[serde(default)]
     salvo: Option<u8>,
+}
+
+/// A stored authority as its page reads it.
+pub(crate) struct Stored {
+    /// What its page shows.
+    pub(crate) page: AuthorityPage,
+    /// Its relations.
+    pub(crate) relations: Vec<ShownRelation>,
 }
 
 /// What the form sent.
@@ -208,7 +217,8 @@ fn class_text(t: &I18n, page: &AuthorityPage) -> String {
     }
 }
 
-fn stored_view(t: &I18n, page: &AuthorityPage) -> StoredAuthorityView {
+fn stored_view(t: &I18n, stored: &Stored) -> StoredAuthorityView {
+    let page = &stored.page;
     let works = u64::try_from(page.works).unwrap_or(u64::MAX);
     StoredAuthorityView {
         icon: subject_icon(page.kind),
@@ -223,6 +233,7 @@ fn stored_view(t: &I18n, page: &AuthorityPage) -> StoredAuthorityView {
             .as_ref()
             .map(|record| record_lines(t, record))
             .unwrap_or_default(),
+        relations: crate::authority_relations::view(t, page.authority, &stored.relations),
     }
 }
 
@@ -230,11 +241,11 @@ fn stored_view(t: &I18n, page: &AuthorityPage) -> StoredAuthorityView {
 fn view<'a>(
     t: &'a I18n,
     csrf: &'a str,
-    stored: Option<&AuthorityPage>,
+    stored: Option<&Stored>,
     form: &Typed,
     problem: Problem,
 ) -> AuthorityPageView<'a> {
-    let facts_apply = stored.is_none_or(|page| page.kind.agent().is_some());
+    let facts_apply = stored.is_none_or(|stored| stored.page.kind.agent().is_some());
     let fields = |facts: bool| {
         AuthorityNoteKind::ALL
             .into_iter()
@@ -245,8 +256,11 @@ fn view<'a>(
     AuthorityPageView {
         t,
         csrf,
-        action: stored.map_or_else(|| NEW.to_owned(), |page| address(page.authority)),
-        title: stored.map_or_else(|| t.get("authority-new-title"), |page| page.heading.clone()),
+        action: stored.map_or_else(|| NEW.to_owned(), |stored| address(stored.page.authority)),
+        title: stored.map_or_else(
+            || t.get("authority-new-title"),
+            |stored| stored.page.heading.clone(),
+        ),
         heading: form.heading.clone().unwrap_or_default(),
         classes: if stored.is_some() {
             Vec::new()
@@ -270,7 +284,7 @@ fn view<'a>(
         },
         heading_error: problem.of(t, "heading"),
         refused: problem.above,
-        stored: stored.map(|page| stored_view(t, page)),
+        stored: stored.map(|stored| stored_view(t, stored)),
         saved: false,
     }
 }
@@ -296,12 +310,20 @@ fn filled(page: &AuthorityPage) -> Typed {
     }
 }
 
-async fn read(
+pub(crate) async fn read(
     state: &AppState,
     authority: LinkedAuthority,
-) -> Result<Option<AuthorityPage>, Response> {
+) -> Result<Option<Stored>, Response> {
     let reader = Arc::clone(&state.inner.staff_ports.authorities);
-    match tokio::task::spawn_blocking(move || reader.authority_page(authority)).await {
+    match tokio::task::spawn_blocking(move || {
+        let Some(page) = reader.authority_page(authority)? else {
+            return Ok::<_, CatalogReadError>(None);
+        };
+        let relations = reader.authority_relations(authority)?;
+        Ok(Some(Stored { page, relations }))
+    })
+    .await
+    {
         Ok(Ok(page)) => Ok(page),
         Ok(Err(_)) | Err(_) => {
             Err((StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response())
@@ -379,7 +401,7 @@ async fn show(
                 &state.inner.i18n,
                 &session.csrf,
                 Some(&page),
-                &filled(&page),
+                &filled(&page.page),
                 Problem::default(),
             );
             shown.saved = query.salvo.is_some();
@@ -388,6 +410,40 @@ async fn show(
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(unavailable) => unavailable,
     }
+}
+
+/// The page of `stored` with `relations` in the place of what it has.
+pub(crate) fn shown(
+    state: &AppState,
+    csrf: &str,
+    stored: &Stored,
+    relations: AuthorityRelationsView,
+) -> Response {
+    let form = filled(&stored.page);
+    let t = &state.inner.i18n;
+    let mut page = view(t, csrf, Some(stored), &form, Problem::default());
+    if let Some(stored) = &mut page.stored {
+        stored.relations = relations;
+    }
+    render(&page)
+}
+
+/// The fields a form sent, each with its name.
+pub(crate) type Fields = Vec<(String, String)>;
+
+/// The fields of a form, its token and the account that may send it.
+#[expect(clippy::result_large_err, reason = "the error is the answer itself")]
+pub(crate) fn sent_by(
+    state: &AppState,
+    headers: &HeaderMap,
+    body: &Bytes,
+) -> Result<(Fields, String, StaffId), Response> {
+    let pairs: Fields =
+        serde_urlencoded::from_bytes(body).map_err(|_| StatusCode::BAD_REQUEST.into_response())?;
+    let token = pairs.iter().find(|(name, _)| name == "csrf");
+    let token = token.map(|(_, value)| value.clone()).unwrap_or_default();
+    let (_, actor) = sent(state, headers, body)?;
+    Ok((pairs, token, actor))
 }
 
 /// The form read and the session that may send it.
@@ -408,7 +464,7 @@ fn sent(state: &AppState, headers: &HeaderMap, body: &Bytes) -> Result<(Typed, S
 /// The page again with what was typed and why it was not saved (item 110).
 fn again(
     state: &AppState,
-    stored: Option<&AuthorityPage>,
+    stored: Option<&Stored>,
     form: &Typed,
     status: StatusCode,
     problem: Problem,
@@ -518,11 +574,11 @@ async fn describe(
         Err(unavailable) => return unavailable,
     };
     let heading = form.heading.as_deref().map(checked_heading).transpose();
-    let named = form.heading.as_deref().unwrap_or(&stored.heading);
-    let text = checked(stored.kind, named, &form.text);
+    let named = form.heading.as_deref().unwrap_or(&stored.page.heading);
+    let text = checked(stored.page.kind, named, &form.text);
     let (heading, text) = match (heading, text) {
         // The name is sent with every save; the log keeps it only when it changed.
-        (Ok(heading), Ok(text)) => (heading.filter(|name| *name != stored.heading), text),
+        (Ok(heading), Ok(text)) => (heading.filter(|name| *name != stored.page.heading), text),
         (heading, text) => {
             let fields = heading
                 .err()
@@ -546,7 +602,7 @@ async fn save(
     state: &AppState,
     actor: StaffId,
     edit: Edit,
-    stored: Option<&AuthorityPage>,
+    stored: Option<&Stored>,
     form: &Typed,
 ) -> Response {
     let editor = Arc::clone(&state.inner.staff_ports.editor);

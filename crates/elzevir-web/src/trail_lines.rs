@@ -424,6 +424,15 @@ impl<'a> Words<'a> {
                 fields,
             } => (delivered(t, &to, outcome, &fields), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
+            What::AuthorityRelated {
+                one,
+                relation,
+                other,
+            } => {
+                let sentence = format!("trail-authority-related-{}", relation.name());
+                let names = [("one", one.as_str()), ("other", other.as_str())];
+                (t.get_texts(&sentence, &names), Vec::new())
+            }
         }
     }
 

@@ -630,6 +630,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::DeleteUnused(deletion) => unused_read(deletion)?,
             Edit::MakeAuthority(new) => made_read(new)?,
             Edit::DescribeAuthority(written) => written.version,
+            Edit::RelateAuthorities(relating) => related_read(relating)?,
             Edit::LinkToRecords(linking) => linking_read(linking),
             Edit::HubToSeries(change) => change.version,
             Edit::Statements(edit) => edit.row_version,
@@ -1353,6 +1354,73 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         })
     }
 
+    /// Agent 5 is above agent 7, which the library wrote, and related to subject 4, which a
+    /// record says.
+    fn authority_relations(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+    ) -> Result<Vec<elzevir_app::authority_own_relations::ShownRelation>, CatalogReadError> {
+        use elzevir_app::authority_own_relations::{HeadedAuthority, ShownRelation};
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        use elzevir_domain::authority_relation::AuthorityRelation;
+        use elzevir_domain::catalog::{AgentId, SubjectId};
+        if authority != LinkedAuthority::Agent(AgentId(5)) {
+            return Ok(Vec::new());
+        }
+        let shown = |relation, other, heading: &str, own| ShownRelation {
+            relation,
+            other: HeadedAuthority {
+                authority: other,
+                heading: heading.to_owned(),
+            },
+            own,
+        };
+        let seven = LinkedAuthority::Agent(AgentId(7));
+        let four = LinkedAuthority::Subject(SubjectId(4));
+        Ok(vec![
+            shown(AuthorityRelation::Narrower, seven, "Cardoso, Rui", true),
+            shown(AuthorityRelation::Related, four, "Pomares", false),
+        ])
+    }
+
+    /// "Cardoso, Rui" is agent 7; "Mercúrio" is two subjects.
+    fn authorities_named(
+        &self,
+        name: &str,
+    ) -> Result<Vec<elzevir_app::authority_own_relations::NamedAuthority>, CatalogReadError> {
+        use elzevir_app::authority_own_relations::{HeadedAuthority, NamedAuthority};
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        use elzevir_domain::catalog::{AgentId, SubjectId, SubjectKind};
+        let named = |authority, kind, thesaurus: Option<&str>| NamedAuthority {
+            named: HeadedAuthority {
+                authority,
+                heading: name.to_owned(),
+            },
+            kind,
+            thesaurus: thesaurus.map(str::to_owned),
+        };
+        Ok(match name {
+            "Cardoso, Rui" => vec![named(
+                LinkedAuthority::Agent(AgentId(7)),
+                SubjectKind::Person,
+                None,
+            )],
+            "Mercúrio" => vec![
+                named(
+                    LinkedAuthority::Subject(SubjectId(8)),
+                    SubjectKind::Topic,
+                    Some("lcsh"),
+                ),
+                named(
+                    LinkedAuthority::Subject(SubjectId(9)),
+                    SubjectKind::Topic,
+                    None,
+                ),
+            ],
+            _ => Vec::new(),
+        })
+    }
+
     /// Agents 5 and 7 and subject 4 are unused; one more is kept by an authority record.
     fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
         use elzevir_app::authority_unlink::LinkedAuthority;
@@ -1973,6 +2041,24 @@ fn made_read(
     Ok(1)
 }
 
+/// Agent 7 is already below agent 5; the other refusals come from the store's tests.
+fn related_read(
+    relating: &elzevir_app::authority_own_relations::AuthorityRelating,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    use elzevir_app::authority_unlink::LinkedAuthority;
+    use elzevir_domain::authority_relation::AuthorityRelation;
+    let seven = LinkedAuthority::Agent(elzevir_domain::catalog::AgentId(7));
+    if relating.other.authority == seven && relating.relation == AuthorityRelation::Broader {
+        return Err(elzevir_app::editing::EditFailed::Refused(
+            elzevir_app::catalog::CatalogRefusal::RelationCircle(vec![
+                "Cardoso, Rui".to_owned(),
+                "Botelho, Ana".to_owned(),
+            ]),
+        ));
+    }
+    Ok(relating.version)
+}
+
 /// The version of the first link's heading stands for the plan's.
 fn linking_read(linking: &elzevir_app::authority_linking::RecordLinking) -> i64 {
     linking.links.first().map_or(1, |link| link.from_version)
@@ -2110,6 +2196,15 @@ fn instance_moved(
     }
 }
 
+fn authority_related(
+    relating: &elzevir_app::authority_own_relations::AuthorityRelating,
+) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::AuthorityWritten {
+        authority: relating.one.authority,
+        row_version: relating.version + 1,
+    }
+}
+
 /// A new authority is agent 5; one described gets its next version.
 fn authority_written(
     described: Option<&elzevir_app::authority_page::AuthorityDescription>,
@@ -2178,6 +2273,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::DeleteUnused(deletion) => deleted_output(deletion),
         Edit::MakeAuthority(_) => authority_written(None),
         Edit::DescribeAuthority(written) => authority_written(Some(written)),
+        Edit::RelateAuthorities(relating) => authority_related(relating),
         Edit::LinkToRecords(linking) => linked_output(linking),
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),

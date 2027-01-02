@@ -211,6 +211,10 @@ fn refusal(t: &I18n, refusal: &CatalogRefusal) -> (StatusCode, String) {
             StatusCode::UNPROCESSABLE_ENTITY,
             t.get_with("unused-authorities-has-record", "heading", heading),
         ),
+        CatalogRefusal::AuthorityHasRelations(heading) => (
+            StatusCode::CONFLICT,
+            t.get_with("unused-authorities-has-relations", "heading", heading),
+        ),
         CatalogRefusal::UnknownAgent(_)
         | CatalogRefusal::UnknownSubject(_)
         | CatalogRefusal::Stale { .. } => {

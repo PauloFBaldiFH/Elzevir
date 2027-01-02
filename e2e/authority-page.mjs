@@ -90,6 +90,32 @@ async function check(name, browser, base) {
   await page.goto(`${base}/equipe/acervo/autoridades`);
   assert.equal(asked, 1, `${name}: asked before leaving`);
 
+  // A relation is added by keyboard, shows on both pages, and its circle is refused.
+  await page.goto(`${base}/equipe/acervo/autoridades/nova?nome=Artistas+da+casa`);
+  await page.locator("#authority-class").selectOption("topic");
+  await Promise.all([page.waitForURL("**/ficha?salvo=1"), page.locator(".authority-page-form button[type=submit]").click()]);
+  const topic = page.url();
+  const relate = async (kind, other) => {
+    await page.locator("#relation-kind").selectOption(kind);
+    await page.locator("#relation-name").fill(other);
+    await page.keyboard.press("Enter");
+  };
+  await relate("narrower", "ramos, ana");
+  await page.locator('.authority-relation-list a:text-is("Ramos, Ana")').waitFor();
+  await page.goto(address);
+  await page.locator('.authority-relation-list a:text-is("Artistas da casa")').waitFor();
+  await relate("narrower", "Artistas da casa");
+  await page.locator(".authority-relations .form-error").waitFor();
+  assert.ok(
+    await page.locator("#relation-name").evaluate((field) => field === document.activeElement),
+    `${name}: the focus is where to correct`,
+  );
+  await page.goto(topic);
+  await page.locator(".authority-relation-list button").focus();
+  await page.keyboard.press("Enter");
+  await page.locator(".authority-relations .muted").waitFor();
+  assert.equal(await page.locator(".authority-relation-list").count(), 0, `${name}: removed`);
+
   // Another of its names finds it, and the list leads to its page.
   // The index is written a moment after the save.
   const link = page.locator('.authority-line a[href$="/ficha"]');

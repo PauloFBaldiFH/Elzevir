@@ -1959,6 +1959,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("instance_places.sql"),
     // 536: the notes and facts of authorities (authorities.md, items 105 to 117).
     include_str!("authority_notes.sql"),
+    // 537: the relations between authorities the library writes (authorities.md, items 118
+    // to 124).
+    include_str!("authority_own_relations.sql"),
 ];
 
 /// The migration that creates `match_keys`.

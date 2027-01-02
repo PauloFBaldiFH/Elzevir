@@ -620,6 +620,15 @@ pub enum What {
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
     /// An authority was edited in its block.
     Authority(AuthorityEdited),
+    /// A relation of two authorities was written or removed, which the kind tells.
+    AuthorityRelated {
+        /// The heading of the one whose page it was.
+        one: String,
+        /// What the other is to it.
+        relation: elzevir_domain::authority_relation::AuthorityRelation,
+        /// The heading of the other.
+        other: String,
+    },
 }
 
 /// What was done to a set offered for harvest.

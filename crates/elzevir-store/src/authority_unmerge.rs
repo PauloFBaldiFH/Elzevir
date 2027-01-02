@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/authority-merge.md, items 55 to 64; ADR 0026, level 3).
 
 use elzevir_app::authority_merge::MergedPair;
+use elzevir_app::authority_own_relations::OwnRelation;
 use elzevir_app::authority_page::AuthorityNote;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::authority_unmerge::{
@@ -20,7 +21,7 @@ use crate::catalog::refused;
 use crate::edition_contributions;
 use crate::{
     CommandFailed, StoreError, WriteTx, authority_notes, authority_own_identifiers,
-    authority_search_terms,
+    authority_own_relations, authority_search_terms,
 };
 
 type Checked<T> = Result<T, CommandFailed<WriteRefusal>>;
@@ -289,6 +290,7 @@ impl Keeping {
             search_terms: joined(had.search_terms),
             identifiers: joined(had.identifiers),
             notes: joined(had.notes),
+            relations: joined(had.relations),
             withdrawn,
             record: connection
                 .query_row_cached(class.record, params![removed], |row| row.get(0))
@@ -397,6 +399,7 @@ impl Keeping {
         self.manifest.search_terms.after = left.search_terms;
         self.manifest.identifiers.after = left.identifiers;
         self.manifest.notes.after = left.notes;
+        self.manifest.relations.after = left.relations;
         write_manifest(connection, self.merge, &self.manifest)
     }
 }
@@ -430,6 +433,7 @@ fn removed_row(
             search_terms: Vec::new(),
             identifiers: Vec::new(),
             notes: Vec::new(),
+            relations: Vec::new(),
             subject: subject
                 .then(|| {
                     Ok::<_, rusqlite::Error>(RemovedSubject {
@@ -446,6 +450,7 @@ fn removed_row(
     authority.search_terms = lists.search_terms;
     authority.identifiers = lists.identifiers;
     authority.notes = lists.notes;
+    authority.relations = lists.relations;
     Ok(authority)
 }
 
@@ -758,6 +763,7 @@ struct Lists {
     search_terms: Vec<String>,
     identifiers: Vec<AuthorityLink>,
     notes: Vec<AuthorityNote>,
+    relations: Vec<OwnRelation>,
 }
 
 impl Lists {
@@ -768,6 +774,7 @@ impl Lists {
             search_terms: authority_search_terms::of(connection, authority)?,
             identifiers: authority_own_identifiers::of(connection, authority)?,
             notes: authority_notes::of(connection, authority)?,
+            relations: authority_own_relations::of(connection, authority)?,
         })
     }
 }
@@ -810,6 +817,7 @@ fn give_back_lists(
         search_terms: Vec::new(),
         identifiers: Vec::new(),
         notes: Vec::new(),
+        relations: Vec::new(),
     };
     for (_, AuthorityManifest { removed, .. }) in &others {
         brought.variants.push(removed.heading.clone());
@@ -819,6 +827,7 @@ fn give_back_lists(
             .extend_from_slice(&removed.search_terms);
         brought.identifiers.extend_from_slice(&removed.identifiers);
         brought.notes.extend_from_slice(&removed.notes);
+        brought.relations.extend_from_slice(&removed.relations);
     }
     let forms = manifest.variants.apart(&now.variants, &brought.variants);
     write_variants(connection, class, merge.kept, &forms)?;
@@ -833,6 +842,10 @@ fn give_back_lists(
     let notes = manifest.notes.apart(&now.notes, &brought.notes);
     authority_notes::write(connection, removed, &was.notes)?;
     authority_notes::write(connection, kept, &notes)?;
+
+    let relations = (manifest.relations).apart(&now.relations, &brought.relations);
+    authority_own_relations::write(connection, kept, &relations)?;
+    authority_own_relations::write(connection, removed, &was.relations)?;
 
     let own = &manifest.identifiers;
     let links = own.apart(&now.identifiers, &brought.identifiers);
@@ -854,6 +867,7 @@ fn give_back_lists(
         manifest.search_terms.forget(&undone.search_terms.added());
         manifest.identifiers.forget(&own.added());
         manifest.notes.forget(&undone.notes.added());
+        manifest.relations.forget(&undone.relations.added());
         manifest.withdrawn.extend_from_slice(&undone.withdrawn);
         write_manifest(connection, *id, manifest)?;
     }

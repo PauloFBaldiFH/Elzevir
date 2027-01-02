@@ -59,6 +59,8 @@ pub struct StoredAuthorityView {
     pub history: String,
     /// What its imported record says, by kind; empty without a record.
     pub record: Vec<RecordLines>,
+    /// Its relations with other authorities.
+    pub relations: AuthorityRelationsView,
 }
 
 /// One kind of thing the imported record says.
@@ -112,4 +114,57 @@ impl AuthorityPageView<'_> {
     fn renames(&self) -> bool {
         self.stored.as_ref().is_some_and(|stored| stored.renames)
     }
+}
+
+/// The relations of a stored authority (docs/specs/catalog/authorities.md, items 118 to
+/// 121).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuthorityRelationsView {
+    /// Where its forms are sent.
+    pub action: String,
+    /// The relations there are, by kind.
+    pub groups: Vec<AuthorityRelationGroup>,
+    /// The kinds to choose from.
+    pub kinds: Vec<AuthorityClassOption>,
+    /// The name typed.
+    pub name: String,
+    /// The authorities with that name, when there is more than one.
+    pub choices: Vec<AuthorityRelationChoice>,
+    /// Why nothing was written.
+    pub refused: Option<String>,
+    /// Where to make the authority no one has the name of.
+    pub make: Option<String>,
+}
+
+/// The relations of one kind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthorityRelationGroup {
+    /// What the others are to the authority.
+    pub label: String,
+    /// How the form names the kind.
+    pub kind: &'static str,
+    /// The others.
+    pub rows: Vec<AuthorityRelationRow>,
+}
+
+/// One relation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthorityRelationRow {
+    /// The heading of the other.
+    pub heading: String,
+    /// Its page.
+    pub href: String,
+    /// How the form names it, when the library wrote the relation and may remove it.
+    pub key: Option<String>,
+    /// What the button that removes it says to who does not see the row.
+    pub remove: String,
+}
+
+/// An authority to choose for the name typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthorityRelationChoice {
+    /// How the form names it.
+    pub key: String,
+    /// Its heading, class and thesaurus.
+    pub label: String,
 }

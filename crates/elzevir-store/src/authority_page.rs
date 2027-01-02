@@ -240,7 +240,7 @@ fn write(connection: &Connection, shown: &AuthorityPage, text: &AuthorityText) -
     Ok(())
 }
 
-fn read(connection: &Connection, authority: LinkedAuthority) -> Checked<AuthorityPage> {
+pub(crate) fn read(connection: &Connection, authority: LinkedAuthority) -> Checked<AuthorityPage> {
     page(connection, authority)
         .map_err(StoreError::from)?
         .ok_or_else(|| {
@@ -356,7 +356,17 @@ pub(crate) fn describe(
             row_version: shown.version,
         });
     }
-    let mut row_version = shown.version;
+    Ok(CatalogOutput::AuthorityWritten {
+        authority,
+        row_version: touched(tx, authority)?,
+    })
+}
+
+/// Counts a change of `authority`, in its record's other class too, and of the records that
+/// show it: the version it has now.
+pub(crate) fn touched(tx: &WriteTx<'_>, authority: LinkedAuthority) -> Checked<i64> {
+    let connection = tx.connection();
+    let mut row_version = 0;
     for one in same_authority(connection, authority).map_err(StoreError::from)? {
         let (class, id) = class_of(one);
         let version: i64 = connection
@@ -367,10 +377,7 @@ pub(crate) fn describe(
         }
         crate::authorities::records_changed(tx, class.records, id)?;
     }
-    Ok(CatalogOutput::AuthorityWritten {
-        authority,
-        row_version,
-    })
+    Ok(row_version)
 }
 
 /// Corrects the name of an authority no Work names: nobody saw the old one, so it is no

@@ -11,7 +11,7 @@ use jiff::civil::Date;
 
 use super::fields::{data_field, first_index, insert_in_tag_order, set_008, set_subfield};
 use super::heading_subfields;
-use crate::authority_export::{Original, StoredAuthority};
+use crate::authority_export::{AuthorityLinkOut, Original, StoredAuthority};
 use crate::authority_page::AuthorityNote;
 use crate::catalog::{AuthorityLink, NewSubject};
 use crate::import::authority::Unit;
@@ -30,6 +30,9 @@ pub fn authority_to_marc(authority: &StoredAuthority, today: Date) -> Record {
             rewrite_links(&mut out, authority);
             rewrite_identifiers(&mut out, original, authority);
             rewrite_forms(&mut out, original, authority, today);
+            // Those the library wrote are in no field of the original.
+            let written = authority.links.iter().filter(|link| link.field == 0);
+            insert_in_tag_order(&mut out, written.map(link_field).collect());
             out
         }
         Original::Missing | Original::Unreadable(_) => from_model(authority, today),
@@ -152,6 +155,30 @@ fn replace_heading(field: &mut Field, form: &NewSubject) {
         *indicators = new_indicators;
     }
     *tag = new_tag;
+}
+
+/// A link as the `5XX` its record lacks: the direction in `$w` and the target in `$0`.
+fn link_field(link: &AuthorityLinkOut) -> Field {
+    let mut field = form_field(b'5', &link.form);
+    if let Field::Data { subfields, .. } = &mut field {
+        let direction = match link.relation {
+            AuthorityRelation::Related => None,
+            AuthorityRelation::Broader => Some(b'g'),
+            AuthorityRelation::Narrower => Some(b'h'),
+        };
+        if let Some(direction) = direction {
+            let control = Subfield {
+                code: b'w',
+                value: vec![direction],
+            };
+            subfields.insert(0, control);
+        }
+        subfields.push(Subfield {
+            code: b'0',
+            value: link.target.qualified().into_bytes(),
+        });
+    }
+    field
 }
 
 /// The `5XX` fields: each link names its target by `$0`, and no Koha `$9` is left
@@ -403,28 +430,7 @@ fn from_model(authority: &StoredAuthority, today: Date) -> Record {
     let mut fields: Vec<Field> = form.identifiers.iter().map(identifier_field).collect();
     fields.push(form_field(b'1', form));
     fields.extend(authority.variants.iter().map(|v| form_field(b'4', v)));
-    for link in &authority.links {
-        let mut field = form_field(b'5', &link.form);
-        if let Field::Data { subfields, .. } = &mut field {
-            let direction = match link.relation {
-                AuthorityRelation::Related => None,
-                AuthorityRelation::Broader => Some(b'g'),
-                AuthorityRelation::Narrower => Some(b'h'),
-            };
-            if let Some(direction) = direction {
-                let control = Subfield {
-                    code: b'w',
-                    value: vec![direction],
-                };
-                subfields.insert(0, control);
-            }
-            subfields.push(Subfield {
-                code: b'0',
-                value: link.target.qualified().into_bytes(),
-            });
-        }
-        fields.push(field);
-    }
+    fields.extend(authority.links.iter().map(link_field));
     fields.extend(
         authority
             .sources

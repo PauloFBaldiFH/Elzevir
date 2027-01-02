@@ -421,8 +421,9 @@ pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView}
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_page::{
-    AuthorityClassOption, AuthorityPageView, AuthorityRefusedView, AuthorityTextField, RecordLines,
-    StoredAuthorityView,
+    AuthorityClassOption, AuthorityPageView, AuthorityRefusedView, AuthorityRelationChoice,
+    AuthorityRelationGroup, AuthorityRelationRow, AuthorityRelationsView, AuthorityTextField,
+    RecordLines, StoredAuthorityView,
 };
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkEditionView, UnlinkWorkView};
 pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPage};

@@ -58,6 +58,7 @@
   {% endif %}
   <p class="form-actions"><button type="submit">{{ t.get("authority-page-save") }}</button></p>
 </form>
+{% if let Some(stored) = stored %}{% let relations = &stored.relations %}{% let version = &stored.version %}{% include "staff_authority_relations.html" %}{% endif %}
 {% if let Some(stored) = stored %}{% if !stored.record.is_empty() %}
 <section aria-labelledby="authority-record">
   <h2 id="authority-record">{{ t.get("authority-page-record") }}</h2>
