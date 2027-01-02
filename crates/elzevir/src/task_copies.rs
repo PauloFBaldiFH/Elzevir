@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::staff::StaffId;
 use elzevir_app::tasks::{
-    AskedRun, RUNS_PER_PAGE, RunsAsk, RunsPage, Task, TaskCommand, TaskEnd, TaskHistory,
-    TaskOutcome, TaskPast, TaskReadError, TaskRun, TaskSchedule, TaskSwitch,
+    AskedRun, CopyTrouble, RUNS_PER_PAGE, RunsAsk, RunsPage, Task, TaskCommand, TaskEnd,
+    TaskHistory, TaskOutcome, TaskPast, TaskReadError, TaskRun, TaskSchedule, TaskSwitch,
 };
 use elzevir_panel::{BackupScope, DailyRun};
 use elzevir_store::ElzevirStore;
@@ -20,7 +20,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::backup_retries::{self, Retry};
-use crate::operations::{Client, Job, State, Task as Work};
+use crate::operations::{Client, Job, State, StorageFailure, Task as Work};
 use crate::operations_config::Policy;
 
 /// How long after its time a backup that is not done is late: its first two retries.
@@ -77,6 +77,28 @@ impl Copies {
                 State::Failed => Some(TaskOutcome::Failed),
                 State::Interrupted => Some(TaskOutcome::Interrupted),
             },
+            handled: 0,
+            left_out: 0,
+            asked_by: None,
+        })
+    }
+
+    /// The newest backup, when it was made by command with the server off: no job has it,
+    /// only the list of the copies (docs/specs/operations/tasks.md, item 21b).
+    fn made_here(&self) -> Option<TaskRun> {
+        let newest = crate::local_artifacts::ids(&self.directory).ok()?.pop()?;
+        let view = self.worker.view().ok()?;
+        if view.jobs.iter().any(|job| job.id == newest) {
+            return None;
+        }
+        let file = crate::backup_cli::artifact(&self.directory, &newest).ok()?;
+        let made = std::fs::symlink_metadata(file).ok()?.modified().ok()?;
+        let at = Timestamp::try_from(made).ok()?;
+        Some(TaskRun {
+            day: at.to_zoned(self.time_zone.clone()).date(),
+            started: at,
+            ended: None,
+            outcome: Some(TaskOutcome::Done),
             handled: 0,
             left_out: 0,
             asked_by: None,
@@ -176,6 +198,21 @@ impl Copies {
     }
 }
 
+/// What the staff can be told of a copy that did not leave.
+fn trouble(job: &Job) -> Option<CopyTrouble> {
+    Some(match job.storage_failure? {
+        StorageFailure::AuthorizationRefused
+        | StorageFailure::AuthorizationExpired
+        | StorageFailure::AuthorizationKey => CopyTrouble::Key,
+        StorageFailure::RemoteDenied => CopyTrouble::Denied,
+        StorageFailure::RemoteFull => CopyTrouble::Full,
+        StorageFailure::ReadInterrupted => CopyTrouble::Network,
+        StorageFailure::RemoteMissing => CopyTrouble::Missing,
+        StorageFailure::Integrity => CopyTrouble::Damaged,
+        _ => return None,
+    })
+}
+
 fn unread() -> TaskReadError {
     TaskReadError("the history of the copies is not readable".to_owned())
 }
@@ -223,9 +260,12 @@ impl TaskHistory for History {
         if task.has_runs() {
             return self.store.past(task);
         }
-        let runs = self.copies.jobs(task)?;
-        let runs = runs.iter().rev().filter_map(|job| self.copies.run(job));
-        let mut past = TaskPast::default();
+        let jobs = self.copies.jobs(task)?;
+        let runs = jobs.iter().rev().filter_map(|job| self.copies.run(job));
+        let mut past = TaskPast {
+            trouble: jobs.last().and_then(trouble),
+            ..TaskPast::default()
+        };
         for run in runs {
             if run.outcome == Some(TaskOutcome::Done) {
                 past.last_done = past.last_done.or(Some(run.day));
@@ -233,6 +273,18 @@ impl TaskHistory for History {
             // The newest comes first, so the oldest is what stays.
             past.first_try = Some(run.day);
             past.last.get_or_insert(run);
+        }
+        if task == Task::Backup
+            && let Some(made) = self.copies.made_here()
+        {
+            past.last_done = past.last_done.max(Some(made.day));
+            if past
+                .last
+                .as_ref()
+                .is_none_or(|last| last.started < made.started)
+            {
+                past.last = Some(made);
+            }
         }
         Ok(past)
     }
@@ -315,6 +367,51 @@ mod tests {
         assert_eq!(next(&tried(State::Failed)), again);
         // Without chosen days there is no next one.
         assert_eq!(super::next(&Policy::default(), &[], None, now), None);
+    }
+
+    /// Items 21a and 21b: why the copy did not leave, and a backup that no job has.
+    #[test]
+    fn the_past_says_the_cause_and_knows_a_backup_made_with_the_server_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let store = Arc::new(crate::open_store(root).unwrap().store);
+        let job = |id: &str, task: serde_json::Value, state: &str| {
+            let mut job = serde_json::json!({"id": id.repeat(32), "task": task, "state": state,
+                "at": "2026-12-20T02:00:00Z"});
+            if state == "failed" {
+                job["storage_failure"] = "remote_full".into();
+            }
+            job
+        };
+        let history = serde_json::json!({"last_daily": null, "jobs": [
+            job("a", serde_json::json!({"type": "backup"}), "completed"),
+            job("b", serde_json::json!({"type": "scheduled_webdav", "archive": "a".repeat(32),
+                "binding": "c".repeat(64)}), "failed"),
+        ]});
+        std::fs::write(root.join("operations-history.json"), history.to_string()).unwrap();
+        let worker = crate::operations::Worker::start(
+            root.to_owned(),
+            "[server]\ndata_dir='.'\n".to_owned(),
+            Arc::clone(&store),
+        )
+        .unwrap();
+        let past = History {
+            store,
+            copies: Copies::of(root, worker.client(), &TimeZone::UTC),
+        };
+        let remote = past.past(Task::RemoteCopy).unwrap();
+        assert_eq!(remote.trouble, Some(CopyTrouble::Full));
+        let backup = || past.past(Task::Backup).unwrap();
+        assert_eq!(backup().last_done, Some(date(2026, 12, 20)));
+        std::fs::create_dir_all(root.join("backups")).unwrap();
+        let made = "d".repeat(32);
+        let file = crate::backup_cli::artifact(root, &made).unwrap();
+        std::fs::write(file, b"fictional").unwrap();
+        crate::local_artifacts::record(root, &made).unwrap();
+        let today = Timestamp::now().to_zoned(TimeZone::UTC).date();
+        assert!(backup().last_done >= today.yesterday().ok());
+        assert_eq!(backup().last.unwrap().outcome, Some(TaskOutcome::Done));
+        worker.finish().unwrap();
     }
 
     #[test]

@@ -223,6 +223,8 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
             if password.is_empty() || password.len() > 4096 {
                 return Err("Enter a password of 1 to 4096 bytes.".into());
             }
+            // As the panel does: a wrong key would only be found at the first copy.
+            try_folder(&t, &password)?;
             save_target(dir, &t, password.as_bytes())
         }
         Action::Google {
@@ -345,13 +347,18 @@ pub(crate) fn configure(dir: &Path, asked: &Folder<'_>) -> Result<(), String> {
     }
     let _guard = settings_lock(dir)?;
     unchanged(dir, asked.replaces)?;
+    try_folder(&folder, asked.password)?;
+    replace(dir, &folder, asked.password.as_bytes(), asked.replaces)
+}
+
+/// Asks the service whether the account and the folder answer, before they are saved.
+fn try_folder(folder: &Target, password: &str) -> Result<(), String> {
     runtime()?.block_on(async {
         match &folder.bucket {
-            Some(bucket) => bucket::check(&connect(&folder, bucket, asked.password)?).await,
-            None => check_folder(webdav(&folder, asked.password), secure_transport()?).await,
+            Some(bucket) => bucket::check(&connect(folder, bucket, password)?).await,
+            None => check_folder(webdav(folder, password), secure_transport()?).await,
         }
-    })?;
-    replace(dir, &folder, asked.password.as_bytes(), asked.replaces)
+    })
 }
 
 /// Refuses to take the place of a folder that the operator did not review.
@@ -767,7 +774,8 @@ pub(crate) const OCCUPIED: &str =
     "A file or folder already uses this name. Choose another destination.";
 
 pub(crate) const CORRUPT: &str = "The remote contents differ from the selected file.";
-pub(crate) const DENIED: &str = "Check the account and its folder permissions.";
+pub(crate) const DENIED: &str = "The remote folder refused the access. Check the account, the password, the folder \
+     permissions, and the date and time of this computer.";
 pub(crate) const FOLDER_MISSING: &str = "Choose an existing destination folder.";
 pub(crate) const PUBLICATION_UNCERTAIN: &str =
     "File may exist. Check the folder before downloading again.";

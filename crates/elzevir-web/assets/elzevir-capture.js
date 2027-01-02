@@ -117,7 +117,9 @@ export async function photoAction(form, action) {
       const exhausted = dailyLimit(response);
       station.toggleAttribute("data-daily-exhausted", exhausted);
       // The server names the limit reached, its value and where it is set.
-      status.textContent = exhausted ? await response.text() : station.dataset[reason ?? "failed"];
+      // So does the provider of AI that refused the key, has no credit or did not answer.
+      const told = exhausted || response.headers.get("x-elzevir-reason") === "provider";
+      status.textContent = told ? await response.text() : station.dataset[reason ?? "failed"];
       if ([401, 403, 409].includes(response.status)) showReading(station, null);
       return;
     }

@@ -27,8 +27,33 @@ pub(super) fn render(plan: &Plan) -> Result<String, String> {
         .map(|argument| quote(Path::new(argument)))
         .collect::<Result<Vec<_>, _>>()?
         .join(" ");
+    // The supervisor starts the server again when it dies; ten times in two minutes means that
+    // it cannot run, and then it stops trying. Its process is the one of the pid file, so the
+    // status asks only whether that one is there: OpenRC's tools have no option that says it.
     Ok(format!(
-        "{MARKER}description='Elzevir library service'\npidfile='/run/{name}.pid'\ndepend() {{ need net; }}\nstart() {{\n  ebegin 'Starting Elzevir'\n  start-stop-daemon --start --background --make-pidfile --pidfile \"$pidfile\" --user '{account}' --umask 0077 --exec {binary} -- {arguments}\n  eend $?\n}}\nstop() {{\n  ebegin 'Stopping Elzevir'\n  start-stop-daemon --stop --retry TERM/45/KILL/5 --pidfile \"$pidfile\" --exec {binary}\n  result=$?\n  if [ \"$result\" -eq 0 ]; then rm -f -- \"$pidfile\"; fi\n  eend \"$result\"\n}}\nstatus() {{\n  if start-stop-daemon --status --pidfile \"$pidfile\" --exec {binary}; then\n    einfo 'elzevir-state=running'; return 0\n  else\n    einfo 'elzevir-state=stopped'; return 3\n  fi\n}}\n",
+        r#"{MARKER}description='Elzevir library service'
+pidfile='/run/{name}.pid'
+depend() {{ need net; }}
+start() {{
+  ebegin 'Starting Elzevir'
+  supervise-daemon "$RC_SVCNAME" --start --pidfile "$pidfile" --respawn-delay 5 --respawn-max 10 --respawn-period 120 --retry TERM/45/KILL/5 --user '{account}' --umask 0077 {binary} -- {arguments}
+  eend $?
+}}
+stop() {{
+  ebegin 'Stopping Elzevir'
+  supervise-daemon "$RC_SVCNAME" --stop --pidfile "$pidfile"
+  eend $?
+}}
+status() {{
+  pid=
+  if [ -r "$pidfile" ]; then read -r pid < "$pidfile"; fi
+  if [ -n "$pid" ] && [ -d "/proc/$pid" ]; then
+    einfo 'elzevir-state=running'; return 0
+  else
+    einfo 'elzevir-state=stopped'; return 3
+  fi
+}}
+"#,
         name = plan.name,
         account = plan.account
     ))
@@ -169,5 +194,8 @@ mod tests {
         assert!(text.contains("'\\''"));
         assert!(!text.contains("eval "));
         assert!(text.contains("--retry TERM/45/KILL/5"));
+        assert!(text.contains("supervise-daemon \"$RC_SVCNAME\" --start"));
+        // No tool of OpenRC knows this option, so the service always looked stopped.
+        assert!(!text.contains("--status"));
     }
 }

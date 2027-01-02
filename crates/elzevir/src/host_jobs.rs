@@ -704,13 +704,31 @@ pub(crate) fn wait(directory: &Path, id: &str) -> Result<(), String> {
             "completed" => return Ok(()),
             "uncopied" => return Err(crate::update::UNCOPIED.to_owned()),
             "later_work" => return Err(crate::update_recovery::LATER_WORK.to_owned()),
+            "undone" => {
+                return Err(
+                    "the new version did not work, so the previous version and its database \
+                     came back; the library goes on as before"
+                        .to_owned(),
+                );
+            }
+            "unreachable" => {
+                return Err(
+                    "the new version could not be downloaded; nothing was changed. Check the \
+                     internet and try again"
+                        .to_owned(),
+                );
+            }
+            "denied" => {
+                return Err(
+                    "this needs the administrator of the computer (sudo, or an elevated \
+                     terminal); nothing was changed"
+                        .to_owned(),
+                );
+            }
             "failed"
             | "unsupported"
             | "interrupted"
-            | "undone"
             | "unfinished"
-            | "unreachable"
-            | "denied"
             | crate::managed_restore::BEFORE
             | crate::managed_restore::RECOVERED
             | crate::managed_restore::PENDING => {
@@ -725,6 +743,35 @@ pub(crate) fn wait(directory: &Path, id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The command says what became of the library, and not only that it failed.
+    #[test]
+    fn an_update_that_did_not_go_through_says_what_became_of_the_library() {
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::create_dir(directory.path().join("host-jobs")).unwrap();
+        for (state, said) in [
+            ("undone", "previous version and its database came back"),
+            (
+                "unreachable",
+                "could not be downloaded; nothing was changed",
+            ),
+            ("denied", "needs the administrator"),
+            ("failed", "inspect the recovery files"),
+        ] {
+            let id = "b".repeat(32);
+            let receipt = Receipt {
+                id: id.clone(),
+                action: "update".to_owned(),
+                artifact_id: None,
+                state: state.to_owned(),
+                authorization_uri: None,
+                created: 0,
+                lease: false,
+            };
+            save(directory.path(), &receipt).unwrap();
+            let error = wait(directory.path(), &id).unwrap_err();
+            assert!(error.contains(said), "{error}");
+        }
+    }
     #[test]
     fn receipts_refuse_untrusted_names_states_and_oversized_content() {
         let directory = tempfile::tempdir().unwrap();

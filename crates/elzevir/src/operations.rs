@@ -51,7 +51,7 @@ pub(crate) enum State {
     Interrupted,
 }
 impl State {
-    fn active(self) -> bool {
+    pub(crate) fn active(self) -> bool {
         matches!(self, Self::Queued | Self::Running)
     }
 }
@@ -710,7 +710,8 @@ impl Client {
             .state
             .lock()
             .map_err(|_| "operational worker unavailable")?;
-        if retain(&self.0.directory, &state.history, keep).is_err() {
+        let opens = crate::local_artifacts::opens;
+        if retain(&self.0.directory, &state.history, keep, opens).is_err() {
             // The completed, synced artifact remains valid when cleanup fails.
             tracing::warn!(event = "backup.retention_failed");
         }
@@ -989,7 +990,12 @@ fn begin(
     claim.is_some()
 }
 
-fn retain(directory: &Path, history: &History, keep: u16) -> Result<(), String> {
+fn retain(
+    directory: &Path,
+    history: &History,
+    keep: u16,
+    opens: impl Fn(&Path, &str) -> bool,
+) -> Result<(), String> {
     // Migrate retained ownership from earlier versions before presentation history is truncated.
     for job in &history.jobs {
         if matches!(job.task, Task::Backup { .. } | Task::CloudBackup { .. })
@@ -999,7 +1005,7 @@ fn retain(directory: &Path, history: &History, keep: u16) -> Result<(), String> 
             crate::local_artifacts::record(directory, &job.id)?;
         }
     }
-    crate::local_artifacts::retain(directory, keep)
+    crate::local_artifacts::retain(directory, keep, opens)
 }
 
 #[cfg(test)]
@@ -1536,7 +1542,7 @@ mod tests {
                 at: "2026-11-17T00:00:00Z".to_owned(),
             });
         }
-        retain(directory.path(), &history, 1).unwrap();
+        retain(directory.path(), &history, 1, |_, _| true).unwrap();
         assert!(
             crate::backup_cli::artifact(directory.path(), &format!("{:032x}", 2))
                 .unwrap()

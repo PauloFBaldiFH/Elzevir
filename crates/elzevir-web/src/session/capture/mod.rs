@@ -3,6 +3,7 @@
 
 use super::{Session, Sessions};
 use crate::security::tokens_match;
+use elzevir_app::ai_control::AiCause;
 use elzevir_app::capture_confirmation::{ApprovalTicket, Confirmation, PrepareError};
 use elzevir_app::staff::{Permission, StaffIdentity};
 use std::sync::Arc;
@@ -44,6 +45,9 @@ pub enum CaptureApprovalError {
     /// Ticket issuance or the institution catalog is temporarily unavailable.
     #[error("capture ticket unavailable")]
     Unavailable,
+    /// The provider of AI gave no reading, for a cause that somebody can act on.
+    #[error("the provider of AI gave no reading")]
+    Provider(AiCause),
 }
 
 impl From<PrepareError> for CaptureApprovalError {

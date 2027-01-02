@@ -475,7 +475,16 @@ pub(crate) fn start_selected_backup(
 ) -> Result<crate::operations::Job, String> {
     match call(info, Command::BackupNow { options })? {
         Outcome::Job { job } => Ok(job),
-        _ => Err("backup job refused".to_owned()),
+        // The answer has no reason; the jobs say whether another one is in the way.
+        _ => Err(if operations(info)
+            .is_ok_and(|view| view.jobs.iter().any(|job| job.state.active()))
+        {
+            "the server is already making a copy or sending one; wait for it to end and \
+                 ask again"
+        } else {
+            "the server could not start a backup; its log says why"
+        }
+        .to_owned()),
     }
 }
 pub(crate) fn operations(info: &RuntimeInfo) -> Result<crate::operations::View, String> {

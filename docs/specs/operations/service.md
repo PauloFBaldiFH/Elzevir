@@ -139,8 +139,11 @@ installation.
 ## 7. OpenRC in the A9 distribution
 
 Linux with OpenRC uses a dedicated script in `/etc/init.d`, an ownership
-mark, a non-root account, and `start-stop-daemon` in functions with
-individually quoted arguments. Operator paths never go through `eval`.
+mark, a non-root account, and `supervise-daemon` in functions with
+individually quoted arguments. The supervisor starts the server again five
+seconds after it dies; after ten times in two minutes it stops trying. A
+service installed by an earlier version keeps its script, which does not do
+this and always shows as stopped, until it is removed and installed again. Operator paths never go through `eval`.
 SIGTERM has a 45-second window before forced termination. Registration uses
 `rc-update` and control uses `rc-service` with the same limits as
 systemd. The installer provisions the account and permissions. The adapter

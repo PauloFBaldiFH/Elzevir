@@ -90,6 +90,7 @@ pub(crate) fn run(
         )?;
         println!("{}", serde_json::json!({"id": id, "state": "queued"}));
     } else {
+        crate::shutdown::outlive_the_terminal()?;
         execute(
             &directory,
             config,

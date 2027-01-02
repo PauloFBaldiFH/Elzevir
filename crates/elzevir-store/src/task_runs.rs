@@ -254,6 +254,7 @@ impl TaskHistory for ElzevirStore {
                 Ok(TaskPast {
                     last,
                     last_done: last_day(c, task)?,
+                    trouble: None,
                     first_try: first_try(c, task)?,
                 })
             })
