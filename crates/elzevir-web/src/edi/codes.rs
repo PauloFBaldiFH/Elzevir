@@ -92,7 +92,7 @@ async fn page(
     let codes = typed.map_or(kept, |typed| typed.codes());
     let names = crate::active_branch::institution_branches(state).await;
     let mut branches: Vec<(i64, String)> = names.into_iter().collect();
-    branches.sort_by(|one, other| one.1.cmp(&other.1));
+    branches.sort_by(|one, other| elzevir_domain::names::compare(&one.1, &other.1));
     let row = |branch: Option<BranchId>, name: String| {
         let code = codes.iter().find(|code| code.branch == branch);
         let giver = code.and_then(|code| GivenBy::of(&code.given_by));

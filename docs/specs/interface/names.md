@@ -28,4 +28,5 @@ A name is put in order and compared the way somebody reads it. "Ávila" is among
 
 - `elzevir-domain`, `names.rs`: the order, what is one name, two old names alike, and a property test that it is one order for every text.
 - `elzevir-store`, `tests/name_order.rs`: patrons, categories, branches, locations, collections and policies typed out of order are read in order, and a repeated name is refused in each.
+- `e2e/odd-library.mjs`, in the walk of every staff screen ([screen conformance](screen-conformance.md), item 4g): no list or box shows eight such names in the order of the letter codes.
 - `elzevir-store`, `names.rs`: no query puts rows in order by a name without the order of names.

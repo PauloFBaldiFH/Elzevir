@@ -25,6 +25,7 @@
     3. day and month are a fixed annual holiday.
 12. Searching forward or backward for an open day stops after 5,000 steps and fails with "no open day."
 13. **The law of the time zone (EMP-1 of the audit of 2026-12).** A due date is kept with its local time, the offset the zone will have on that day by the law known at the checkout, and the zone. When the law changes in between, as when daylight saving time comes back, the local time is what holds: the loan is due at 23:59 of the day the patron was told, as in Koha, which keeps no offset. Every moment the store reads goes through one function (`elzevir_domain::moment::stored`). Before, one such loan made its patron's page, its return and its renewal fail, and stopped the fines and the notices of the whole library.
+14. **A clock that changes twice a year** changes nothing of what a patron is told. A loan in days is due at 23:59 of its day, and the days late, the fine, the suspension and the day of each notice count the days of the calendar, also when one of them has 23 or 25 hours, or begins at 01:00 because the clock changed at midnight. A loan by the hour lasts its hours of time gone by: three hours made at 23:30, on the night the clock goes back, are due when three hours went by, whatever the clock says then. Its fee ([rental fees](rental-fees.md), item 4) counts the same hours. Its fine counts the hours the clock shows, as Koha does (`Koha::Calendar::hours_between`, on local times): a loan due at 23:45 and back at 04:00 is four hours late on any night of the year. The recordings of Koha were made in a zone whose clock does not change, so that one night is not compared with it.
 
 ## 2. Origin in Koha
 
@@ -41,6 +42,7 @@
 - `scenarios/circulacao/vencimento-emprestimo-padrao.yaml`: checkout with the library's actual rule and calendar (14 days, `Datedue`), recorded in the oracle.
 - `scenarios/circulacao/calcdatedue.t.yaml`: the 22 assertions from `CalcDateDue.t` (format in doc 05, §4).
 - `crates/elzevir-domain/tests/data/koha-hourly-loans-oracle.tsv`: 150 loans and renewals by the hour, recorded on Koha 26.05.06 by `tools/koha-parity/hourly_loans.pl` for the three values of `ConsiderLibraryHoursInCirculation` and four of `useDaysMode`. The 12 of half an hour are not compared: a rule of Elzevir takes whole hours. The calendar has 264 more ([calendar](calendar.md), section 3).
+- Of Elzevir, items 13 and 14: `checkout_policy_choices::changed_zone` and `checkout_policy_choices::daylight_saving` in `crates/elzevir-store/tests`, the second with the same days lived around six changes of the clock in four zones and in one where it does not change.
 
 ## 4. Edge cases
 

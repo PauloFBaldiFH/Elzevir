@@ -16,8 +16,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import * as playwright from "playwright";
+import { leavesOnce } from "./leaves-once.mjs";
 import { lengthen } from "./long-library.mjs";
 import { lostUpdates } from "./lost-updates.mjs";
+import { makeOdd, namesInOrder } from "./odd-library.mjs";
 import { FILLINGS } from "./screen-fillings.mjs";
 
 const [binary, option] = process.argv.slice(2);
@@ -988,6 +990,8 @@ async function walk(browser, base) {
   // A failure is told where it is awaited, and does not hide one of the others.
   for (const work of [changing, saving, writing]) work.catch(() => {});
   const codes = await readTwo(context, base, registry.screens.filter(({ route }) => seen.get(route)?.codes), addressOf);
+  const twice = new Map();
+  await each(context, posts, async (page, screen) => twice.set(screen.route, await leavesOnce(page, () => visit(page, base + addressOf(screen)))));
   const saved = await changing;
   const sent = await sendAll(browser, base, posts, addressOf);
   const wrote = await saving;
@@ -1013,14 +1017,14 @@ async function walk(browser, base) {
   }
   await context.close();
   await newcomer.close();
-  return { lines, status, seen, sent, saved, wrote, over, codes };
+  return { lines, status, seen, sent, saved, wrote, over, codes, twice };
 }
 
 /**
- * What each of `screens` answers to question 5 in a library where every list is long; nothing
- * for a screen that shows no long list there either.
+ * What `work` finds in a library made like the first and then changed by `change`, which has
+ * its file while the server is stopped. `work` gets the address of a screen there.
  */
-async function longLists(browser, screens) {
+async function altered(browser, change, work) {
   const dir = library();
   let { server, base } = await serve(dir);
   const stop = async () => {
@@ -1028,29 +1032,64 @@ async function longLists(browser, screens) {
     server.kill();
     await closed;
   };
-  const answers = new Map();
   try {
     let context = await signIn(browser, base, "everything");
-    const made = await operate(context, base);
+    const addressOf = addresses(await operate(context, base));
     await context.close();
     await stop();
-    lengthen(join(dir, "elzevir.db"));
+    const changed = change(join(dir, "elzevir.db"));
     ({ server, base } = await serve(dir));
     context = await signIn(browser, base, "everything");
-    await each(context, screens, async (page, { route }) => {
-      const response = await visit(page, base + (LISTED[route] ?? made[route] ?? ADDRESSES[route] ?? route.replace(/\{[^}]+\}/g, "1")));
+    return await work(context, base, addressOf, changed).finally(() => context.close());
+  } finally {
+    if (server.exitCode === null && server.signalCode === null) await stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * What each of `screens` answers to question 5 in a library where every list is long; nothing
+ * for a screen that shows no long list there either.
+ */
+const longLists = (browser, screens) =>
+  altered(browser, lengthen, async (context, base, addressOf) => {
+    const answers = new Map();
+    await each(context, screens, async (page, screen) => {
+      const { route } = screen;
+      const response = await visit(page, base + (LISTED[route] ?? addressOf(screen)));
       if (response?.status() !== 200) return;
       const seen = await page.evaluate(look);
       if (process.env.SCREENS_DEBUG) console.log(route, seen.rows, seen.more, seen.ordered);
       if (seen.rows >= 40 || seen.more) answers.set(route, answer(wholeList(seen)));
     });
-    await context.close();
-  } finally {
-    if (server.exitCode === null && server.signalCode === null) await stop();
-    rmSync(dir, { recursive: true, force: true });
-  }
-  return answers;
-}
+    return answers;
+  });
+
+/**
+ * The screens about what lasts only while the server runs, which the odd library no longer has:
+ * it stops to be written in.
+ */
+const PASSING = ["/equipe/circulacao/offline/conferir", "/equipe/acervo/importar/{id}/resultado"];
+
+/**
+ * The screens that an odd library (odd-library.mjs) takes by surprise: the ones that answer
+ * otherwise than `status` has, and the ones with a list of names out of order.
+ */
+const surprised = (browser, screens, status) =>
+  altered(browser, makeOdd, async (context, base, addressOf, { named, moments }) => {
+    const wrong = [];
+    let lists = 0;
+    await each(context, screens, async (page, screen) => {
+      const { route } = screen;
+      if (PASSING.includes(route)) return;
+      const now = (await visit(page, base + addressOf(screen)))?.status() ?? 0;
+      if (now !== status.get(route)) return wrong.push(`${route}: answers ${now}, and ${status.get(route)} in the first library`);
+      const names = await namesInOrder(page);
+      lists += names.right;
+      wrong.push(...names.wrong.map((order) => `${route}: a list of names in the order of the computer: ${order}`));
+    });
+    return { wrong, lists, named: named.length, moments };
+  });
 
 /** The report as it is kept, by route. */
 function kept() {
@@ -1082,12 +1121,19 @@ const dir = library();
 const { server, base } = await serve(dir);
 const browser = await playwright.chromium.launch();
 try {
-  const { lines, status, seen, sent, saved, wrote, over, codes } = await walk(browser, base);
+  const { lines, status, seen, sent, saved, wrote, over, codes, twice } = await walk(browser, base);
   if (process.env.SCREENS_DEBUG) {
     const all = [...lines].map(([route, line]) => ({ route, line, status: status.get(route), answers: sent.get(route), saved: saved.get(route), wrote: wrote.get(route), over: over.get(route), codes2: codes.get(route), ...seen.get(route) }));
     writeFileSync(process.env.SCREENS_DEBUG, JSON.stringify(all));
   }
-  const long = await longLists(browser, registry.screens.filter(({ route }) => lines.get(route)[4] === "?"));
+  const pressed = [...twice].flatMap(([route, buttons]) => buttons.map((button) => ({ route, ...button })));
+  const again = pressed.filter(({ count }) => count > 1).map(({ route, does, count }) => `${route}: ${does} left ${count} times`);
+  assert.deepEqual(again, [], "pressed twice, a form leaves once (interaction-patterns.md, 1.10, item 6)");
+  const [long, odd] = await Promise.all([
+    longLists(browser, registry.screens.filter(({ route }) => lines.get(route)[4] === "?")),
+    surprised(browser, registry.screens, status),
+  ]);
+  assert.deepEqual(odd.wrong, [], "a library with accented names, whose clock had another law, shows its screens as any other");
   for (const [route, said] of long) lines.get(route)[4] = said;
   const before = kept();
   const now = [...lines].map(([route, line]) => [route, ...settled(proven(line, before.get(route)), before.get(route))]);
@@ -1106,6 +1152,8 @@ try {
   }
   const cells = now.flatMap(([, ...line]) => line);
   const count = (start) => cells.filter((cell) => cell.startsWith(start)).length;
+  console.log(`${pressed.length} buttons pressed twice, ${pressed.filter(({ count }) => count === 1).length} of them left once and the others not at all`);
+  console.log(`${odd.lists} lists of names in order, with names in ${odd.named} tables and ${odd.moments} moments of another law`);
   console.log(`${now.length} screens, ${seen.size} opened: ${count("yes")} yes, ${count("n/a")} not applicable, ${count("no")} no, ${count("?")} to check`);
 } finally {
   await browser.close();
