@@ -129,7 +129,8 @@ pub(crate) fn apply(
         | Module::Bookings
         | Module::SelfService
         | Module::Sales
-        | Module::StaffApi => write(),
+        | Module::StaffApi
+        | Module::AcademicDeposits => write(),
         // What the search says can be read online follows the module (item 41).
         Module::ElectronicResources => {
             write().and_then(|_| crate::online_collection::tell_all(connection))
@@ -261,6 +262,11 @@ impl ModuleSettings for ElzevirStore {
                 }
                 Module::StaffApi => {
                     crate::system_accounts::in_use(connection, today).map(ModuleUse::StaffApi)
+                }
+                Module::AcademicDeposits => {
+                    let repository = self.module_switches().is_on(Module::Repository);
+                    crate::submissions::in_use(connection, repository)
+                        .map(ModuleUse::AcademicDeposits)
                 }
             })
             .map_err(|e| unavailable(&e))

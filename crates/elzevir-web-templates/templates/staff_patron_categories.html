@@ -31,6 +31,7 @@
       <label><input type="checkbox" name="shelf_pickup_allowed" value="1"{% if category.shelf_pickup_allowed %} checked{% endif %}> {{ t.get("patron-category-shelf-pickup") }}</label>
       <label><input type="checkbox" name="registration_waits" value="1"{% if category.registration_waits %} checked{% endif %}> {{ t.get("patron-category-registration-waits") }}</label>
       <label><input type="checkbox" name="may_suggest" value="1"{% if category.may_suggest %} checked{% endif %}> {{ t.get("patron-category-may-suggest") }}</label>
+      {% if let Some(sends) = category.sends_works %}<input type="hidden" name="sends_shown" value="1"><label><input type="checkbox" name="sends_works" value="1"{% if *sends %} checked{% endif %}> {{ t.get("patron-category-sends-works") }}</label>{% endif %}
       <span class="form-hint">{{ category.patrons }}</span>{% if let Some(fee) = category.fee %}
       <span class="form-hint">{{ fee }}</span>{% endif %}{% if category.in_the_file %}
       <span class="form-hint">{{ t.get("patron-category-in-the-file") }}</span>{% endif %}

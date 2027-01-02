@@ -1942,6 +1942,12 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 528: what the library sells, and account lines with no patron (sales.md, items 2 to 21).
     include_str!("sales.sql"),
+    // 529: the works authors send (the same, section 5), and columns of `submissions::add`.
+    include_str!("submissions/schema.sql"),
+    // 530: what the library decided about them (the same, section 6).
+    include_str!("submissions/decisions.sql"),
+    // 531: what a message to who sent a work says of it (the same, item 21).
+    include_str!("submissions/notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2344,6 +2350,9 @@ const SYSTEM_ACCOUNTS_VERSION: i64 = 522;
 
 /// The migration of the embargo and the licence of a deposit.
 const EMBARGO_VERSION: i64 = 526;
+
+/// The migration that creates `submissions`.
+const SUBMISSIONS_VERSION: i64 = 529;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;

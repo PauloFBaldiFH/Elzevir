@@ -273,6 +273,12 @@ const LISTS: &[(&str, &str)] = &[
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY notice_id",
     ),
+    (
+        "notice_works",
+        "SELECT * FROM notice_works
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
     // The patron's Telegram chats (message-preferences.md, item 27).
     (
         "telegram_links",
@@ -299,6 +305,16 @@ const LISTS: &[(&str, &str)] = &[
         "SELECT r.at, a.login AS system, r.made
          FROM system_requests r JOIN staff_accounts a ON a.id = r.staff_id
          WHERE r.patron_id = ?1 ORDER BY r.at",
+    ),
+    // The works they sent, with their files (academic-output.md, item 22).
+    (
+        "sent_works",
+        "SELECT s.state, s.work, s.changed_at, s.sent_on, s.declaration, s.declared_at,
+                (SELECT group_concat(f.name, '; ') FROM submission_files f
+                 WHERE f.submission_id = s.id) AS files,
+                (SELECT group_concat(d.verdict || ': ' || d.words, '; ')
+                 FROM submission_decisions d WHERE d.submission_id = s.id) AS answers
+         FROM submissions s WHERE s.patron_id = ?1 ORDER BY s.id",
     ),
     // The new-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).
     ("serial_alerts", crate::serial_alerts::EXPORTED),

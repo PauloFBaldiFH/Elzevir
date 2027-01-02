@@ -518,6 +518,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::InterlibraryPartners
         | Permission::InterlibraryView
         | Permission::InterlibraryRequests
+        | Permission::RepositoryReview
         | Permission::OnlineCollectionView
         | Permission::OnlineAgreements
         | Permission::OnlinePackages

@@ -9,6 +9,7 @@ use crate::booking_notices::BookingNotice;
 use crate::interlibrary_notices::RequestNotice;
 use crate::notice::NoticeLevel;
 use crate::suggestion::SuggestionDecision;
+use crate::work_notices::WorkNotice;
 
 /// Most characters of a subject.
 pub const MAX_SUBJECT: usize = 200;
@@ -104,11 +105,14 @@ pub enum NoticeTextKind {
     /// A message about a booking (Koha: the `bookings` module;
     /// docs/specs/circulation/bookings.md, section 6).
     Booking(BookingNotice),
+    /// A message to who sent a work to the repository
+    /// (docs/specs/repository/academic-output.md, item 21).
+    Work(WorkNotice),
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 44] = [
         Self::Checkout,
         Self::Renewed,
         Self::AskedBack,
@@ -148,6 +152,11 @@ impl NoticeTextKind {
         Self::Request(RequestNotice::GivenUp),
         Self::Request(RequestNotice::NoteChanged),
         Self::PartnerRequest,
+        Self::Work(WorkNotice::Received),
+        Self::Work(WorkNotice::ToCorrect),
+        Self::Work(WorkNotice::Approved),
+        Self::Work(WorkNotice::Refused),
+        Self::Work(WorkNotice::Opened),
     ];
 
     /// What a report in SQL has for it, whatever the language.
@@ -193,6 +202,11 @@ impl NoticeTextKind {
             Self::Request(RequestNotice::GivenUp) => "request-given-up",
             Self::Request(RequestNotice::NoteChanged) => "request-note-changed",
             Self::PartnerRequest => "request-to-partner",
+            Self::Work(WorkNotice::Received) => "work-received",
+            Self::Work(WorkNotice::ToCorrect) => "work-to-correct",
+            Self::Work(WorkNotice::Approved) => "work-approved",
+            Self::Work(WorkNotice::Refused) => "work-refused",
+            Self::Work(WorkNotice::Opened) => "work-opened",
         }
     }
 
@@ -233,6 +247,7 @@ impl NoticeTextKind {
             Self::Request(notice) => notice.as_str(),
             Self::Booking(notice) => notice.as_str(),
             Self::PartnerRequest => "ILL_PARTNER_REQ",
+            Self::Work(notice) => notice.as_str(),
         }
     }
 
@@ -279,6 +294,11 @@ impl NoticeTextKind {
             Self::Booking(BookingNotice::Made) => 37,
             Self::Booking(BookingNotice::Changed) => 38,
             Self::Booking(BookingNotice::Cancelled) => 39,
+            Self::Work(WorkNotice::Received) => 40,
+            Self::Work(WorkNotice::ToCorrect) => 41,
+            Self::Work(WorkNotice::Approved) => 42,
+            Self::Work(WorkNotice::Refused) => 43,
+            Self::Work(WorkNotice::Opened) => 44,
         }
     }
 
@@ -358,7 +378,7 @@ impl NoticeTextKind {
             Self::Payment | Self::Writeoff => &[
                 "name", "library", "address", "phone", "email", "site", "amount", "lines",
             ],
-            Self::HoldPlaced => &[
+            Self::HoldPlaced | Self::Work(WorkNotice::Received | WorkNotice::Opened) => &[
                 "name", "library", "address", "phone", "email", "site", "title",
             ],
             Self::HoldPlacedToLibrary => &[
@@ -385,6 +405,12 @@ impl NoticeTextKind {
             Self::Request(RequestNotice::NoteChanged) => &[
                 "library", "address", "phone", "email", "site", "number", "title", "author",
                 "card", "note",
+            ],
+            Self::Work(WorkNotice::ToCorrect | WorkNotice::Refused) => &[
+                "name", "library", "address", "phone", "email", "site", "title", "message",
+            ],
+            Self::Work(WorkNotice::Approved) => &[
+                "name", "library", "address", "phone", "email", "site", "title", "message", "date",
             ],
             // Never who asked (item 71).
             Self::PartnerRequest => &[
@@ -435,6 +461,7 @@ impl NoticeTextKind {
             Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
             Self::PartnerRequest => &["date"],
             Self::Booking(BookingNotice::Cancelled) => &["reason"],
+            Self::Work(WorkNotice::Approved) => &["message", "date"],
             Self::Overdue(_)
             | Self::Hold
             | Self::HoldReminder
@@ -455,7 +482,8 @@ impl NoticeTextKind {
             | Self::HoldPlacedToLibrary
             | Self::LoanNote
             | Self::HoldCancelled
-            | Self::Booking(BookingNotice::Made | BookingNotice::Changed) => &[],
+            | Self::Booking(BookingNotice::Made | BookingNotice::Changed)
+            | Self::Work(_) => &[],
         }
     }
 
@@ -476,8 +504,8 @@ impl NoticeTextKind {
 
     /// Whether the notice also goes to patrons' phones, so it has a short text
     /// (docs/specs/circulation/message-preferences.md, item 23): claims and orders go to a
-    /// vendor's e-mail only, as do a cancelled hold, a hold placed, as in Koha, and the
-    /// messages about the account (account-messages.md, item 2).
+    /// vendor's e-mail only, as do a cancelled hold, a hold placed, as in Koha, the
+    /// messages about the account (account-messages.md, item 2) and those to who sent a work.
     #[must_use]
     pub const fn has_short_text(self) -> bool {
         !matches!(
@@ -494,6 +522,7 @@ impl NoticeTextKind {
                 | Self::HoldPlacedToLibrary
                 | Self::LoanNote
                 | Self::Request(RequestNotice::GivenUp | RequestNotice::NoteChanged)
+                | Self::Work(_)
                 | Self::HoldCancelled
                 | Self::Booking(_)
         )

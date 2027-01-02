@@ -26,6 +26,10 @@ pub use opac_discharges::{
     DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
 };
 pub use opac_interlibrary::{OpacIllForm, OpacIllFound, OpacIllList, OpacIllRow};
+pub use opac_works::{
+    AlikeRecord, OpacWork, OpacWorkFile, OpacWorkForm, OpacWorkRow, OpacWorkSend, OpacWorks,
+    ReceivedWorkPage, ReceivedWorkRow, ReceivedWorksPage, WorkAnswer, WorkTyped,
+};
 pub use search_feed::{FeedItem, SearchFeed};
 pub use staff_discharge_class::{
     DischargeClassLine, DischargeClassPatron, DischargeClassPreview, DischargeClassStatement,
@@ -185,6 +189,7 @@ pub use opac_branches::{BranchLine, OpacBranch, OpacBranches};
 mod opac_discharges;
 mod opac_interlibrary;
 mod opac_online;
+mod opac_works;
 mod page_problems;
 mod patron_sections;
 mod patron_template;

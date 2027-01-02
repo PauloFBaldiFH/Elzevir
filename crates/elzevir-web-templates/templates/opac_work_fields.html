@@ -1,0 +1,25 @@
+{# The fields of a work, for its author and for who decides (docs/specs/repository/academic-output.md, items 16 and 25). #}
+{% macro choices(options, chosen) %}<option value=""></option>{% for one in options %}<option value="{{ one.value }}"{% if one.value == *chosen %} selected{% endif %}>{{ one.label }}</option>{% endfor %}{% endmacro %}
+    <div class="suggestion-fields">
+      <label class="suggestion-field"><span>{{ t.get("works-kind") }}</span><select name="kind" autofocus>{% call choices(kinds, typed.kind) %}{% endcall %}</select></label>
+      <label class="suggestion-field suggestion-title"><span>{{ t.get("works-work-title") }}</span><input type="text" name="title" value="{{ typed.title }}" maxlength="500"></label>
+      <label class="suggestion-field"><span>{{ t.get("works-authors") }}</span><textarea name="authors" rows="3" aria-describedby="works-names-hint">{{ typed.authors }}</textarea></label>
+      <label class="suggestion-field"><span>{{ t.get("works-advisors") }}</span><textarea name="advisors" rows="2" aria-describedby="works-names-hint">{{ typed.advisors }}</textarea></label>
+      <p class="muted" id="works-names-hint">{{ t.get("works-names-hint") }}</p>
+      <label class="suggestion-field"><span>{{ t.get("works-degree") }}</span><input type="text" name="degree" value="{{ typed.degree }}" maxlength="500" aria-describedby="works-degree-hint"></label>
+      <label class="suggestion-field"><span>{{ t.get("works-institution") }}</span><input type="text" name="institution" value="{{ typed.institution }}" maxlength="500" aria-describedby="works-degree-hint"></label>
+      <p class="muted" id="works-degree-hint">{{ t.get("works-degree-hint") }}</p>
+      <label class="suggestion-field suggestion-note"><span>{{ t.get("works-summary") }}</span><textarea name="summary" rows="8" maxlength="10000">{{ typed.summary }}</textarea></label>
+      <label class="suggestion-field"><span>{{ t.get("works-keywords") }}</span><textarea name="keywords" rows="3" aria-describedby="works-keywords-hint">{{ typed.keywords }}</textarea></label>
+      <p class="muted" id="works-keywords-hint">{{ t.get("works-keywords-hint") }}</p>
+      <label class="suggestion-field"><span>{{ t.get("works-language") }}</span><select name="language">{% call choices(languages, typed.language) %}{% endcall %}</select></label>
+      <label class="suggestion-field"><span>{{ t.get("works-year") }}</span><input type="text" name="year" value="{{ typed.year }}" inputmode="numeric" maxlength="4"></label>
+      <label class="suggestion-field"><span>{{ t.get("works-licence") }}</span><select name="licence" aria-describedby="works-licence-hint">{% call choices(licences, typed.licence) %}{% endcall %}</select></label>
+      <p class="muted" id="works-licence-hint">{{ t.get("works-licence-hint") }}</p>
+      {% if let Some(embargo) = embargo %}<fieldset><legend>{{ t.get("works-embargo") }}</legend>
+        <p class="muted" id="works-embargo-hint">{{ embargo }}</p>
+        <label class="suggestion-field"><span>{{ t.get("works-embargo-until") }}</span><input type="date" name="embargo_until" value="{{ typed.embargo_until }}" min="{{ today }}" aria-describedby="works-embargo-hint"></label>
+        <label class="suggestion-field"><span>{{ t.get("works-embargo-reason") }}</span><select name="embargo_reason">{% call choices(reasons, typed.embargo_reason) %}{% endcall %}</select></label>
+        <label class="suggestion-field"><span>{{ t.get("works-embargo-words") }}</span><input type="text" name="embargo_words" value="{{ typed.embargo_words }}" maxlength="200"></label>
+      </fieldset>{% endif %}
+    </div>

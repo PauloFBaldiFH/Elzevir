@@ -2,7 +2,7 @@
 //! Cataloguer-only interface for a single institution.
 mod canvas;
 pub(crate) mod terms;
-mod transfer;
+pub(crate) mod transfer;
 use crate::{AppState, render, security::tokens_match, staff::current_session};
 use axum::{
     Form, Router,
@@ -57,7 +57,8 @@ pub(super) fn new_deposit() -> Option<r::DepositId> {
 const ROOT: &str = "/equipe/repositorio";
 const MAX_FILE: usize = 1 << 30;
 #[derive(Clone, Copy)]
-struct Failure(StatusCode, &'static str);
+/// Why a request of the repository was not done, by its code.
+pub(crate) struct Failure(pub(crate) StatusCode, pub(crate) &'static str);
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         (self.0, axum::Extension(self), ()).into_response()
