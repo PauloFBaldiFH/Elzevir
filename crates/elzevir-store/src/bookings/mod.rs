@@ -17,6 +17,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::suspension::may_lend_by_the_hour;
 use jiff::Zoned;
 use jiff::civil::{Date, DateTime};
 use rusqlite::types::Type;
@@ -126,7 +127,10 @@ pub(crate) fn copies(
             Ok(BookableItem {
                 item: copy.item,
                 bookable: copy.bookable,
-                on_loan_until: copy.due.map(|due| due.datetime().max(today.to)),
+                on_loan_until: copy.due.map(|due| {
+                    let due = due.datetime();
+                    if due < now.datetime() { today.to } else { due }
+                }),
                 preparation: preparation(
                     connection,
                     rules,
@@ -155,6 +159,25 @@ fn preparation(
             policy: Some(policy),
         },
     ))
+}
+
+/// Whether the Item is lent by the hour to some patron, and so may be booked by the hour
+/// (item 30).
+pub(super) fn lent_by_the_hour(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    item: ItemId,
+) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached("SELECT home_branch, policy_id FROM items WHERE id = ?1")?
+        .query_row([item.0], |row| {
+            let at = RuleScopeKey {
+                branch: Some(BranchId(row.get(0)?)),
+                category: None,
+                policy: Some(PolicyId(row.get(1)?)),
+            };
+            Ok(may_lend_by_the_hour(rules, &at))
+        })
 }
 
 /// The open bookings of the title, by the day they begin.
@@ -246,7 +269,21 @@ fn decide(
         return Err(refused(BookingRefused::NoPickupThere));
     }
     let rules = read_rules(connection).map_err(storage)?;
-    let items = copies(connection, &rules, instance, when).map_err(storage)?;
+    let mut items = copies(connection, &rules, instance, when).map_err(storage)?;
+    if wish.hours.is_some() {
+        let mut by_the_hour = Vec::new();
+        for copy in &items {
+            if lent_by_the_hour(connection, &rules, copy.item).map_err(storage)? {
+                by_the_hour.push(*copy);
+            }
+        }
+        // None of them, or not the one asked for, is lent by the hour.
+        let serves = |copy: &BookableItem| wish.item.is_none_or(|item| item == copy.item);
+        if items.iter().any(serves) && !by_the_hour.iter().any(serves) {
+            return Err(refused(BookingRefused::NotByTheHour));
+        }
+        items = by_the_hour;
+    }
     if (wish.item).is_some_and(|item| !items.iter().any(|copy| copy.item == item)) {
         return Err(refused(BookingRefused::UnknownItem));
     }
@@ -259,7 +296,7 @@ fn decide(
         booking: booking.map(|booking| booking.id),
         begins_now: booking.map(|booking| booking.period.from),
         item: wish.item,
-        period: BookedPeriod::days(wish.first, wish.last),
+        period: wish.period(),
     };
     let facts = BookingFacts {
         now: when.0.datetime(),
@@ -637,9 +674,9 @@ fn set_item(
 pub(crate) struct Beside {
     /// The patron's own booking that the loan meets, and whether it began.
     pub(crate) own: Option<(BookingId, BookedPeriod, bool)>,
-    /// The first day of the booking of somebody else that the loan would reach, and the last
-    /// day the loan may have.
-    pub(crate) another: Option<(Date, Option<Date>)>,
+    /// When the booking of somebody else that the loan would reach begins, and the last moment
+    /// the loan may have.
+    pub(crate) another: Option<(DateTime, Option<DateTime>)>,
 }
 
 /// Reads the bookings of the Item beside a loan from `now` to `due` (items 11 to 15).
@@ -673,9 +710,9 @@ pub(crate) fn beside(
         _ => None,
     };
     let another = match loan_beside(loan, before, mine(false), |_| false) {
-        LoanBesideBooking::AnothersNow(id) => period(id).map(|period| (period.from.date(), None)),
-        LoanBesideBooking::AnothersLater { booking, last_day } => {
-            period(booking).map(|period| (period.from.date(), last_day))
+        LoanBesideBooking::AnothersNow(id) => period(id).map(|period| (period.from, None)),
+        LoanBesideBooking::AnothersLater { booking, last } => {
+            period(booking).map(|period| (period.from, last))
         }
         _ => None,
     };
@@ -724,13 +761,16 @@ pub(crate) fn wanted_from(
 }
 
 /// The booking an Item back at the desk is to be set aside for: the first that began or whose
-/// days of preparation did, with its first day and its branch (item 17).
+/// days of preparation did, with its beginning and its branch (item 17).
 pub(crate) fn set_aside_for(
     connection: &Connection,
     item: ItemId,
-    today: Date,
-) -> rusqlite::Result<Option<(Date, BranchId)>> {
-    let Some(first) = of_item(connection, item)?.into_iter().next() else {
+    now: &Zoned,
+) -> rusqlite::Result<Option<(DateTime, BranchId)>> {
+    let today = now.date();
+    // One whose hours are over waits for nobody.
+    let mut open = of_item(connection, item)?.into_iter();
+    let Some(first) = open.find(|booked| booked.open.period.to >= now.datetime()) else {
         return Ok(None);
     };
     let preparation = Preparation {
@@ -743,7 +783,7 @@ pub(crate) fn set_aside_for(
     let pickup = connection
         .prepare_cached("SELECT pickup_id FROM bookings WHERE id = ?1")?
         .query_row([first.open.id.0], |row| Ok(BranchId(row.get(0)?)))?;
-    Ok(Some((first.open.period.from.date(), pickup)))
+    Ok(Some((first.open.period.from, pickup)))
 }
 
 /// The checkout collects the patron's own booking (item 14).
@@ -835,7 +875,7 @@ pub(crate) fn cancel_all(
     Ok(())
 }
 
-/// Whether a renewed loan would reach the booking of somebody else, and from which day
+/// Whether a renewed loan would reach the booking of somebody else, and from when
 /// (item 15).
 ///
 /// Koha: `C4::Circulation::CanBookBeRenewed` (`booked`)
@@ -843,7 +883,7 @@ pub(crate) fn stops_renewal(
     connection: &Connection,
     whose: (ItemId, PatronId),
     period: (&Zoned, &Zoned),
-) -> rusqlite::Result<Option<Date>> {
+) -> rusqlite::Result<Option<DateTime>> {
     Ok(beside(connection, whose, period)?
         .another
         .map(|(from, _)| from))

@@ -72,6 +72,9 @@ pub struct KohaRulesBatch {
     /// The groups of branches (branch-groups.md, item 19).
     #[serde(default)]
     pub branch_groups: Vec<super::KohaBranchGroup>,
+    /// The desks inside the branches (branch-desks.md, item 16).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub desks: Vec<super::KohaDesk>,
     /// The branches asked for the copy of a hold, by code (holds-to-pull.md, item 29).
     #[serde(default)]
     pub pull_order: Vec<String>,
@@ -114,6 +117,10 @@ pub struct KohaRulesMigrated {
     /// Those not made, by name: the Elzevir has a group with the name, or none of the
     /// branches.
     pub branch_groups_kept: Vec<String>,
+    /// Desks made.
+    pub desks: usize,
+    /// Those not made, by name: their branch did not come, or it has one with the name.
+    pub desks_kept: Vec<String>,
     /// Branches that got a place in the order of who pulls.
     pub pull_order: usize,
     /// Codes of that order the Elzevir has no branch for.
@@ -346,6 +353,7 @@ impl KohaPlan {
                 .collect(),
             transfer_limits: self.transfer_limits.clone(),
             branch_groups: self.branch_groups.clone(),
+            desks: self.desks.clone(),
             pull_order: self.pull_order.clone(),
             loss_charges: self.loss_charges.clone(),
             desk_statuses: self.desk_statuses.clone(),

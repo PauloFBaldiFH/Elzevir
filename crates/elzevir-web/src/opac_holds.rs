@@ -7,7 +7,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::accounts::SendId;
-use elzevir_app::catalog::{CodeLists, ItemView, Named};
+use elzevir_app::catalog::{CodeLists, ItemView, LoanedUntil, Named};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
@@ -405,8 +405,11 @@ pub(crate) fn item_label(t: &I18n, codes: &CodeLists, item: &ItemView) -> String
     .into_iter()
     .flatten()
     .collect();
-    if let Some(due) = item.due {
-        parts.push(t.get_with("opac-hold-item-due", "date", &shown(t, due)));
+    if let Some(until) = item.due {
+        parts.push(match until {
+            LoanedUntil::Day(due) => t.get_with("opac-hold-item-due", "date", &shown(t, due)),
+            LoanedUntil::Unread => t.get("shelf-signal-on-loan"),
+        });
     }
     parts.join(" · ")
 }

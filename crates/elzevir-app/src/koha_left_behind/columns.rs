@@ -201,6 +201,10 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
     ),
     ("course_reserves", OfKoha, &["cr_id", "timestamp"]),
     ("courses", OfKoha, &["timestamp"]),
+    ("item_group_items", OfKoha, &["item_group_items_id"]),
+    ("item_groups", ReadElsewhere, &["biblio_id"]),
+    ("item_groups", OfKoha, &["created_on", "updated_on"]),
+    ("item_groups", StaysThere, &["display_order"]),
     // The status says the first; the second is written and read nowhere.
     ("recalls", OfKoha, &["completed", "priority"]),
     (
@@ -431,11 +435,7 @@ pub(super) const COLUMNS: &[(&str, Fate, &[&str])] = &[
             "cancellation_reason",
         ],
     ),
-    (
-        "reserves",
-        StaysThere,
-        &["item_group_id", "desk_id", "non_priority"],
-    ),
+    ("reserves", StaysThere, &["non_priority"]),
     (
         "restriction_types",
         StaysThere,

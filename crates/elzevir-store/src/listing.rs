@@ -753,7 +753,7 @@ fn items_by(
             location: row.get::<_, Option<i64>>(7)?.map(SublocationId),
             collection: row.get::<_, Option<i64>>(15)?.map(CollectionId),
             status: status_at(row, 8)?,
-            due: crate::catalog::due_day(row, 13)?,
+            due: crate::catalog::loaned_until(row, 13)?,
             movement: crate::catalog::movement_at(row, 14)?,
             acquired_on: row.get(16)?,
             source: crate::gifts::source_at(row, 18)?,
